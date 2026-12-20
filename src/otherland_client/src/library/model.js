@@ -2,10 +2,14 @@
 
 export const LIBRARY_MAX_BYTES = 100 * 1024 * 1024;
 export const LIBRARY_NAME_MAX = 80;
+export const LIBRARY_FOLDER_MAX = 80;
+export const LIBRARY_TAG_MAX = 32;
+export const LIBRARY_TAGS_MAX = 12;
 export const LEGACY_STORAGE_KEY = 'libraryObjects';
+export const LIBRARY_ALL_FOLDERS = '__all__';
 
 export const LIBRARY_MESSAGES = {
-    notGlb: 'Library uploads accept GLB files (.glb).',
+    notGlb: 'Choose a GLB, glTF, OBJ, FBX, STL, PLY, DAE, or USDZ file. Companion .bin, .mtl, and texture files can be selected with the model.',
     tooLarge: 'File exceeds the 100MB size limit.',
     cors: 'Could not load this URL. The host is blocking cross-origin requests (CORS), or the address cannot be reached from this page. The link stays in your library.',
     notGlbPayload: 'This did not load as a GLB file. The entry stays in your library, but there is no preview.',
@@ -26,8 +30,54 @@ export function sanitizeName(name) {
     return name.replace(/\s+/g, ' ').trim().slice(0, LIBRARY_NAME_MAX);
 }
 
+export function sanitizeFolder(folder) {
+    if (typeof folder !== 'string') return '';
+    return folder.replace(/\s+/g, ' ').trim().slice(0, LIBRARY_FOLDER_MAX);
+}
+
+export function sanitizeTags(tags) {
+    const list = Array.isArray(tags)
+        ? tags
+        : (typeof tags === 'string' ? tags.split(',') : []);
+    const seen = new Set();
+    const clean = [];
+    for (const raw of list) {
+        const tag = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, LIBRARY_TAG_MAX);
+        if (!tag) continue;
+        const key = tag.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        clean.push(tag);
+        if (clean.length >= LIBRARY_TAGS_MAX) break;
+    }
+    return clean;
+}
+
+export function normalizeLibraryEntry(entry) {
+    if (!entry || typeof entry !== 'object') return entry;
+    return {
+        ...entry,
+        folder: sanitizeFolder(entry.folder),
+        tags: sanitizeTags(entry.tags),
+    };
+}
+
+export function formatTags(tags) {
+    return sanitizeTags(tags).join(', ');
+}
+
 export function isGlbFileName(name) {
     return typeof name === 'string' && name.trim().toLowerCase().endsWith('.glb');
+}
+
+const CONVERTIBLE_UPLOAD_EXTS = new Set(['glb', 'gltf', 'obj', 'fbx', 'stl', 'ply', 'dae', 'usdz']);
+
+export function isConvertibleUploadName(name) {
+    if (typeof name !== 'string') return false;
+    const base = name.trim().split(/[/\\]/).pop() || '';
+    const dot = base.lastIndexOf('.');
+    if (dot < 0 || dot === base.length - 1) return false;
+    return CONVERTIBLE_UPLOAD_EXTS.has(base.slice(dot + 1).toLowerCase());
 }
 
 export function looksLikeGlb(bytes) {
@@ -37,7 +87,7 @@ export function looksLikeGlb(bytes) {
 }
 
 export function validateUploadFile({ name, size }) {
-    if (!isGlbFileName(name)) {
+    if (!isConvertibleUploadName(name)) {
         return { ok: false, message: LIBRARY_MESSAGES.notGlb };
     }
     if (typeof size === 'number' && size > LIBRARY_MAX_BYTES) {
@@ -98,6 +148,8 @@ export function buildFileEntry({ id, filename, name, byteSize, now }) {
         url: null,
         mime: 'model/gltf-binary',
         byteSize: typeof byteSize === 'number' ? byteSize : null,
+        folder: '',
+        tags: [],
         createdAt: now,
         updatedAt: now,
     };
@@ -112,6 +164,8 @@ export function buildUrlEntry({ id, url, name, byteSize, now }) {
         url,
         mime: 'model/gltf-binary',
         byteSize: typeof byteSize === 'number' ? byteSize : null,
+        folder: '',
+        tags: [],
         createdAt: now,
         updatedAt: now,
     };
@@ -120,7 +174,69 @@ export function buildUrlEntry({ id, url, name, byteSize, now }) {
 export function renameEntry(entry, name, now) {
     const clean = sanitizeName(name);
     if (!clean) return { ok: false, message: LIBRARY_MESSAGES.emptyName };
-    return { ok: true, entry: { ...entry, name: clean, updatedAt: now } };
+    return { ok: true, entry: { ...normalizeLibraryEntry(entry), name: clean, updatedAt: now } };
+}
+
+export function updateEntryMeta(entry, { folder, tags } = {}, now) {
+    const current = normalizeLibraryEntry(entry);
+    return {
+        ok: true,
+        entry: {
+            ...current,
+            folder: folder === undefined ? current.folder : sanitizeFolder(folder),
+            tags: tags === undefined ? current.tags : sanitizeTags(tags),
+            updatedAt: now,
+        },
+    };
+}
+
+export function listLibraryFolders(entries) {
+    const folders = new Set();
+    for (const entry of entries || []) {
+        const folder = sanitizeFolder(entry && entry.folder);
+        if (folder) folders.add(folder);
+    }
+    return [...folders].sort((a, b) => a.localeCompare(b));
+}
+
+export function filterLibraryEntries(entries, { query = '', folder = LIBRARY_ALL_FOLDERS } = {}) {
+    const needle = String(query || '').trim().toLowerCase();
+    const folderFilter = folder == null || folder === LIBRARY_ALL_FOLDERS ? null : sanitizeFolder(folder);
+    return (entries || []).map(normalizeLibraryEntry).filter((entry) => {
+        if (folderFilter !== null && entry.folder !== folderFilter) return false;
+        if (!needle) return true;
+        const haystack = [entry.name, entry.folder, entry.filename, entry.url, ...(entry.tags || [])]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+        return haystack.includes(needle);
+    });
+}
+
+export function summarizeLibraryStorage(entries, estimate = null) {
+    const list = Array.isArray(entries) ? entries : [];
+    let totalBytes = 0;
+    for (const entry of list) {
+        if (typeof entry?.byteSize === 'number' && Number.isFinite(entry.byteSize) && entry.byteSize > 0) {
+            totalBytes += entry.byteSize;
+        }
+    }
+    const quotaBytes = estimate && typeof estimate.quota === 'number' ? estimate.quota : null;
+    const usageBytes = estimate && typeof estimate.usage === 'number' ? estimate.usage : null;
+    return {
+        entryCount: list.length,
+        totalBytes,
+        quotaBytes,
+        usageBytes,
+    };
+}
+
+export function formatStorageUsage(stats) {
+    const count = stats && typeof stats.entryCount === 'number' ? stats.entryCount : 0;
+    const totalBytes = stats && typeof stats.totalBytes === 'number' ? stats.totalBytes : 0;
+    const items = count === 1 ? '1 item' : `${count} items`;
+    const mb = (totalBytes / (1024 * 1024)).toFixed(1);
+    return `${items} · ${mb} MB stored locally`;
 }
 
 export function createLibraryId(now = Date.now(), rand = Math.random()) {

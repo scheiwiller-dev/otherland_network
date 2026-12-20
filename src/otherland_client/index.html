@@ -179,7 +179,7 @@
                     <div id="upload-group">
                         <h3>Place from Library</h3>
                         <p class="library-hint">Models live in your Library. Place one into this TreeHouse or node. This list is what is already in the world.</p>
-                        <p id="library-place-empty">No Library resources yet. Add a GLB below, or open the Library tab.</p>
+                        <p id="library-place-empty">No Library resources yet. Add a 3D file below, or open the Library tab.</p>
                         <div id="library-place-list" class="hidden">
                             <label for="library-place-select">Library resource</label>
                             <select id="library-place-select"></select>
@@ -194,9 +194,9 @@
                             </select>
                             <button id="library-place-btn" type="button">Place in TreeHouse</button>
                         </div>
-                        <h3>Add a GLB to your Library</h3>
-                        <p class="library-hint">The file is saved in your Library, then placed here.</p>
-                        <input type="file" id="library-place-file" accept=".glb,model/gltf-binary">
+                        <h3>Add a 3D file to your Library</h3>
+                        <p class="library-hint">GLB, glTF, OBJ, FBX, STL, PLY, DAE, and USDZ files up to 100MB. Files are automatically converted to standard .glb and stored locally in IndexedDB. Select companion .bin, .mtl, and texture files together when needed. The GLB is saved in your Library, then placed here.</p>
+                        <input type="file" id="library-place-file" accept=".glb,.gltf,.bin,.obj,.mtl,.fbx,.stl,.ply,.dae,.usdz,.png,.jpg,.jpeg,.webp,.tga,model/gltf-binary,model/gltf+json" multiple>
                         <input type="text" id="library-place-name" maxlength="80" placeholder="Name (optional)" autocomplete="off">
                         <button id="library-place-add-btn" type="button">Add and place</button>
                         <p id="library-place-message" class="library-message" role="status"></p>
@@ -259,17 +259,33 @@
             <!-- Library -->
             <div id="library-tab" class="tab">
                 <h1>Library</h1>
-                <p id="library-lead">Your 3D resources stay in this browser. Guests and TreeHouse can use them without a network node.</p>
+                <p id="library-lead">Your 3D resources stay in this browser. Guests and TreeHouse can use them without a network node. Drop files anywhere on this tab to convert and store them.</p>
+                <div id="library-toolbar">
+                    <p id="library-storage-usage">0 items · 0.0 MB stored locally</p>
+                    <div class="library-toolbar-actions">
+                        <button id="library-export-btn" type="button">Export</button>
+                        <button id="library-import-btn" type="button">Import</button>
+                        <input type="file" id="library-import-input" accept=".json,application/json" hidden>
+                    </div>
+                </div>
 
                 <div id="library-layout">
                     <div id="library-catalogue">
                         <h2>Your resources</h2>
-                        <p id="library-empty">No resources yet. Upload a GLB or paste a URL.</p>
+                        <div id="library-filter-bar">
+                            <input type="search" id="library-search-input" placeholder="Search name or tags" autocomplete="off">
+                            <select id="library-folder-filter">
+                                <option value="__all__">All folders</option>
+                                <option value="">Unfiled</option>
+                            </select>
+                        </div>
+                        <p id="library-empty">No resources yet. Upload a 3D file or paste a URL.</p>
                         <div id="library-object-list" class="hidden">
                             <table id="library-object-table">
                                 <thead>
                                     <tr>
                                         <th>Name</th>
+                                        <th>Folder</th>
                                         <th>Source</th>
                                         <th>Size</th>
                                     </tr>
@@ -287,8 +303,12 @@
                         <p id="library-preview-message" class="library-message" role="status">Select a resource to preview it.</p>
                         <div id="library-detail-actions" class="hidden">
                             <input type="text" id="library-rename-input" maxlength="80" placeholder="Name" autocomplete="off">
+                            <input type="text" id="library-folder-input" maxlength="80" placeholder="Folder" autocomplete="off">
+                            <input type="text" id="library-tags-input" maxlength="200" placeholder="Tags, comma separated" autocomplete="off">
                             <div class="library-action-row">
                                 <button id="library-rename-btn" type="button">Rename</button>
+                                <button id="library-meta-btn" type="button">Save folder & tags</button>
+                                <button id="library-place-here-btn" type="button">Place in current space</button>
                                 <button id="library-delete-btn" type="button">Remove</button>
                             </div>
                             <p id="library-detail-source"></p>
@@ -297,12 +317,29 @@
                     </div>
                 </div>
 
+                <div id="library-sources-section">
+                    <h3>Online Sources</h3>
+                    <p id="library-sources-description" class="library-hint">Browse free online models and import a local GLB copy.</p>
+                    <div id="library-sources-toolbar">
+                        <select id="library-sources-select"></select>
+                        <input type="search" id="library-sources-query" placeholder="Search models" autocomplete="off">
+                        <button id="library-sources-search-btn" type="button">Search</button>
+                    </div>
+                    <div id="library-sources-key-row" class="hidden">
+                        <input type="password" id="library-sources-key" placeholder="Poly Pizza API key" autocomplete="off">
+                        <button id="library-sources-key-btn" type="button">Connect key</button>
+                    </div>
+                    <p id="library-sources-empty" class="library-hint">Search a source to browse models.</p>
+                    <div id="library-sources-results"></div>
+                    <p id="library-sources-message" class="library-message" role="status"></p>
+                </div>
+
                 <div id="library-upload-section">
                     <div class="library-add-block">
-                        <h3>Upload GLB</h3>
-                        <p class="library-hint">GLB files up to 100MB. Stored on this device.</p>
+                        <h3>Upload 3D file</h3>
+                        <p class="library-hint">GLB, glTF, OBJ, FBX, STL, PLY, DAE, and USDZ files up to 100MB. Files are automatically converted to standard .glb and stored locally in IndexedDB. Select companion .bin, .mtl, and texture files together when needed.</p>
                         <div class="upload-controls">
-                            <input type="file" id="library-upload-input" accept=".glb,model/gltf-binary">
+                            <input type="file" id="library-upload-input" accept=".glb,.gltf,.bin,.obj,.mtl,.fbx,.stl,.ply,.dae,.usdz,.png,.jpg,.jpeg,.webp,.tga,model/gltf-binary,model/gltf+json" multiple>
                             <input type="text" id="library-description-input" maxlength="80" placeholder="Name (optional)" autocomplete="off">
                             <button id="library-upload-btn" type="button">Add file</button>
                         </div>
