@@ -1,0 +1,234 @@
+@use 'variables' as *;
+
+#mobile-controls {
+  display: none;
+
+  #joystick-zone {
+    position: fixed;
+    z-index: 100;
+    bottom: 20px;
+    left: 20px;
+    width: 150px;
+    height: 150px;
+    background-color: rgba(0, 0, 0, 0.2);
+    border-radius: 15px;
+  }
+
+  #jump-btn {
+    bottom: 20px;
+    right: 20px;
+    width: 100px;
+  }
+
+  #sprint-btn {
+    bottom: 86px;
+    right: 20px;
+    width: 100px;
+  }
+
+  #interact-btn {
+    bottom: 20px;
+    left: 50vw;
+    width: 100px;
+  }
+
+  #esc-btn {
+    top: 5px;
+    left: 5px;
+    width: 70px;
+    padding-left: 15px;
+  }
+
+  button {
+    @include button-style;
+    position: fixed;
+    z-index: 100;
+  }
+
+}
+
+// Responsive Design
+@media (max-width: 1000px) {
+  #main-menu {
+    top: 48px;
+    height: calc(100vh - 48px);
+    flex-direction: column;
+    overflow: hidden;
+
+    #side-bar {
+      position: relative;
+      width: 100%;
+      height: auto;
+      flex: 0 0 auto;
+      box-sizing: border-box;
+      border-right: none;
+      border-bottom: 2.1px $primary-color solid;
+      padding: 20px;
+      overflow-y: auto;
+
+      button {
+        margin: 10px 0;
+      }
+    }
+
+    #tab-content {
+      position: relative;
+      left: 0;
+      top: 0;
+      width: 100%;
+      min-width: 0;
+      height: auto;
+      flex: 1 1 auto;
+      min-height: 0;
+      box-sizing: border-box;
+      padding: 20px;
+      overflow-x: hidden;
+      overflow-y: auto;
+
+      button {
+        margin: 10px 10px 10px 0;
+      }
+
+      #assets-tab {
+        height: calc(100vh - 20px);
+        max-height: calc(100vh - 20px);
+        overflow-x: hidden;
+        overflow-y: auto;
+      }
+
+      #khet-list {
+        max-height: max(120px, calc(100vh - 520px));
+        height: auto;
+        overflow-y: auto;
+
+        /* table tr td {
+          padding-right: 10px;
+          padding-bottom: 10px;
+        }
+
+        table tr td button {
+          width: 100px;
+        } */
+
+        table tr td:nth-child(5) {
+          display: none;
+        }
+      }
+
+      #khet-editor {
+        position: static;
+        width: 100%;
+        max-width: 100%;
+        margin-bottom: 40px;
+      }
+
+      #library-tab {
+        height: auto;
+
+        #library-layout {
+          grid-template-columns: 1fr;
+        }
+      }
+    }
+  }
+
+  #game-menu {
+
+    padding: 20px;
+
+    h1 {
+      margin: 0 0 20px;
+    }
+    button {
+      width: 95%;
+    }
+    #main-page {
+      padding-left: 10px;
+    }
+  }
+
+  #chat {
+    width: 90%;
+    left: 5px;
+    bottom: 5px;
+    max-height: 25vh;
+  }
+
+  #friends-list-hud, #chat, #map {
+    display: none;
+    width: 45%;
+  }
+
+  #friends-list-hud {
+    top: 5px;
+    left: 5px;
+    height: 150px;
+  }
+
+  #info-box {
+    top: 0;
+    right: 0;
+    left: 0;
+    max-width: none;
+    height: 48px;
+    padding: 0 8px;
+    border-radius: 0;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    box-sizing: border-box;
+    overflow: visible;
+
+    #account-icon {
+      display: block;
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      width: 36px;
+      height: 36px;
+      margin: 0;
+      padding: 0;
+      font-size: 14px;
+      line-height: 34px;
+      text-align: center;
+      color: $primary-color;
+      background: $background-dark;
+      border: 1px solid $primary-color;
+      border-radius: 8px;
+      box-shadow: none;
+    }
+
+    #account-switcher,
+    #node-state {
+      display: none;
+    }
+
+    &.account-open {
+      height: auto;
+      padding-bottom: 8px;
+
+      #account-switcher {
+        display: block;
+        margin-top: 48px;
+      }
+
+      #node-state {
+        display: block;
+        width: auto;
+      }
+    }
+  }
+
+  #map {
+    bottom: 5px;
+    right: 5px;
+    height: 200px;
+  }
+
+  #start-overlay {
+    #upload-block {
+      width: 90%;
+      padding: 15px;
+    }
+  }
+}

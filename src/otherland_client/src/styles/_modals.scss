@@ -1,0 +1,92 @@
+@use 'variables' as *;
+
+#locked-feature-modal {
+  @include flex-center;
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: $background-semi;
+
+  &.hidden {
+    display: none;
+  }
+
+  #locked-feature-card {
+    background: $background-dark;
+    color: $secondary-color;
+    width: min(420px, calc(100vw - 32px));
+    padding: 28px 24px;
+    border-radius: 12px;
+    border: 1px solid $primary-color;
+    box-shadow: 0 0 30px rgba($primary-color, 0.3);
+    text-align: center;
+    box-sizing: border-box;
+
+    h2 {
+      color: $primary-color;
+      font-size: 28px;
+      margin: 0 0 12px;
+    }
+
+    p {
+      margin: 0 0 20px;
+      line-height: 1.5;
+    }
+
+    button {
+      @include button-style;
+    }
+  }
+}
+
+#app-dialog-modal {
+  @include flex-center;
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  background: $background-semi;
+
+  &.hidden {
+    display: none;
+  }
+
+  #app-dialog-card {
+    background: $background-dark;
+    color: $secondary-color;
+    width: min(420px, calc(100vw - 32px));
+    padding: 28px 24px;
+    border-radius: 12px;
+    border: 1px solid $primary-color;
+    box-shadow: 0 0 30px rgba($primary-color, 0.3);
+    text-align: center;
+    box-sizing: border-box;
+
+    h2 {
+      color: $primary-color;
+      font-size: 28px;
+      margin: 0 0 12px;
+    }
+
+    p {
+      margin: 0 0 20px;
+      line-height: 1.5;
+    }
+
+    #app-dialog-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      @include button-style;
+      margin: 0;
+    }
+
+    button.danger {
+      border-color: #ff6b6b;
+      color: #ff6b6b;
+    }
+  }
+}
