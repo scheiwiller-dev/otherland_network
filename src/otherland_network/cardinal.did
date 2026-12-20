@@ -14,6 +14,18 @@ type NodeStatus =
    cycles: nat;
    isPublic: bool;
  };
+type NodeAccessRequest = 
+ record {
+   from: principal;
+   owner: principal;
+   timestamp: int;
+ };
+type NodeAccessMode = 
+ variant {
+   allowlist;
+   friends;
+   public;
+ };
 type Invitation = 
  record {
    expiration: int;
@@ -34,13 +46,22 @@ type CanisterDetails =
    title: opt text;
    username: text;
  };
+type AuditLogEntry = 
+ record {
+   action: text;
+   details: text;
+   timestamp: int;
+   user: principal;
+ };
 service : {
   acceptFriendInvitation: (token: text) -> (Result);
   acceptFriendRequest: (from: principal) -> (Result);
   addAllowedUser: (nodeId: principal, user: principal) -> (Result);
   addFriend: (friend: principal) -> ();
+  blockPersonalUser: (user: principal) -> (Result);
   blockUser: (user: principal, block: bool) -> ();
   callerIsAdmin: () -> (bool) query;
+  cancelFriendRequest: (to: principal) -> (Result);
   cancelInvitation: (token: text) -> (Result);
   claimAdmin: (token: text) -> (Result);
   declineFriendRequest: (from: principal) -> (Result);
@@ -57,12 +78,17 @@ service : {
                                       principal;
                                     });
   getAllowedUsers: () -> (vec principal) query;
+  getAuditLog: (offset: nat, limit: nat) -> (vec AuditLogEntry) query;
+  getBlockedUsers: () -> (vec principal) query;
   getCanisterId: (user: principal) -> (opt principal) query;
   getCyclesBalance: () -> (opt nat) query;
   getFriends: () -> (vec principal) query;
+  getNodeAccessMode: () -> (opt NodeAccessMode) query;
+  getNodeAccessRequests: () -> (vec NodeAccessRequest) query;
   getNodeStatus: (user: principal) -> (opt NodeStatus);
   getNodeTitle: () -> (opt text) query;
   getNodeVisibility: () -> (opt bool) query;
+  getOutgoingFriendRequests: () -> (vec FriendRequest) query;
   getPendingFriendRequests: () -> (vec FriendRequest) query;
   getPendingInvitations: () -> (vec record {
                                       text;
@@ -77,11 +103,16 @@ service : {
   removeAllowed: (allowed: principal) -> (Result);
   removeFriend: (friend: principal) -> ();
   requestCanister: () -> (Result_1);
+  requestNodeAccess: (identifier: text) -> (Result);
+  resolveUsername: (name: text) -> (opt principal) query;
+  respondToNodeAccessRequest: (from: principal, approve: bool) -> (Result);
   sendFriendRequest: (identifier: text) -> (Result);
   setAdmin: (newAdmin: principal) -> ();
+  setNodeAccessMode: (mode: NodeAccessMode) -> (Result);
   setNodeTitle: (title: text) -> (Result);
   setNodeVisibility: (isPublic: bool) -> ();
   topUpNodeCycles: (user: principal, amount: nat) -> ();
+  unblockPersonalUser: (user: principal) -> (Result);
   upgradeCanister: () -> (Result);
   uploadWasmModule: (wasmModuleBlob: blob) -> (Result);
 }

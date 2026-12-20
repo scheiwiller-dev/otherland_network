@@ -563,13 +563,22 @@ actor UserNode {
             isUsernameTaken : (Text) -> async Bool;
             registerUsername : (Text, Principal) -> async Result.Result<(), Text>;
         };
-        if (await cardinal.isUsernameTaken(newName)) {
-            return #err("Username already taken");
+        let sameName = switch (username) {
+            case (?current) { current.toLower() == newName.toLower() };
+            case null { false };
+        };
+        if (not sameName) {
+            let taken = await cardinal.isUsernameTaken(newName);
+            if (taken) {
+                return #err("Username already taken");
+            };
         };
 
-        username := ?newName;
         switch (await cardinal.registerUsername(newName, own)) {
-            case (#ok(())) { #ok(()) };
+            case (#ok(())) {
+                username := ?newName;
+                #ok(())
+            };
             case (#err(msg)) { #err("Failed to register username: " # msg) };
         };
     };
