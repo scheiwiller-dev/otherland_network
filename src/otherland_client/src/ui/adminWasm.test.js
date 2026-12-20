@@ -18,11 +18,15 @@ vi.mock('./adminClaimDialog.js', () => ({
     refreshAdminClaimEntry: vi.fn(async () => {}),
 }));
 
+vi.mock('./adminPanel.js', () => ({
+    refreshAdminAccess: vi.fn(async () => {}),
+}));
+
 import { getCardinalActor } from '../nodeManager.js';
 import { getIdentity } from '../user.js';
 import { reportCardinalUnavailable } from '../networkStatus.js';
 import { promptAdminClaim } from './adminClaimDialog.js';
-import { claimAdminIfNeeded } from './adminWasm.js';
+import { claimAdminIfNeeded, describeUpgradeError } from './adminWasm.js';
 
 function identity(text, anonymous = false) {
     return {
@@ -85,5 +89,13 @@ describe('claimAdminIfNeeded', () => {
         expect(reportCardinalUnavailable).toHaveBeenCalled();
         expect(window.prompt).not.toHaveBeenCalled();
         expect(window.alert).not.toHaveBeenCalled();
+    });
+});
+
+describe('upgrade my node errors', () => {
+    it('explains that Upgrade needs an existing node canister', () => {
+        expect(describeUpgradeError('No canister found for this user.')).toMatch(/Create my node/);
+        expect(describeUpgradeError('WASM module not available.')).toMatch(/Upload user_node.wasm/);
+        expect(describeUpgradeError('Unauthorized')).toBe('Unauthorized');
     });
 });

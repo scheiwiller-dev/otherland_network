@@ -14,7 +14,7 @@
 <body>
 
     <!-- Start Screen -->
-    <div id="start-screen" class="hidden">
+    <div id="start-screen">
         <H1>Otherland Network</H1>
         <h3>Building connected virtual realms on the Internet Computer to create a shared environment for humans and digital lifeforms.</h3>
         <button id="connect-ii-btn">Login with Internet Identity</button>
@@ -77,7 +77,7 @@
                 </div>
                 <div id="node-buttons">
                     <button id="refresh-node-list-btn">Refresh Node List</button>
-                    <button id="request-new-canister" class="future-update" type="button">Create new Node</button>
+                    <button id="request-new-canister" type="button">Create new Node</button>
                     <button id="enter-node-btn" class="highlighted">Enter Node</button>
                     <button id="edit-node-btn">Node Editor</button>
                     <button id="node-settings-btn">Settings</button>
@@ -414,7 +414,10 @@
                 <p id="cardinal-cycles-balance">—</p>
                 <button id="refresh-cardinal-cycles-btn" type="button">Refresh</button>
                 <h2>User node module</h2>
+                <p id="admin-node-status">Checking whether this account has a node canister…</p>
+                <p>1. Upload <code>user_node.wasm</code> to Cardinal. 2. Create your node if this account does not have one yet. 3. Upgrade an existing node to install the uploaded module.</p>
                 <input type="file" id="wasm-file-input" accept=".wasm" />
+                <button id="create-node-admin-btn" type="button">Create my node</button>
                 <button id="upgrade-node-btn" type="button">Upgrade my node</button>
                 <p id="wasm-admin-status"></p>
             </div>

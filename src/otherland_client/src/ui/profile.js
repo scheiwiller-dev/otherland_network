@@ -1,8 +1,9 @@
-import { getCardinalActor, getUserNodeActor } from '../nodeManager.js';
+import { getCardinalActor, getOwnUserNodeActor } from '../nodeManager.js';
 import { user, updateAccountSwitcher, updateProfileDisplay } from '../user.js';
 import { online } from '../peermesh.js';
 import { applyUsername } from '../usernameSync.js';
 import { showNoticeDialog } from './dialogs.js';
+import { isCopyablePeerId } from '../peerDisplay.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/profile');
@@ -105,7 +106,7 @@ export function initProfile() {
             }
 
             try {
-                const actor = await getUserNodeActor();
+                const actor = await getOwnUserNodeActor();
                 const outcome = await applyUsername(newUsername, {
                     actor,
                     storage: localStorage,
@@ -173,7 +174,7 @@ export function initProfile() {
             const peerId =
                 online.ownID ||
                 document.getElementById('peerid-display')?.textContent;
-            if (!peerId || peerId.includes('Generating')) return;
+            if (!isCopyablePeerId(peerId)) return;
             try {
                 await copyWithFeedback(copyPeeridBtn, peerId);
             } catch (err) {

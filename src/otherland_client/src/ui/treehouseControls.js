@@ -7,6 +7,8 @@ import { isTouchDevice } from '../movement.js';
 import { CANISTER_IDS } from '../canisterIds.js';
 import { enterViewer } from './gameMenu.js';
 import { refreshWorldEditButton } from '../editor/sceneEditor.js';
+import { getIdentity } from '../user.js';
+import { showNoticeDialog } from './dialogs.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/treehouseControls');
@@ -78,7 +80,14 @@ export function initTreehouseControls() {
     const requestCanisterBtn = document.getElementById('request-new-canister');
     if (requestCanisterBtn) {
         requestCanisterBtn.addEventListener('click', async () => {
-            if (requestCanisterBtn.classList.contains('future-update')) return;
+            const identity = getIdentity();
+            if (!identity || identity.getPrincipal().isAnonymous()) {
+                await showNoticeDialog({
+                    title: 'Create new Node',
+                    message: 'Sign in with Internet Identity before creating a node. Your TreeHouse does not need a node.',
+                });
+                return;
+            }
             await requestNewCanister();
             nodeSettings.availableNodes = await getAccessibleCanisters();
             await refreshNodeList();

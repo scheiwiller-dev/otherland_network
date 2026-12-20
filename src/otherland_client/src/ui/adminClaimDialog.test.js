@@ -21,6 +21,7 @@ import {
     openAdminClaimFromProfile,
     promptAdminClaim,
     refreshAdminClaimEntry,
+    resetAdminClaimState,
 } from './adminClaimDialog.js';
 
 function element(id) {
@@ -107,6 +108,7 @@ describe('admin claim dialog', () => {
         getCardinalActor.mockReset();
         getIdentity.mockReset();
         refreshAdminAccess.mockClear();
+        resetAdminClaimState();
         getIdentity.mockReturnValue(identity('pid-from-ii'));
         initAdminClaimDialog();
     });
@@ -152,6 +154,10 @@ describe('admin claim dialog', () => {
         expect(nodes['admin-claim-message'].textContent).toBe(ADMIN_CLAIM_TEXT.success);
         expect(nodes['admin-claim-title'].textContent).toBe('Admin claimed');
         expect(refreshAdminAccess).toHaveBeenCalled();
+        expect(nodes['claim-admin-row'].classList.contains('hidden')).toBe(true);
+        expect(nodes['claim-admin-btn'].classList.contains('hidden')).toBe(true);
+        getCardinalActor.mockResolvedValue({ isAdminConfigured: async () => false });
+        await refreshAdminClaimEntry();
         expect(nodes['claim-admin-row'].classList.contains('hidden')).toBe(true);
         await nodes['admin-claim-dismiss'].click();
         await expect(pending).resolves.toBe(true);
