@@ -259,17 +259,33 @@
             <!-- Library -->
             <div id="library-tab" class="tab">
                 <h1>Library</h1>
-                <p id="library-lead">Your 3D resources stay in this browser. Guests and TreeHouse can use them without a network node.</p>
+                <p id="library-lead">Your 3D resources stay in this browser. Guests and TreeHouse can use them without a network node. Drop files anywhere on this tab to convert and store them.</p>
+                <div id="library-toolbar">
+                    <p id="library-storage-usage">0 items · 0.0 MB stored locally</p>
+                    <div class="library-toolbar-actions">
+                        <button id="library-export-btn" type="button">Export</button>
+                        <button id="library-import-btn" type="button">Import</button>
+                        <input type="file" id="library-import-input" accept=".json,application/json" hidden>
+                    </div>
+                </div>
 
                 <div id="library-layout">
                     <div id="library-catalogue">
                         <h2>Your resources</h2>
+                        <div id="library-filter-bar">
+                            <input type="search" id="library-search-input" placeholder="Search name or tags" autocomplete="off">
+                            <select id="library-folder-filter">
+                                <option value="__all__">All folders</option>
+                                <option value="">Unfiled</option>
+                            </select>
+                        </div>
                         <p id="library-empty">No resources yet. Upload a 3D file or paste a URL.</p>
                         <div id="library-object-list" class="hidden">
                             <table id="library-object-table">
                                 <thead>
                                     <tr>
                                         <th>Name</th>
+                                        <th>Folder</th>
                                         <th>Source</th>
                                         <th>Size</th>
                                     </tr>
@@ -287,8 +303,12 @@
                         <p id="library-preview-message" class="library-message" role="status">Select a resource to preview it.</p>
                         <div id="library-detail-actions" class="hidden">
                             <input type="text" id="library-rename-input" maxlength="80" placeholder="Name" autocomplete="off">
+                            <input type="text" id="library-folder-input" maxlength="80" placeholder="Folder" autocomplete="off">
+                            <input type="text" id="library-tags-input" maxlength="200" placeholder="Tags, comma separated" autocomplete="off">
                             <div class="library-action-row">
                                 <button id="library-rename-btn" type="button">Rename</button>
+                                <button id="library-meta-btn" type="button">Save folder & tags</button>
+                                <button id="library-place-here-btn" type="button">Place in current space</button>
                                 <button id="library-delete-btn" type="button">Remove</button>
                             </div>
                             <p id="library-detail-source"></p>

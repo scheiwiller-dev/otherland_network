@@ -10,7 +10,9 @@ import { toArrayBuffer } from './bytes.js';
 import {
     LEGACY_STORAGE_KEY,
     legacyObjectsToRecords,
+    normalizeLibraryEntry,
     sortLibraryEntries,
+    summarizeLibraryStorage,
 } from './model.js';
 
 const DB_NAME = 'OtherlandLibrary';
@@ -72,11 +74,12 @@ export async function listLibraryEntries() {
         };
         settle(db, transaction, resolve, reject, () => result);
     });
-    return sortLibraryEntries(rows);
+    return sortLibraryEntries(rows.map(normalizeLibraryEntry));
 }
 
 export async function getLibraryEntry(id) {
-    return getRow(ENTRIES, id);
+    const row = await getRow(ENTRIES, id);
+    return row ? normalizeLibraryEntry(row) : null;
 }
 
 export async function getLibraryBytes(id) {
@@ -93,11 +96,12 @@ export async function getLibraryBytes(id) {
 
 export async function saveLibraryEntry(entry, bytes) {
     const db = await openDb();
+    const record = normalizeLibraryEntry(entry);
     return new Promise((resolve, reject) => {
         const transaction = db.transaction([ENTRIES, BLOBS], 'readwrite');
-        transaction.objectStore(ENTRIES).put(entry);
+        transaction.objectStore(ENTRIES).put(record);
         if (bytes) {
-            transaction.objectStore(BLOBS).put({ id: entry.id, data: toArrayBuffer(bytes) });
+            transaction.objectStore(BLOBS).put({ id: record.id, data: toArrayBuffer(bytes) });
         }
         settle(db, transaction, resolve, reject);
     });
@@ -131,4 +135,25 @@ export async function migrateLegacyLibrary(storage) {
         if (!existing) await saveLibraryEntry(record.entry, record.bytes || undefined);
     }
     storage.removeItem(LEGACY_STORAGE_KEY);
+}
+
+/**
+ * Local Library usage plus optional browser quota from navigator.storage.estimate().
+ */
+export async function getLibraryStorageStats({ estimate } = {}) {
+    const entries = await listLibraryEntries();
+    let estimateResult = null;
+    const estimator = typeof estimate === 'function'
+        ? estimate
+        : (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.estimate === 'function'
+            ? () => navigator.storage.estimate()
+            : null);
+    if (estimator) {
+        try {
+            estimateResult = await estimator();
+        } catch {
+            estimateResult = null;
+        }
+    }
+    return summarizeLibraryStorage(entries, estimateResult);
 }

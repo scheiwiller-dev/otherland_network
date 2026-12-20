@@ -61,11 +61,16 @@ async function rememberUrlSize(entry, byteSize) {
     await saveLibraryEntry({ ...current, byteSize });
 }
 
-async function placeBytes(bytes, entryName) {
+function reportPlace(text, kind, onMessage) {
+    if (typeof onMessage === 'function') onMessage(text, kind);
+    else setPlaceMessage(text, kind);
+}
+
+async function placeBytes(bytes, entryName, onMessage) {
     const target = placementTarget(nodeSettings.nodeType);
     const unavailable = placementUnavailableMessage(nodeSettings.nodeType);
     if (!target) {
-        setPlaceMessage(unavailable, 'error');
+        reportPlace(unavailable, 'error', onMessage);
         return false;
     }
     const { createKhetFromBytes } = await import('../khet/create.js');
@@ -74,7 +79,7 @@ async function placeBytes(bytes, entryName) {
         khet = await createKhetFromBytes(bytes, readKhetType(), readPose());
     } catch (error) {
         log.error('Library place parse failed:', error);
-        setPlaceMessage(LIBRARY_MESSAGES.notGlbPayload, 'error');
+        reportPlace(LIBRARY_MESSAGES.notGlbPayload, 'error', onMessage);
         return false;
     }
 
@@ -83,12 +88,12 @@ async function placeBytes(bytes, entryName) {
             const { saveToCache, khetController, updateKhetTable } = await import('../khet.js');
             await saveTreehouseKhet(khet, { saveToCache, nodeSettings, khetController });
             await updateKhetTable();
-            setPlaceMessage(`Placed ${entryName} in your TreeHouse.`, 'ok');
+            reportPlace(`Placed ${entryName} in your TreeHouse.`, 'ok', onMessage);
             return true;
         } catch (error) {
             log.error('Library TreeHouse place failed:', error);
             const detail = error && error.message ? error.message : 'Could not place this resource in your TreeHouse.';
-            setPlaceMessage(detail, 'error');
+            reportPlace(detail, 'error', onMessage);
             return false;
         }
     }
@@ -98,23 +103,23 @@ async function placeBytes(bytes, entryName) {
         await uploadKhet(khet);
         const { updateKhetTable } = await import('../khet.js');
         await updateKhetTable();
-        setPlaceMessage(`Uploading ${entryName} to this node.`, 'ok');
+        reportPlace(`Uploading ${entryName} to this node.`, 'ok', onMessage);
         return true;
     } catch (error) {
         log.error('Library node place failed:', error);
         const detail = error && error.message ? error.message : 'Could not upload this resource to the node.';
-        setPlaceMessage(detail, 'error');
+        reportPlace(detail, 'error', onMessage);
         return false;
     }
 }
 
-async function placeEntry(entry) {
+async function placeEntry(entry, onMessage) {
     const resolved = await resolveLibraryGlb(entry, {
         getBytes: getLibraryBytes,
         fetchGlb: fetchRemoteGlb,
     });
     if (!resolved.ok) {
-        setPlaceMessage(resolved.message, 'error');
+        reportPlace(resolved.message, 'error', onMessage);
         return false;
     }
     try {
@@ -122,7 +127,29 @@ async function placeEntry(entry) {
     } catch (error) {
         log.error('Library size update failed:', error);
     }
-    return placeBytes(resolved.bytes, entry.name);
+    return placeBytes(resolved.bytes, entry.name, onMessage);
+}
+
+/** Place an existing Library resource through the same TreeHouse/node pipeline. */
+export async function placeLibraryResource(id, { onMessage } = {}) {
+    const unavailable = placementUnavailableMessage(nodeSettings.nodeType);
+    if (unavailable) {
+        reportPlace(unavailable, 'error', onMessage);
+        return false;
+    }
+    if (!id) {
+        reportPlace('Choose a Library resource to place.', 'error', onMessage);
+        return false;
+    }
+    const entry = await getLibraryEntry(id);
+    if (!entry) {
+        reportPlace('That Library resource is no longer saved on this device.', 'error', onMessage);
+        await refreshLibraryPlace();
+        return false;
+    }
+    const placed = await placeEntry(entry, onMessage);
+    await refreshLibraryPlace();
+    return placed;
 }
 
 export async function refreshLibraryPlace() {
@@ -163,25 +190,8 @@ export async function refreshLibraryPlace() {
 }
 
 async function onPlace() {
-    const unavailable = placementUnavailableMessage(nodeSettings.nodeType);
-    if (unavailable) {
-        setPlaceMessage(unavailable, 'error');
-        return;
-    }
     const select = document.getElementById('library-place-select');
-    const id = select && select.value;
-    if (!id) {
-        setPlaceMessage('Choose a Library resource to place.', 'error');
-        return;
-    }
-    const entry = await getLibraryEntry(id);
-    if (!entry) {
-        setPlaceMessage('That Library resource is no longer saved on this device.', 'error');
-        await refreshLibraryPlace();
-        return;
-    }
-    await placeEntry(entry);
-    await refreshLibraryPlace();
+    await placeLibraryResource(select && select.value);
 }
 
 async function onAddAndPlace() {

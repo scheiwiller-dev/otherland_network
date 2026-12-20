@@ -8,19 +8,28 @@ import {
     createLibraryId,
     decodeDataUrl,
     entrySourceLine,
+    filterLibraryEntries,
     formatByteSize,
+    formatStorageUsage,
+    formatTags,
     httpStatusMessage,
     isConvertibleUploadName,
     isGlbFileName,
     legacyObjectsToRecords,
+    listLibraryFolders,
     looksLikeGlb,
     messageForLoadFailure,
     nameFromUrl,
+    normalizeLibraryEntry,
     renameEntry,
+    sanitizeFolder,
     sanitizeName,
+    sanitizeTags,
     sortLibraryEntries,
     sourceLabel,
     storageFailureMessage,
+    summarizeLibraryStorage,
+    updateEntryMeta,
     validateRemoteUrl,
     validateUploadFile,
 } from './model.js';
@@ -60,6 +69,8 @@ describe('library names and files', () => {
             filename: 'Box.glb',
             url: null,
             byteSize: 2048,
+            folder: '',
+            tags: [],
         });
         expect(sanitizeName('   ')).toBe('');
         expect(renameEntry(entry, '   ', '2026-09-27T01:00:00.000Z').ok).toBe(false);
@@ -152,6 +163,52 @@ describe('legacy localStorage records', () => {
             createdAt: '2026-01-02T00:00:00.000Z',
         });
         expect(Array.from(records[0].bytes)).toEqual(Array.from(bytes));
+    });
+});
+
+describe('folders, tags, and storage stats', () => {
+    const entries = [
+        { id: 'a', name: 'Lobby chair', folder: 'Furniture', tags: ['wood', 'seat'], filename: 'chair.glb', byteSize: 2048 },
+        { id: 'b', name: 'Tree', folder: '', tags: ['plant'], filename: 'tree.glb', byteSize: 1024 },
+        { id: 'c', name: 'Lamp', folder: 'Furniture', tags: ['light'], url: 'https://cdn.example/lamp.glb', byteSize: null },
+    ];
+
+    it('normalizes missing folder and tag fields on older entries', () => {
+        expect(normalizeLibraryEntry({ id: 'old', name: 'Crate' })).toMatchObject({
+            folder: '',
+            tags: [],
+        });
+        expect(sanitizeFolder('  Lobby   props ')).toBe('Lobby props');
+        expect(sanitizeTags(' Wood, wood,  seat ')).toEqual(['Wood', 'seat']);
+        expect(formatTags(['wood', 'seat'])).toBe('wood, seat');
+    });
+
+    it('filters by search text and folder', () => {
+        expect(filterLibraryEntries(entries, { query: 'wood' }).map((entry) => entry.id)).toEqual(['a']);
+        expect(filterLibraryEntries(entries, { folder: 'Furniture' }).map((entry) => entry.id)).toEqual(['a', 'c']);
+        expect(filterLibraryEntries(entries, { folder: '' }).map((entry) => entry.id)).toEqual(['b']);
+        expect(filterLibraryEntries(entries, { query: 'lamp', folder: 'Furniture' }).map((entry) => entry.id)).toEqual(['c']);
+        expect(listLibraryFolders(entries)).toEqual(['Furniture']);
+        const updated = updateEntryMeta(entries[1], { folder: 'Plants', tags: 'green, outdoor' }, '2026-09-27T02:00:00.000Z');
+        expect(updated.entry).toMatchObject({ folder: 'Plants', tags: ['green', 'outdoor'] });
+    });
+
+    it('summarizes local bytes and formats the usage readout', () => {
+        const stats = summarizeLibraryStorage(entries, { quota: 1000, usage: 400 });
+        expect(stats).toEqual({
+            entryCount: 3,
+            totalBytes: 3072,
+            quotaBytes: 1000,
+            usageBytes: 400,
+        });
+        expect(formatStorageUsage(stats)).toBe('3 items · 0.0 MB stored locally');
+        expect(formatStorageUsage({ entryCount: 1, totalBytes: 2 * 1024 * 1024 })).toBe('1 item · 2.0 MB stored locally');
+        expect(summarizeLibraryStorage([], null)).toEqual({
+            entryCount: 0,
+            totalBytes: 0,
+            quotaBytes: null,
+            usageBytes: null,
+        });
     });
 });
 

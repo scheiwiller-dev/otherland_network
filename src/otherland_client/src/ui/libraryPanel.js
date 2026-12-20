@@ -8,24 +8,31 @@ import {
     deleteLibraryEntry,
     getLibraryBytes,
     getLibraryEntry,
+    getLibraryStorageStats,
     listLibraryEntries,
     migrateLegacyLibrary,
     saveLibraryEntry,
 } from '../library/store.js';
 import {
+    LIBRARY_ALL_FOLDERS,
     LIBRARY_MESSAGES,
     buildFileEntry,
     buildUrlEntry,
     createLibraryId,
     entrySourceLine,
+    filterLibraryEntries,
     formatByteSize,
+    formatStorageUsage,
+    formatTags,
+    listLibraryFolders,
     looksLikeGlb,
     renameEntry,
     sourceLabel,
     storageFailureMessage,
+    updateEntryMeta,
     validateRemoteUrl,
 } from '../library/model.js';
-import { showConfirmDialog } from './dialogs.js';
+import { showConfirmDialog, showNoticeDialog } from './dialogs.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/libraryPanel');
@@ -39,6 +46,8 @@ let shownId = null;
 let shownOk = false;
 let previewToken = 0;
 let ready = Promise.resolve();
+let searchQuery = '';
+let folderFilter = LIBRARY_ALL_FOLDERS;
 
 function nowIso() {
     return new Date().toISOString();
@@ -71,9 +80,13 @@ function ensurePreview() {
 function showDetail(entry) {
     const actions = document.getElementById('library-detail-actions');
     const name = document.getElementById('library-rename-input');
+    const folder = document.getElementById('library-folder-input');
+    const tags = document.getElementById('library-tags-input');
     const source = document.getElementById('library-detail-source');
     if (actions) actions.classList.remove('hidden');
     if (name && document.activeElement !== name) name.value = entry.name;
+    if (folder && document.activeElement !== folder) folder.value = entry.folder || '';
+    if (tags && document.activeElement !== tags) tags.value = formatTags(entry.tags);
     if (source) source.textContent = entrySourceLine(entry);
     setMessage('library-detail-message', '', '');
 }
@@ -93,18 +106,63 @@ function markSelectedRow() {
     });
 }
 
+function renderFolderFilter(entries) {
+    const select = document.getElementById('library-folder-filter');
+    if (!select) return;
+    const previous = folderFilter;
+    select.replaceChildren();
+    const all = document.createElement('option');
+    all.value = LIBRARY_ALL_FOLDERS;
+    all.textContent = 'All folders';
+    select.appendChild(all);
+    const unfiled = document.createElement('option');
+    unfiled.value = '';
+    unfiled.textContent = 'Unfiled';
+    select.appendChild(unfiled);
+    for (const folder of listLibraryFolders(entries)) {
+        const option = document.createElement('option');
+        option.value = folder;
+        option.textContent = folder;
+        select.appendChild(option);
+    }
+    const values = Array.from(select.options).map((option) => option.value);
+    select.value = values.includes(previous) ? previous : LIBRARY_ALL_FOLDERS;
+    folderFilter = select.value;
+}
+
+async function renderStorageUsage() {
+    const el = document.getElementById('library-storage-usage');
+    if (!el) return;
+    try {
+        const stats = await getLibraryStorageStats();
+        el.textContent = formatStorageUsage(stats);
+    } catch (error) {
+        log.error('Library storage stats failed:', error);
+        el.textContent = '';
+    }
+}
+
 async function renderList() {
     const entries = await listLibraryEntries();
+    const visible = filterLibraryEntries(entries, { query: searchQuery, folder: folderFilter });
     const empty = document.getElementById('library-empty');
     const list = document.getElementById('library-object-list');
     const tbody = document.getElementById('library-object-tbody');
     if (!tbody) return entries;
 
-    if (empty) empty.classList.toggle('hidden', entries.length > 0);
-    if (list) list.classList.toggle('hidden', entries.length === 0);
+    renderFolderFilter(entries);
+    await renderStorageUsage();
+
+    if (empty) {
+        empty.classList.toggle('hidden', visible.length > 0);
+        empty.textContent = entries.length
+            ? 'No resources match this search or folder.'
+            : 'No resources yet. Upload a 3D file or paste a URL.';
+    }
+    if (list) list.classList.toggle('hidden', visible.length === 0);
     tbody.replaceChildren();
 
-    for (const entry of entries) {
+    for (const entry of visible) {
         const row = document.createElement('tr');
         row.dataset.id = entry.id;
         row.tabIndex = 0;
@@ -112,12 +170,14 @@ async function renderList() {
 
         const nameCell = document.createElement('td');
         nameCell.textContent = entry.name;
+        const folderCell = document.createElement('td');
+        folderCell.textContent = entry.folder || '—';
         const sourceCell = document.createElement('td');
         sourceCell.textContent = sourceLabel(entry);
         const sizeCell = document.createElement('td');
         sizeCell.textContent = formatByteSize(entry.byteSize);
 
-        row.append(nameCell, sourceCell, sizeCell);
+        row.append(nameCell, folderCell, sourceCell, sizeCell);
         const open = () => { selectEntry(entry.id); };
         row.addEventListener('click', open);
         row.addEventListener('keydown', (event) => {
@@ -207,11 +267,11 @@ async function selectEntry(id) {
     return showPreview(entry);
 }
 
-async function addFile() {
+async function addFiles(fileList, nameValue) {
     await ready;
     const input = document.getElementById('library-upload-input');
     const nameInput = document.getElementById('library-description-input');
-    const files = input && input.files ? Array.from(input.files) : [];
+    const files = Array.from(fileList || []);
     if (!files.length) {
         setMessage('library-upload-message', 'Choose a 3D file to add.', 'error');
         return;
@@ -239,7 +299,7 @@ async function addFile() {
     const entry = buildFileEntry({
         id: createLibraryId(),
         filename: converted.fileName,
-        name: nameInput ? nameInput.value : '',
+        name: nameValue != null ? nameValue : (nameInput ? nameInput.value : ''),
         byteSize: bytes.byteLength,
         now: nowIso(),
     });
@@ -279,6 +339,11 @@ async function addFile() {
         ? ` ${converted.warnings.join(' ')}`
         : '';
     setMessage('library-upload-message', `Added ${entry.name}.${warningText}`, 'ok');
+}
+
+async function addFile() {
+    const input = document.getElementById('library-upload-input');
+    await addFiles(input && input.files ? input.files : []);
 }
 
 async function addUrl() {
@@ -340,6 +405,102 @@ async function renameSelected() {
     await renderList();
     showDetail(result.entry);
     setMessage('library-detail-message', 'Name saved.', 'ok');
+}
+
+async function saveSelectedMeta() {
+    await ready;
+    if (!selectedId) return;
+    const current = await getLibraryEntry(selectedId);
+    if (!current) return;
+    const folderInput = document.getElementById('library-folder-input');
+    const tagsInput = document.getElementById('library-tags-input');
+    const result = updateEntryMeta(current, {
+        folder: folderInput ? folderInput.value : '',
+        tags: tagsInput ? tagsInput.value : '',
+    }, nowIso());
+    try {
+        await saveLibraryEntry(result.entry);
+    } catch (error) {
+        setMessage('library-detail-message', storageFailureMessage(error), 'error');
+        return;
+    }
+    await renderList();
+    showDetail(result.entry);
+    setMessage('library-detail-message', 'Folder and tags saved.', 'ok');
+}
+
+async function placeSelected() {
+    await ready;
+    if (!selectedId) {
+        setMessage('library-detail-message', 'Select a resource to place.', 'error');
+        return;
+    }
+    const { placeLibraryResource } = await import('./libraryPlace.js');
+    await placeLibraryResource(selectedId, {
+        onMessage: (text, kind) => setMessage('library-detail-message', text, kind),
+    });
+}
+
+async function exportLibrary() {
+    await ready;
+    try {
+        const { buildLibraryBackup, downloadBackupBundle } = await import('../library/backup.js');
+        const bundle = await buildLibraryBackup({ includeTreehouse: true });
+        downloadBackupBundle(bundle);
+        setMessage('library-upload-message', 'Exported your Library and TreeHouse backup.', 'ok');
+        await showNoticeDialog({
+            title: 'Library',
+            message: 'Downloaded a portable backup of your Library and TreeHouse.',
+        });
+    } catch (error) {
+        log.error('Library export failed:', error);
+        setMessage('library-upload-message', 'Could not export this Library.', 'error');
+    }
+}
+
+async function importLibraryFile(file) {
+    await ready;
+    if (!file) return;
+    let text;
+    try {
+        text = await file.text();
+    } catch (error) {
+        log.error('Library backup read failed:', error);
+        setMessage('library-upload-message', 'Could not read this backup file.', 'error');
+        return;
+    }
+    const { parseBackupText, importLibraryBackup } = await import('../library/backup.js');
+    const parsed = parseBackupText(text);
+    if (!parsed.ok) {
+        setMessage('library-upload-message', parsed.message, 'error');
+        await showNoticeDialog({ title: 'Library', message: parsed.message });
+        return;
+    }
+    try {
+        const result = await importLibraryBackup(parsed.bundle, {
+            confirmDuplicate: async (existing) => showConfirmDialog({
+                title: 'Library',
+                message: `“${existing.name}” is already in your Library. Replace existing duplicates from this backup?`,
+                confirmLabel: 'Replace',
+                cancelLabel: 'Skip duplicates',
+            }),
+        });
+        if (!result.ok) {
+            setMessage('library-upload-message', result.message, 'error');
+            return;
+        }
+        await renderList();
+        const extra = result.warnings && result.warnings.length ? ` ${result.warnings.join(' ')}` : '';
+        const treehouse = result.treehouseImported
+            ? ` Restored ${result.treehouseImported} TreeHouse object${result.treehouseImported === 1 ? '' : 's'}.`
+            : '';
+        const message = `Imported ${result.imported} resource${result.imported === 1 ? '' : 's'}. Skipped ${result.skipped}.${treehouse}${extra}`;
+        setMessage('library-upload-message', message, result.imported || result.treehouseImported ? 'ok' : 'error');
+        await showNoticeDialog({ title: 'Library', message });
+    } catch (error) {
+        log.error('Library import failed:', error);
+        setMessage('library-upload-message', storageFailureMessage(error), 'error');
+    }
 }
 
 async function removeSelected() {
@@ -407,13 +568,59 @@ export function initLibraryPanel() {
     const urlBtn = document.getElementById('library-url-btn');
     const renameBtn = document.getElementById('library-rename-btn');
     const deleteBtn = document.getElementById('library-delete-btn');
+    const metaBtn = document.getElementById('library-meta-btn');
+    const placeBtn = document.getElementById('library-place-here-btn');
+    const exportBtn = document.getElementById('library-export-btn');
+    const importBtn = document.getElementById('library-import-btn');
+    const importInput = document.getElementById('library-import-input');
+    const searchInput = document.getElementById('library-search-input');
+    const folderSelect = document.getElementById('library-folder-filter');
     const renameInput = document.getElementById('library-rename-input');
     const urlInput = document.getElementById('library-url-input');
+    const tab = document.getElementById('library-tab');
 
     if (uploadBtn) uploadBtn.addEventListener('click', () => { addFile(); });
     if (urlBtn) urlBtn.addEventListener('click', () => { addUrl(); });
     if (renameBtn) renameBtn.addEventListener('click', () => { renameSelected(); });
     if (deleteBtn) deleteBtn.addEventListener('click', () => { removeSelected(); });
+    if (metaBtn) metaBtn.addEventListener('click', () => { saveSelectedMeta(); });
+    if (placeBtn) placeBtn.addEventListener('click', () => { placeSelected(); });
+    if (exportBtn) exportBtn.addEventListener('click', () => { exportLibrary(); });
+    if (importBtn) importBtn.addEventListener('click', () => { importInput && importInput.click(); });
+    if (importInput) {
+        importInput.addEventListener('change', () => {
+            const file = importInput.files && importInput.files[0];
+            importInput.value = '';
+            importLibraryFile(file);
+        });
+    }
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            searchQuery = searchInput.value;
+            renderList();
+        });
+    }
+    if (folderSelect) {
+        folderSelect.addEventListener('change', () => {
+            folderFilter = folderSelect.value;
+            renderList();
+        });
+    }
+    if (tab) {
+        tab.addEventListener('dragover', (event) => {
+            event.preventDefault();
+            tab.classList.add('is-drop-target');
+        });
+        tab.addEventListener('dragleave', (event) => {
+            if (event.target === tab) tab.classList.remove('is-drop-target');
+        });
+        tab.addEventListener('drop', (event) => {
+            event.preventDefault();
+            tab.classList.remove('is-drop-target');
+            const files = event.dataTransfer && event.dataTransfer.files;
+            if (files && files.length) addFiles(files);
+        });
+    }
     if (renameInput) {
         renameInput.addEventListener('keydown', (event) => {
             if (event.key === 'Enter') {
