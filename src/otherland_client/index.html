@@ -5,13 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Otherland Network</title>
     <link rel="manifest" href="/manifest.json">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon-192.png">
+    <meta name="theme-color" content="#041014">
     <link rel="stylesheet" href="/src/index.scss">
 </head>
 
 <body>
 
     <!-- Start Screen -->
-    <div id="start-screen" class="hidden">
+    <div id="start-screen">
         <H1>Otherland Network</H1>
         <h3>Building connected virtual realms on the Internet Computer to create a shared environment for humans and digital lifeforms.</h3>
         <button id="connect-ii-btn">Login with Internet Identity</button>
@@ -74,7 +77,7 @@
                 </div>
                 <div id="node-buttons">
                     <button id="refresh-node-list-btn">Refresh Node List</button>
-                    <button id="request-new-canister" class="future-update" type="button">Create new Node</button>
+                    <button id="request-new-canister" type="button">Create new Node</button>
                     <button id="enter-node-btn" class="highlighted">Enter Node</button>
                     <button id="edit-node-btn">Node Editor</button>
                     <button id="node-settings-btn">Settings</button>
@@ -411,7 +414,10 @@
                 <p id="cardinal-cycles-balance">—</p>
                 <button id="refresh-cardinal-cycles-btn" type="button">Refresh</button>
                 <h2>User node module</h2>
+                <p id="admin-node-status">Checking whether this account has a node canister…</p>
+                <p>1. Upload <code>user_node.wasm</code> to Cardinal. 2. Create your node if this account does not have one yet. 3. Upgrade an existing node to install the uploaded module.</p>
                 <input type="file" id="wasm-file-input" accept=".wasm" />
+                <button id="create-node-admin-btn" type="button">Create my node</button>
                 <button id="upgrade-node-btn" type="button">Upgrade my node</button>
                 <p id="wasm-admin-status"></p>
             </div>
@@ -432,6 +438,8 @@
             <button type="button" id="scene-editor-grid">Grid</button>
             <button type="button" id="scene-editor-undo">Undo</button>
             <button type="button" id="scene-editor-redo">Redo</button>
+            <button type="button" id="scene-editor-add-portal">Add Portal</button>
+            <button type="button" id="scene-editor-add-replicant">Add Replicant</button>
         </div>
         <div class="scene-editor-fields">
             <label>Position</label>
@@ -513,6 +521,8 @@
             <label><input type="checkbox" id="toggle-chat" checked> Show Chat</label><br>
             <label><input type="checkbox" id="toggle-friends" checked> Friends List</label><br>
             <label><input type="checkbox" id="toggle-map" checked> Show Map</label><br>
+            <label><input type="checkbox" id="toggle-radar" checked> Show Radar</label><br>
+            <label><input type="checkbox" id="toggle-voice"> Enable Voice</label><br>
             <button id="vr-btn">Enter VR</button><br>
             <button id="back-settings-btn">Back</button>
         </div>
@@ -574,6 +584,14 @@
         <div id="upload-container">
             <div id="upload-bar">Uploading Asset Data</div>
         </div>
+    </div>
+
+    <div id="presence-radar" class="hidden">
+        <div id="presence-radar-chrome">
+            <button type="button" id="presence-radar-toggle">Radar</button>
+            <button type="button" id="presence-voice-pill" class="hidden">Enable mic</button>
+        </div>
+        <canvas id="presence-radar-canvas" width="160" height="160"></canvas>
     </div>
 
     <!-- GUI Areas -->

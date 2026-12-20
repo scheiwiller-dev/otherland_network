@@ -13,6 +13,17 @@ const log = createLogger('ui/adminClaimDialog');
 
 let boundDocument = null;
 let session = null;
+let adminClaimedThisSession = false;
+
+/** Remember a successful claim so Profile does not keep offering it. */
+export function markAdminClaimed() {
+    adminClaimedThisSession = true;
+    hideClaimRow();
+    const label = byId('claim-admin-status');
+    if (label) label.textContent = 'Cardinal admin claimed';
+    const button = byId('claim-admin-btn');
+    if (button) button.classList.add('hidden');
+}
 
 function isAnonymous() {
     const identity = getIdentity();
@@ -45,6 +56,13 @@ function setFeedback(message, kind) {
 function hideClaimRow() {
     const row = byId('claim-admin-row');
     if (row) row.classList.add('hidden');
+    const button = byId('claim-admin-btn');
+    if (button) button.classList.add('hidden');
+}
+
+/** Test helper: forget a claim recorded in this page session. */
+export function resetAdminClaimState() {
+    adminClaimedThisSession = false;
 }
 
 function applyClaimRow(status) {
@@ -58,9 +76,13 @@ function applyClaimRow(status) {
     });
     if (visibility === 'hidden') {
         row.classList.add('hidden');
+        const button = byId('claim-admin-btn');
+        if (button) button.classList.add('hidden');
         return;
     }
     row.classList.remove('hidden');
+    const button = byId('claim-admin-btn');
+    if (button) button.classList.remove('hidden');
     if (label) {
         label.textContent = visibility === 'retry'
             ? ADMIN_CLAIM_TEXT.rowUnreachable
@@ -151,10 +173,11 @@ async function onSubmit() {
         if (outcome.ok) {
             if (tokenEl) tokenEl.value = '';
             setFeedback('', null);
-            hideClaimRow();
+            markAdminClaimed();
             setMode('success');
             try {
                 await refreshAdminAccess();
+                await refreshAdminClaimEntry();
             } catch (error) {
                 log.error('Could not refresh admin access:', error);
             }
@@ -308,5 +331,9 @@ export async function refreshAdminClaimEntry() {
         return;
     }
     const status = await loadAdminClaimStatus(() => getCardinalActor());
+    if (adminClaimedThisSession) {
+        status.reachable = true;
+        status.configured = true;
+    }
     applyClaimRow(status);
 }

@@ -5,6 +5,7 @@ vi.mock('../friends.js', () => ({ updateFriendsList: vi.fn() }));
 vi.mock('../user.js', () => ({ updateProfileDisplay: vi.fn() }));
 vi.mock('../library.js', () => ({ loadLibraryObjects: vi.fn() }));
 vi.mock('./adminPanel.js', () => ({ refreshCardinalCycles: vi.fn() }));
+vi.mock('./adminWasm.js', () => ({ refreshAdminNodeStatus: vi.fn() }));
 
 vi.hoisted(() => {
     globalThis.document = {

@@ -10,6 +10,10 @@ import { getUserNodeActor } from './nodeManager.js';
 import { online } from './peermesh.js';
 import { applyPlayerMovement } from './movement.js';
 import { worldStreaming } from './runtime/largeWorld.js';
+import { portalRuntime } from './runtime/portals.js';
+import { peerSync } from './runtime/peerSync.js';
+import { updatePresenceRadar } from './ui/presenceRadar.js';
+import { replicantRuntime } from './entities/replicantApi.js';
 import { user } from './user.js';
 import { createLogger } from './utils/logger.js';
 
@@ -195,8 +199,16 @@ export const animator = {
             worldStreaming.update(viewerState.camera.position);
         }
 
+        portalRuntime.updateFromViewer(delta);
+        replicantRuntime.updateFromViewer(delta);
+        peerSync.tick();
+        updatePresenceRadar();
+
         // Render main scene - use XR camera in VR for correct viewpoint
         const renderCamera = isVRRender ? viewerState.renderer.xr.getCamera() : viewerState.camera;
+        if (!isVRRender) {
+            portalRuntime.renderBeforeMainPass();
+        }
         viewerState.renderer.render(viewerState.scene, renderCamera);
 
         // Render mini-map (skip in XR mode to avoid framebuffer conflicts)

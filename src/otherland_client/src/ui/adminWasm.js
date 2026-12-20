@@ -1,9 +1,10 @@
-import { getCardinalActor } from '../nodeManager.js';
+import { getAccessibleCanisters, getCardinalActor, nodeSettings, requestNewCanister } from '../nodeManager.js';
 import { getIdentity } from '../user.js';
 import { CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE } from '../network.js';
 import { reportCardinalUnavailable } from '../networkStatus.js';
 import { loadAdminClaimStatus } from './adminClaim.js';
 import { initAdminClaimDialog, promptAdminClaim, refreshAdminClaimEntry } from './adminClaimDialog.js';
+import { refreshAdminAccess } from './adminPanel.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/adminWasm');
@@ -27,13 +28,17 @@ export async function claimAdminIfNeeded() {
     }
     if (status.reachable && status.configured) {
         await refreshAdminClaimEntry();
+        await refreshAdminAccess();
         return true;
     }
 
-    return promptAdminClaim({
+    const claimed = await promptAdminClaim({
         principal: identity.getPrincipal().toText(),
         status,
     });
+    await refreshAdminClaimEntry();
+    await refreshAdminAccess();
+    return claimed;
 }
 
 /**
@@ -45,17 +50,89 @@ function setWasmStatus(message) {
     if (status) status.textContent = message;
 }
 
+function setAdminNodeStatus(message) {
+    const status = document.getElementById('admin-node-status');
+    if (status) status.textContent = message;
+}
+
+const NO_NODE_MESSAGE = 'This account does not have a node canister yet. Upload user_node.wasm to Cardinal, then click Create my node. Upgrade my node only works after that node exists.';
+
+/** Show whether the signed-in admin already has a user-node canister. */
+export async function refreshAdminNodeStatus() {
+    const createBtn = document.getElementById('create-node-admin-btn');
+    const upgradeBtn = document.getElementById('upgrade-node-btn');
+    try {
+        await getAccessibleCanisters();
+        const ownId = nodeSettings.userOwnedNodes && nodeSettings.userOwnedNodes[0];
+        if (ownId) {
+            setAdminNodeStatus(`Your node canister: ${ownId}`);
+            if (createBtn) createBtn.disabled = true;
+            if (upgradeBtn) upgradeBtn.disabled = false;
+            return ownId;
+        }
+        setAdminNodeStatus('No node canister for this account yet. Create my node after uploading WASM.');
+        if (createBtn) createBtn.disabled = false;
+        if (upgradeBtn) upgradeBtn.disabled = false;
+        return null;
+    } catch (error) {
+        log.error('Failed to read user node status:', error);
+        setAdminNodeStatus('Could not check whether this account has a node canister.');
+        return null;
+    }
+}
+
+export function describeUpgradeError(message) {
+    if (message === 'No canister found for this user.') return NO_NODE_MESSAGE;
+    if (message === 'WASM module not available.') {
+        return 'Upload user_node.wasm to Cardinal before creating or upgrading a node.';
+    }
+    return message;
+}
+
 export function initAdminWasm() {
     initAdminClaimDialog();
+
+    const createBtn = document.getElementById('create-node-admin-btn');
+    if (createBtn) {
+        createBtn.addEventListener('click', async () => {
+            try {
+                const existing = await refreshAdminNodeStatus();
+                if (existing) {
+                    setWasmStatus('This account already has a node. Use Upgrade my node to install a newly uploaded module.');
+                    return;
+                }
+                setWasmStatus('Creating your node…');
+                const created = await requestNewCanister();
+                await refreshAdminNodeStatus();
+                if (created) {
+                    setWasmStatus(`Node created: ${created.toText ? created.toText() : created}`);
+                } else {
+                    const requestError = document.getElementById('node-request-error');
+                    setWasmStatus(requestError && requestError.textContent
+                        ? requestError.textContent
+                        : 'Could not create a node. Upload user_node.wasm first, then try again.');
+                }
+            } catch (error) {
+                log.error('Node creation failed:', error);
+                setWasmStatus(error && error.message ? error.message : 'Could not create a node.');
+            }
+        });
+    }
 
     const upgradeBtn = document.getElementById('upgrade-node-btn');
     if (upgradeBtn) {
         upgradeBtn.addEventListener('click', async () => {
             try {
+                const ownId = await refreshAdminNodeStatus();
+                if (!ownId) {
+                    setWasmStatus(NO_NODE_MESSAGE);
+                    return;
+                }
                 const actor = await getCardinalActor();
                 const result = await actor.upgradeCanister();
                 if (result && 'err' in result) {
-                    setWasmStatus(result.err);
+                    setWasmStatus(describeUpgradeError(result.err));
+                    await refreshAdminNodeStatus();
                     return;
                 }
                 setWasmStatus('Node upgraded.');
@@ -90,7 +167,8 @@ export function initAdminWasm() {
                     setWasmStatus(result.err);
                     return;
                 }
-                setWasmStatus('WASM module uploaded. Upgrade the node to install it.');
+                setWasmStatus('WASM module uploaded to Cardinal. Create my node if this account has none, or Upgrade my node to install it.');
+                await refreshAdminNodeStatus();
             } catch (error) {
                 log.error('Error uploading WASM module:', error);
                 setWasmStatus('WASM upload failed.');

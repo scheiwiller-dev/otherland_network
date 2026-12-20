@@ -1,6 +1,6 @@
 import { AuthClient } from "@icp-sdk/auth/client";
 import { AnonymousIdentity } from "@icp-sdk/core/agent";
-import { getUserNodeActor, invalidateActors } from './nodeManager.js';
+import { getOwnUserNodeActor, invalidateActors } from './nodeManager.js';
 import { syncPendingUsername } from './usernameSync.js';
 import { authClientOptions } from './network.js';
 import { updateFriendsList, handleInvitation } from './friends.js';
@@ -121,10 +121,15 @@ export async function logout() {
     }
 }
 
-// Setup username
-async function setupUsername() {
+function showUsernameSetupScreen() {
+    document.getElementById('start-screen').style.display = 'none';
+    document.getElementById('username-screen').style.display = 'flex';
+}
+
+// Setup username. Uses the caller's own node, never the local TreeHouse label.
+export async function setupUsername() {
     try {
-        const actor = await getUserNodeActor();  // may return null for users without a node yet
+        const actor = await getOwnUserNodeActor();  // may return null for users without a node yet
 
         let hasUsername = false;
         let currentUsername = null;
@@ -164,11 +169,16 @@ async function setupUsername() {
 
         // No username yet → show the dedicated screen
         log.info('No username found - showing username setup screen');
-        document.getElementById('start-screen').style.display = 'none';
-        document.getElementById('username-screen').style.display = 'flex';  // use flex for centering
+        showUsernameSetupScreen();
         return false; // username screen shown
     } catch (error) {
         log.error('Error during username setup:', error);
+        const storedUsername = localStorage.getItem('username');
+        if (storedUsername) {
+            user.setUserName(storedUsername);
+            return true;
+        }
+        showUsernameSetupScreen();
         return false;
     }
 }

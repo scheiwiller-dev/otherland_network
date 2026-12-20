@@ -44,7 +44,16 @@ export function setOutlinerVisible(visible) {
     }
 }
 
-export function renderOutliner({ selectedKhetId, onSelect } = {}) {
+export function renderOutliner({
+    selectedKhetId,
+    selectedPortalId,
+    selectedReplicantId,
+    onSelect,
+    onSelectPortal,
+    onSelectReplicant,
+    portals = [],
+    replicants = [],
+} = {}) {
     const root = document.getElementById('scene-outliner-folders');
     if (!root) return;
     root.replaceChildren();
@@ -52,14 +61,15 @@ export function renderOutliner({ selectedKhetId, onSelect } = {}) {
 
     for (const folder of OUTLINER_FOLDERS) {
         const items = groups[folder.id];
+        const extra = folder.id === 'Entities' ? replicants : [];
         const section = document.createElement('details');
         section.open = true;
         section.className = 'scene-outliner-folder';
         const summary = document.createElement('summary');
-        summary.textContent = `${folder.label} (${items.length})`;
+        summary.textContent = `${folder.label} (${items.length + extra.length})`;
         section.appendChild(summary);
 
-        if (!items.length) {
+        if (!items.length && !extra.length) {
             const empty = document.createElement('p');
             empty.className = 'scene-outliner-empty';
             empty.textContent = 'None';
@@ -80,8 +90,53 @@ export function renderOutliner({ selectedKhetId, onSelect } = {}) {
             }
             section.appendChild(list);
         }
+        if (extra.length) {
+            const list = document.createElement('ul');
+            for (const replicant of extra) {
+                const item = document.createElement('li');
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = replicant.name || replicant.id;
+                button.classList.toggle('is-active', replicant.id === selectedReplicantId);
+                button.addEventListener('click', () => {
+                    if (typeof onSelectReplicant === 'function') onSelectReplicant(replicant.id);
+                });
+                item.appendChild(button);
+                list.appendChild(item);
+            }
+            section.appendChild(list);
+        }
         root.appendChild(section);
     }
+
+    const portalSection = document.createElement('details');
+    portalSection.open = true;
+    portalSection.className = 'scene-outliner-folder';
+    const portalSummary = document.createElement('summary');
+    portalSummary.textContent = `Portals (${portals.length})`;
+    portalSection.appendChild(portalSummary);
+    if (!portals.length) {
+        const empty = document.createElement('p');
+        empty.className = 'scene-outliner-empty';
+        empty.textContent = 'None';
+        portalSection.appendChild(empty);
+    } else {
+        const list = document.createElement('ul');
+        for (const portal of portals) {
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = `${portal.mode} · ${portal.destinationLabel || portal.id}`;
+            button.classList.toggle('is-active', portal.id === selectedPortalId);
+            button.addEventListener('click', () => {
+                if (typeof onSelectPortal === 'function') onSelectPortal(portal.id);
+            });
+            item.appendChild(button);
+            list.appendChild(item);
+        }
+        portalSection.appendChild(list);
+    }
+    root.appendChild(portalSection);
 }
 
 export async function renderQuickLibrary({ onPlace } = {}) {

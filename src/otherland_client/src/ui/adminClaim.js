@@ -44,7 +44,19 @@ export function loadAdminClaimStatus(getActor, timeoutMs = DEFAULT_STATUS_TIMEOU
             .then(getActor)
             .then(async (actor) => {
                 const configured = await actor.isAdminConfigured();
-                finish({ reachable: true, configured: Boolean(configured), actor });
+                let callerAdmin = false;
+                if (typeof actor.callerIsAdmin === 'function') {
+                    try {
+                        callerAdmin = Boolean(await actor.callerIsAdmin());
+                    } catch {
+                        callerAdmin = false;
+                    }
+                }
+                finish({
+                    reachable: true,
+                    configured: Boolean(configured) || callerAdmin,
+                    actor,
+                });
             })
             .catch(() => {
                 finish({ reachable: false, configured: false, actor: null });

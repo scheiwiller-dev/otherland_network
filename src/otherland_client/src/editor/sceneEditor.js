@@ -36,6 +36,8 @@ import { applySkyDome, hideEditGrid, setEditGridVisible } from '../runtime/envir
 import { bindEnvironmentForm, EDITOR_ENV_IDS, writeEnvironmentForm } from '../ui/environmentControls.js';
 import { normalizeColliderMode } from '../khet/pose.js';
 import { showConfirmDialog } from '../ui/dialogs.js';
+import { portalRuntime } from '../runtime/portals.js';
+import { replicantRuntime } from '../entities/replicantApi.js';
 import { createLogger } from '../utils/logger.js';
 
 export {
@@ -54,6 +56,7 @@ const editor = {
     mode: 'translate',
     selectedMesh: null,
     selectedKhetId: null,
+    selectedPortalId: null,
     transform: null,
     orbit: null,
     helper: null,
@@ -114,8 +117,11 @@ function selectableMeshes() {
     for (const loaded of worldController.loadedKhets.values()) {
         if (loaded?.mesh && !loaded.isAvatar) meshes.push(loaded.mesh);
     }
-    if (meshes.length) return meshes;
-    return sceneObjects.filter((obj) => obj?.userData?.khetId && !obj.userData.isAvatar);
+    if (!meshes.length) {
+        meshes.push(...sceneObjects.filter((obj) => obj?.userData?.khetId && !obj.userData.isAvatar));
+    }
+    const portals = portalRuntime.manager?.selectableMeshes?.() || [];
+    return meshes.concat(portals);
 }
 
 function readHudPose() {
@@ -181,8 +187,26 @@ function applyPoseToMesh(mesh, pose) {
     mesh.updateMatrixWorld(true);
 }
 
+function portalPose(portal) {
+    return {
+        position: [...portal.definition.position],
+        rotation: [...portal.definition.rotation],
+        scale: [1, 1, 1],
+    };
+}
+
 function refreshHud() {
     const label = document.getElementById('scene-editor-selection');
+    if (editor.selectedPortalId && editor.selectedMesh) {
+        const portal = portalRuntime.manager?.getPortal(editor.selectedPortalId);
+        if (label) {
+            const mode = portal?.definition.mode || 'door';
+            label.textContent = `Portal ${mode} · ${editor.selectedPortalId}`;
+        }
+        if (portal) writeHudPose(portalPose(portal));
+        updateModeButtons();
+        return;
+    }
     if (!editor.selectedMesh || !editor.selectedKhetId) {
         if (label) label.textContent = 'Click a placed object to select it';
         return;
@@ -242,6 +266,7 @@ function toggleSnap() {
 function clearSelection() {
     editor.selectedMesh = null;
     editor.selectedKhetId = null;
+    editor.selectedPortalId = null;
     if (editor.transform) editor.transform.detach();
     if (editor.boxHelper) {
         viewerState.scene?.remove(editor.boxHelper);
@@ -253,11 +278,36 @@ function clearSelection() {
     refreshEditorChrome();
 }
 
+function selectPortal(group) {
+    if (!group?.userData?.portalId) {
+        clearSelection();
+        return;
+    }
+    editor.selectedMesh = group;
+    editor.selectedKhetId = null;
+    editor.selectedPortalId = group.userData.portalId;
+    if (editor.transform) editor.transform.attach(group);
+    if (editor.boxHelper) {
+        viewerState.scene.remove(editor.boxHelper);
+        editor.boxHelper.geometry?.dispose();
+        editor.boxHelper.material?.dispose();
+    }
+    editor.boxHelper = new THREE.BoxHelper(group, 0x3ee0c5);
+    viewerState.scene.add(editor.boxHelper);
+    refreshHud();
+    refreshEditorChrome();
+}
+
 function selectMesh(mesh) {
+    if (mesh?.userData?.isPortal || mesh?.userData?.portalId) {
+        selectPortal(mesh.userData?.isPortal ? mesh : portalRuntime.manager?.findPortalRoot(mesh));
+        return;
+    }
     if (!mesh || mesh.userData?.isAvatar) {
         clearSelection();
         return;
     }
+    editor.selectedPortalId = null;
     editor.selectedMesh = mesh;
     editor.selectedKhetId = mesh.userData.khetId;
     if (editor.transform) editor.transform.attach(mesh);
@@ -358,9 +408,16 @@ function redoEdit() {
 function refreshEditorChrome() {
     renderOutliner({
         selectedKhetId: editor.selectedKhetId,
+        selectedPortalId: editor.selectedPortalId,
+        portals: portalRuntime.manager?.definitions?.() || [],
+        replicants: replicantRuntime.registry.list(),
         onSelect: (khetId) => {
             const mesh = findMeshByKhetId(khetId);
             if (mesh) selectMesh(mesh);
+        },
+        onSelectPortal: (portalId) => {
+            const portal = portalRuntime.manager?.getPortal(portalId);
+            if (portal) selectPortal(portal.group);
         },
     });
     updateHistoryButtons();
@@ -376,12 +433,51 @@ function syncSelectedCollider() {
 }
 
 function onTransformMouseDown() {
+    if (editor.selectedPortalId && editor.selectedMesh) {
+        editor.dragBefore = {
+            position: [
+                editor.selectedMesh.position.x,
+                editor.selectedMesh.position.y,
+                editor.selectedMesh.position.z,
+            ],
+            rotation: [
+                editor.selectedMesh.rotation.x,
+                editor.selectedMesh.rotation.y,
+                editor.selectedMesh.rotation.z,
+            ],
+            scale: [1, 1, 1],
+        };
+        return;
+    }
     if (editor.selectedMesh) editor.dragBefore = clonePose(meshToKhetPose(editor.selectedMesh));
+}
+
+function persistSelectedPortalPose() {
+    if (!editor.selectedPortalId || !editor.selectedMesh) return;
+    portalRuntime.manager?.updatePortalPose(editor.selectedPortalId, {
+        position: [
+            editor.selectedMesh.position.x,
+            editor.selectedMesh.position.y,
+            editor.selectedMesh.position.z,
+        ],
+        rotation: [
+            editor.selectedMesh.rotation.x,
+            editor.selectedMesh.rotation.y,
+            editor.selectedMesh.rotation.z,
+        ],
+    });
 }
 
 function onDraggingChanged(event) {
     if (editor.orbit) editor.orbit.enabled = !event.value;
     if (!event.value) {
+        if (editor.selectedPortalId) {
+            persistSelectedPortalPose();
+            editor.dirty = true;
+            editor.dragBefore = null;
+            refreshHud();
+            return;
+        }
         syncSelectedCollider();
         editor.dirty = true;
         if (editor.selectedMesh && editor.dragBefore) {
@@ -394,6 +490,22 @@ function onDraggingChanged(event) {
 
 function onObjectChange() {
     if (editor.boxHelper) editor.boxHelper.update();
+    if (editor.selectedPortalId && editor.selectedMesh) {
+        writeHudPose({
+            position: [
+                editor.selectedMesh.position.x,
+                editor.selectedMesh.position.y,
+                editor.selectedMesh.position.z,
+            ],
+            rotation: [
+                editor.selectedMesh.rotation.x,
+                editor.selectedMesh.rotation.y,
+                editor.selectedMesh.rotation.z,
+            ],
+            scale: [1, 1, 1],
+        });
+        return;
+    }
     if (editor.selectedMesh) writeHudPose(meshToKhetPose(editor.selectedMesh));
 }
 
@@ -456,6 +568,11 @@ function onPointerUp(event) {
     editor.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     editor.raycaster.setFromCamera(editor.pointer, viewerState.camera);
     const hits = editor.raycaster.intersectObjects(selectableMeshes(), true);
+    const portalRoot = hits.length ? portalRuntime.manager?.findPortalRoot(hits[0].object) : null;
+    if (portalRoot) {
+        selectPortal(portalRoot);
+        return;
+    }
     const root = hits.length ? findKhetRoot(hits[0].object) : null;
     if (root) selectMesh(root);
     else clearSelection();
@@ -515,6 +632,15 @@ function applyColliderMode() {
 }
 
 function onHudInput() {
+    if (editor.selectedPortalId && editor.selectedMesh) {
+        const pose = readHudPose();
+        editor.selectedMesh.position.set(...pose.position);
+        editor.selectedMesh.rotation.set(...pose.rotation);
+        persistSelectedPortalPose();
+        editor.dirty = true;
+        if (editor.boxHelper) editor.boxHelper.update();
+        return;
+    }
     if (!editor.selectedMesh) return;
     const before = clonePose(meshToKhetPose(editor.selectedMesh));
     const pose = readHudPose();
@@ -532,6 +658,14 @@ function onHudInput() {
 }
 
 async function persistSelected() {
+    if (editor.selectedPortalId) {
+        persistSelectedPortalPose();
+        portalRuntime.manager?.persist();
+        const status = document.getElementById('scene-editor-status');
+        if (status) status.textContent = 'Saved';
+        editor.dirty = false;
+        return true;
+    }
     if (!editor.selectedMesh || !editor.selectedKhetId) return false;
     const khet = khetController.getKhet(editor.selectedKhetId);
     if (!khet) {
@@ -593,6 +727,7 @@ async function ensureWorldLoaded() {
         khetState,
     };
     await worldController.syncWithNode(params);
+    await portalRuntime.syncWorld();
     applySkyDome(viewerState.scene);
     const hasSceneObject = Object.values(khetController.khets).some((khet) => khet.khetType === 'SceneObject');
     if (!hasSceneObject && nodeSettings.groundPlane && !worldController.fallbackGround) {
@@ -689,7 +824,37 @@ async function duplicateSelected() {
     if (mesh) selectMesh(mesh);
 }
 
+async function addDemoReplicant() {
+    const spawned = replicantRuntime.spawnDemo();
+    const status = document.getElementById('scene-editor-status');
+    if (status) status.textContent = `Spawned ${spawned.name}`;
+    refreshEditorChrome();
+}
+
+async function addDemoPortals() {
+    await portalRuntime.ensureModules();
+    const placed = await portalRuntime.addDemoPortals();
+    const status = document.getElementById('scene-editor-status');
+    if (status) status.textContent = 'Added demo portal door, linked pair, and barrier pair';
+    refreshEditorChrome();
+    if (placed?.doors?.[0]) selectPortal(placed.doors[0].group);
+}
+
 async function deleteSelected() {
+    if (editor.selectedPortalId) {
+        const confirmed = await showConfirmDialog({
+            title: 'Delete portal',
+            message: 'Delete this portal plane from the world?',
+            confirmLabel: 'Delete',
+            danger: true,
+        });
+        if (!confirmed) return;
+        const portalId = editor.selectedPortalId;
+        clearSelection();
+        portalRuntime.manager?.removePortal(portalId);
+        refreshEditorChrome();
+        return;
+    }
     if (!editor.selectedKhetId) return;
     const khetId = editor.selectedKhetId;
     const confirmed = await showConfirmDialog({
@@ -898,6 +1063,8 @@ function bindHud() {
     bindClick('scene-editor-undo', () => { undoEdit(); });
     bindClick('scene-editor-redo', () => { redoEdit(); });
     bindClick('scene-editor-grid', () => { toggleGrid(); });
+    bindClick('scene-editor-add-portal', () => { addDemoPortals(); });
+    bindClick('scene-editor-add-replicant', () => { addDemoReplicant(); });
     bindEnvironmentForm(EDITOR_ENV_IDS, { live: true });
     const colliderSelect = document.getElementById('scene-editor-collider');
     if (colliderSelect && colliderSelect.dataset.bound !== '1') {

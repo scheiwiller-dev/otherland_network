@@ -1,20 +1,15 @@
-import { initAuth, getIdentity, login, user, updateAccountSwitcher } from '../user.js';
+import { initAuth, getIdentity, login, user, updateAccountSwitcher, setupUsername } from '../user.js';
 import { updateFriendsList, handleInvitation } from '../friends.js';
-import { getUserNodeActor, nodeSettings, refreshNodeList } from '../nodeManager.js';
+import { getOwnUserNodeActor, refreshNodeList } from '../nodeManager.js';
 import { applyUsername } from '../usernameSync.js';
 import { online } from '../peermesh.js';
 import { viewerState } from '../runtime/sceneContext.js';
 import { showTab } from './tabs.js';
 import { refreshAdminAccess } from './adminPanel.js';
-import { enterWorld } from './treehouseControls.js';
 import {
     initWalkPrompt,
-    markTreehouseOpening,
-    shouldAutoEnterTreehouse,
     shouldPresentSignInScreen,
-    shouldShowWalkPrompt,
     showSignInScreen,
-    showWalkPrompt,
 } from './guestEntry.js';
 import { createLogger } from '../utils/logger.js';
 
@@ -28,6 +23,7 @@ const continueGuestBtn = document.getElementById('continue-guest-btn');
 /** Show main menu after a successful login / username setup. */
 export function showLoggedInUI() {
     document.getElementById('start-screen').style.display = 'none';
+    document.getElementById('username-screen').style.display = 'none';
     document.getElementById('main-menu').style.display = 'flex';
     updateAccountSwitcher(false);
     showTab('otherland-tab');
@@ -54,7 +50,7 @@ function initUsernameSetup() {
             }
 
             try {
-                const actor = await getUserNodeActor();
+                const actor = await getOwnUserNodeActor();
                 const outcome = await applyUsername(newUsername, {
                     actor,
                     storage: localStorage,
@@ -89,38 +85,6 @@ function initUsernameSetup() {
     }
 }
 
-/** Open the local TreeHouse without waiting on Cardinal or Internet Identity. */
-async function openGuestTreehouse() {
-    markTreehouseOpening();
-    try {
-        if (nodeSettings.nodeType !== 0 || nodeSettings.nodeId !== 'TreeHouse') {
-            await nodeSettings.changeNode({ type: 0, id: 'TreeHouse' });
-        }
-    } catch (error) {
-        log.warn('Continuing into TreeHouse without a node switch', error);
-        nodeSettings.nodeType = 0;
-        nodeSettings.nodeId = 'TreeHouse';
-    }
-
-    showTab('otherland-tab', { refreshNetwork: false });
-    const ready = await enterWorld({ lockPointer: false });
-    updateAccountSwitcher(true);
-
-    if (!ready) {
-        showSignInScreen();
-        const lead = startScreen && startScreen.querySelector('h3');
-        if (lead) lead.textContent = 'The 3D view could not start. Refresh to try TreeHouse again.';
-        return;
-    }
-
-    if (startScreen) startScreen.style.display = 'none';
-    if (mainMenu) mainMenu.style.display = 'none';
-    if (shouldShowWalkPrompt()) showWalkPrompt();
-
-    refreshNodeList();
-    updateFriendsList();
-}
-
 function showGuestMenu() {
     if (startScreen) startScreen.style.display = 'none';
     if (mainMenu) mainMenu.style.display = 'flex';
@@ -128,6 +92,8 @@ function showGuestMenu() {
     showTab('otherland-tab', { refreshNetwork: false });
     refreshNodeList();
     updateFriendsList();
+    online.openPeer();
+    handleInvitation();
 }
 
 /** Auth start screen, II/guest continue, username setup, and session restore. */
@@ -144,19 +110,12 @@ export async function initAuthScreens() {
     await initAuth();
     const identity = getIdentity();
 
-    if (shouldAutoEnterTreehouse(identity, window.location.search)) {
-        await openGuestTreehouse();
-    } else if (identity && !identity.getPrincipal().isAnonymous()) {
+    if (identity && !identity.getPrincipal().isAnonymous()) {
         user.setUserPrincipal(identity.getPrincipal().toText());
-
-        const savedUsername = localStorage.getItem('username');
-        if (savedUsername) {
-            user.setUserName(savedUsername);
+        const usernameReady = await setupUsername();
+        if (usernameReady) {
             showLoggedInUI();
-        } else {
-            log.info('II auth detected on refresh but no username - aborting to force username setup');
-            const { abortUsernameSetup } = await import('../user.js');
-            await abortUsernameSetup();
+            handleInvitation();
         }
     } else if (shouldPresentSignInScreen(identity, window.location.search)) {
         showSignInScreen();
@@ -170,10 +129,6 @@ export async function initAuthScreens() {
 
     if (continueGuestBtn) {
         continueGuestBtn.addEventListener('click', async () => {
-            if (shouldAutoEnterTreehouse(getIdentity(), window.location.search)) {
-                await openGuestTreehouse();
-                return;
-            }
             showGuestMenu();
         });
     }
