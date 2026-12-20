@@ -2,7 +2,7 @@ import { AuthClient } from "@icp-sdk/auth/client";
 import { AnonymousIdentity } from "@icp-sdk/core/agent";
 import { getUserNodeActor, invalidateActors } from './nodeManager.js';
 import { syncPendingUsername } from './usernameSync.js';
-import { identityProvider } from './network.js';
+import { authClientOptions } from './network.js';
 import { updateFriendsList, handleInvitation } from './friends.js';
 import { showLoggedInUI } from './menu.js';
 import { reportCardinalUnavailable } from './networkStatus.js';
@@ -35,21 +35,38 @@ export const user = {
     }
 };
 
+function applyAnonymousIdentity() {
+    identity = new AnonymousIdentity();
+    user.setUserPrincipal("");
+}
+
+function applySignedInIdentity(nextIdentity) {
+    identity = nextIdentity;
+    user.setUserPrincipal(identity.getPrincipal().toText());
+}
+
+function syncIdentityFromAuthStatus() {
+    if (!authClient) return;
+    const status = authClient.getStatus();
+    if (status.state === 'signed-in') return;
+    if (!identity || identity.getPrincipal().isAnonymous()) return;
+    applyAnonymousIdentity();
+    invalidateActors();
+}
+
 // Initialize the authentication client
 export async function initAuth() {
     try {
-        authClient = new AuthClient({ identityProvider: identityProvider() });
+        authClient = new AuthClient(authClientOptions());
+        authClient.subscribe(syncIdentityFromAuthStatus);
         if (authClient.isAuthenticated()) {
-            identity = await authClient.getIdentity();
-            user.setUserPrincipal(identity.getPrincipal().toText());
+            applySignedInIdentity(await authClient.getIdentity());
         } else {
-            identity = new AnonymousIdentity();
-            user.setUserPrincipal(""); // No principal for anonymous users
+            applyAnonymousIdentity();
         }
     } catch (error) {
         console.error("Error initializing auth client:", error);
-        identity = new AnonymousIdentity();
-        user.setUserPrincipal("");
+        applyAnonymousIdentity();
     }
     return identity;
 }
@@ -68,8 +85,7 @@ export function getIdentity() {
 // Trigger Internet Identity login
 export async function login() {
     try {
-        identity = await authClient.signIn();
-        user.setUserPrincipal(identity.getPrincipal().toText());
+        applySignedInIdentity(await authClient.signIn());
         invalidateActors();
         console.log("Logged in with principal:", user.getUserPrincipal());
 
@@ -108,8 +124,7 @@ export async function login() {
 export async function logout() {
     try {
         await authClient.signOut();
-        identity = new AnonymousIdentity();
-        user.setUserPrincipal("");
+        applyAnonymousIdentity();
         invalidateActors();
         console.log("Logged out, reverted to anonymous identity");
     } catch (error) {
@@ -175,8 +190,7 @@ export async function abortUsernameSetup() {
         if (authClient) {
             await authClient.signOut();
         }
-        identity = new AnonymousIdentity();
-        user.setUserPrincipal("");
+        applyAnonymousIdentity();
         user.setUserName("");
         localStorage.removeItem('username');
         localStorage.removeItem('usernameSynced');
