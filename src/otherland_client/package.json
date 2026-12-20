@@ -25,8 +25,8 @@
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.20.0",
-    "@icp-sdk/auth": "^8.0.3",
-    "@icp-sdk/core": "^5.4.0",
+    "@icp-sdk/auth": "^12.0.0",
+    "@icp-sdk/core": "^6.1.4",
     "esprima": "^4.0.1",
     "nipplejs": "^1.0.4",
     "peerjs": "^1.5.5",

@@ -36,9 +36,11 @@ export function invalidateActors() {
 
 async function createAgent(identity) {
     const options = httpAgentOptions(identity);
-    const agent = new HttpAgent(options);
+    // HttpAgent.create waits for a local root-key fetch when the cookie has none.
+    const agent = options.shouldFetchRootKey
+        ? await withTimeout(HttpAgent.create(options), CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE)
+        : await HttpAgent.create(options);
     if (options.shouldFetchRootKey) {
-        await withTimeout(agent.fetchRootKey(), CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE);
         console.log('Root key fetched successfully');
     }
     return agent;
