@@ -24,6 +24,10 @@ import {
     yawFromQuaternion,
 } from './vr/rigSync.js';
 import { createSpatialMenu } from './vr/spatialMenu.js';
+import { createVrGrab } from './vr/vrGrab.js';
+import { createPreviewPlinth } from './vr/previewPlinth.js';
+import { createWristHud } from './vr/wristHud.js';
+import { nodeSettings } from './runtime/nodeState.js';
 
 const log = createLogger('vrui');
 
@@ -84,6 +88,10 @@ export const vrManager = {
     rigSyncState: createRigSyncState(),
     menuToggled: false,
     spatialMenu: null,
+    vrGrab: null,
+    previewPlinth: null,
+    wristHud: null,
+    editorApi: null,
     lasers: [],
 
     controllerState: {
@@ -104,6 +112,7 @@ export const vrManager = {
         resetRigSyncState(this.rigSyncState);
         this.menuToggled = false;
         this.ensureSpatialMenu();
+        this.ensureVrTools();
 
         viewerState.renderer.xr.addEventListener('sessionstart', () => {
             const camera = xrCamera();
@@ -119,7 +128,9 @@ export const vrManager = {
             resetRigSyncState(this.rigSyncState);
             this.locomotionSettings = loadLocomotionSettings();
             this.ensureSpatialMenu();
+            this.ensureVrTools();
             this.spatialMenu?.close();
+            this.previewPlinth?.hide();
 
             log.debug('VR session started - XR camera attached to playerRig');
 
@@ -131,6 +142,8 @@ export const vrManager = {
         viewerState.renderer.xr.addEventListener('sessionend', () => {
             log.debug('VR session ended');
             this.spatialMenu?.close();
+            this.previewPlinth?.hide();
+            this.vrGrab?.reset();
             this.inputActions.reset();
             resetRigSyncState(this.rigSyncState);
             this.teleportAimActive = false;
@@ -211,6 +224,44 @@ export const vrManager = {
             },
         });
         return this.spatialMenu;
+    },
+
+    ensureVrTools() {
+        if (!this.vrGrab) {
+            this.vrGrab = createVrGrab({
+                getMeshes: () => this.editorApi?.getEditableKhetMeshes?.() || [],
+                isEditActive: () => Boolean(this.editorApi?.isSceneEditorActive?.()),
+                isMenuBlocking: () => Boolean(this.spatialMenu?.getState?.().open && this.spatialMenu.getState().hoverId),
+                readPose: (khetId) => this.editorApi?.readKhetPose?.(khetId) || null,
+                onCommit: async ({ khetId, beforePose }) => {
+                    if (this.editorApi?.commitKhetTransform) {
+                        await this.editorApi.commitKhetTransform(khetId, beforePose);
+                    }
+                },
+            });
+        }
+        if (!this.previewPlinth && viewerState.scene) {
+            this.previewPlinth = createPreviewPlinth({ scene: viewerState.scene });
+        }
+        if (!this.wristHud) {
+            const leftGrip = this.controllerGrips[0] || viewerState.playerRig;
+            this.wristHud = createWristHud({ parent: leftGrip });
+        }
+        if (!this.editorApi) {
+            import('./editor/sceneEditor.js').then((editor) => {
+                this.editorApi = editor;
+            }).catch(() => {});
+        }
+        return this;
+    },
+
+    libraryPreviewId() {
+        const menu = this.spatialMenu?.getState?.();
+        if (!menu?.open || menu.tab !== 'library') return null;
+        if (menu.hoverId && String(menu.hoverId).startsWith('lib:')) {
+            return String(menu.hoverId).slice(4);
+        }
+        return menu.selectedLibraryId || null;
     },
 
     createLasers() {
@@ -469,11 +520,43 @@ export const vrManager = {
         this.sampleActions();
 
         this.ensureSpatialMenu();
+        this.ensureVrTools();
         this.menuUi = this.spatialMenu.update(delta, this.controllers, this.lastFrame?.actions || {});
         this.updateLasers(Boolean(this.spatialMenu.getState().open));
 
-        if (!this.menuUi?.consumeTurn) this.applyTurn();
-        if (!this.menuUi?.consumeMove) this.applyStickLocomotion(delta);
+        const previewId = this.libraryPreviewId();
+        if (previewId) {
+            this.previewPlinth?.placeBesideMenu(this.spatialMenu.getPanelGroup());
+            this.previewPlinth?.loadEntry(previewId);
+        } else {
+            this.previewPlinth?.hide();
+        }
+        this.previewPlinth?.update(delta);
+
+        const leftGrip = this.controllers.find((controller) => controller.inputSource?.handedness === 'left')
+            || this.controllerGrips[0];
+        if (this.wristHud && leftGrip && this.wristHud.mesh.parent !== leftGrip) {
+            leftGrip.add(this.wristHud.mesh);
+        }
+        const head = headsetWorldPose();
+        this.wristHud?.update({
+            headPosition: head.position,
+            headForward: flattenForward(xrCamera()),
+            editActive: Boolean(this.editorApi?.isSceneEditorActive?.()),
+            nodeName: nodeSettings.nodeId || 'TreeHouse',
+        });
+
+        if (this.vrGrab) {
+            this.grabUi = this.vrGrab.update({
+                dt: delta,
+                controllers: this.controllers,
+                actions: this.lastFrame?.actions || {},
+                applyPose: (khetId, pose) => this.editorApi?.applyLiveKhetWorldPose?.(khetId, pose),
+            });
+        }
+
+        if (!this.menuUi?.consumeTurn && !this.grabUi?.consumeTurn) this.applyTurn();
+        if (!this.menuUi?.consumeMove && !this.grabUi?.consumeMove) this.applyStickLocomotion(delta);
         this.applyRoomScale();
         this.syncPlayspaceToAvatar();
         this.syncAvatarYaw();
