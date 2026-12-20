@@ -10,6 +10,11 @@ import { khetController } from './khet/controller.js';
 import { loadKhetMeshOnly } from './khet/load.js';
 import { saveToCache, getFromCache } from './storage/idbCache.js';
 import { createLogger } from './utils/logger.js';
+import {
+    PEER_ID_UNAVAILABLE,
+    PEER_ID_WAITING,
+    setPeerIdDisplay,
+} from './peerDisplay.js';
 
 const log = createLogger('peermesh');
 
@@ -103,6 +108,7 @@ export const online = {
     khetQueue: [],
     currentKhetId: null,
     networkMode: false,
+    peerOpenTimer: null,
     nearbyPeers: new Set(),
     
     async openPeerForNetwork() {
@@ -155,41 +161,79 @@ export const online = {
         }
     },
 
-    openPeer: function () {
-        if (this.ownID === "") {
-            document.getElementById("peerid-display").innerHTML = "Waiting for Peer ID...";
-
-            // Check for existing peer ID in localStorage, create new if not present
-            /* let peerId = localStorage.getItem('peerId');
-            if (!peerId) {
-                this.peer = new Peer();
-                localStorage.setItem('peerId', this.peer.id);
-            } else {
-                this.peer = new Peer(peerId);
-            } */
-            this.peer = new Peer();
-
-            if (nodeSettings.nodeType === 0) {
-                this.isHosting = true;
-                this.isJoined = false;
-            } else if (nodeSettings.nodeType === 1) {
-                this.isHosting = false;
-                this.isJoined = true;
-            } else {
-                this.isHosting = false;
-                this.isJoined = false;
-                // Set up for network node mode
-                return;
-            }
-            this.peer.on('connection', (conn) => this.addConnection(conn));
-            this.peer.on('open', (id) => {
-                this.ownID = id;
-                log.debug("ownID: " + this.ownID);
-                document.getElementById("peerid-display").innerHTML = this.ownID;
-                if (this.quickConnect) this.connectToHost(this.remoteID);
-            });
-            this.peer.on('error', (err) => log.error('PeerJS error:', err));
+    markPeerUnavailable: function (reason) {
+        if (this.peerOpenTimer) {
+            clearTimeout(this.peerOpenTimer);
+            this.peerOpenTimer = null;
         }
+        if (this.ownID) return;
+        if (this.peer && !this.peer.destroyed) {
+            try { this.peer.destroy(); } catch { /* already closed */ }
+        }
+        this.peer = null;
+        setPeerIdDisplay(PEER_ID_UNAVAILABLE);
+        if (reason) log.error('PeerJS unavailable:', reason);
+    },
+
+    openPeer: function () {
+        if (this.ownID) {
+            setPeerIdDisplay(this.ownID);
+            return;
+        }
+        if (this.peer && !this.peer.destroyed) {
+            setPeerIdDisplay(PEER_ID_WAITING);
+            return;
+        }
+
+        setPeerIdDisplay(PEER_ID_WAITING);
+
+        try {
+            this.peer = new Peer({
+                host: '0.peerjs.com',
+                port: 443,
+                secure: true,
+                path: '/',
+            });
+        } catch (error) {
+            this.peer = null;
+            this.markPeerUnavailable(error);
+            return;
+        }
+
+        if (nodeSettings.nodeType === 0) {
+            this.isHosting = true;
+            this.isJoined = false;
+        } else if (nodeSettings.nodeType === 1) {
+            this.isHosting = false;
+            this.isJoined = true;
+        } else {
+            this.isHosting = false;
+            this.isJoined = false;
+        }
+
+        this.peer.on('connection', (conn) => this.addConnection(conn));
+        this.peer.on('open', (id) => {
+            if (this.peerOpenTimer) {
+                clearTimeout(this.peerOpenTimer);
+                this.peerOpenTimer = null;
+            }
+            this.ownID = id;
+            log.debug("ownID: " + this.ownID);
+            setPeerIdDisplay(this.ownID);
+            if (this.quickConnect) this.connectToHost(this.remoteID);
+        });
+        this.peer.on('error', (err) => {
+            log.error('PeerJS error:', err);
+            if (!this.ownID) this.markPeerUnavailable(err);
+        });
+        this.peer.on('disconnected', () => {
+            if (!this.ownID) this.markPeerUnavailable('disconnected');
+        });
+
+        if (this.peerOpenTimer) clearTimeout(this.peerOpenTimer);
+        this.peerOpenTimer = setTimeout(() => {
+            if (!this.ownID) this.markPeerUnavailable('Timed out waiting for PeerJS');
+        }, 12000);
     },
 
     addConnection: function (conn) {
@@ -643,7 +687,12 @@ export const online = {
         this.connectedPeers.clear();
         this.remoteAvatars.clear();
         this.remoteAvatarQueue.clear();
-        this.peer.destroy();
+        if (this.peerOpenTimer) {
+            clearTimeout(this.peerOpenTimer);
+            this.peerOpenTimer = null;
+        }
+        if (this.peer) this.peer.destroy();
+        this.peer = null;
         this.ownID = "";            // Function to reset peer.id in localstorage to get a new one?
         this.connected = false;
         this.isHosting = false;

@@ -11,21 +11,17 @@ function isAnonymous(identity) {
 }
 
 /**
- * Anonymous first load opens the local TreeHouse.
- * An invite link (?peerId=) stays on the menu so the guest can join that house.
+ * First load stays on the start screen. TreeHouse opens only after the user
+ * chooses it from Home. Invite links (`?peerId=`) also stay on this path.
  */
-export function shouldAutoEnterTreehouse(identity, search = '') {
-    if (!isAnonymous(identity)) return false;
-    return !new URLSearchParams(search).get('peerId');
+export function shouldAutoEnterTreehouse(_identity, _search = '') {
+    return false;
 }
 
 /**
- * The sign-in screen is hidden on first paint.
- * Show it for an invite link. A plain guest load enters TreeHouse instead.
- * Logout calls showSignInScreen directly.
+ * Anonymous visitors see Guest / Login. Signed-in sessions skip this screen.
  */
-export function shouldPresentSignInScreen(identity, search = '') {
-    if (shouldAutoEnterTreehouse(identity, search)) return false;
+export function shouldPresentSignInScreen(identity, _search = '') {
     return isAnonymous(identity);
 }
 
@@ -88,17 +84,5 @@ export function initWalkPrompt(lockPointer) {
             if (editorHud && !editorHud.classList.contains('hidden') && editorHud.style.display !== 'none') return;
             request();
         });
-    }
-}
-
-/** Replace the sign-in gate with a short opening line while the local world starts. */
-export function markTreehouseOpening() {
-    const start = document.getElementById('start-screen');
-    if (!start) return;
-    const lead = start.querySelector('h3');
-    if (lead) lead.textContent = 'Opening your TreeHouse…';
-    for (const id of ['connect-ii-btn', 'continue-guest-btn']) {
-        const button = document.getElementById(id);
-        if (button) button.style.display = 'none';
     }
 }

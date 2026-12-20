@@ -35,7 +35,7 @@ describe('username sync', () => {
         expect(actor.setUsername).toHaveBeenCalledWith('taken');
     });
 
-    it('stores a name locally when no node actor exists yet', async () => {
+    it('stores a name locally when TreeHouse is active and no node actor exists yet', async () => {
         const storage = memoryStorage();
         const user = { name: '', setUserName(name) { this.name = name; } };
 

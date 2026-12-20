@@ -1,6 +1,7 @@
 import { Actor, HttpAgent } from '@icp-sdk/core/agent';
 import { idlFactory as cardinalIdlFactory } from './bindings/cardinal/cardinal.did.js';
 import { idlFactory as userNodeIdlFactory } from './bindings/user_node/user_node.did.js';
+import { isCanisterId } from './canisterId.js';
 import { user, authState, getIdentity } from './runtime/userState.js';
 import { nodeSettings } from './runtime/nodeState.js';
 import { syncPendingUsername } from './usernameSync.js';
@@ -31,6 +32,10 @@ let userNodeAgentPrincipal = null;
 let userNodeActorCanisterId = null;
 let userNodeAgentReady = null;
 
+let ownNodeActor = null;
+let ownNodeActorId = null;
+let ownNodeActorPrincipal = null;
+
 /** Drop cached agents/actors so the next get*Actor() rebuilds with current identity/node. */
 export function invalidateActors() {
     cardinalAgentInstance = null;
@@ -42,6 +47,9 @@ export function invalidateActors() {
     userNodeAgentPrincipal = null;
     userNodeActorCanisterId = null;
     userNodeAgentReady = null;
+    ownNodeActor = null;
+    ownNodeActorId = null;
+    ownNodeActorPrincipal = null;
 }
 
 async function createAgent(identity) {
@@ -102,11 +110,21 @@ export async function getCardinalActor() {
     return cardinalActor;
 }
 
-// Get user node actor for the current user's node
+async function createUserNodeActor(canisterId) {
+    await authState.ready;
+    const identity = getIdentity();
+    const agent = await createAgent(identity);
+    return Actor.createActor(userNodeIdlFactory, {
+        agent,
+        canisterId,
+    });
+}
+
+// Get user node actor for the currently connected node.
 export async function getUserNodeActor() {
-    // Guard for new users who don't have a node yet (prevents canister ID error during first II login)
-    if (!nodeSettings.nodeId || typeof nodeSettings.nodeId !== 'string') {
-        log.warn('No user node ID available yet - returning null (normal for new users)');
+    // TreeHouse is a local label, not a canister id. New users also have no node yet.
+    if (!isCanisterId(nodeSettings.nodeId)) {
+        log.warn('No user node ID available yet - returning null (normal for TreeHouse or new users)');
         return null;
     }
 
@@ -150,6 +168,37 @@ export async function getUserNodeActor() {
     }
 
     return userNodeActor;
+}
+
+/**
+ * Actor for the signed-in user's own node, even while TreeHouse or another
+ * node is the active world. Returns null when this account has no node yet.
+ */
+export async function getOwnUserNodeActor() {
+    if (!nodeSettings.userOwnedNodes?.length) {
+        try {
+            await getAccessibleCanisters();
+        } catch (error) {
+            log.warn('Could not look up the user node canister', error);
+        }
+    }
+
+    const ownId = nodeSettings.userOwnedNodes && nodeSettings.userOwnedNodes[0];
+    if (!isCanisterId(ownId)) return null;
+
+    if (nodeSettings.nodeId === ownId) {
+        return getUserNodeActor();
+    }
+
+    const principalText = currentPrincipalText();
+    if (ownNodeActor && ownNodeActorId === ownId && ownNodeActorPrincipal === principalText) {
+        return ownNodeActor;
+    }
+
+    ownNodeActor = await createUserNodeActor(ownId);
+    ownNodeActorId = ownId;
+    ownNodeActorPrincipal = principalText;
+    return ownNodeActor;
 }
 
 // Get List of all Canisters with Access
@@ -266,7 +315,7 @@ export async function refreshNodeList() {
 
 // Send a locally chosen username once this canister id is the connected node.
 async function syncUsernameForNode(canisterId) {
-    if (!canisterId || canisterId === 'TreeHouse') return;
+    if (!isCanisterId(canisterId)) return;
     const previousId = nodeSettings.nodeId;
     const switched = previousId !== canisterId;
     if (switched) nodeSettings.nodeId = canisterId;

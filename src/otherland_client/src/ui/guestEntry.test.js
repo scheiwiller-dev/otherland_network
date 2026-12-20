@@ -10,28 +10,22 @@ function identity({ anonymous }) {
     return { getPrincipal: () => ({ isAnonymous: () => anonymous }) };
 }
 
-describe('guest TreeHouse entry', () => {
-    it('opens TreeHouse for an anonymous load with no invite', () => {
-        expect(shouldAutoEnterTreehouse(identity({ anonymous: true }), '')).toBe(true);
-        expect(shouldAutoEnterTreehouse(null, '')).toBe(true);
-    });
-
-    it('keeps a signed-in session on the menu', () => {
+describe('start screen entry', () => {
+    it('does not auto-open TreeHouse on first load', () => {
+        expect(shouldAutoEnterTreehouse(identity({ anonymous: true }), '')).toBe(false);
+        expect(shouldAutoEnterTreehouse(null, '')).toBe(false);
         expect(shouldAutoEnterTreehouse(identity({ anonymous: false }), '')).toBe(false);
     });
 
-    it('keeps a TreeHouse invite on the menu', () => {
+    it('keeps a TreeHouse invite on the start screen until Guest or Login', () => {
         expect(shouldAutoEnterTreehouse(identity({ anonymous: true }), '?peerId=abc')).toBe(false);
-    });
-
-    it('keeps the sign-in screen off the guest first load', () => {
-        expect(shouldPresentSignInScreen(identity({ anonymous: true }), '')).toBe(false);
-        expect(shouldPresentSignInScreen(null, '')).toBe(false);
-        expect(shouldPresentSignInScreen(identity({ anonymous: false }), '')).toBe(false);
-    });
-
-    it('shows the sign-in screen for an invite link', () => {
         expect(shouldPresentSignInScreen(identity({ anonymous: true }), '?peerId=abc')).toBe(true);
+    });
+
+    it('shows the sign-in screen for anonymous visitors', () => {
+        expect(shouldPresentSignInScreen(identity({ anonymous: true }), '')).toBe(true);
+        expect(shouldPresentSignInScreen(null, '')).toBe(true);
+        expect(shouldPresentSignInScreen(identity({ anonymous: false }), '')).toBe(false);
     });
 
     it('restores the login buttons when the sign-in screen is shown', () => {

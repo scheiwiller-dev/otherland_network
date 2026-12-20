@@ -51,6 +51,18 @@ describe('loadAdminClaimStatus', () => {
         });
     });
 
+    it('treats the caller as configured when Cardinal reports this principal as admin', async () => {
+        const actor = {
+            isAdminConfigured: async () => false,
+            callerIsAdmin: async () => true,
+        };
+        await expect(loadAdminClaimStatus(async () => actor)).resolves.toEqual({
+            reachable: true,
+            configured: true,
+            actor,
+        });
+    });
+
     it('treats a throw as unreachable rather than configured', async () => {
         await expect(loadAdminClaimStatus(() => Promise.reject(new Error('down')))).resolves.toEqual({
             reachable: false,
