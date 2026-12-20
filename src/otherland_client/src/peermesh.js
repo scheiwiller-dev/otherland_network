@@ -19,10 +19,17 @@ import {
 const log = createLogger('peermesh');
 
 let chatHandler = () => {};
+let peerPresenceHandler = () => {};
+const announcedPeers = new Set();
 
 /** Receive inbound peer chat without importing chat.js. */
 export function setChatHandler(handler) {
     chatHandler = typeof handler === 'function' ? handler : () => {};
+}
+
+/** Join/leave notices for chat, without importing chat.js. */
+export function setPeerPresenceHandler(handler) {
+    peerPresenceHandler = typeof handler === 'function' ? handler : () => {};
 }
 
 function prepareForSending(khet) {
@@ -242,6 +249,10 @@ export const online = {
         this.connected = true;
         conn.on('open', async () => {
             log.debug(`Connected to ${peerId}`);
+            if (!announcedPeers.has(peerId)) {
+                announcedPeers.add(peerId);
+                peerPresenceHandler('joined', peerId);
+            }
             if (this.isHosting) {
                 const otherPeers = [...this.connectedPeers.keys()].filter(id => id !== peerId);
                 conn.send({ type: "peerList", value: otherPeers });
@@ -275,6 +286,10 @@ export const online = {
         this.remoteAvatars.delete(peerId);
         this.remoteAvatarQueue.delete(peerId);
         log.debug(`Disconnected from ${peerId}`);
+        if (announcedPeers.has(peerId)) {
+            announcedPeers.delete(peerId);
+            peerPresenceHandler('left', peerId);
+        }
         if (this.connectedPeers.size === 0) {
             this.connected = false;
             this.isHosting = false;

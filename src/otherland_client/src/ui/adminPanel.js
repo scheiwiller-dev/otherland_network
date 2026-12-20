@@ -1,5 +1,17 @@
+import { Principal } from '@icp-sdk/core/principal';
 import { getCardinalActor } from '../nodeManager.js';
 import { getIdentity } from '../user.js';
+import { lookupPersonLabel, renderPerson } from '../principalLabel.js';
+import { showConfirmDialog, showNoticeDialog } from './dialogs.js';
+import {
+    blockConfirmMessage,
+    formatNodeStatus,
+    parseCycleAmount,
+    parsePrincipalInput,
+    registeredUserRows,
+    setAdminConfirmMessage,
+    topUpConfirmMessage,
+} from '../adminDirectory.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/adminPanel');
@@ -10,6 +22,11 @@ function formatCycles(value) {
     const whole = cycles / trillion;
     const fraction = (cycles % trillion) / 1_000_000_000n;
     return `${whole.toString()}.${fraction.toString().padStart(3, '0')} T`;
+}
+
+function setAdminActionStatus(message) {
+    const status = document.getElementById('admin-action-status');
+    if (status) status.textContent = message || '';
 }
 
 /** Show the Admin sidebar entry only for the Cardinal admin. */
@@ -50,6 +67,162 @@ export async function refreshCardinalCycles() {
     }
 }
 
+/** Load registered users only when the Admin tab is opened or refreshed. */
+export async function refreshAdminDirectory() {
+    const list = document.getElementById('admin-users-list');
+    if (!list) return;
+    list.innerHTML = '';
+    try {
+        const actor = await getCardinalActor();
+        const rows = registeredUserRows(await actor.getAllRegisteredUsers());
+        if (!rows.length) {
+            list.textContent = 'No registered users.';
+            return;
+        }
+        const table = document.createElement('table');
+        table.className = 'friends-table';
+        const header = document.createElement('tr');
+        for (const title of ['User', 'Node']) {
+            const th = document.createElement('th');
+            th.textContent = title;
+            header.appendChild(th);
+        }
+        table.appendChild(header);
+        for (const row of rows) {
+            const tr = document.createElement('tr');
+            const userCell = document.createElement('td');
+            try {
+                renderPerson(userCell, await lookupPersonLabel(actor, Principal.fromText(row.user)));
+            } catch {
+                userCell.textContent = row.user;
+            }
+            const nodeCell = document.createElement('td');
+            nodeCell.className = 'principal-id';
+            nodeCell.textContent = row.node;
+            tr.appendChild(userCell);
+            tr.appendChild(nodeCell);
+            table.appendChild(tr);
+        }
+        list.appendChild(table);
+    } catch (error) {
+        log.error('Failed to read registered users:', error);
+        list.textContent = 'Could not load registered users.';
+    }
+}
+
+async function lookupNodeStatus() {
+    const input = document.getElementById('admin-node-status-principal');
+    const resultEl = document.getElementById('admin-node-status-result');
+    const parsed = parsePrincipalInput(input && input.value);
+    if (!parsed.ok) {
+        if (resultEl) resultEl.textContent = parsed.error;
+        return;
+    }
+    try {
+        const actor = await getCardinalActor();
+        const status = await actor.getNodeStatus(parsed.principal);
+        const value = Array.isArray(status) ? status[0] : status;
+        if (resultEl) resultEl.textContent = formatNodeStatus(value || null);
+    } catch (error) {
+        log.error('Failed to read node status:', error);
+        if (resultEl) resultEl.textContent = 'Could not read node status.';
+    }
+}
+
+async function topUpNode() {
+    const principalInput = document.getElementById('admin-topup-principal');
+    const amountInput = document.getElementById('admin-topup-amount');
+    const parsedPrincipal = parsePrincipalInput(principalInput && principalInput.value);
+    const parsedAmount = parseCycleAmount(amountInput && amountInput.value);
+    if (!parsedPrincipal.ok) {
+        await showNoticeDialog({ title: 'Top up node', message: parsedPrincipal.error });
+        return;
+    }
+    if (!parsedAmount.ok) {
+        await showNoticeDialog({ title: 'Top up node', message: parsedAmount.error });
+        return;
+    }
+    const confirmed = await showConfirmDialog({
+        title: 'Top up node',
+        message: topUpConfirmMessage(parsedPrincipal.text, parsedAmount.amount),
+        confirmLabel: 'Top up',
+        cancelLabel: 'Cancel',
+        danger: true,
+    });
+    if (!confirmed) return;
+    try {
+        const actor = await getCardinalActor();
+        await actor.topUpNodeCycles(parsedPrincipal.principal, parsedAmount.amount);
+        setAdminActionStatus(`Topped up ${parsedAmount.amount.toString()} cycles for ${parsedPrincipal.text}.`);
+        await showNoticeDialog({
+            title: 'Top up node',
+            message: `Sent ${parsedAmount.amount.toString()} cycles to ${parsedPrincipal.text}.`,
+        });
+    } catch (error) {
+        const message = error && error.message ? error.message : String(error);
+        await showNoticeDialog({ title: 'Top up node', message: 'Error: ' + message });
+    }
+}
+
+async function setBlocked(block) {
+    const input = document.getElementById('admin-block-principal');
+    const parsed = parsePrincipalInput(input && input.value);
+    if (!parsed.ok) {
+        await showNoticeDialog({ title: block ? 'Block user' : 'Unblock user', message: parsed.error });
+        return;
+    }
+    const confirmed = await showConfirmDialog({
+        title: block ? 'Block user' : 'Unblock user',
+        message: blockConfirmMessage(parsed.text, block),
+        confirmLabel: block ? 'Block' : 'Unblock',
+        cancelLabel: 'Cancel',
+        danger: block,
+    });
+    if (!confirmed) return;
+    try {
+        const actor = await getCardinalActor();
+        await actor.blockUser(parsed.principal, block);
+        setAdminActionStatus(`${block ? 'Blocked' : 'Unblocked'} ${parsed.text}.`);
+        await showNoticeDialog({
+            title: block ? 'Block user' : 'Unblock user',
+            message: `${parsed.text} is now ${block ? 'blocked' : 'unblocked'}.`,
+        });
+    } catch (error) {
+        const message = error && error.message ? error.message : String(error);
+        await showNoticeDialog({ title: block ? 'Block user' : 'Unblock user', message: 'Error: ' + message });
+    }
+}
+
+async function transferAdmin() {
+    const input = document.getElementById('admin-set-principal');
+    const parsed = parsePrincipalInput(input && input.value);
+    if (!parsed.ok) {
+        await showNoticeDialog({ title: 'Set admin', message: parsed.error });
+        return;
+    }
+    const confirmed = await showConfirmDialog({
+        title: 'Set admin',
+        message: setAdminConfirmMessage(parsed.text),
+        confirmLabel: 'Set admin',
+        cancelLabel: 'Cancel',
+        danger: true,
+    });
+    if (!confirmed) return;
+    try {
+        const actor = await getCardinalActor();
+        await actor.setAdmin(parsed.principal);
+        setAdminActionStatus(`Admin is now ${parsed.text}.`);
+        await showNoticeDialog({
+            title: 'Set admin',
+            message: `Cardinal admin is now ${parsed.text}.`,
+        });
+        await refreshAdminAccess();
+    } catch (error) {
+        const message = error && error.message ? error.message : String(error);
+        await showNoticeDialog({ title: 'Set admin', message: 'Error: ' + message });
+    }
+}
+
 export function initAdminPanel() {
     const refreshBtn = document.getElementById('refresh-cardinal-cycles-btn');
     if (refreshBtn) {
@@ -57,4 +230,20 @@ export function initAdminPanel() {
             refreshCardinalCycles();
         });
     }
+    const refreshUsersBtn = document.getElementById('refresh-admin-users-btn');
+    if (refreshUsersBtn) {
+        refreshUsersBtn.addEventListener('click', () => {
+            refreshAdminDirectory();
+        });
+    }
+    const statusBtn = document.getElementById('admin-node-status-btn');
+    if (statusBtn) statusBtn.addEventListener('click', () => lookupNodeStatus());
+    const topUpBtn = document.getElementById('admin-topup-btn');
+    if (topUpBtn) topUpBtn.addEventListener('click', () => topUpNode());
+    const blockBtn = document.getElementById('admin-block-btn');
+    if (blockBtn) blockBtn.addEventListener('click', () => setBlocked(true));
+    const unblockBtn = document.getElementById('admin-unblock-btn');
+    if (unblockBtn) unblockBtn.addEventListener('click', () => setBlocked(false));
+    const setAdminBtn = document.getElementById('admin-set-btn');
+    if (setAdminBtn) setAdminBtn.addEventListener('click', () => transferAdmin());
 }

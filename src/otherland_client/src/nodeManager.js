@@ -215,13 +215,10 @@ export async function getAccessibleCanisters() {
             CARDINAL_UNREACHABLE,
         );
 
-        // Find the user's own canister by checking if cycles is provided (only for owner)
-        const ownCanister = accessibleCanisters.find(details => details.cycles !== null);
-        if (ownCanister) {
-            nodeSettings.userOwnedNodes = [ownCanister.canisterId.toText()];
-        } else {
-            nodeSettings.userOwnedNodes = [];
-        }
+        // cycles is only filled for nodes the caller owns, including multi-node registries.
+        nodeSettings.userOwnedNodes = accessibleCanisters
+            .filter(details => details.cycles !== null)
+            .map(details => details.canisterId.toText());
 
         // Convert to the old format for compatibility
         const accessibleList = accessibleCanisters.map(details => ({
