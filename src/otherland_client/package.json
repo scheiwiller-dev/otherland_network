@@ -9,19 +9,19 @@
     "generate": "icp-bindgen --did-file ../otherland_network/cardinal.did --out-dir src/bindings/cardinal --declarations-flat --actor-disabled --force && icp-bindgen --did-file ../otherland_network/user_node.did --out-dir src/bindings/user_node --declarations-flat --actor-disabled --force",
     "prebuild": "npm run generate --prefix ../..",
     "build": "tsc && vite build",
+    "test": "vitest run",
     "format": "prettier --write \"src/**/*.{json,js,jsx,ts,tsx,css,scss}\""
   },
   "devDependencies": {
     "@icp-sdk/bindgen": "^0.4.1",
-    "@testing-library/jest-dom": "^6.9.1",
     "cross-fetch": "^4.1.0",
-    "dotenv": "^17.4.2",
-    "sass": "^1.102.0",
-    "typescript": "^6.0.3",
-    "vite": "^8.2.1",
-    "vite-plugin-environment": "^1.1.3",
+    "dotenv": "^18.0.10",
+    "sass": "^1.109.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vite-plugin-environment": "^1.1.4",
     "vite-plugin-static-copy": "^4.1.1",
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.20.0",
