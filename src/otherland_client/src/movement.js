@@ -281,29 +281,35 @@ export function applyPlayerMovement(delta) {
                 viewerState.cameraController.update();
             }
 
+            // Apply stick locomotion, snap/smooth turn, and room-scale before rig sync
+            if (isVR) {
+                vrManager.updateVRControllers(delta);
+            }
+
             // Sync mesh/rig with body and keep upright
             const pos = avatarState.avatarBody.translation();
             if (viewerState.playerRig) {
-                // Move the rig (parents avatar mesh) to body position; keep mesh local at origin
-                viewerState.playerRig.position.set(pos.x, pos.y, pos.z);
-                if (avatarState.avatarMesh.parent === viewerState.playerRig) {
-                    avatarState.avatarMesh.position.set(0, 0, 0);
+                if (isVR) {
+                    vrManager.syncPlayspaceToAvatar();
+                } else {
+                    // Move the rig (parents avatar mesh) to body position; keep mesh local at origin
+                    viewerState.playerRig.position.set(pos.x, pos.y, pos.z);
+                    if (avatarState.avatarMesh.parent === viewerState.playerRig) {
+                        avatarState.avatarMesh.position.set(0, 0, 0);
+                    }
                 }
             } else {
                 avatarState.avatarMesh.position.set(pos.x, pos.y, pos.z);
             }
 
-            // Update VR controllers and teleportation
-            if (isVR) {
-                vrManager.updateVRControllers();
-            }
-
             // Rotate the avatar's quaternion to match the camera direction
-            const targetQuaternion = new THREE.Quaternion().setFromUnitVectors(
-                new THREE.Vector3(0, 0, 1),
-                camDirection
-            );
-            avatarState.avatarMesh.quaternion.slerp(targetQuaternion, 0.1);
+            if (!isVR) {
+                const targetQuaternion = new THREE.Quaternion().setFromUnitVectors(
+                    new THREE.Vector3(0, 0, 1),
+                    camDirection
+                );
+                avatarState.avatarMesh.quaternion.slerp(targetQuaternion, 0.1);
+            }
 
             // Keep physics body upright (important!)
             const currentRotation = avatarState.avatarBody.rotation();
@@ -314,9 +320,17 @@ export function applyPlayerMovement(delta) {
                 w: currentRotation.w
             }, true);
 
+            const avatarWorld = (() => {
+                if (isVR && avatarState.avatarBody) {
+                    const body = avatarState.avatarBody.translation();
+                    return new THREE.Vector3(body.x, body.y, body.z);
+                }
+                return viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
+            })();
+
             // Update mini-map camera and player indicator
             if (avatarState.avatarMesh) {
-                const playerPos = viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
+                const playerPos = avatarWorld;
                 if (avatarState.isGrounded) {
                     avatarState.lastGroundedY = playerPos.y;
                 }
@@ -343,7 +357,7 @@ export function applyPlayerMovement(delta) {
                             point.position[0], point.position[1], point.position[2]
                         ).applyMatrix4(obj.matrixWorld);
 
-                        const avatarPos = viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
+                        const avatarPos = avatarWorld;
                         const distance = avatarPos.distanceTo(pointWorldPosition);
                         if (distance < 1.0 && distance < minDistance) {
                             if (point.action == "pickupObject" && avatarState.hasObjectPickedUp) {
@@ -378,7 +392,7 @@ export function applyPlayerMovement(delta) {
             if (avatarState.hasObjectPickedUp && preApprovedFunctions.pickedUpObject) {
 
                 const object = preApprovedFunctions.pickedUpObject;
-                const avatarPos = viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
+                const avatarPos = avatarWorld;
                 const offset = new THREE.Vector3(0, 1, 1);
                 offset.applyQuaternion(avatarState.avatarMesh.quaternion);
                 object.position.copy(avatarPos).add(offset);
@@ -389,8 +403,11 @@ export function applyPlayerMovement(delta) {
 
             // Send avatar position to other players
             if (online.connectedPeers.size > 0 && currentTime - online.lastSendTime > 50) {
-                const position = viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
-                const quaternion = avatarState.avatarMesh.quaternion;
+                const vrPose = isVR ? vrManager.getAvatarNetworkPose() : null;
+                const position = vrPose
+                    ? vrPose.position
+                    : (viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position);
+                const quaternion = vrPose ? vrPose.quaternion : avatarState.avatarMesh.quaternion;
 
                 online.send("position", {
                     position: {

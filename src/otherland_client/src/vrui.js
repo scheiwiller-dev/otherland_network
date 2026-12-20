@@ -1,86 +1,127 @@
 import * as THREE from 'three';
 import { XRControllerModelFactory } from 'three/examples/jsm/webxr/XRControllerModelFactory.js';
-import { XRHandModelFactory } from 'three/examples/jsm/webxr/XRHandModelFactory.js';
 import { HTMLMesh } from 'three/examples/jsm/interactive/HTMLMesh.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 
 import { viewerState, sceneObjects } from './runtime/sceneContext.js';
 import { avatarState } from './avatar.js';
 import { createLogger } from './utils/logger.js';
+import { createInputActions, snapshotHandForDebug } from './vr/inputActions.js';
+import {
+    computeSmoothMove,
+    computeTurnYawDelta,
+    loadLocomotionSettings,
+    saveLocomotionSettings,
+    setTeleportEnabled as persistTeleportEnabled,
+    setTurnMode as persistTurnMode,
+    shouldUseTeleport,
+} from './vr/locomotion.js';
+import {
+    createRigSyncState,
+    playspaceOriginFromAvatar,
+    resetRigSyncState,
+    rotatePositionAroundPoint,
+    stepRoomScale,
+    yawFromQuaternion,
+} from './vr/rigSync.js';
 
 const log = createLogger('vrui');
+
+const _headWorld = new THREE.Vector3();
+const _headQuat = new THREE.Quaternion();
+const _forward = new THREE.Vector3();
+
+function xrCamera() {
+    return viewerState.renderer?.xr?.getCamera?.() || null;
+}
+
+function headsetLocalPose() {
+    const camera = xrCamera();
+    if (!camera) return { x: 0, y: 1.6, z: 0 };
+    return { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+}
+
+function headsetWorldPose() {
+    const camera = xrCamera();
+    if (!camera) {
+        const rig = viewerState.playerRig;
+        return {
+            position: { x: rig?.position.x || 0, y: rig?.position.y || 0, z: rig?.position.z || 0 },
+            yaw: rig?.rotation.y || 0,
+        };
+    }
+    camera.getWorldPosition(_headWorld);
+    camera.getWorldQuaternion(_headQuat);
+    return {
+        position: { x: _headWorld.x, y: _headWorld.y, z: _headWorld.z },
+        yaw: yawFromQuaternion(_headQuat),
+    };
+}
+
+function flattenForward(object3d) {
+    if (!object3d) return { x: 0, z: -1 };
+    object3d.getWorldDirection(_forward);
+    _forward.y = 0;
+    if (_forward.lengthSq() < 1e-8) return { x: 0, z: -1 };
+    _forward.normalize();
+    return { x: _forward.x, z: _forward.z };
+}
 
 // VR controller management
 export const vrManager = {
 
-    // VR Controller State
-    controllers: [],          // Array of XR controllers
-    controllerGrips: [],      // Controller grip models
-    teleportRaycaster: new THREE.Raycaster(), // For teleportation
-    teleportMarker: null,     // Visual marker for teleport destination
-    isTeleporting: false,     // Flag to prevent multiple teleports
-    pendingTeleportPosition: null, // Pending position for teleport
-    teleportAimActive: false,     // Whether currently aiming/teleporting
-    previousTriggerValues: [0, 0], // For detecting full press edge on analog trigger
-    lastDebugTime: 0,             // Throttled debug for VR controller state
+    controllers: [],
+    controllerGrips: [],
+    teleportRaycaster: new THREE.Raycaster(),
+    teleportMarker: null,
+    isTeleporting: false,
+    pendingTeleportPosition: null,
+    teleportAimActive: false,
+    lastDebugTime: 0,
+    inputActions: createInputActions(),
+    lastFrame: null,
+    locomotionSettings: loadLocomotionSettings(),
+    rigSyncState: createRigSyncState(),
+    menuToggled: false,
 
-    // Vive 2.0 Controller Interface
     controllerState: {
-        left: {
-            connected: false,
-            trigger: { value: 0, pressed: false },
-            grip: { pressed: false },
-            touchpad: { touched: false, pressed: false, x: 0, y: 0 },
-            thumbstick: { x: 0, y: 0, pressed: false },
-            menu: { pressed: false },
-            system: { pressed: false }
-        },
-        right: {
-            connected: false,
-            trigger: { value: 0, pressed: false },
-            grip: { pressed: false },
-            touchpad: { touched: false, pressed: false, x: 0, y: 0 },
-            thumbstick: { x: 0, y: 0, pressed: false },
-            menu: { pressed: false },
-            system: { pressed: false }
-        }
+        left: snapshotHandForDebug(null),
+        right: snapshotHandForDebug(null),
     },
 
-    // VR UI Panels
-    uiPanels: [],             // Array of active UI panels
+    uiPanels: [],
 
-    // Initialize VR Controllers
     initVRControllers() {
         log.debug('Initializing VR controllers...');
 
-        // Reset VR teleport state
         this.pendingTeleportPosition = null;
         this.teleportAimActive = false;
         this.isTeleporting = false;
-        this.previousTriggerValues = [0, 0];
         this.lastDebugTime = 0;
+        this.inputActions.reset();
+        this.lastFrame = null;
+        this.locomotionSettings = loadLocomotionSettings();
+        resetRigSyncState(this.rigSyncState);
+        this.menuToggled = false;
 
-        // Setup VR camera attachment to playerRig (standard Three.js WebXR locomotion pattern)
         viewerState.renderer.xr.addEventListener('sessionstart', () => {
-            const xrCamera = viewerState.renderer.xr.getCamera();
-            
-            // Clear previous parent if any
-            if (xrCamera.parent) {
-                xrCamera.parent.remove(xrCamera);
-            }
-            
-            // Parent XR camera directly to playerRig (XR updates local transform for head tracking; rig moves base position)
-            viewerState.playerRig.add(xrCamera);
-            
-            // Eye height offset (local to rig; adjust to match avatar height)
-            xrCamera.position.y = 1.6;
+            const camera = xrCamera();
 
-            // Create VR UI panel for the main menu
+            if (camera?.parent) {
+                camera.parent.remove(camera);
+            }
+
+            viewerState.playerRig.add(camera);
+            camera.position.y = 1.6;
+
+            this.inputActions.reset();
+            resetRigSyncState(this.rigSyncState);
+            this.locomotionSettings = loadLocomotionSettings();
+
             this.createUIPanel('main-menu', new THREE.Vector3(0, 1.5, -1), new THREE.Euler(-Math.PI / 6, 0, 0), 0.5);
 
             log.debug('VR session started - XR camera attached to playerRig');
 
-            // Unlock pointer controls when entering VR
             if (viewerState.controls && viewerState.controls.isLocked) {
                 viewerState.controls.unlock();
             }
@@ -88,32 +129,30 @@ export const vrManager = {
 
         viewerState.renderer.xr.addEventListener('sessionend', () => {
             log.debug('VR session ended');
-            // Remove VR UI panels
             this.uiPanels.forEach(panel => {
                 this.removeUIPanel(panel.id);
             });
-            // Camera will be managed by Three.js on exit
+            this.inputActions.reset();
+            resetRigSyncState(this.rigSyncState);
+            this.teleportAimActive = false;
+            this.isTeleporting = false;
+            if (this.teleportMarker) this.teleportMarker.visible = false;
         });
 
-        // Create controller instances
         for (let i = 0; i < 2; i++) {
             const controller = viewerState.renderer.xr.getController(i);
             log.debug(`Controller ${i} created:`, controller);
 
-            // Add controller to playerRig so it moves with the player
             viewerState.playerRig.add(controller);
 
-            // Create controller model
             const controllerModelFactory = new XRControllerModelFactory();
             const controllerGrip = viewerState.renderer.xr.getControllerGrip(i);
             controllerGrip.add(controllerModelFactory.createControllerModel(controllerGrip));
             viewerState.playerRig.add(controllerGrip);
 
-            // Store references
             this.controllers.push(controller);
             this.controllerGrips.push(controllerGrip);
 
-            // Add event listeners for buttons
             controller.addEventListener('selectstart', (event) => {
                 log.debug(`Controller ${i} select button pressed`);
                 this.handleControllerSelectStart(i, event);
@@ -134,47 +173,40 @@ export const vrManager = {
                 this.handleControllerSqueezeEnd(i, event);
             });
 
-            // Add VR UI interaction event listeners
-            controller.addEventListener('selectstart', (event) => {
+            controller.addEventListener('selectstart', () => {
                 this.handleVRUIInteraction(controller, 'selectstart');
             });
-            controller.addEventListener('selectend', (event) => {
+            controller.addEventListener('selectend', () => {
                 this.handleVRUIInteraction(controller, 'selectend');
             });
 
-            // Add connected/disconnected listeners
             controller.addEventListener('connected', (event) => {
                 log.debug(`Controller ${i} connected:`, event.data);
                 log.debug(`Controller ${i} gamepad:`, event.data.gamepad);
                 if (event.data.gamepad) {
                     log.debug(`Controller ${i} has ${event.data.gamepad.buttons.length} buttons and ${event.data.gamepad.axes.length} axes`);
                 }
-                // Assign inputSource so polling and raycasting see it in update loop
                 controller.inputSource = event.inputSource || event.data;
-                // Hide default model to show only the Vive controller
                 if (controller.model) {
                     controller.model.visible = false;
                     log.debug(`Hidden default model for controller ${i}`);
                 }
             });
 
-            controller.addEventListener('disconnected', (event) => {
+            controller.addEventListener('disconnected', () => {
                 log.debug(`Controller ${i} disconnected`);
                 controller.inputSource = null;
             });
         }
 
-        // Create teleport marker
         this.createTeleportMarker();
 
         log.debug('VR controllers initialized');
     },
 
-    // Create visual marker for teleport destination
     createTeleportMarker() {
         log.debug('Creating teleport marker...');
 
-        // Create a ring geometry for the teleport marker
         const markerGeometry = new THREE.RingGeometry(0.1, 0.15, 16);
         const markerMaterial = new THREE.MeshBasicMaterial({
             color: 0x00ff00,
@@ -184,14 +216,13 @@ export const vrManager = {
         });
 
         this.teleportMarker = new THREE.Mesh(markerGeometry, markerMaterial);
-        this.teleportMarker.rotation.x = -Math.PI / 2; // Lay flat on ground
-        this.teleportMarker.visible = false; // Initially hidden
+        this.teleportMarker.rotation.x = -Math.PI / 2;
+        this.teleportMarker.visible = false;
         viewerState.scene.add(this.teleportMarker);
 
         log.debug('Teleport marker created');
     },
 
-    // Create a VR UI panel from a DOM element
     createUIPanel(elementId, position = new THREE.Vector3(0, 1.5, -1), rotation = new THREE.Euler(-Math.PI / 6, 0, 0), scale = 0.5, attachToRig = true) {
         const uiElement = document.getElementById(elementId);
         if (!uiElement) {
@@ -199,27 +230,23 @@ export const vrManager = {
             return null;
         }
 
-        // Clone the element to avoid modifying the original
         const clonedElement = uiElement.cloneNode(true);
         clonedElement.style.position = 'absolute';
         clonedElement.style.left = '-9999px';
         clonedElement.style.top = '0';
         clonedElement.style.width = '800px';
         clonedElement.style.height = '600px';
-        clonedElement.style.display = 'flex'; // Ensure it's visible
+        clonedElement.style.display = 'flex';
         document.body.appendChild(clonedElement);
 
-        // Create HTMLMesh
         const htmlMesh = new HTMLMesh(clonedElement);
         htmlMesh.position.copy(position);
         htmlMesh.rotation.copy(rotation);
         htmlMesh.scale.setScalar(scale);
 
-        // Attach to playerRig so it follows the avatar
         const parent = attachToRig ? viewerState.playerRig : viewerState.scene;
         parent.add(htmlMesh);
 
-        // Store reference
         const panel = {
             id: elementId,
             mesh: htmlMesh,
@@ -235,7 +262,6 @@ export const vrManager = {
         return panel;
     },
 
-    // Remove a VR UI panel
     removeUIPanel(panelId) {
         const panelIndex = this.uiPanels.findIndex(p => p.id === panelId);
         if (panelIndex === -1) return;
@@ -249,16 +275,35 @@ export const vrManager = {
         log.debug(`VR UI panel removed for '${panelId}'`);
     },
 
-    // Handle controller select start (trigger button) - only left controller for teleport
+    collectInputSources() {
+        const session = viewerState.renderer?.xr?.getSession?.();
+        if (session?.inputSources) {
+            return Array.from(session.inputSources);
+        }
+        return this.controllers.map((controller) => controller.inputSource).filter(Boolean);
+    },
+
+    sampleActions(now = (typeof performance !== 'undefined' ? performance.now() : Date.now())) {
+        this.lastFrame = this.inputActions.update(this.collectInputSources(), {
+            now,
+            turnMode: this.locomotionSettings.turnMode,
+        });
+        this.controllerState.left = snapshotHandForDebug(this.lastFrame.left);
+        this.controllerState.right = snapshotHandForDebug(this.lastFrame.right);
+        this.menuToggled = Boolean(this.lastFrame.actions.menu.toggled);
+        return this.lastFrame;
+    },
+
     handleControllerSelectStart(controllerIndex, event) {
         log.debug(`Controller ${controllerIndex} select button pressed`);
+        if (!this.locomotionSettings.teleportEnabled) return;
+
         const controller = this.controllers[controllerIndex];
         if (!controller || controller.inputSource?.handedness !== 'left') return;
 
         this.teleportAimActive = true;
         this.isTeleporting = true;
 
-        // Initial raycast to start preview
         this.teleportRaycaster.setFromXRController(controller);
         const intersects = this.teleportRaycaster.intersectObjects(sceneObjects, true);
         if (intersects.length > 0) {
@@ -271,9 +316,10 @@ export const vrManager = {
         }
     },
 
-    // Handle controller select end (trigger release) - only left controller for teleport
     handleControllerSelectEnd(controllerIndex, event) {
         log.debug(`Controller ${controllerIndex} select button released`);
+        if (!this.locomotionSettings.teleportEnabled) return;
+
         const controller = this.controllers[controllerIndex];
         if (!controller || controller.inputSource?.handedness !== 'left') return;
 
@@ -286,33 +332,22 @@ export const vrManager = {
         }
     },
 
-    // Perform the actual teleport using the pending position
     performTeleport() {
         if (!this.pendingTeleportPosition) return;
 
         log.debug('Executing teleport to:', this.pendingTeleportPosition);
 
-        // Teleport player rig to new position
-        if (viewerState.playerRig) {
-            // Keep the Y position relative to avatar height
-            const currentY = viewerState.playerRig.position.y;
-            viewerState.playerRig.position.copy(this.pendingTeleportPosition);
-            viewerState.playerRig.position.y = currentY;
-
-            log.debug('Player rig teleported to new position');
-
-            // Also update avatar position if it exists
-            if (avatarState.avatarBody) {
-                const newPos = avatarState.avatarBody.translation();
-                newPos.x = this.pendingTeleportPosition.x;
-                newPos.z = this.pendingTeleportPosition.z;
-                avatarState.avatarBody.setTranslation(newPos, true);
-                avatarState.avatarBody.wakeUp();
-                log.debug('Avatar body position updated');
-            }
+        if (avatarState.avatarBody) {
+            const newPos = avatarState.avatarBody.translation();
+            newPos.x = this.pendingTeleportPosition.x;
+            newPos.z = this.pendingTeleportPosition.z;
+            avatarState.avatarBody.setTranslation(newPos, true);
+            avatarState.avatarBody.wakeUp();
+            log.debug('Avatar body position updated');
         }
 
-        // Hide marker and reset state
+        this.syncPlayspaceToAvatar();
+
         this.teleportMarker.visible = false;
         this.isTeleporting = false;
         this.teleportAimActive = false;
@@ -321,27 +356,20 @@ export const vrManager = {
         log.debug('Teleport completed');
     },
 
-    // Handle controller squeeze start (grip button)
     handleControllerSqueezeStart(controllerIndex, event) {
         log.debug(`Controller ${controllerIndex} squeeze start`);
-        // Could be used for other interactions like grabbing objects
     },
 
-    // Handle controller squeeze end (grip release)
     handleControllerSqueezeEnd(controllerIndex, event) {
         log.debug(`Controller ${controllerIndex} squeeze end`);
-        // Could be used for releasing grabbed objects
     },
 
-    // Handle VR UI interactions using raycasting
     handleVRUIInteraction(controller, eventType) {
         if (!controller) return;
 
-        // Create a raycaster from the controller
         const raycaster = new THREE.Raycaster();
         raycaster.setFromXRController(controller);
 
-        // Check for intersections with UI panels
         const uiMeshes = this.uiPanels.map(panel => panel.mesh);
         const intersects = raycaster.intersectObjects(uiMeshes, true);
 
@@ -350,14 +378,12 @@ export const vrManager = {
             const panel = this.uiPanels.find(p => p.mesh === intersectedMesh || intersectedMesh.parent === p.mesh);
 
             if (panel && panel.element) {
-                // Convert 3D intersection point to 2D UV coordinates for HTML interaction
                 const uv = intersects[0].uv;
                 if (uv) {
                     const rect = panel.element.getBoundingClientRect();
                     const x = uv.x * rect.width;
-                    const y = (1 - uv.y) * rect.height; // Flip Y coordinate
+                    const y = (1 - uv.y) * rect.height;
 
-                    // Create and dispatch appropriate DOM events
                     const event = new MouseEvent(eventType === 'selectstart' ? 'mousedown' : 'mouseup', {
                         clientX: x,
                         clientY: y,
@@ -372,16 +398,136 @@ export const vrManager = {
         }
     },
 
-    // Update VR controllers each frame
-    updateVRControllers() {
+    applyColliderDelta(dx, dz) {
+        if (!avatarState.avatarBody || !viewerState.characterController) return { x: 0, z: 0 };
+        if (dx === 0 && dz === 0) return { x: 0, z: 0 };
 
-        // Update controller state from gamepad inputs
-        this.updateControllerState();
+        const collider = avatarState.avatarBody.collider(0);
+        viewerState.characterController.computeColliderMovement(
+            collider,
+            new RAPIER.Vector3(dx, 0, dz)
+        );
+        const corrected = viewerState.characterController.computedMovement();
+        const newPosition = avatarState.avatarBody.translation();
+        newPosition.x += corrected.x;
+        newPosition.z += corrected.z;
+        avatarState.avatarBody.setTranslation(newPosition, true);
+        avatarState.avatarBody.wakeUp();
+        return { x: corrected.x, z: corrected.z };
+    },
 
-        // Handle locomotion via thumbsticks (left controller only)
-        this.handleVRThumbstickLocomotion();
+    locomotionForward() {
+        if (this.locomotionSettings.orientation === 'controller') {
+            const left = this.controllers.find((controller) => controller.inputSource?.handedness === 'left');
+            if (left) return flattenForward(left);
+        }
+        return flattenForward(xrCamera());
+    },
 
-        // Throttled debug to diagnose controller/gamepad/analog input (every 500ms)
+    applyStickLocomotion(delta) {
+        if (!avatarState.avatarBody || !avatarState.isGrounded || !this.lastFrame) return;
+
+        const move = this.lastFrame.actions.move;
+        const displacement = computeSmoothMove({
+            move,
+            forward: this.locomotionForward(),
+            delta,
+            speed: this.locomotionSettings.moveSpeed,
+        });
+        if (displacement.x === 0 && displacement.z === 0) return;
+
+        this.applyColliderDelta(displacement.x, displacement.z);
+    },
+
+    applyTurn() {
+        if (!viewerState.playerRig || !this.lastFrame) return;
+        const yawDelta = computeTurnYawDelta({
+            turn: this.lastFrame.actions.turn,
+            turnMode: this.locomotionSettings.turnMode,
+            delta: this.lastDelta || 1 / 60,
+            snapTurnDegrees: this.locomotionSettings.snapTurnDegrees,
+            smoothTurnSpeed: this.locomotionSettings.smoothTurnSpeed,
+        });
+        if (!yawDelta) return;
+
+        const head = headsetWorldPose();
+        const rotated = rotatePositionAroundPoint(viewerState.playerRig.position, head.position, yawDelta);
+        viewerState.playerRig.position.x = rotated.x;
+        viewerState.playerRig.position.z = rotated.z;
+        viewerState.playerRig.rotation.y += yawDelta;
+        viewerState.playerRig.updateMatrixWorld(true);
+    },
+
+    applyRoomScale() {
+        if (!avatarState.avatarBody || !viewerState.playerRig) return;
+
+        const local = headsetLocalPose();
+        const body = avatarState.avatarBody.translation();
+        const step = stepRoomScale(this.rigSyncState, {
+            headsetLocal: local,
+            // Room-scale deltas live in play-space / rig yaw, not look yaw.
+            headsetYaw: viewerState.playerRig.rotation.y || 0,
+            bodyPosition: { x: body.x, y: body.y, z: body.z },
+        });
+
+        if (step.worldDelta.x !== 0 || step.worldDelta.z !== 0) {
+            this.applyColliderDelta(step.worldDelta.x, step.worldDelta.z);
+        }
+    },
+
+    syncPlayspaceToAvatar() {
+        if (!avatarState.avatarBody || !viewerState.playerRig) return;
+
+        const body = avatarState.avatarBody.translation();
+        const local = headsetLocalPose();
+        const yaw = viewerState.playerRig.rotation.y || 0;
+        const origin = playspaceOriginFromAvatar(
+            { x: body.x, y: body.y, z: body.z },
+            local,
+            yaw,
+        );
+
+        viewerState.playerRig.position.set(origin.x, body.y, origin.z);
+
+        if (avatarState.avatarMesh && avatarState.avatarMesh.parent === viewerState.playerRig) {
+            avatarState.avatarMesh.position.set(local.x, 0, local.z);
+        }
+    },
+
+    syncAvatarYaw() {
+        if (!avatarState.avatarMesh) return;
+        const head = headsetWorldPose();
+        const target = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), head.yaw);
+        avatarState.avatarMesh.quaternion.slerp(target, 0.35);
+    },
+
+    getAvatarNetworkPose() {
+        if (avatarState.avatarBody) {
+            const body = avatarState.avatarBody.translation();
+            const yaw = headsetWorldPose().yaw;
+            const quaternion = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+            return {
+                position: { x: body.x, y: body.y, z: body.z },
+                quaternion: { x: quaternion.x, y: quaternion.y, z: quaternion.z, w: quaternion.w },
+            };
+        }
+        const rig = viewerState.playerRig;
+        return {
+            position: { x: rig?.position.x || 0, y: rig?.position.y || 0, z: rig?.position.z || 0 },
+            quaternion: { x: 0, y: 0, z: 0, w: 1 },
+        };
+    },
+
+    updateVRControllers(delta = 1 / 60) {
+        this.lastDelta = delta;
+        this.sampleActions();
+
+        this.applyTurn();
+        this.applyStickLocomotion(delta);
+        this.applyRoomScale();
+        this.syncPlayspaceToAvatar();
+        this.syncAvatarYaw();
+
         const now = Date.now();
         if (now - (this.lastDebugTime || 0) > 500) {
             log.debug(`[VR-DEBUG] updateVRControllers - #controllers=${this.controllers.length}, presenting=${!!(viewerState.renderer.xr && viewerState.renderer.xr.isPresenting)}`);
@@ -390,8 +536,7 @@ export const vrManager = {
             this.lastDebugTime = now;
         }
 
-        // Update teleport preview if actively aiming (uses left controller only)
-        if (this.teleportAimActive && this.teleportMarker) {
+        if (this.locomotionSettings.teleportEnabled && this.teleportAimActive && this.teleportMarker) {
             const leftController = this.controllers.find(c => c.inputSource?.handedness === 'left');
             if (leftController) {
                 this.teleportRaycaster.setFromXRController(leftController);
@@ -404,76 +549,15 @@ export const vrManager = {
                     this.pendingTeleportPosition = intersection.point.clone();
                 }
             }
+        } else if (!shouldUseTeleport(this.locomotionSettings, this.lastFrame?.actions) && this.teleportMarker) {
+            this.teleportMarker.visible = false;
         }
     },
 
-    // Update Vive 2.0 controller state
-    updateControllerState() {
-        for (let i = 0; i < this.controllers.length; i++) {
-            const controller = this.controllers[i];
-            if (!controller || !controller.inputSource?.gamepad) continue;
-
-            const gamepad = controller.inputSource.gamepad;
-            const handedness = controller.inputSource.handedness; // 'left' or 'right'
-            const state = handedness === 'left' ? this.controllerState.left : this.controllerState.right;
-
-            if (!state) continue;
-
-            state.connected = true;
-
-            // Vive 2.0 button mapping (based on WebXR Gamepad API)
-            // Button indices for Vive controllers:
-            // 0: trigger (analog)
-            // 1: grip
-            // 2: touchpad (touch)
-            // 3: thumbstick (press)
-            // 4: menu button
-            // 5: system button (usually not accessible)
-
-            if (gamepad.buttons.length >= 6) {
-                // Trigger (analog value and pressed state)
-                state.trigger.value = gamepad.buttons[0].value || 0;
-                state.trigger.pressed = gamepad.buttons[0].pressed || false;
-
-                // Grip button
-                state.grip.pressed = gamepad.buttons[1].pressed || false;
-
-                // Touchpad (touch and press)
-                state.touchpad.touched = gamepad.buttons[2].touched || false;
-                state.touchpad.pressed = gamepad.buttons[2].pressed || false;
-
-                // Menu button
-                state.menu.pressed = gamepad.buttons[4].pressed || false;
-
-                // System button (if available)
-                state.system.pressed = gamepad.buttons[5]?.pressed || false;
-            }
-
-            // Thumbstick axes (typically axes 0 and 1 for X/Y)
-            if (gamepad.axes.length >= 2) {
-                state.thumbstick.x = gamepad.axes[0] || 0;
-                state.thumbstick.y = gamepad.axes[1] || 0;
-            }
-
-            // Touchpad position (for Vive controllers, touchpad position is usually axes 2 and 3)
-            if (gamepad.axes.length >= 4) {
-                state.touchpad.x = gamepad.axes[2] || 0;
-                state.touchpad.y = gamepad.axes[3] || 0;
-            }
-
-            // Thumbstick press (button 3)
-            if (gamepad.buttons.length >= 4) {
-                state.thumbstick.pressed = gamepad.buttons[3].pressed || false;
-            }
-        }
-    },
-
-    // Get controller state for a specific hand
     getControllerState(hand) {
         return this.controllerState[hand] || null;
     },
 
-    // Check if a button was just pressed (edge detection)
     isButtonJustPressed(hand, button, previousState) {
         const currentState = this.getControllerState(hand);
         if (!currentState) return false;
@@ -484,7 +568,6 @@ export const vrManager = {
         return currentPressed && !previouslyPressed;
     },
 
-    // Check if a button was just released (edge detection)
     isButtonJustReleased(hand, button, previousState) {
         const currentState = this.getControllerState(hand);
         if (!currentState) return false;
@@ -495,90 +578,55 @@ export const vrManager = {
         return !currentPressed && previouslyPressed;
     },
 
-    // Handle VR thumbstick locomotion (now limited to left controller)
-    handleVRThumbstickLocomotion() {
-        if (!avatarState.avatarBody || !avatarState.isGrounded || !viewerState.playerRig) {
-            return;
-        }
-
-        // Only use left controller for movement
-        const leftControllerState = this.getControllerState('left');
-        if (!leftControllerState || !leftControllerState.connected) {
-            return;
-        }
-
-        const thumbstickX = leftControllerState.thumbstick.x;
-        const thumbstickY = leftControllerState.thumbstick.y;
-
-        // Apply deadzone
-        const deadzone = 0.1;
-        const magnitude = Math.sqrt(thumbstickX * thumbstickX + thumbstickY * thumbstickY);
-        if (magnitude < deadzone) {
-            return; // Skip if thumbstick is in deadzone
-        }
-
-        log.debug(`Left controller thumbstick: x=${thumbstickX.toFixed(2)}, y=${thumbstickY.toFixed(2)}`);
-
-        // Get camera direction for movement relative to view
-        const camDirection = new THREE.Vector3();
-        viewerState.renderer.xr.getCamera().getWorldDirection(camDirection);
-        camDirection.y = 0;
-        camDirection.normalize();
-
-        // Calculate movement direction
-        const right = new THREE.Vector3().crossVectors(camDirection, new THREE.Vector3(0, 1, 0));
-        const movementDirection = new THREE.Vector3()
-            .addScaledVector(camDirection, -thumbstickY) // Forward/backward
-            .addScaledVector(right, thumbstickX); // Left/right
-
-        movementDirection.normalize();
-
-        // Apply movement
-        const speed = 2.0; // VR locomotion speed
-        const delta = 1/60; // Assume 60fps for now
-        const desiredMovement = movementDirection.clone().multiplyScalar(speed * delta);
-
-        // Use character controller for collision-aware movement
-        const collider = avatarState.avatarBody.collider(0);
-        viewerState.characterController.computeColliderMovement(
-            collider,
-            new RAPIER.Vector3(desiredMovement.x, 0, desiredMovement.z)
-        );
-
-        const correctedMovement = viewerState.characterController.computedMovement();
-        const newPosition = avatarState.avatarBody.translation();
-        newPosition.x += correctedMovement.x;
-        newPosition.z += correctedMovement.z;
-        avatarState.avatarBody.setTranslation(newPosition, true);
-        avatarState.avatarBody.wakeUp();
-
-        // Sync playerRig position with avatar body for proper mesh movement and first-person view
-        viewerState.playerRig.position.x = newPosition.x;
-        viewerState.playerRig.position.z = newPosition.z;
-
-        log.debug(`VR locomotion applied: dx=${correctedMovement.x.toFixed(3)}, dz=${correctedMovement.z.toFixed(3)}`);
+    getLocomotionSettings() {
+        return { ...this.locomotionSettings };
     },
 
-    // Debug method to log current controller state
+    setTurnMode(turnMode) {
+        this.locomotionSettings = persistTurnMode(turnMode);
+        return this.getLocomotionSettings();
+    },
+
+    setTeleportEnabled(enabled) {
+        this.locomotionSettings = persistTeleportEnabled(enabled);
+        if (!this.locomotionSettings.teleportEnabled) {
+            this.teleportAimActive = false;
+            this.isTeleporting = false;
+            this.pendingTeleportPosition = null;
+            if (this.teleportMarker) this.teleportMarker.visible = false;
+        }
+        return this.getLocomotionSettings();
+    },
+
+    saveLocomotionSettings(settings) {
+        this.locomotionSettings = saveLocomotionSettings({ ...this.locomotionSettings, ...settings });
+        return this.getLocomotionSettings();
+    },
+
     debugControllerState() {
+        this.sampleActions();
         log.debug('=== VR Controller State ===');
         log.debug('Left Controller:');
         log.debug(`  Connected: ${this.controllerState.left.connected}`);
+        log.debug(`  Profile: ${this.controllerState.left.profile}`);
         log.debug(`  Trigger: value=${this.controllerState.left.trigger.value.toFixed(2)}, pressed=${this.controllerState.left.trigger.pressed}`);
         log.debug(`  Grip: pressed=${this.controllerState.left.grip.pressed}`);
         log.debug(`  Touchpad: touched=${this.controllerState.left.touchpad.touched}, pressed=${this.controllerState.left.touchpad.pressed}, x=${this.controllerState.left.touchpad.x.toFixed(2)}, y=${this.controllerState.left.touchpad.y.toFixed(2)}`);
         log.debug(`  Thumbstick: x=${this.controllerState.left.thumbstick.x.toFixed(2)}, y=${this.controllerState.left.thumbstick.y.toFixed(2)}, pressed=${this.controllerState.left.thumbstick.pressed}`);
         log.debug(`  Menu: pressed=${this.controllerState.left.menu.pressed}`);
-        log.debug(`  System: pressed=${this.controllerState.left.system.pressed}`);
+        log.debug(`  Primary: pressed=${this.controllerState.left.primaryButton.pressed}`);
+        log.debug(`  Secondary: pressed=${this.controllerState.left.secondaryButton.pressed}`);
 
         log.debug('Right Controller:');
         log.debug(`  Connected: ${this.controllerState.right.connected}`);
+        log.debug(`  Profile: ${this.controllerState.right.profile}`);
         log.debug(`  Trigger: value=${this.controllerState.right.trigger.value.toFixed(2)}, pressed=${this.controllerState.right.trigger.pressed}`);
         log.debug(`  Grip: pressed=${this.controllerState.right.grip.pressed}`);
         log.debug(`  Touchpad: touched=${this.controllerState.right.touchpad.touched}, pressed=${this.controllerState.right.touchpad.pressed}, x=${this.controllerState.right.touchpad.x.toFixed(2)}, y=${this.controllerState.right.touchpad.y.toFixed(2)}`);
         log.debug(`  Thumbstick: x=${this.controllerState.right.thumbstick.x.toFixed(2)}, y=${this.controllerState.right.thumbstick.y.toFixed(2)}, pressed=${this.controllerState.right.thumbstick.pressed}`);
         log.debug(`  Menu: pressed=${this.controllerState.right.menu.pressed}`);
-        log.debug(`  System: pressed=${this.controllerState.right.system.pressed}`);
+        log.debug(`  Primary: pressed=${this.controllerState.right.primaryButton.pressed}`);
+        log.debug(`  Secondary: pressed=${this.controllerState.right.secondaryButton.pressed}`);
         log.debug('===========================');
     }
 };
