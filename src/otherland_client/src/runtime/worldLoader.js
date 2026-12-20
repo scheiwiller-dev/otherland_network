@@ -7,6 +7,7 @@ import { createLogger } from '../utils/logger.js';
 import { animationMixers, khetState, sceneObjects, viewerState } from './sceneContext.js';
 import { applySkyDome, createOpenGround } from './environment.js';
 import { boundingRadiusOf, worldStreaming } from './largeWorld.js';
+import { portalRuntime } from './portals.js';
 
 const log = createLogger('runtime/worldLoader');
 
@@ -106,6 +107,7 @@ export const worldController = {
         avatarState.setAvatarMesh(null);
         avatarState.setSelectedAvatarId(null);
         this.unloadFallbackGround(scene, world);
+        portalRuntime.manager?.clear({ persist: false });
     },
 
     unloadFallbackGround(scene = viewerState.scene, world = viewerState.world) {
@@ -146,6 +148,7 @@ export const worldController = {
         await this.loadAvatarObject(params);
 
         await online.loadRemoteAvatars();
+        await portalRuntime.syncWorld();
     },
 
     async setAvatar(newAvatarId, params) {

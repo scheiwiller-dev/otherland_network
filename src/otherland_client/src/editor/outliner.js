@@ -44,7 +44,7 @@ export function setOutlinerVisible(visible) {
     }
 }
 
-export function renderOutliner({ selectedKhetId, onSelect } = {}) {
+export function renderOutliner({ selectedKhetId, selectedPortalId, onSelect, onSelectPortal, portals = [] } = {}) {
     const root = document.getElementById('scene-outliner-folders');
     if (!root) return;
     root.replaceChildren();
@@ -82,6 +82,35 @@ export function renderOutliner({ selectedKhetId, onSelect } = {}) {
         }
         root.appendChild(section);
     }
+
+    const portalSection = document.createElement('details');
+    portalSection.open = true;
+    portalSection.className = 'scene-outliner-folder';
+    const portalSummary = document.createElement('summary');
+    portalSummary.textContent = `Portals (${portals.length})`;
+    portalSection.appendChild(portalSummary);
+    if (!portals.length) {
+        const empty = document.createElement('p');
+        empty.className = 'scene-outliner-empty';
+        empty.textContent = 'None';
+        portalSection.appendChild(empty);
+    } else {
+        const list = document.createElement('ul');
+        for (const portal of portals) {
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = `${portal.mode} · ${portal.destinationLabel || portal.id}`;
+            button.classList.toggle('is-active', portal.id === selectedPortalId);
+            button.addEventListener('click', () => {
+                if (typeof onSelectPortal === 'function') onSelectPortal(portal.id);
+            });
+            item.appendChild(button);
+            list.appendChild(item);
+        }
+        portalSection.appendChild(list);
+    }
+    root.appendChild(portalSection);
 }
 
 export async function renderQuickLibrary({ onPlace } = {}) {
