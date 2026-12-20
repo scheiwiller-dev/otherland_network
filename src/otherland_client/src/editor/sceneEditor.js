@@ -37,6 +37,7 @@ import { bindEnvironmentForm, EDITOR_ENV_IDS, writeEnvironmentForm } from '../ui
 import { normalizeColliderMode } from '../khet/pose.js';
 import { showConfirmDialog } from '../ui/dialogs.js';
 import { portalRuntime } from '../runtime/portals.js';
+import { replicantRuntime } from '../entities/replicantApi.js';
 import { createLogger } from '../utils/logger.js';
 
 export {
@@ -409,6 +410,7 @@ function refreshEditorChrome() {
         selectedKhetId: editor.selectedKhetId,
         selectedPortalId: editor.selectedPortalId,
         portals: portalRuntime.manager?.definitions?.() || [],
+        replicants: replicantRuntime.registry.list(),
         onSelect: (khetId) => {
             const mesh = findMeshByKhetId(khetId);
             if (mesh) selectMesh(mesh);
@@ -822,6 +824,13 @@ async function duplicateSelected() {
     if (mesh) selectMesh(mesh);
 }
 
+async function addDemoReplicant() {
+    const spawned = replicantRuntime.spawnDemo();
+    const status = document.getElementById('scene-editor-status');
+    if (status) status.textContent = `Spawned ${spawned.name}`;
+    refreshEditorChrome();
+}
+
 async function addDemoPortals() {
     await portalRuntime.ensureModules();
     const placed = await portalRuntime.addDemoPortals();
@@ -1055,6 +1064,7 @@ function bindHud() {
     bindClick('scene-editor-redo', () => { redoEdit(); });
     bindClick('scene-editor-grid', () => { toggleGrid(); });
     bindClick('scene-editor-add-portal', () => { addDemoPortals(); });
+    bindClick('scene-editor-add-replicant', () => { addDemoReplicant(); });
     bindEnvironmentForm(EDITOR_ENV_IDS, { live: true });
     const colliderSelect = document.getElementById('scene-editor-collider');
     if (colliderSelect && colliderSelect.dataset.bound !== '1') {

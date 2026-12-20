@@ -180,6 +180,13 @@ export async function collectRadarEntities() {
             position: asVec3(entity.position),
         });
     }
+    try {
+        const { replicantRuntime } = await import('../entities/replicantApi.js');
+        for (const entity of replicantRuntime.radarEntities()) {
+            if (entities.some((entry) => entry.id === entity.id)) continue;
+            entities.push(entity);
+        }
+    } catch { /* radar still draws peers and portals */ }
     return entities;
 }
 

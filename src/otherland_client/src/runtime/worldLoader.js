@@ -10,6 +10,7 @@ import { boundingRadiusOf, worldStreaming } from './largeWorld.js';
 import { portalRuntime } from './portals.js';
 import { peerSync } from './peerSync.js';
 import { spatialAudio } from './spatialAudio.js';
+import { replicantRuntime } from '../entities/replicantApi.js';
 
 const log = createLogger('runtime/worldLoader');
 
@@ -112,6 +113,7 @@ export const worldController = {
         portalRuntime.manager?.clear({ persist: false });
         spatialAudio.detachAll();
         peerSync.unbind();
+        replicantRuntime.clear();
     },
 
     unloadFallbackGround(scene = viewerState.scene, world = viewerState.world) {

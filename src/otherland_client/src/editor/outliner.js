@@ -44,7 +44,16 @@ export function setOutlinerVisible(visible) {
     }
 }
 
-export function renderOutliner({ selectedKhetId, selectedPortalId, onSelect, onSelectPortal, portals = [] } = {}) {
+export function renderOutliner({
+    selectedKhetId,
+    selectedPortalId,
+    selectedReplicantId,
+    onSelect,
+    onSelectPortal,
+    onSelectReplicant,
+    portals = [],
+    replicants = [],
+} = {}) {
     const root = document.getElementById('scene-outliner-folders');
     if (!root) return;
     root.replaceChildren();
@@ -52,14 +61,15 @@ export function renderOutliner({ selectedKhetId, selectedPortalId, onSelect, onS
 
     for (const folder of OUTLINER_FOLDERS) {
         const items = groups[folder.id];
+        const extra = folder.id === 'Entities' ? replicants : [];
         const section = document.createElement('details');
         section.open = true;
         section.className = 'scene-outliner-folder';
         const summary = document.createElement('summary');
-        summary.textContent = `${folder.label} (${items.length})`;
+        summary.textContent = `${folder.label} (${items.length + extra.length})`;
         section.appendChild(summary);
 
-        if (!items.length) {
+        if (!items.length && !extra.length) {
             const empty = document.createElement('p');
             empty.className = 'scene-outliner-empty';
             empty.textContent = 'None';
@@ -74,6 +84,22 @@ export function renderOutliner({ selectedKhetId, selectedPortalId, onSelect, onS
                 button.classList.toggle('is-active', khet.khetId === selectedKhetId);
                 button.addEventListener('click', () => {
                     if (typeof onSelect === 'function') onSelect(khet.khetId);
+                });
+                item.appendChild(button);
+                list.appendChild(item);
+            }
+            section.appendChild(list);
+        }
+        if (extra.length) {
+            const list = document.createElement('ul');
+            for (const replicant of extra) {
+                const item = document.createElement('li');
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = replicant.name || replicant.id;
+                button.classList.toggle('is-active', replicant.id === selectedReplicantId);
+                button.addEventListener('click', () => {
+                    if (typeof onSelectReplicant === 'function') onSelectReplicant(replicant.id);
                 });
                 item.appendChild(button);
                 list.appendChild(item);

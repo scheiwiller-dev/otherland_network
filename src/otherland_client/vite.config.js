@@ -36,6 +36,14 @@ export default defineConfig({
         {
           src: '.ic-assets.json5',
           dest: '.'
+        },
+        {
+          src: 'public/*',
+          dest: '.'
+        },
+        {
+          src: 'manifest.json',
+          dest: '.'
         }
       ]
     })

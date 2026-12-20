@@ -13,6 +13,7 @@ import { worldStreaming } from './runtime/largeWorld.js';
 import { portalRuntime } from './runtime/portals.js';
 import { peerSync } from './runtime/peerSync.js';
 import { updatePresenceRadar } from './ui/presenceRadar.js';
+import { replicantRuntime } from './entities/replicantApi.js';
 import { user } from './user.js';
 import { createLogger } from './utils/logger.js';
 
@@ -199,6 +200,7 @@ export const animator = {
         }
 
         portalRuntime.updateFromViewer(delta);
+        replicantRuntime.updateFromViewer(delta);
         peerSync.tick();
         updatePresenceRadar();
 
