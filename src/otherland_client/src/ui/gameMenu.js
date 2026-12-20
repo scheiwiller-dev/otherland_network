@@ -5,6 +5,7 @@ import { avatarState, populateAvatarButtons } from '../avatar.js';
 import { isTouchDevice } from '../movement.js';
 import { keys } from '../input/keys.js';
 import { hideWalkPrompt } from './guestEntry.js';
+import { exitSceneEditor, isSceneEditorActive, refreshWorldEditButton } from '../editor/sceneEditor.js';
 
 export let userIsInWorld = false;
 
@@ -32,6 +33,7 @@ export function enterViewer() {
         document.getElementById('interact-btn').style.display = 'none';
     }
     animator.start();
+    refreshWorldEditButton();
 }
 
 /** Leave 3D world and show the in-game pause menu. */
@@ -53,6 +55,10 @@ export function leaveViewer() {
 
 /** Escape key: show game menu / unlock pointer when not on main menu. */
 export function escButtonPress() {
+    if (isSceneEditorActive()) {
+        exitSceneEditor();
+        return;
+    }
     const mainMenu = document.getElementById('main-menu');
     const gameMenu = document.getElementById('game-menu');
     const isMainMenuVisible = mainMenu.style.display === 'flex';
@@ -81,6 +87,7 @@ function showPage(page, pages) {
 export function initGameMenu() {
     document.addEventListener('pointerlockchange', () => {
         if (!document.pointerLockElement) {
+            if (isSceneEditorActive()) return;
             leaveViewer();
         } else {
             enterViewer();
@@ -105,6 +112,7 @@ export function initGameMenu() {
                 viewerState.controls.unlock();
             }
             keys.clear();
+            refreshWorldEditButton();
         });
     }
 

@@ -1,6 +1,7 @@
 import { nodeSettings } from '../runtime/nodeState.js';
 import { getUserNodeActor } from '../nodeManager.js';
 import { getFromCache, saveToCache } from '../storage/idbCache.js';
+import { applyKhetPoseDefaults } from './pose.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('khet/controller');
@@ -20,7 +21,7 @@ export const khetController = {
                 // Get 3D data from cache
                 const cachedKhet = await getFromCache(khetId);
                 if (cachedKhet && cachedKhet.gltfData) {
-                    const khet = { ...khetMetadata, gltfData: cachedKhet.gltfData };
+                    const khet = applyKhetPoseDefaults({ ...khetMetadata, gltfData: cachedKhet.gltfData });
                     this.khets[khetId] = khet;
                     allKhets.push(khet);
                 } else {
@@ -38,6 +39,9 @@ export const khetController = {
             if (online.khetsAreLoaded) {
                 log.debug("Loading Khets from Peer Network");
                 this.khets = { ...online.khets }; // Clone to avoid direct reference issues
+                for (const khet of Object.values(this.khets)) {
+                    applyKhetPoseDefaults(khet);
+                }
                 allKhets = Object.values(this.khets);
     
                 // Ensure gltfData is present; fetch from cache or request from peer if missing
@@ -79,7 +83,8 @@ export const khetController = {
                 const backendKhets = await backendActor.getAllKhets();
                 log.debug(`Backend returned ${backendKhets.length} Khets`);
                 for (const khet of backendKhets) {
-                    this.khets[khet.khetId] = khet;
+                    applyKhetPoseDefaults(khet);
+                this.khets[khet.khetId] = khet;
 
                     // Get 3D data from cache
                     const cachedKhet = await getFromCache(khet.khetId);

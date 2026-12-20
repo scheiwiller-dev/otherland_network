@@ -168,11 +168,13 @@
                             <th><p>Type</p></th>
                             <th><p>Position</p></th>
                             <th><p>Scale</p></th>
+                            <th><p>Rotation°</p></th>
                             <th><p>Code</p></th>
                         </tr>
                     </table>
                 </div>
                 <button id="clear-khets-btn">Delete All Objects</button>
+                <button id="edit-in-3d-btn" type="button">Edit in 3D</button>
         
                 <!-- Khet Editor -->
                 <div id="khet-editor">
@@ -218,6 +220,15 @@
                     </div>
                     
                     <div class="input-group">
+                        <label>Rotation (x, y, z) °:</label>
+                        <div>
+                            <input type="number" id="rot-x" placeholder="X" step="1" value="0">
+                            <input type="number" id="rot-y" placeholder="Y" step="1" value="0">
+                            <input type="number" id="rot-z" placeholder="Z" step="1" value="0">
+                        </div>
+                    </div>
+
+                    <div class="input-group">
                         <label>Scale (x, y, z):</label>
                         <div>
                             <input type="number" id="scale-x" placeholder="X" step="0.1" value="1">
@@ -232,6 +243,29 @@
             <div id="node-config-tab" class="tab">
                 <h1>TreeHouse settings</h1>
                 <p>These settings are for your TreeHouse.</p>
+                <div id="treehouse-environment" class="environment-panel">
+                    <h2>Environment</h2>
+                    <label for="treehouse-sky-preset">Sky</label>
+                    <select id="treehouse-sky-preset">
+                        <option value="day">Day</option>
+                        <option value="sunset">Sunset</option>
+                        <option value="night">Night</option>
+                        <option value="nebula">Nebula</option>
+                    </select>
+                    <label for="treehouse-ambient">Ambient intensity</label>
+                    <input type="range" id="treehouse-ambient" min="0" max="2" step="0.05" value="1">
+                    <label for="treehouse-sun">Sun intensity</label>
+                    <input type="range" id="treehouse-sun" min="0" max="2" step="0.05" value="1">
+                    <label><input type="checkbox" id="treehouse-fog-enabled"> Fog</label>
+                    <label for="treehouse-fog-density">Fog density</label>
+                    <input type="number" id="treehouse-fog-density" min="0" max="0.2" step="0.001" value="0.018">
+                    <label for="treehouse-fog-near">Fog near</label>
+                    <input type="number" id="treehouse-fog-near" min="0" step="1" value="8">
+                    <label for="treehouse-fog-far">Fog far</label>
+                    <input type="number" id="treehouse-fog-far" min="1" step="1" value="42">
+                    <button type="button" id="treehouse-environment-save">Save environment</button>
+                    <p id="treehouse-environment-status" role="status"></p>
+                </div>
             </div>
 
             <!-- Node Settings Tab -->
@@ -385,6 +419,81 @@
     </div>
 
     <button id="walk-prompt" type="button" class="hidden">Click to look around your TreeHouse</button>
+    <button id="world-edit-in-3d-btn" type="button" class="hidden">Edit in 3D</button>
+
+    <div id="scene-editor-hud" class="hidden">
+        <div id="scene-editor-title">3D Edit</div>
+        <p id="scene-editor-selection">Click a placed object to select it</p>
+        <div id="scene-editor-modes">
+            <button type="button" id="scene-editor-move">Move (W)</button>
+            <button type="button" id="scene-editor-rotate">Rotate (E)</button>
+            <button type="button" id="scene-editor-scale">Scale (R)</button>
+            <button type="button" id="scene-editor-snap">Snap (G)</button>
+            <button type="button" id="scene-editor-grid">Grid</button>
+            <button type="button" id="scene-editor-undo">Undo</button>
+            <button type="button" id="scene-editor-redo">Redo</button>
+        </div>
+        <div class="scene-editor-fields">
+            <label>Position</label>
+            <input type="number" id="scene-editor-pos-x" step="0.1">
+            <input type="number" id="scene-editor-pos-y" step="0.1">
+            <input type="number" id="scene-editor-pos-z" step="0.1">
+            <label>Rotation °</label>
+            <input type="number" id="scene-editor-rot-x" step="1">
+            <input type="number" id="scene-editor-rot-y" step="1">
+            <input type="number" id="scene-editor-rot-z" step="1">
+            <label>Scale</label>
+            <input type="number" id="scene-editor-scale-x" step="0.1" value="1">
+            <input type="number" id="scene-editor-scale-y" step="0.1" value="1">
+            <input type="number" id="scene-editor-scale-z" step="0.1" value="1">
+            <label>Collider</label>
+            <select id="scene-editor-collider">
+                <option value="auto">Auto</option>
+                <option value="trimesh">Trimesh</option>
+                <option value="box">Box</option>
+                <option value="sphere">Sphere</option>
+                <option value="none">None</option>
+            </select>
+        </div>
+        <div id="scene-editor-environment" class="environment-panel">
+            <div class="scene-panel-title">Environment</div>
+            <select id="scene-editor-sky-preset">
+                <option value="day">Day</option>
+                <option value="sunset">Sunset</option>
+                <option value="night">Night</option>
+                <option value="nebula">Nebula</option>
+            </select>
+            <label>Ambient <input type="range" id="scene-editor-ambient" min="0" max="2" step="0.05" value="1"></label>
+            <label>Sun <input type="range" id="scene-editor-sun" min="0" max="2" step="0.05" value="1"></label>
+            <label><input type="checkbox" id="scene-editor-fog-enabled"> Fog</label>
+            <label>Density <input type="number" id="scene-editor-fog-density" min="0" max="0.2" step="0.001" value="0.018"></label>
+            <label>Near <input type="number" id="scene-editor-fog-near" min="0" step="1" value="8"></label>
+            <label>Far <input type="number" id="scene-editor-fog-far" min="1" step="1" value="42"></label>
+        </div>
+        <div id="scene-editor-actions">
+            <button type="button" id="scene-editor-save">Save</button>
+            <button type="button" id="scene-editor-duplicate">Duplicate</button>
+            <button type="button" id="scene-editor-delete">Delete</button>
+            <button type="button" id="scene-editor-exit">Exit 3D Edit</button>
+        </div>
+        <p id="scene-editor-status" role="status"></p>
+        <p id="scene-editor-hint">W move · E rotate · R scale · G snap · Ctrl+Z undo · Esc exit</p>
+    </div>
+
+    <div id="scene-outliner" class="hidden">
+        <div class="scene-panel-title">Scene Outliner</div>
+        <div id="scene-outliner-folders"></div>
+    </div>
+
+    <div id="scene-quick-library" class="hidden">
+        <div class="scene-panel-title">
+            Quick Library
+            <button type="button" id="scene-quick-library-toggle">Hide</button>
+        </div>
+        <p id="scene-quick-library-empty">No Library resources yet.</p>
+        <div id="scene-quick-library-list"></div>
+        <p id="scene-quick-library-status" role="status"></p>
+    </div>
 
     <!-- Game Menu -->
     <div id="game-menu">

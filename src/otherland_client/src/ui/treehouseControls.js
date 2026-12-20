@@ -6,6 +6,7 @@ import { animator } from '../animation.js';
 import { isTouchDevice } from '../movement.js';
 import { CANISTER_IDS } from '../canisterIds.js';
 import { enterViewer } from './gameMenu.js';
+import { refreshWorldEditButton } from '../editor/sceneEditor.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/treehouseControls');
@@ -37,6 +38,7 @@ export async function enterWorld({ lockPointer = true } = {}) {
     }
     animator.start();
     viewerState.canvas.focus();
+    refreshWorldEditButton();
     return true;
 }
 

@@ -14,6 +14,11 @@ export const viewerState = {
     playerIndicator: null,
     playerRig: null,
     ready: null,
+    sceneEditorActive: false,
+    editorFrameHook: null,
+    ambientLight: null,
+    sunLight: null,
+    environment: null,
 };
 
 export const sceneObjects = [];

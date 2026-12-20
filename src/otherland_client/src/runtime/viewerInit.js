@@ -7,6 +7,7 @@ import { setupTouchControls } from '../movement.js';
 import { createLogger } from '../utils/logger.js';
 import { CameraController, lookState } from './cameraController.js';
 import { viewerState } from './sceneContext.js';
+import { applySkyDome, loadAndApplyTreehouseEnvironment } from './environment.js';
 
 const log = createLogger('runtime/viewerInit');
 
@@ -25,7 +26,7 @@ export async function initViewer() {
     viewerState.renderer.xr.setReferenceSpaceType('local-floor');
 
     viewerState.scene = new THREE.Scene();
-    viewerState.scene.background = new THREE.Color(0x87ceeb);
+    applySkyDome(viewerState.scene);
 
     if ('ontouchstart' in window) {
         log.debug('Touch device detected, setting up touch controls');
@@ -63,10 +64,13 @@ export async function initViewer() {
 
     const ambientLight = new THREE.AmbientLight(0xffffff, 1.0);
     viewerState.scene.add(ambientLight);
+    viewerState.ambientLight = ambientLight;
 
     const directionalLight = new THREE.DirectionalLight(0xffffff, 1.0);
     directionalLight.position.set(1, 1, 1);
     viewerState.scene.add(directionalLight);
+    viewerState.sunLight = directionalLight;
+    loadAndApplyTreehouseEnvironment();
 
     viewerState.cameraController = new CameraController(viewerState.camera, null);
 

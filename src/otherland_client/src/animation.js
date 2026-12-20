@@ -9,6 +9,7 @@ import { nodeSettings } from './runtime/nodeState.js';
 import { getUserNodeActor } from './nodeManager.js';
 import { online } from './peermesh.js';
 import { applyPlayerMovement } from './movement.js';
+import { worldStreaming } from './runtime/largeWorld.js';
 import { user } from './user.js';
 import { createLogger } from './utils/logger.js';
 
@@ -134,10 +135,13 @@ export const animator = {
         khetState.executors.forEach(executor => executor());
 
         // Handle player input and movement
-        applyPlayerMovement(delta);
+        if (!viewerState.sceneEditorActive) {
+            applyPlayerMovement(delta);
+        }
 
         // Sync all scene objects with their physics bodies, skipping picked-up objects
         sceneObjects.forEach(obj => {
+            if (viewerState.sceneEditorActive) return;
             if (obj.userData && obj.userData.body && !obj.userData.isAvatar) {
                 
                 if (obj.userData.isPickedUp) {
@@ -174,6 +178,15 @@ export const animator = {
         const isVRRender = !!(viewerState.renderer && viewerState.renderer.xr && viewerState.renderer.xr.isPresenting);
         if (viewerState.playerIndicator) {
             viewerState.playerIndicator.visible = !isVRRender;
+        }
+
+        if (typeof viewerState.editorFrameHook === 'function') {
+            viewerState.editorFrameHook();
+        }
+
+        worldStreaming.forceVisible = Boolean(viewerState.sceneEditorActive);
+        if (viewerState.camera) {
+            worldStreaming.update(viewerState.camera.position);
         }
 
         // Render main scene - use XR camera in VR for correct viewpoint

@@ -22,6 +22,7 @@ import {
     listLibraryEntries,
     saveLibraryEntry,
 } from '../library/store.js';
+import { degreesToRadians } from '../khet/pose.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/libraryPlace');
@@ -46,6 +47,11 @@ function readPose() {
             parseFloat(document.getElementById('scale-y').value) || 1,
             parseFloat(document.getElementById('scale-z').value) || 1,
         ],
+        rotation: degreesToRadians([
+            parseFloat(document.getElementById('rot-x')?.value) || 0,
+            parseFloat(document.getElementById('rot-y')?.value) || 0,
+            parseFloat(document.getElementById('rot-z')?.value) || 0,
+        ]),
     };
 }
 
@@ -66,7 +72,7 @@ function reportPlace(text, kind, onMessage) {
     else setPlaceMessage(text, kind);
 }
 
-async function placeBytes(bytes, entryName, onMessage) {
+async function placeBytes(bytes, entryName, onMessage, poseOverride = null) {
     const target = placementTarget(nodeSettings.nodeType);
     const unavailable = placementUnavailableMessage(nodeSettings.nodeType);
     if (!target) {
@@ -76,7 +82,7 @@ async function placeBytes(bytes, entryName, onMessage) {
     const { createKhetFromBytes } = await import('../khet/create.js');
     let khet;
     try {
-        khet = await createKhetFromBytes(bytes, readKhetType(), readPose());
+        khet = await createKhetFromBytes(bytes, readKhetType(), poseOverride || readPose());
     } catch (error) {
         log.error('Library place parse failed:', error);
         reportPlace(LIBRARY_MESSAGES.notGlbPayload, 'error', onMessage);
@@ -113,7 +119,7 @@ async function placeBytes(bytes, entryName, onMessage) {
     }
 }
 
-async function placeEntry(entry, onMessage) {
+async function placeEntry(entry, onMessage, poseOverride = null) {
     const resolved = await resolveLibraryGlb(entry, {
         getBytes: getLibraryBytes,
         fetchGlb: fetchRemoteGlb,
@@ -127,11 +133,11 @@ async function placeEntry(entry, onMessage) {
     } catch (error) {
         log.error('Library size update failed:', error);
     }
-    return placeBytes(resolved.bytes, entry.name, onMessage);
+    return placeBytes(resolved.bytes, entry.name, onMessage, poseOverride);
 }
 
 /** Place an existing Library resource through the same TreeHouse/node pipeline. */
-export async function placeLibraryResource(id, { onMessage } = {}) {
+export async function placeLibraryResource(id, { onMessage, pose } = {}) {
     const unavailable = placementUnavailableMessage(nodeSettings.nodeType);
     if (unavailable) {
         reportPlace(unavailable, 'error', onMessage);
@@ -147,7 +153,7 @@ export async function placeLibraryResource(id, { onMessage } = {}) {
         await refreshLibraryPlace();
         return false;
     }
-    const placed = await placeEntry(entry, onMessage);
+    const placed = await placeEntry(entry, onMessage, pose || null);
     await refreshLibraryPlace();
     return placed;
 }

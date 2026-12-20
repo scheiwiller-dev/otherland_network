@@ -1,0 +1,850 @@
+/**
+ * Live in-world 3D scene editor: raycast selection, TransformControls gizmo,
+ * and collider sync. Persistence stays in TreeHouse local state or the owned node.
+ */
+import * as THREE from 'three';
+import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { viewerState, sceneObjects, animationMixers, khetState } from '../runtime/sceneContext.js';
+import { worldController } from '../runtime/worldLoader.js';
+import { nodeSettings } from '../runtime/nodeState.js';
+import { khetController } from '../khet/controller.js';
+import { saveToCache } from '../storage/idbCache.js';
+import { syncKhetCollider } from '../khet/collider.js';
+import {
+    degreesToRadians,
+    khetMetadataForCanister,
+    normalizePosition,
+    radiansToDegrees,
+    serializeKhetTransform,
+    snapValue,
+    snapVec3,
+    TRANSLATE_SNAP,
+    ROTATE_SNAP_DEG,
+    SCALE_SNAP,
+} from '../khet/pose.js';
+import { getUserNodeActor } from '../nodeManager.js';
+import { animator } from '../animation.js';
+import { editorHistory } from './history.js';
+import {
+    bindOutlinerChrome,
+    renderOutliner,
+    renderQuickLibrary,
+    setOutlinerVisible,
+} from './outliner.js';
+import { applySkyDome, hideEditGrid, setEditGridVisible } from '../runtime/environment.js';
+import { bindEnvironmentForm, EDITOR_ENV_IDS, writeEnvironmentForm } from '../ui/environmentControls.js';
+import { normalizeColliderMode } from '../khet/pose.js';
+import { showConfirmDialog } from '../ui/dialogs.js';
+import { createLogger } from '../utils/logger.js';
+
+export {
+    degreesToRadians,
+    radiansToDegrees,
+    snapValue,
+    snapVec3,
+    serializeKhetTransform,
+};
+
+const log = createLogger('editor/sceneEditor');
+
+const editor = {
+    active: false,
+    snap: false,
+    mode: 'translate',
+    selectedMesh: null,
+    selectedKhetId: null,
+    transform: null,
+    orbit: null,
+    helper: null,
+    boxHelper: null,
+    raycaster: new THREE.Raycaster(),
+    pointer: new THREE.Vector2(),
+    pointerDown: null,
+    dirty: false,
+    gridVisible: true,
+    libraryOpen: true,
+    dragBefore: null,
+    applyingHistory: false,
+};
+
+export function isSceneEditorActive() {
+    return Boolean(editor.active || viewerState.sceneEditorActive);
+}
+
+export function canUseSceneEditor(nodeType = nodeSettings.nodeType) {
+    return nodeType === 0 || nodeType === 2;
+}
+
+export function refreshWorldEditButton() {
+    const mainMenu = document.getElementById('main-menu');
+    const inMenu = mainMenu && mainMenu.style.display === 'flex';
+    setWorldEditButtonVisible(canUseSceneEditor() && !editor.active && !inMenu);
+}
+
+function hud() {
+    return document.getElementById('scene-editor-hud');
+}
+
+function setHudVisible(visible) {
+    const el = hud();
+    if (!el) return;
+    el.classList.toggle('hidden', !visible);
+    el.style.display = visible ? 'block' : 'none';
+}
+
+function setWorldEditButtonVisible(visible) {
+    const button = document.getElementById('world-edit-in-3d-btn');
+    if (!button) return;
+    button.classList.toggle('hidden', !visible);
+    button.style.display = visible ? 'block' : 'none';
+}
+
+function findKhetRoot(object) {
+    let current = object;
+    while (current) {
+        if (current.userData?.khetId) return current;
+        current = current.parent;
+    }
+    return null;
+}
+
+function selectableMeshes() {
+    const meshes = [];
+    for (const loaded of worldController.loadedKhets.values()) {
+        if (loaded?.mesh && !loaded.isAvatar) meshes.push(loaded.mesh);
+    }
+    if (meshes.length) return meshes;
+    return sceneObjects.filter((obj) => obj?.userData?.khetId && !obj.userData.isAvatar);
+}
+
+function readHudPose() {
+    const num = (id, fallback) => {
+        const el = document.getElementById(id);
+        const value = el ? parseFloat(el.value) : NaN;
+        return Number.isFinite(value) ? value : fallback;
+    };
+    return {
+        position: [num('scene-editor-pos-x', 0), num('scene-editor-pos-y', 0), num('scene-editor-pos-z', 0)],
+        rotation: degreesToRadians([
+            num('scene-editor-rot-x', 0),
+            num('scene-editor-rot-y', 0),
+            num('scene-editor-rot-z', 0),
+        ]),
+        scale: [num('scene-editor-scale-x', 1), num('scene-editor-scale-y', 1), num('scene-editor-scale-z', 1)],
+    };
+}
+
+function writeHudPose(pose) {
+    const set = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) el.value = String(Number(value.toFixed(4)));
+    };
+    const degrees = radiansToDegrees(pose.rotation);
+    set('scene-editor-pos-x', pose.position[0]);
+    set('scene-editor-pos-y', pose.position[1]);
+    set('scene-editor-pos-z', pose.position[2]);
+    set('scene-editor-rot-x', degrees[0]);
+    set('scene-editor-rot-y', degrees[1]);
+    set('scene-editor-rot-z', degrees[2]);
+    set('scene-editor-scale-x', pose.scale[0]);
+    set('scene-editor-scale-y', pose.scale[1]);
+    set('scene-editor-scale-z', pose.scale[2]);
+}
+
+function meshToKhetPose(mesh) {
+    const khet = khetController.getKhet(mesh.userData.khetId) || {};
+    const loadMesh = mesh.userData.loadMeshPosition || mesh.position;
+    const loadKhet = mesh.userData.loadKhetPosition || normalizePosition(khet.position);
+    return {
+        position: [
+            loadKhet[0] + (mesh.position.x - loadMesh.x),
+            loadKhet[1] + (mesh.position.y - loadMesh.y),
+            loadKhet[2] + (mesh.position.z - loadMesh.z),
+        ],
+        rotation: [mesh.rotation.x, mesh.rotation.y, mesh.rotation.z],
+        scale: [mesh.scale.x, mesh.scale.y, mesh.scale.z],
+    };
+}
+
+function applyPoseToMesh(mesh, pose) {
+    const khet = khetController.getKhet(mesh.userData.khetId) || {};
+    const loadMesh = mesh.userData.loadMeshPosition || mesh.position.clone();
+    const loadKhet = mesh.userData.loadKhetPosition || normalizePosition(khet.position);
+    mesh.position.set(
+        loadMesh.x + (pose.position[0] - loadKhet[0]),
+        loadMesh.y + (pose.position[1] - loadKhet[1]),
+        loadMesh.z + (pose.position[2] - loadKhet[2]),
+    );
+    mesh.rotation.set(pose.rotation[0], pose.rotation[1], pose.rotation[2]);
+    mesh.scale.set(pose.scale[0], pose.scale[1], pose.scale[2]);
+    mesh.updateMatrixWorld(true);
+}
+
+function refreshHud() {
+    const label = document.getElementById('scene-editor-selection');
+    if (!editor.selectedMesh || !editor.selectedKhetId) {
+        if (label) label.textContent = 'Click a placed object to select it';
+        return;
+    }
+    const khet = khetController.getKhet(editor.selectedKhetId);
+    if (label) {
+        const type = khet?.khetType || editor.selectedMesh.userData.khetType || 'Object';
+        label.textContent = `${type} · ${editor.selectedKhetId}`;
+    }
+    writeHudPose(meshToKhetPose(editor.selectedMesh));
+    const colliderSelect = document.getElementById('scene-editor-collider');
+    if (colliderSelect) {
+        colliderSelect.value = normalizeColliderMode(khet?.colliderMode || editor.selectedMesh.userData.colliderMode);
+    }
+    updateModeButtons();
+}
+
+function updateModeButtons() {
+    const modes = {
+        translate: 'scene-editor-move',
+        rotate: 'scene-editor-rotate',
+        scale: 'scene-editor-scale',
+    };
+    for (const [mode, id] of Object.entries(modes)) {
+        const button = document.getElementById(id);
+        if (button) button.classList.toggle('is-active', editor.mode === mode);
+    }
+    const snapBtn = document.getElementById('scene-editor-snap');
+    if (snapBtn) snapBtn.classList.toggle('is-active', editor.snap);
+}
+
+function applySnap() {
+    if (!editor.transform) return;
+    if (editor.snap) {
+        editor.transform.setTranslationSnap(TRANSLATE_SNAP);
+        editor.transform.setRotationSnap(THREE.MathUtils.degToRad(ROTATE_SNAP_DEG));
+        editor.transform.setScaleSnap(SCALE_SNAP);
+    } else {
+        editor.transform.setTranslationSnap(null);
+        editor.transform.setRotationSnap(null);
+        editor.transform.setScaleSnap(null);
+    }
+}
+
+function setMode(mode) {
+    editor.mode = mode;
+    if (editor.transform) editor.transform.setMode(mode);
+    updateModeButtons();
+}
+
+function toggleSnap() {
+    editor.snap = !editor.snap;
+    applySnap();
+    updateModeButtons();
+}
+
+function clearSelection() {
+    editor.selectedMesh = null;
+    editor.selectedKhetId = null;
+    if (editor.transform) editor.transform.detach();
+    if (editor.boxHelper) {
+        viewerState.scene?.remove(editor.boxHelper);
+        editor.boxHelper.geometry?.dispose();
+        editor.boxHelper.material?.dispose();
+        editor.boxHelper = null;
+    }
+    refreshHud();
+    refreshEditorChrome();
+}
+
+function selectMesh(mesh) {
+    if (!mesh || mesh.userData?.isAvatar) {
+        clearSelection();
+        return;
+    }
+    editor.selectedMesh = mesh;
+    editor.selectedKhetId = mesh.userData.khetId;
+    if (editor.transform) editor.transform.attach(mesh);
+    if (editor.boxHelper) {
+        viewerState.scene.remove(editor.boxHelper);
+        editor.boxHelper.geometry?.dispose();
+        editor.boxHelper.material?.dispose();
+    }
+    editor.boxHelper = new THREE.BoxHelper(mesh, 0x00d4ff);
+    viewerState.scene.add(editor.boxHelper);
+    refreshHud();
+    refreshEditorChrome();
+}
+
+function posesEqual(a, b) {
+    if (!a || !b) return false;
+    return ['position', 'rotation', 'scale'].every((key) =>
+        a[key].every((value, index) => Math.abs(value - b[key][index]) < 1e-6));
+}
+
+function clonePose(pose) {
+    return {
+        position: [...pose.position],
+        rotation: [...pose.rotation],
+        scale: [...pose.scale],
+    };
+}
+
+function findMeshByKhetId(khetId) {
+    const loaded = worldController.loadedKhets.get(khetId);
+    if (loaded?.mesh) return loaded.mesh;
+    return sceneObjects.find((obj) => obj?.userData?.khetId === khetId) || null;
+}
+
+function applyPoseToKhet(khetId, pose) {
+    const mesh = findMeshByKhetId(khetId);
+    const khet = khetController.getKhet(khetId);
+    if (!mesh || !khet || !pose) return;
+    applyPoseToMesh(mesh, pose);
+    khet.position = [...pose.position];
+    khet.rotation = [...pose.rotation];
+    khet.scale = [...pose.scale];
+    if (viewerState.world) {
+        syncKhetCollider(mesh, viewerState.world);
+        const loaded = worldController.loadedKhets.get(khetId);
+        if (loaded) loaded.body = mesh.userData.body;
+    }
+    if (editor.selectedKhetId === khetId) {
+        editor.selectedMesh = mesh;
+        if (editor.transform) editor.transform.attach(mesh);
+        if (editor.boxHelper) editor.boxHelper.update();
+        writeHudPose(pose);
+    }
+}
+
+function recordTransform(khetId, before, after) {
+    if (editor.applyingHistory || !khetId || !before || !after || posesEqual(before, after)) return;
+    editorHistory.push({
+        type: 'transform',
+        khetId,
+        before: clonePose(before),
+        after: clonePose(after),
+    });
+    updateHistoryButtons();
+}
+
+function updateHistoryButtons() {
+    const undoBtn = document.getElementById('scene-editor-undo');
+    const redoBtn = document.getElementById('scene-editor-redo');
+    if (undoBtn) undoBtn.disabled = !editorHistory.canUndo();
+    if (redoBtn) redoBtn.disabled = !editorHistory.canRedo();
+}
+
+function undoEdit() {
+    const command = editorHistory.undo();
+    if (!command || command.type !== 'transform') {
+        updateHistoryButtons();
+        return;
+    }
+    editor.applyingHistory = true;
+    applyPoseToKhet(command.khetId, command.before);
+    editor.applyingHistory = false;
+    updateHistoryButtons();
+}
+
+function redoEdit() {
+    const command = editorHistory.redo();
+    if (!command || command.type !== 'transform') {
+        updateHistoryButtons();
+        return;
+    }
+    editor.applyingHistory = true;
+    applyPoseToKhet(command.khetId, command.after);
+    editor.applyingHistory = false;
+    updateHistoryButtons();
+}
+
+function refreshEditorChrome() {
+    renderOutliner({
+        selectedKhetId: editor.selectedKhetId,
+        onSelect: (khetId) => {
+            const mesh = findMeshByKhetId(khetId);
+            if (mesh) selectMesh(mesh);
+        },
+    });
+    updateHistoryButtons();
+    const gridBtn = document.getElementById('scene-editor-grid');
+    if (gridBtn) gridBtn.classList.toggle('is-active', editor.gridVisible);
+}
+
+function syncSelectedCollider() {
+    if (!editor.selectedMesh || !viewerState.world) return;
+    syncKhetCollider(editor.selectedMesh, viewerState.world);
+    const loaded = worldController.loadedKhets.get(editor.selectedKhetId);
+    if (loaded) loaded.body = editor.selectedMesh.userData.body;
+}
+
+function onTransformMouseDown() {
+    if (editor.selectedMesh) editor.dragBefore = clonePose(meshToKhetPose(editor.selectedMesh));
+}
+
+function onDraggingChanged(event) {
+    if (editor.orbit) editor.orbit.enabled = !event.value;
+    if (!event.value) {
+        syncSelectedCollider();
+        editor.dirty = true;
+        if (editor.selectedMesh && editor.dragBefore) {
+            recordTransform(editor.selectedKhetId, editor.dragBefore, meshToKhetPose(editor.selectedMesh));
+        }
+        editor.dragBefore = null;
+        refreshHud();
+    }
+}
+
+function onObjectChange() {
+    if (editor.boxHelper) editor.boxHelper.update();
+    if (editor.selectedMesh) writeHudPose(meshToKhetPose(editor.selectedMesh));
+}
+
+function ensureControls() {
+    if (!viewerState.camera || !viewerState.renderer) return;
+    if (!editor.transform) {
+        editor.transform = new TransformControls(viewerState.camera, viewerState.renderer.domElement);
+        editor.helper = editor.transform.getHelper();
+        editor.transform.addEventListener('dragging-changed', onDraggingChanged);
+        editor.transform.addEventListener('objectChange', onObjectChange);
+        editor.transform.addEventListener('mouseDown', onTransformMouseDown);
+        applySnap();
+        editor.transform.setMode(editor.mode);
+    }
+    if (editor.helper && editor.helper.parent !== viewerState.scene) {
+        viewerState.scene.add(editor.helper);
+    }
+    if (!editor.orbit) {
+        editor.orbit = new OrbitControls(viewerState.camera, viewerState.renderer.domElement);
+        editor.orbit.enableDamping = true;
+        editor.orbit.dampingFactor = 0.08;
+        editor.orbit.screenSpacePanning = true;
+    }
+    editor.orbit.enabled = true;
+}
+
+function teardownControls() {
+    clearSelection();
+    if (editor.helper && viewerState.scene) viewerState.scene.remove(editor.helper);
+    if (editor.transform) {
+        editor.transform.removeEventListener('dragging-changed', onDraggingChanged);
+        editor.transform.removeEventListener('objectChange', onObjectChange);
+        editor.transform.removeEventListener('mouseDown', onTransformMouseDown);
+        editor.transform.dispose();
+        editor.transform = null;
+        editor.helper = null;
+    }
+    if (editor.orbit) {
+        editor.orbit.dispose();
+        editor.orbit = null;
+    }
+}
+
+function onPointerDown(event) {
+    if (!editor.active || event.button !== 0) return;
+    editor.pointerDown = { x: event.clientX, y: event.clientY };
+}
+
+function onPointerUp(event) {
+    if (!editor.active || event.button !== 0 || !editor.pointerDown) return;
+    const dx = event.clientX - editor.pointerDown.x;
+    const dy = event.clientY - editor.pointerDown.y;
+    editor.pointerDown = null;
+    if (Math.hypot(dx, dy) > 4) return;
+    if (editor.transform?.dragging) return;
+    if (event.target !== viewerState.renderer?.domElement) return;
+
+    const rect = viewerState.renderer.domElement.getBoundingClientRect();
+    editor.pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    editor.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    editor.raycaster.setFromCamera(editor.pointer, viewerState.camera);
+    const hits = editor.raycaster.intersectObjects(selectableMeshes(), true);
+    const root = hits.length ? findKhetRoot(hits[0].object) : null;
+    if (root) selectMesh(root);
+    else clearSelection();
+}
+
+function isTypingTarget(target) {
+    if (!target) return false;
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+}
+
+function onKeyDown(event) {
+    if (!editor.active || isTypingTarget(event.target)) return;
+    const key = event.key.toLowerCase();
+    if (key === 'escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        exitSceneEditor();
+        return;
+    }
+    const modifier = event.ctrlKey || event.metaKey;
+    if (modifier && key === 'z' && event.shiftKey) {
+        event.preventDefault();
+        redoEdit();
+        return;
+    }
+    if (modifier && key === 'z') {
+        event.preventDefault();
+        undoEdit();
+        return;
+    }
+    if (modifier && key === 'y') {
+        event.preventDefault();
+        redoEdit();
+        return;
+    }
+    if (key === 'w') setMode('translate');
+    if (key === 'e') setMode('rotate');
+    if (key === 'r') setMode('scale');
+    if (key === 'g') toggleSnap();
+}
+
+function applyColliderMode() {
+    if (!editor.selectedMesh || !editor.selectedKhetId) return;
+    const mode = normalizeColliderMode(document.getElementById('scene-editor-collider')?.value);
+    const khet = khetController.getKhet(editor.selectedKhetId);
+    editor.selectedMesh.userData.colliderMode = mode;
+    if (khet) khet.colliderMode = mode;
+    syncSelectedCollider();
+    if (nodeSettings.nodeType === 0 && khet) {
+        const metadata = { ...khet };
+        delete metadata.gltfData;
+        nodeSettings.localKhets[khet.khetId] = metadata;
+        nodeSettings.saveLocalKhets();
+    }
+}
+
+function onHudInput() {
+    if (!editor.selectedMesh) return;
+    const before = clonePose(meshToKhetPose(editor.selectedMesh));
+    const pose = readHudPose();
+    if (editor.snap) {
+        pose.position = snapVec3(pose.position, TRANSLATE_SNAP);
+        pose.rotation = degreesToRadians(snapVec3(radiansToDegrees(pose.rotation), ROTATE_SNAP_DEG));
+        pose.scale = snapVec3(pose.scale, SCALE_SNAP);
+        writeHudPose(pose);
+    }
+    applyPoseToMesh(editor.selectedMesh, pose);
+    syncSelectedCollider();
+    editor.dirty = true;
+    recordTransform(editor.selectedKhetId, before, meshToKhetPose(editor.selectedMesh));
+    if (editor.boxHelper) editor.boxHelper.update();
+}
+
+async function persistSelected() {
+    if (!editor.selectedMesh || !editor.selectedKhetId) return false;
+    const khet = khetController.getKhet(editor.selectedKhetId);
+    if (!khet) {
+        log.error(`Khet ${editor.selectedKhetId} not found`);
+        return false;
+    }
+    const pose = serializeKhetTransform(khet, meshToKhetPose(editor.selectedMesh));
+
+    if (nodeSettings.nodeType === 2) {
+        const actor = await getUserNodeActor();
+        if (!actor) {
+            log.error('Not connected to a node');
+            return false;
+        }
+        const result = await actor.updateKhetMetadata(
+            khet.khetId,
+            khetMetadataForCanister(khet, pose),
+        );
+        if (result && typeof result === 'object' && 'err' in result) {
+            log.error('updateKhetMetadata failed:', result.err);
+            return false;
+        }
+    }
+
+    khet.position = pose.position;
+    khet.rotation = pose.rotation;
+    khet.scale = pose.scale;
+    khet.colliderMode = normalizeColliderMode(
+        document.getElementById('scene-editor-collider')?.value || khet.colliderMode,
+    );
+    khetController.khets[khet.khetId] = khet;
+
+    if (nodeSettings.nodeType === 0) {
+        const metadata = { ...khet };
+        delete metadata.gltfData;
+        nodeSettings.localKhets[khet.khetId] = metadata;
+        nodeSettings.saveLocalKhets();
+        await saveToCache(khet.khetId, khet);
+    }
+
+    editor.selectedMesh.userData.loadMeshPosition = editor.selectedMesh.position.clone();
+    editor.selectedMesh.userData.loadKhetPosition = [...pose.position];
+    editor.dirty = false;
+    const status = document.getElementById('scene-editor-status');
+    if (status) status.textContent = 'Saved';
+    return true;
+}
+
+async function ensureWorldLoaded() {
+    if (viewerState.ready) await viewerState.ready;
+    if (!viewerState.scene || !viewerState.world) {
+        throw new Error('3D viewer is not ready');
+    }
+    const params = {
+        scene: viewerState.scene,
+        world: viewerState.world,
+        sceneObjects,
+        animationMixers,
+        khetState,
+    };
+    await worldController.syncWithNode(params);
+    applySkyDome(viewerState.scene);
+    const hasSceneObject = Object.values(khetController.khets).some((khet) => khet.khetType === 'SceneObject');
+    if (!hasSceneObject && nodeSettings.groundPlane && !worldController.fallbackGround) {
+        await worldController.loadFallbackGround(nodeSettings);
+    }
+    const mainMenu = document.getElementById('main-menu');
+    if (mainMenu) mainMenu.style.display = 'none';
+    const gameMenu = document.getElementById('game-menu');
+    if (gameMenu) gameMenu.style.display = 'none';
+    const guiLayer = document.getElementById('guiLayer');
+    if (guiLayer) guiLayer.style.display = 'block';
+    animator.start();
+}
+
+function editorFrame() {
+    if (!editor.active) return;
+    if (editor.orbit) editor.orbit.update();
+    if (editor.boxHelper) editor.boxHelper.update();
+}
+
+function worldParams() {
+    return {
+        scene: viewerState.scene,
+        world: viewerState.world,
+        sceneObjects,
+        animationMixers,
+        khetState,
+    };
+}
+
+async function refreshLoadedWorld() {
+    await worldController.syncWithNode(worldParams());
+    const hasSceneObject = Object.values(khetController.khets).some((khet) => khet.khetType === 'SceneObject');
+    if (hasSceneObject) {
+        worldController.unloadFallbackGround(viewerState.scene, viewerState.world);
+    } else if (nodeSettings.groundPlane && !worldController.fallbackGround) {
+        await worldController.loadFallbackGround(nodeSettings);
+    }
+    refreshEditorChrome();
+}
+
+function cameraFrontPose() {
+    const camera = viewerState.camera;
+    const direction = new THREE.Vector3();
+    camera.getWorldDirection(direction);
+    const point = camera.position.clone().add(direction.multiplyScalar(4));
+    return {
+        position: [point.x, Math.max(0, point.y - 1.2), point.z],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+    };
+}
+
+function toggleGrid() {
+    editor.gridVisible = !editor.gridVisible;
+    setEditGridVisible(editor.active && editor.gridVisible);
+    refreshEditorChrome();
+}
+
+async function duplicateSelected() {
+    if (!editor.selectedKhetId) return;
+    const source = khetController.getKhet(editor.selectedKhetId);
+    if (!source) return;
+    if (!source.gltfData) {
+        await khetController.fetchGltfDataForKhet(source.khetId);
+    }
+    if (!source.gltfData) {
+        log.error(`Cannot duplicate ${source.khetId}: missing asset bytes`);
+        return;
+    }
+    const pose = editor.selectedMesh ? meshToKhetPose(editor.selectedMesh) : serializeKhetTransform(source);
+    const copy = {
+        ...source,
+        khetId: crypto.randomUUID(),
+        gltfData: source.gltfData,
+        hash: source.hash,
+        position: [pose.position[0] + 1, pose.position[1], pose.position[2]],
+        rotation: [...pose.rotation],
+        scale: [...pose.scale],
+    };
+
+    if (nodeSettings.nodeType === 0) {
+        const { saveToCache } = await import('../storage/idbCache.js');
+        const { saveTreehouseKhet } = await import('../khet/placeLocal.js');
+        await saveTreehouseKhet(copy, { saveToCache, nodeSettings, khetController });
+    } else if (nodeSettings.nodeType === 2) {
+        const { uploadKhet } = await import('../khet/upload.js');
+        await uploadKhet(copy);
+        khetController.khets[copy.khetId] = copy;
+    }
+
+    await refreshLoadedWorld();
+    const mesh = findMeshByKhetId(copy.khetId);
+    if (mesh) selectMesh(mesh);
+}
+
+async function deleteSelected() {
+    if (!editor.selectedKhetId) return;
+    const khetId = editor.selectedKhetId;
+    const confirmed = await showConfirmDialog({
+        title: 'Delete object',
+        message: 'Delete this placed object from the world?',
+        confirmLabel: 'Delete',
+        danger: true,
+    });
+    if (!confirmed) return;
+    clearSelection();
+    await khetController.removeEntry(khetId);
+    worldController.unloadKhet(khetId, viewerState.scene, viewerState.world);
+    await refreshLoadedWorld();
+}
+
+async function placeLibraryInFront(entryId) {
+    const { placeLibraryResource } = await import('../ui/libraryPlace.js');
+    const status = document.getElementById('scene-quick-library-status');
+    const placed = await placeLibraryResource(entryId, {
+        pose: cameraFrontPose(),
+        onMessage: (text) => {
+            if (status) status.textContent = text || '';
+        },
+    });
+    if (!placed) return;
+    await khetController.loadAllKhets();
+    await refreshLoadedWorld();
+    await renderQuickLibrary({ onPlace: placeLibraryInFront });
+}
+
+function toggleLibraryDrawer() {
+    editor.libraryOpen = !editor.libraryOpen;
+    const drawer = document.getElementById('scene-quick-library');
+    const toggle = document.getElementById('scene-quick-library-toggle');
+    if (drawer) {
+        drawer.style.display = editor.libraryOpen ? 'block' : 'none';
+        drawer.classList.toggle('hidden', !editor.libraryOpen);
+    }
+    if (toggle) toggle.textContent = editor.libraryOpen ? 'Hide' : 'Show';
+}
+
+export async function enterSceneEditor() {
+    if (!canUseSceneEditor()) {
+        log.warn('3D edit is only available in your TreeHouse or owned node');
+        return false;
+    }
+    if (editor.active) return true;
+
+    viewerState.sceneEditorActive = true;
+    editor.active = true;
+
+    try {
+        if (viewerState.controls?.isLocked) viewerState.controls.unlock();
+        if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+        await ensureWorldLoaded();
+        ensureControls();
+        viewerState.editorFrameHook = editorFrame;
+        setHudVisible(true);
+        setOutlinerVisible(true);
+        editor.libraryOpen = true;
+        const friendsHud = document.getElementById('friends-list-hud');
+        if (friendsHud) friendsHud.style.display = 'none';
+        const infoBox = document.getElementById('info-box');
+        if (infoBox) infoBox.style.display = 'none';
+        setEditGridVisible(editor.gridVisible);
+        refreshWorldEditButton();
+        refreshHud();
+        refreshEditorChrome();
+        writeEnvironmentForm(EDITOR_ENV_IDS);
+        await renderQuickLibrary({ onPlace: placeLibraryInFront });
+        viewerState.canvas?.focus();
+        return true;
+    } catch (error) {
+        log.error('Failed to enter 3D edit mode:', error);
+        exitSceneEditor();
+        return false;
+    }
+}
+
+export function exitSceneEditor() {
+    if (!editor.active && !viewerState.sceneEditorActive) return;
+    teardownControls();
+    editor.active = false;
+    editor.dirty = false;
+    editor.dragBefore = null;
+    viewerState.sceneEditorActive = false;
+    viewerState.editorFrameHook = null;
+    setHudVisible(false);
+    setOutlinerVisible(false);
+    hideEditGrid();
+    editorHistory.clear();
+    const friendsHud = document.getElementById('friends-list-hud');
+    if (friendsHud) friendsHud.style.display = '';
+    const infoBox = document.getElementById('info-box');
+    if (infoBox) infoBox.style.display = '';
+    const walkPrompt = document.getElementById('walk-prompt');
+    if (walkPrompt) walkPrompt.classList.remove('hidden');
+    refreshWorldEditButton();
+}
+
+function bindHud() {
+    const bindClick = (id, handler) => {
+        const el = document.getElementById(id);
+        if (el && el.dataset.bound !== '1') {
+            el.dataset.bound = '1';
+            el.addEventListener('click', handler);
+        }
+    };
+    bindClick('edit-in-3d-btn', () => { enterSceneEditor(); });
+    bindClick('world-edit-in-3d-btn', () => { enterSceneEditor(); });
+    bindClick('scene-editor-move', () => setMode('translate'));
+    bindClick('scene-editor-rotate', () => setMode('rotate'));
+    bindClick('scene-editor-scale', () => setMode('scale'));
+    bindClick('scene-editor-snap', () => toggleSnap());
+    bindClick('scene-editor-save', () => { persistSelected(); });
+    bindClick('scene-editor-exit', () => { exitSceneEditor(); });
+    bindClick('scene-editor-undo', () => { undoEdit(); });
+    bindClick('scene-editor-redo', () => { redoEdit(); });
+    bindClick('scene-editor-grid', () => { toggleGrid(); });
+    bindEnvironmentForm(EDITOR_ENV_IDS, { live: true });
+    const colliderSelect = document.getElementById('scene-editor-collider');
+    if (colliderSelect && colliderSelect.dataset.bound !== '1') {
+        colliderSelect.dataset.bound = '1';
+        colliderSelect.addEventListener('change', () => { applyColliderMode(); });
+    }
+    bindOutlinerChrome({
+        onDuplicate: () => { duplicateSelected(); },
+        onDelete: () => { deleteSelected(); },
+        onToggleLibrary: () => { toggleLibraryDrawer(); },
+    });
+
+    for (const id of [
+        'scene-editor-pos-x', 'scene-editor-pos-y', 'scene-editor-pos-z',
+        'scene-editor-rot-x', 'scene-editor-rot-y', 'scene-editor-rot-z',
+        'scene-editor-scale-x', 'scene-editor-scale-y', 'scene-editor-scale-z',
+    ]) {
+        const el = document.getElementById(id);
+        if (el && el.dataset.bound !== '1') {
+            el.dataset.bound = '1';
+            el.addEventListener('change', onHudInput);
+        }
+    }
+}
+
+export function initSceneEditor() {
+    bindHud();
+    viewerState.editorFrameHook = null;
+    document.addEventListener('keydown', onKeyDown, true);
+    const canvas = viewerState.canvas || document.getElementById('canvas');
+    if (canvas && canvas.dataset.sceneEditorBound !== '1') {
+        canvas.dataset.sceneEditorBound = '1';
+        canvas.addEventListener('pointerdown', onPointerDown);
+        canvas.addEventListener('pointerup', onPointerUp);
+    }
+    setHudVisible(false);
+    setOutlinerVisible(false);
+    setWorldEditButtonVisible(false);
+}

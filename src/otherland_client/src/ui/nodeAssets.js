@@ -12,34 +12,31 @@ import { nodeSettings, getUserNodeActor } from '../nodeManager.js';
 import { showTab } from './tabs.js';
 import { refreshLibraryPlace } from './libraryPlace.js';
 import { showNoticeDialog } from './dialogs.js';
+import {
+    degreesToRadians,
+    khetMetadataForCanister,
+    normalizeRotation,
+    radiansToDegrees,
+} from '../khet/pose.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/nodeAssets');
 
-/** Metadata record for updateKhetMetadata, with the form pose applied. */
-function khetMetadataForSave(khet, position, scale) {
-    return {
-        khetId: khet.khetId,
-        khetType: khet.khetType,
-        gltfDataSize: khet.gltfDataSize ?? 0,
-        gltfDataRef: khet.gltfDataRef ?? [],
-        position,
-        originalSize: khet.originalSize ?? [0, 0, 0],
-        scale,
-        textures: khet.textures ?? [],
-        animations: khet.animations ?? [],
-        code: khet.code ?? [],
-        hash: khet.hash ?? '',
-    };
-}
-
 function readPoseFromForm() {
+    const rotX = document.getElementById('rot-x');
+    const rotY = document.getElementById('rot-y');
+    const rotZ = document.getElementById('rot-z');
     return {
         position: [
             parseFloat(document.getElementById('pos-x').value) || 0,
             parseFloat(document.getElementById('pos-y').value) || 0,
             parseFloat(document.getElementById('pos-z').value) || 0,
         ],
+        rotation: degreesToRadians([
+            parseFloat(rotX?.value) || 0,
+            parseFloat(rotY?.value) || 0,
+            parseFloat(rotZ?.value) || 0,
+        ]),
         scale: [
             parseFloat(document.getElementById('scale-x').value) || 1,
             parseFloat(document.getElementById('scale-y').value) || 1,
@@ -48,13 +45,20 @@ function readPoseFromForm() {
     };
 }
 
-function writePoseToForm(position, scale) {
+function writePoseToForm(position, scale, rotation = [0, 0, 0]) {
     document.getElementById('pos-x').value = position[0];
     document.getElementById('pos-y').value = position[1];
     document.getElementById('pos-z').value = position[2];
     document.getElementById('scale-x').value = scale[0];
     document.getElementById('scale-y').value = scale[1];
     document.getElementById('scale-z').value = scale[2];
+    const degrees = radiansToDegrees(normalizeRotation(rotation));
+    const rotX = document.getElementById('rot-x');
+    const rotY = document.getElementById('rot-y');
+    const rotZ = document.getElementById('rot-z');
+    if (rotX) rotX.value = degrees[0];
+    if (rotY) rotY.value = degrees[1];
+    if (rotZ) rotZ.value = degrees[2];
 }
 
 /** Edit node/TreeHouse assets and the khet editor save/discard flow. */
@@ -106,7 +110,8 @@ export function initNodeAssets() {
         discardEditButton.addEventListener('click', async () => {
             const position = editFormSnapshot?.position ?? [0, 0, 0];
             const scale = editFormSnapshot?.scale ?? [1, 1, 1];
-            writePoseToForm(position, scale);
+            const rotation = editFormSnapshot?.rotation ?? [0, 0, 0];
+            writePoseToForm(position, scale, rotation);
 
             changekhetEditorDrawer('close');
             document.getElementById('edit-group').style.display = 'none';
@@ -140,7 +145,7 @@ export function initNodeAssets() {
                 }
                 const result = await actor.updateKhetMetadata(
                     khet.khetId,
-                    khetMetadataForSave(khet, pose.position, pose.scale),
+                    khetMetadataForCanister(khet, pose),
                 );
                 if (result && typeof result === 'object' && 'err' in result) {
                     await showNoticeDialog({ title: 'Node', message: 'Error: ' + result.err });
@@ -149,6 +154,7 @@ export function initNodeAssets() {
             }
 
             khet.position = pose.position;
+            khet.rotation = pose.rotation;
             khet.scale = pose.scale;
 
             if (nodeSettings.nodeType == 0) {

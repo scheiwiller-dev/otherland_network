@@ -12,6 +12,7 @@ module {
   public type Position = (Float, Float, Float);
   public type Size     = (Float, Float, Float);
   public type Scale    = (Float, Float, Float);
+  public type Rotation = (Float, Float, Float); // Euler radians (rx, ry, rz)
 
   public type KhetMetadata = {
     khetId         : Text;
@@ -21,10 +22,18 @@ module {
     position       : Position;
     originalSize   : Size;
     scale          : Scale;
+    rotation       : ?Rotation; // null / absent means (0, 0, 0) for existing khets
     textures       : ?[(Text, Blob)];
     animations     : ?[Text];
     code           : ?Text;
     hash           : Text;
+  };
+
+  public func rotationOrZero(rotation : ?Rotation) : Rotation {
+    switch (rotation) {
+      case (?value) { value };
+      case null { (0.0, 0.0, 0.0) };
+    };
   };
 
   // Extended types for permissions and status
