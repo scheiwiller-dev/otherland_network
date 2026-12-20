@@ -769,6 +769,63 @@ export async function enterSceneEditor() {
     }
 }
 
+export function undoSceneEdit() {
+    undoEdit();
+}
+
+export function redoSceneEdit() {
+    redoEdit();
+}
+
+export function canUndoSceneEdit() {
+    return editorHistory.canUndo();
+}
+
+export function canRedoSceneEdit() {
+    return editorHistory.canRedo();
+}
+
+export function getSelectedKhetId() {
+    return editor.selectedKhetId;
+}
+
+export function selectKhetById(khetId) {
+    const mesh = findMeshByKhetId(khetId);
+    if (!mesh) return false;
+    selectMesh(mesh);
+    return true;
+}
+
+export function focusSelectedKhet() {
+    if (!editor.selectedMesh) return false;
+    selectMesh(editor.selectedMesh);
+    return true;
+}
+
+export async function deleteSelectedKhet({ confirm = true } = {}) {
+    if (!editor.selectedKhetId) return false;
+    if (confirm) {
+        await deleteSelected();
+        return true;
+    }
+    const khetId = editor.selectedKhetId;
+    clearSelection();
+    await khetController.removeEntry(khetId);
+    worldController.unloadKhet(khetId, viewerState.scene, viewerState.world);
+    await refreshLoadedWorld();
+    return true;
+}
+
+export function isSceneEditorGridVisible() {
+    return Boolean(editor.gridVisible);
+}
+
+export function setSceneEditorGridVisible(visible) {
+    editor.gridVisible = Boolean(visible);
+    setEditGridVisible(editor.active && editor.gridVisible);
+    refreshHud();
+}
+
 export function exitSceneEditor() {
     if (!editor.active && !viewerState.sceneEditorActive) return;
     teardownControls();

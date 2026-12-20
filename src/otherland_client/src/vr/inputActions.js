@@ -236,7 +236,12 @@ function sampleHand(inputSource, previousHand, options) {
                 snapDir = turnX > 0 ? 1 : -1;
             }
         }
-        hand.turn = { x: turnMode === 'smooth' ? turnX : (Math.abs(turnX) >= deadzone ? turnX : 0), snapDir };
+        const turnY = turnMode === 'smooth' || Math.abs(filtered.y) >= deadzone ? filtered.y : 0;
+        hand.turn = {
+            x: turnMode === 'smooth' ? turnX : (Math.abs(turnX) >= deadzone ? turnX : 0),
+            y: turnY,
+            snapDir,
+        };
         hand.lastSnapAt = snapDir !== 0 ? now : (prev.lastSnapAt ?? null);
     } else {
         hand.move = filtered;

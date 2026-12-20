@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { XRControllerModelFactory } from 'three/examples/jsm/webxr/XRControllerModelFactory.js';
-import { HTMLMesh } from 'three/examples/jsm/interactive/HTMLMesh.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 
 import { viewerState, sceneObjects } from './runtime/sceneContext.js';
@@ -24,6 +23,7 @@ import {
     stepRoomScale,
     yawFromQuaternion,
 } from './vr/rigSync.js';
+import { createSpatialMenu } from './vr/spatialMenu.js';
 
 const log = createLogger('vrui');
 
@@ -83,13 +83,13 @@ export const vrManager = {
     locomotionSettings: loadLocomotionSettings(),
     rigSyncState: createRigSyncState(),
     menuToggled: false,
+    spatialMenu: null,
+    lasers: [],
 
     controllerState: {
         left: snapshotHandForDebug(null),
         right: snapshotHandForDebug(null),
     },
-
-    uiPanels: [],
 
     initVRControllers() {
         log.debug('Initializing VR controllers...');
@@ -103,6 +103,7 @@ export const vrManager = {
         this.locomotionSettings = loadLocomotionSettings();
         resetRigSyncState(this.rigSyncState);
         this.menuToggled = false;
+        this.ensureSpatialMenu();
 
         viewerState.renderer.xr.addEventListener('sessionstart', () => {
             const camera = xrCamera();
@@ -117,8 +118,8 @@ export const vrManager = {
             this.inputActions.reset();
             resetRigSyncState(this.rigSyncState);
             this.locomotionSettings = loadLocomotionSettings();
-
-            this.createUIPanel('main-menu', new THREE.Vector3(0, 1.5, -1), new THREE.Euler(-Math.PI / 6, 0, 0), 0.5);
+            this.ensureSpatialMenu();
+            this.spatialMenu?.close();
 
             log.debug('VR session started - XR camera attached to playerRig');
 
@@ -129,9 +130,7 @@ export const vrManager = {
 
         viewerState.renderer.xr.addEventListener('sessionend', () => {
             log.debug('VR session ended');
-            this.uiPanels.forEach(panel => {
-                this.removeUIPanel(panel.id);
-            });
+            this.spatialMenu?.close();
             this.inputActions.reset();
             resetRigSyncState(this.rigSyncState);
             this.teleportAimActive = false;
@@ -173,13 +172,6 @@ export const vrManager = {
                 this.handleControllerSqueezeEnd(i, event);
             });
 
-            controller.addEventListener('selectstart', () => {
-                this.handleVRUIInteraction(controller, 'selectstart');
-            });
-            controller.addEventListener('selectend', () => {
-                this.handleVRUIInteraction(controller, 'selectend');
-            });
-
             controller.addEventListener('connected', (event) => {
                 log.debug(`Controller ${i} connected:`, event.data);
                 log.debug(`Controller ${i} gamepad:`, event.data.gamepad);
@@ -200,8 +192,48 @@ export const vrManager = {
         }
 
         this.createTeleportMarker();
+        this.createLasers();
 
         log.debug('VR controllers initialized');
+    },
+
+    ensureSpatialMenu() {
+        if (this.spatialMenu) return this.spatialMenu;
+        this.spatialMenu = createSpatialMenu({
+            scene: viewerState.scene,
+            getHeadPose: () => {
+                const head = headsetWorldPose();
+                const forward = flattenForward(xrCamera());
+                return { position: head.position, forward: { x: forward.x, y: 0, z: forward.z } };
+            },
+            onLocomotionChange: (settings) => {
+                this.locomotionSettings = settings;
+            },
+        });
+        return this.spatialMenu;
+    },
+
+    createLasers() {
+        if (this.lasers.length) return;
+        for (let i = 0; i < this.controllers.length; i++) {
+            const geometry = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(0, 0, 0),
+                new THREE.Vector3(0, 0, -1),
+            ]);
+            const material = new THREE.LineBasicMaterial({ color: 0x8fd4ff });
+            const laser = new THREE.Line(geometry, material);
+            laser.name = `vr-laser-${i}`;
+            laser.scale.z = 1.6;
+            laser.visible = false;
+            this.controllers[i].add(laser);
+            this.lasers.push(laser);
+        }
+    },
+
+    updateLasers(menuOpen) {
+        this.lasers.forEach((laser) => {
+            laser.visible = Boolean(menuOpen);
+        });
     },
 
     createTeleportMarker() {
@@ -221,58 +253,6 @@ export const vrManager = {
         viewerState.scene.add(this.teleportMarker);
 
         log.debug('Teleport marker created');
-    },
-
-    createUIPanel(elementId, position = new THREE.Vector3(0, 1.5, -1), rotation = new THREE.Euler(-Math.PI / 6, 0, 0), scale = 0.5, attachToRig = true) {
-        const uiElement = document.getElementById(elementId);
-        if (!uiElement) {
-            log.error(`Element with id '${elementId}' not found`);
-            return null;
-        }
-
-        const clonedElement = uiElement.cloneNode(true);
-        clonedElement.style.position = 'absolute';
-        clonedElement.style.left = '-9999px';
-        clonedElement.style.top = '0';
-        clonedElement.style.width = '800px';
-        clonedElement.style.height = '600px';
-        clonedElement.style.display = 'flex';
-        document.body.appendChild(clonedElement);
-
-        const htmlMesh = new HTMLMesh(clonedElement);
-        htmlMesh.position.copy(position);
-        htmlMesh.rotation.copy(rotation);
-        htmlMesh.scale.setScalar(scale);
-
-        const parent = attachToRig ? viewerState.playerRig : viewerState.scene;
-        parent.add(htmlMesh);
-
-        const panel = {
-            id: elementId,
-            mesh: htmlMesh,
-            element: clonedElement,
-            position: position,
-            rotation: rotation,
-            scale: scale,
-            attachToRig: attachToRig
-        };
-        this.uiPanels.push(panel);
-
-        log.debug(`VR UI panel created for '${elementId}'`);
-        return panel;
-    },
-
-    removeUIPanel(panelId) {
-        const panelIndex = this.uiPanels.findIndex(p => p.id === panelId);
-        if (panelIndex === -1) return;
-
-        const panel = this.uiPanels[panelIndex];
-        const parent = panel.attachToRig ? viewerState.playerRig : viewerState.scene;
-        parent.remove(panel.mesh);
-        document.body.removeChild(panel.element);
-        this.uiPanels.splice(panelIndex, 1);
-
-        log.debug(`VR UI panel removed for '${panelId}'`);
     },
 
     collectInputSources() {
@@ -362,40 +342,6 @@ export const vrManager = {
 
     handleControllerSqueezeEnd(controllerIndex, event) {
         log.debug(`Controller ${controllerIndex} squeeze end`);
-    },
-
-    handleVRUIInteraction(controller, eventType) {
-        if (!controller) return;
-
-        const raycaster = new THREE.Raycaster();
-        raycaster.setFromXRController(controller);
-
-        const uiMeshes = this.uiPanels.map(panel => panel.mesh);
-        const intersects = raycaster.intersectObjects(uiMeshes, true);
-
-        if (intersects.length > 0) {
-            const intersectedMesh = intersects[0].object;
-            const panel = this.uiPanels.find(p => p.mesh === intersectedMesh || intersectedMesh.parent === p.mesh);
-
-            if (panel && panel.element) {
-                const uv = intersects[0].uv;
-                if (uv) {
-                    const rect = panel.element.getBoundingClientRect();
-                    const x = uv.x * rect.width;
-                    const y = (1 - uv.y) * rect.height;
-
-                    const event = new MouseEvent(eventType === 'selectstart' ? 'mousedown' : 'mouseup', {
-                        clientX: x,
-                        clientY: y,
-                        button: 0,
-                        bubbles: true
-                    });
-
-                    panel.element.dispatchEvent(event);
-                    log.debug(`VR UI interaction: ${eventType} at (${x.toFixed(1)}, ${y.toFixed(1)}) on ${panel.id}`);
-                }
-            }
-        }
     },
 
     applyColliderDelta(dx, dz) {
@@ -522,8 +468,12 @@ export const vrManager = {
         this.lastDelta = delta;
         this.sampleActions();
 
-        this.applyTurn();
-        this.applyStickLocomotion(delta);
+        this.ensureSpatialMenu();
+        this.menuUi = this.spatialMenu.update(delta, this.controllers, this.lastFrame?.actions || {});
+        this.updateLasers(Boolean(this.spatialMenu.getState().open));
+
+        if (!this.menuUi?.consumeTurn) this.applyTurn();
+        if (!this.menuUi?.consumeMove) this.applyStickLocomotion(delta);
         this.applyRoomScale();
         this.syncPlayspaceToAvatar();
         this.syncAvatarYaw();
