@@ -44,7 +44,7 @@ https://www.youtube.com/@Otherland_Network
 
 `Setup`
 
-Install [icp-cli](https://cli.internetcomputer.org/1.6/guides/installation) and ic-wasm, plus Node.js 22 or newer, npm, and mops. The local gateway is `127.0.0.1:8000`. Internet Identity is started with the local network and served at `http://id.ai.localhost:8000`. Motoko compiles through mops (`moc` 1.14.0 in `mops.toml`).
+Install [icp-cli](https://cli.internetcomputer.org/1.11/guides/installation) and ic-wasm, plus Node.js 22 or newer, npm, and mops. The local gateway is `127.0.0.1:8000`. Internet Identity is started with the local network and served at `http://id.ai.localhost:8000`. Motoko compiles through mops (`moc` 2.3.1 in `mops.toml`).
 
 ```bash
 npm i -g @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops
@@ -61,6 +61,8 @@ npm run deploy
 ```
 
 `npm run deploy` builds the Motoko canisters, generates the JavaScript bindings, builds the frontend, and installs everything. Open the `otherland_client` URL printed at the end (`http://otherland_client.local.localhost:8000`). Login uses `http://id.ai.localhost:8000`.
+
+Run the Motoko canister tests with `mops test`. Run the client tests with `npm test`.
 
 `First admin`
 

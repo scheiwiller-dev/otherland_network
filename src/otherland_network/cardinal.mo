@@ -22,7 +22,7 @@ import Types "types";
 import Compare "compare";
 import IcManagement "ic_management";
 
-persistent actor Cardinal {
+actor Cardinal {
 
   // Types
   type Position       = Types.Position;
@@ -61,111 +61,108 @@ persistent actor Cardinal {
 
   // In-memory HashMaps reconstructed from stable data
   transient var registry = Map.fromIter<Principal, Principal>(
-    registryEntries.vals(),
+    registryEntries.values(),
     principalCompare
   );
   transient var accessControl = Map.fromIter<Principal, Map.Map<Principal, ()>>(
-    Iter.map<(Principal, [(Principal, ())]), (Principal, Map.Map<Principal, ()>)>(
-      accessControlEntries.vals(),
+    accessControlEntries.values().map<(Principal, [(Principal, ())]), (Principal, Map.Map<Principal, ()>)>(
       func((user, allowedList)) {
-        (user, Map.fromIter<Principal, ()>(allowedList.vals(), principalCompare))
+        (user, Map.fromIter<Principal, ()>(allowedList.values(), principalCompare))
       }
     ),
     principalCompare
   );
   transient var friendLists = Map.fromIter<Principal, [Principal]>(
-    friendListsEntries.vals(),
+    friendListsEntries.values(),
     principalCompare
   );
   transient var friendRequests = Map.fromIter<Principal, [FriendRequest]>(
-    friendRequestsEntries.vals(),
+    friendRequestsEntries.values(),
     principalCompare
   );
   transient var invitations = Map.fromIter<Text, Invitation>(
-      invitationsEntries.vals(),
+      invitationsEntries.values(),
       Text.compare
   );
   transient var nodeVisibility = Map.fromIter<Principal, Bool>(
-    nodeVisibilityEntries.vals(),
+    nodeVisibilityEntries.values(),
     principalCompare
   );
   transient var blockedUsers = Map.fromIter<Principal, ()>(
-    blockedUsersEntries.vals(), principalCompare
+    blockedUsersEntries.values(), principalCompare
   );
   transient var auditLog : [Types.AuditLogEntry] = [];
   transient var usernames = Map.fromIter<Text, Principal>(
-    usernameEntries.vals(), Text.compare
+    usernameEntries.values(), Text.compare
   );
   transient var nodeTitles = Map.fromIter<Principal, Text>(
-    nodeTitleEntries.vals(), principalCompare
+    nodeTitleEntries.values(), principalCompare
   );
   
   // Upgrade hooks to save and restore HashMap data
   system func preupgrade() {
-    registryEntries := Iter.toArray(registry.entries());
+    registryEntries := registry.entries().toArray();
     accessControlEntries := Iter.toArray(
-      Iter.map<(Principal, Map.Map<Principal, ()>), (Principal, [(Principal, ())])>(
-        accessControl.entries(),
+      accessControl.entries().map<(Principal, Map.Map<Principal, ()>), (Principal, [(Principal, ())])>(
         func((user, allowedMap)) {
-          (user, Iter.toArray(allowedMap.entries()))
+          (user, allowedMap.entries().toArray())
         }
       )
     );
-    friendListsEntries := Iter.toArray(friendLists.entries());
-    friendRequestsEntries := Iter.toArray(friendRequests.entries());
-    invitationsEntries := Iter.toArray(invitations.entries());
-    nodeVisibilityEntries := Iter.toArray(nodeVisibility.entries());
+    friendListsEntries := friendLists.entries().toArray();
+    friendRequestsEntries := friendRequests.entries().toArray();
+    invitationsEntries := invitations.entries().toArray();
+    nodeVisibilityEntries := nodeVisibility.entries().toArray();
     blockedUsersEntries := Iter.toArray(
-      Iter.map<Principal, (Principal, ())>(blockedUsers.keys(), func(p : Principal) : (Principal, ()) {
+      blockedUsers.keys().map<Principal, (Principal, ())>(func(p : Principal) : (Principal, ()) {
         (p, ())
       })
     );
     auditLogEntries := auditLog;
-    usernameEntries := Iter.toArray(usernames.entries());
-    nodeTitleEntries := Iter.toArray(nodeTitles.entries());
+    usernameEntries := usernames.entries().toArray();
+    nodeTitleEntries := nodeTitles.entries().toArray();
   };
 
   system func postupgrade() {
     registry := Map.fromIter<Principal, Principal>(
-      registryEntries.vals(),
+      registryEntries.values(),
       principalCompare
     );
     accessControl := Map.fromIter<Principal, Map.Map<Principal, ()>>(
-      Iter.map<(Principal, [(Principal, ())]), (Principal, Map.Map<Principal, ()>)>(
-        accessControlEntries.vals(),
+      accessControlEntries.values().map<(Principal, [(Principal, ())]), (Principal, Map.Map<Principal, ()>)>(
         func((user, allowedList)) {
-          (user, Map.fromIter<Principal, ()>(allowedList.vals(), principalCompare))
+          (user, Map.fromIter<Principal, ()>(allowedList.values(), principalCompare))
         }
       ),
       principalCompare
     );
     friendLists := Map.fromIter<Principal, [Principal]>(
-      friendListsEntries.vals(),
+      friendListsEntries.values(),
       principalCompare
     );
     friendRequests := Map.fromIter<Principal, [FriendRequest]>(
-      friendRequestsEntries.vals(),
+      friendRequestsEntries.values(),
       principalCompare
     );
     invitations := Map.fromIter<Text, Invitation>(
-        invitationsEntries.vals(),
+        invitationsEntries.values(),
         Text.compare
     );
     nodeVisibility := Map.fromIter<Principal, Bool>(
-      nodeVisibilityEntries.vals(),
+      nodeVisibilityEntries.values(),
       principalCompare
     );
     blockedUsers := Map.fromIter<Principal, ()>(
-      blockedUsersEntries.vals(),
+      blockedUsersEntries.values(),
       principalCompare
     );
     auditLog := auditLogEntries;
     usernames := Map.fromIter<Text, Principal>(
-      usernameEntries.vals(),
+      usernameEntries.values(),
       Text.compare
     );
     nodeTitles := Map.fromIter<Principal, Text>(
-      nodeTitleEntries.vals(),
+      nodeTitleEntries.values(),
       principalCompare
     );
   };
@@ -177,8 +174,8 @@ persistent actor Cardinal {
   func blobToHex(bytes : Blob) : Text {
     let alphabet : [Text] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"];
     var hex = "";
-    for (byte in bytes.vals()) {
-      let n = Nat32.toNat(Nat8.toNat32(byte));
+    for (byte in bytes.values()) {
+      let n = byte.toNat32().toNat();
       hex #= alphabet[n / 16];
       hex #= alphabet[n % 16];
     };
@@ -243,15 +240,15 @@ persistent actor Cardinal {
 
   public shared({ caller }) func getAllRegisteredUsers() : async [(Principal, Principal)] {  // user -> node canister
     if (not isAdmin(caller)) return [];
-    Iter.toArray(registry.entries());
+    registry.entries().toArray();
   };
 
   public shared({ caller }) func getNodeStatus(user: Principal) : async ?Types.NodeStatus {
     if (not isAdmin(caller) and caller != user) return null;
     switch (registry.get(principalCompare, user)) {
       case (?canisterId) {
-        let isPublic = Option.get(nodeVisibility.get(principalCompare, user), false);
-        let nodeActor = actor(Principal.toText(canisterId)) : actor { getCyclesBalance : () -> async Nat };
+        let isPublic = nodeVisibility.get(principalCompare, user).get(false);
+        let nodeActor = actor(canisterId.toText()) : actor { getCyclesBalance : () -> async Nat };
         let cycles = try { await nodeActor.getCyclesBalance() } catch (_) { 0 };
         ?{ canisterId; isPublic; cycles };
       };
@@ -263,8 +260,8 @@ persistent actor Cardinal {
     if (not isAdmin(caller)) return;
     switch (registry.get(principalCompare, user)) {
       case (?canisterId) {
-        await (with cycles = amount) (actor(Principal.toText(canisterId)) : actor { acceptCycles : () -> async () }).acceptCycles();
-        _logAudit(caller, "topUpNodeCycles", "Topped up " # Nat.toText(amount) # " for " # Principal.toText(user));
+        await (with cycles = amount) (actor(canisterId.toText()) : actor { acceptCycles : () -> async () }).acceptCycles();
+        _logAudit(caller, "topUpNodeCycles", "Topped up " # amount.toText() # " for " # user.toText());
       };
       case null {};
     };
@@ -277,7 +274,7 @@ persistent actor Cardinal {
     } else {
       blockedUsers.remove(principalCompare, user);
     };
-    _logAudit(caller, "blockUser", Principal.toText(user) # " blocked=" # debug_show(block));
+    _logAudit(caller, "blockUser", user.toText() # " blocked=" # debug_show(block));
   };
 
   public query func isBlocked(user: Principal) : async Bool {
@@ -287,7 +284,7 @@ persistent actor Cardinal {
   // Friend helper (cross-cutting recommendation)
   public query func isFriendWith(userA: Principal, userB: Principal) : async Bool {
     switch (friendLists.get(principalCompare, userA)) {
-      case (?friends) { Array.find(friends, func(f: Principal) : Bool { f == userB }) != null };
+      case (?friends) { friends.find(func(f: Principal) : Bool { f == userB }) != null };
       case null { false };
     };
   };
@@ -297,7 +294,7 @@ persistent actor Cardinal {
     if (caller == friend) return; // Prevent adding self
     switch (friendLists.get(principalCompare, caller)) {
       case (?friends) {
-        let existing = Array.find<Principal>(friends, func(f) { f == friend });
+        let existing = friends.find<Principal>(func(f) { f == friend });
         if (existing == null) {
           let newFriends = Array.tabulate(friends.size() + 1, func(i : Nat) : Principal { if (i < friends.size()) friends[i] else friend });
           friendLists.add(principalCompare, caller, newFriends);
@@ -312,7 +309,7 @@ persistent actor Cardinal {
   public shared({ caller }) func removeFriend(friend : Principal) : async () {
     switch (friendLists.get(principalCompare, caller)) {
       case (?friends) {
-        let newFriends = Array.filter<Principal>(friends, func(f : Principal) : Bool { f != friend });
+        let newFriends = friends.filter<Principal>(func(f : Principal) : Bool { f != friend });
         friendLists.add(principalCompare, caller, newFriends);
       };
       case null {
@@ -344,7 +341,7 @@ persistent actor Cardinal {
     // Check if already friends
     switch (friendLists.get(principalCompare, caller)) {
       case (?friends) {
-        if (Option.isSome(Array.find(friends, func(f) { f == targetPrincipal }))) {
+        if (Option.isSome(friends.find(func(f) { f == targetPrincipal }))) {
           return #err("Already friends");
         };
       };
@@ -354,7 +351,7 @@ persistent actor Cardinal {
     // Check if request already exists
     switch (friendRequests.get(principalCompare, targetPrincipal)) {
       case (?requests) {
-        if (Option.isSome(Array.find(requests, func(r) { r.from == caller }))) {
+        if (Option.isSome(requests.find(func(r) { r.from == caller }))) {
           return #err("Friend request already sent");
         };
       };
@@ -395,13 +392,13 @@ persistent actor Cardinal {
   public shared({ caller }) func acceptFriendRequest(from: Principal) : async Result.Result<(), Text> {
     switch (friendRequests.get(principalCompare, caller)) {
       case (?requests) {
-        switch (Array.find(requests, func(r) { r.from == from })) {
+        switch (requests.find(func(r) { r.from == from })) {
           case (?_) {
             // Add to each other's friend lists
             // Add to caller's friends
             switch (friendLists.get(principalCompare, caller)) {
               case (?friends) {
-                let existing = Array.find(friends, func(f) { f == from });
+                let existing = friends.find(func(f) { f == from });
                 if (existing == null) {
                   let newFriends = Array.tabulate(friends.size() + 1, func(i : Nat) : Principal {
                     if (i < friends.size()) friends[i] else from
@@ -416,7 +413,7 @@ persistent actor Cardinal {
             // Add to sender's friends
             switch (friendLists.get(principalCompare, from)) {
               case (?friends) {
-                let existing = Array.find(friends, func(f) { f == caller });
+                let existing = friends.find(func(f) { f == caller });
                 if (existing == null) {
                   let newFriends = Array.tabulate(friends.size() + 1, func(i : Nat) : Principal {
                     if (i < friends.size()) friends[i] else caller
@@ -429,7 +426,7 @@ persistent actor Cardinal {
               };
             };
             // Remove the request
-            let newRequests = Array.filter(requests, func(r) { r.from != from });
+            let newRequests = requests.filter(func(r) { r.from != from });
             friendRequests.add(principalCompare, caller, newRequests);
             #ok(())
           };
@@ -444,7 +441,7 @@ persistent actor Cardinal {
   public shared({ caller }) func declineFriendRequest(from: Principal) : async Result.Result<(), Text> {
     switch (friendRequests.get(principalCompare, caller)) {
       case (?requests) {
-        let newRequests = Array.filter(requests, func(r) { r.from != from });
+        let newRequests = requests.filter(func(r) { r.from != from });
         friendRequests.add(principalCompare, caller, newRequests);
         #ok(())
       };
@@ -454,7 +451,7 @@ persistent actor Cardinal {
 
   // Generate a friend invitation
   public shared({ caller }) func generateFriendInvitation() : async Text {
-      let token = Nat.toText(invitationCounter) # "-" # Int.toText(Time.now());
+      let token = invitationCounter.toText() # "-" # Time.now().toText();
       invitationCounter += 1;
       let expiration = Time.now() + 7 * 24 * 3600 * 1_000_000_000; // 7 days in nanoseconds
       invitations.add(Text.compare, token, { inviter = caller; expiration });
@@ -473,7 +470,7 @@ persistent actor Cardinal {
               // Add to each other's friend lists
               switch (friendLists.get(principalCompare, invitation.inviter)) {
                   case (?friends) {
-                      let existing = Array.find<Principal>(friends, func(f) { f == caller });
+                      let existing = friends.find<Principal>(func(f) { f == caller });
                       if (existing == null) {
                           friendLists.add(principalCompare, invitation.inviter, Array.tabulate(friends.size() + 1, func(i : Nat) : Principal { if (i < friends.size()) friends[i] else caller }));
                       };
@@ -484,7 +481,7 @@ persistent actor Cardinal {
               };
               switch (friendLists.get(principalCompare, caller)) {
                   case (?friends) {
-                      let existing = Array.find<Principal>(friends, func(f) { f == invitation.inviter });
+                      let existing = friends.find<Principal>(func(f) { f == invitation.inviter });
                       if (existing == null) {
                           friendLists.add(principalCompare, caller, Array.tabulate(friends.size() + 1, func(i : Nat) : Principal { if (i < friends.size()) friends[i] else invitation.inviter }));
                       };
@@ -513,7 +510,7 @@ persistent actor Cardinal {
   };
 
   public query({ caller }) func getPendingInvitations() : async [(Text, Invitation)] {
-    Iter.toArray(Iter.filter(invitations.entries(), func((_, inv): (Text, Invitation)) : Bool {
+    Iter.toArray(invitations.entries().filter(func((_, inv): (Text, Invitation)) : Bool {
       inv.inviter == caller
     }));
   };
@@ -525,7 +522,7 @@ persistent actor Cardinal {
     if (auditLog.size() > 50) {
       let oldLog2 = auditLog;
       let excess = Nat.sub(oldLog2.size(), 50);
-      auditLog := Iter.toArray(Iter.take(Iter.drop(oldLog2.values(), excess), 50));
+      auditLog := oldLog2.values().drop(excess).take(50).toArray();
     };
   };
 
@@ -571,7 +568,7 @@ persistent actor Cardinal {
   public query({ caller }) func getAllowedUsers() : async [Principal] {
     switch (accessControl.get(principalCompare, caller)) {
       case (?allowedMap) {
-        Iter.toArray(allowedMap.keys())
+        allowedMap.keys().toArray()
       };
       case null { [] };
     };
@@ -600,7 +597,7 @@ persistent actor Cardinal {
         }
       }
     };
-    return List.toArray(buf);
+    return buf.toArray();
   };
 
   // Get List of all Canisters with Details (username, cycles only for owner)
@@ -632,12 +629,12 @@ persistent actor Cardinal {
           };
           switch (found) {
             case (?name) { name };
-            case null { Principal.toText(owner) };
+            case null { owner.toText() };
           }
         };
         // Get cycles only if caller is owner
         let cycles = if (caller == owner) {
-          let nodeActor = actor(Principal.toText(canisterId)) : actor { getCyclesBalance : () -> async Nat };
+          let nodeActor = actor(canisterId.toText()) : actor { getCyclesBalance : () -> async Nat };
           ?(try { await nodeActor.getCyclesBalance() } catch (_) { 0 })
         } else {
           null
@@ -652,12 +649,12 @@ persistent actor Cardinal {
         });
       }
     };
-    return List.toArray(buf);
+    return buf.toArray();
   };
 
   // Request a new canister
   public shared({ caller }) func requestCanister() : async Result.Result<Principal, Text> {
-    if (Principal.isAnonymous(caller)) {
+    if (caller.isAnonymous()) {
       return #err("Anonymous principals cannot request a canister.");
     };
     if (Option.isSome(blockedUsers.get(principalCompare, caller))) {
@@ -679,14 +676,14 @@ persistent actor Cardinal {
           return #err("Cardinal canister has insufficient cycles. Top it up with: icp canister top-up cardinal --amount 20T");
         };
 
-        Debug.print("=== requestCanister start - balance: " # Nat.toText(Cycles.balance()));
+        Debug.print("=== requestCanister start - balance: " # Cycles.balance().toText());
 
         let ic = IcManagement.management();
 
         // 2.5x margin applied to measured usage
         let { canister_id } = await (with cycles = 1_200_000_000_000) ic.create_canister();
 
-        Debug.print("create_canister done - balance now: " # Nat.toText(Cycles.balance()));
+        Debug.print("create_canister done - balance now: " # Cycles.balance().toText());
 
         // Install the WASM module
         switch (wasmModule) {
@@ -698,7 +695,7 @@ persistent actor Cardinal {
               arg = Array.toBlob([]); // Empty args
               mode = #install;
             });
-            Debug.print("install_code done - balance now: " # Nat.toText(Cycles.balance()));
+            Debug.print("install_code done - balance now: " # Cycles.balance().toText());
           };
           case null {
             return #err("WASM module not available.");
@@ -706,12 +703,12 @@ persistent actor Cardinal {
         };
 
         // Initialize the user canister with the owner
-        let userCanister = actor(Principal.toText(canister_id)) : actor {
+        let userCanister = actor(canister_id.toText()) : actor {
           init : (Principal) -> async ();
         };
         // Extra cycles for the init call (small but safe)
         await (with cycles = 100_000_000) userCanister.init(caller);
-        Debug.print("init done - balance now: " # Nat.toText(Cycles.balance()));
+        Debug.print("init done - balance now: " # Cycles.balance().toText());
 
         // Register the canister and set up access control
         registry.add(principalCompare, caller, canister_id);
@@ -759,7 +756,7 @@ persistent actor Cardinal {
                   };
               };
               // Update the user node canister
-              let userNodeActor = actor(Principal.toText(nodeId)) : actor {
+              let userNodeActor = actor(nodeId.toText()) : actor {
                   addReader : (Principal) -> async ();
               };
               await userNodeActor.addReader(user);
@@ -783,7 +780,7 @@ persistent actor Cardinal {
             return #err("No access control entry for this user.");
           };
         };
-        let userNodeActor = actor (Principal.toText(nodeId)) : actor {
+        let userNodeActor = actor (nodeId.toText()) : actor {
           removeReader : (Principal) -> async ();
         };
         await userNodeActor.removeReader(allowed);
@@ -806,7 +803,7 @@ persistent actor Cardinal {
     isWasmReady := false; // Mark as not ready during upload
     wasmModule := ?wasmModuleBlob;
     isWasmReady := true; // Mark as ready after upload completes
-    _logAudit(caller, "uploadWasmModule", "WASM module updated (" # Nat.toText(wasmModuleBlob.size()) # " bytes)");
+    _logAudit(caller, "uploadWasmModule", "WASM module updated (" # wasmModuleBlob.size().toText() # " bytes)");
     #ok(())
   };
 

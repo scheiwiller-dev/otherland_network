@@ -10,7 +10,7 @@
     "pretest": "npm run prebuild --workspaces --if-present",
     "start": "npm start --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
-    "mops:setup": "mops install && mops toolchain use moc 1.14.0",
+    "mops:setup": "mops install && mops toolchain use moc 2.3.1",
     "generate": "mops generate candid && npm run generate --workspace otherland_client",
     "network:start": "icp network start -d",
     "network:stop": "icp network stop",
