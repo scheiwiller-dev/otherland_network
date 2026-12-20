@@ -24,12 +24,12 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@dimforge/rapier3d-compat": "^0.20.0",
+    "@dimforge/rapier3d-compat": "^0.21.0",
     "@icp-sdk/auth": "^12.0.0",
     "@icp-sdk/core": "^6.1.4",
     "esprima": "^4.0.1",
     "nipplejs": "^1.0.4",
     "peerjs": "^1.5.5",
-    "three": "^0.185.1"
+    "three": "^0.187.0"
   }
 }
