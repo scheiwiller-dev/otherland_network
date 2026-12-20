@@ -185,6 +185,83 @@
         }
       }
 
+      #library-sources-section {
+        margin: 8px 0 20px;
+
+        h3 {
+          margin-bottom: 8px;
+        }
+      }
+
+      #library-sources-toolbar,
+      #library-sources-key-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin: 0 0 12px;
+
+        input,
+        select {
+          width: min(240px, 100%);
+          box-sizing: border-box;
+          padding: 10px 12px;
+          font-size: 16px;
+          background: black;
+          color: $secondary-color;
+          border: 1px solid $primary-color;
+          border-radius: 6px;
+        }
+
+        button {
+          margin: 0;
+        }
+      }
+
+      #library-sources-key-row.hidden,
+      #library-sources-empty.hidden {
+        display: none;
+      }
+
+      #library-sources-results {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        gap: 14px;
+      }
+
+      .library-source-card {
+        border: 1px solid $primary-color;
+        border-radius: 8px;
+        padding: 10px;
+        background: #05080c;
+
+        img {
+          width: 100%;
+          height: 110px;
+          object-fit: contain;
+          display: block;
+          background: #000;
+          margin-bottom: 8px;
+        }
+
+        h4 {
+          margin: 0 0 6px;
+          font-size: 15px;
+        }
+
+        p {
+          margin: 0 0 10px;
+          color: #c9d4dc;
+          font-size: 13px;
+          line-height: 1.35;
+        }
+
+        button {
+          margin: 0;
+          width: 100%;
+        }
+      }
+
       #library-upload-section {
         h3 {
           margin-bottom: 8px;

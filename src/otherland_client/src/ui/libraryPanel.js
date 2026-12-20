@@ -33,6 +33,7 @@ import {
     validateRemoteUrl,
 } from '../library/model.js';
 import { showConfirmDialog, showNoticeDialog } from './dialogs.js';
+import { initLibrarySources } from './librarySources.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/libraryPanel');
@@ -637,4 +638,9 @@ export function initLibraryPanel() {
             }
         });
     }
+
+    initLibrarySources();
+    window.addEventListener('otherland-library-imported', () => {
+        refreshLibrary();
+    });
 }
