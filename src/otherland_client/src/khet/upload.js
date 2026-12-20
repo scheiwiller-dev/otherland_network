@@ -1,9 +1,6 @@
 import { Principal } from '@icp-sdk/core/principal';
 import { nodeSettings, getUserNodeActor } from '../nodeManager.js';
 import { saveToCache } from '../storage/idbCache.js';
-import { createKhet } from './create.js';
-import { khetController } from './controller.js';
-import { saveTreehouseKhet } from './placeLocal.js';
 import { updateKhetTable } from './uiTable.js';
 
 // **Upload Khet to Canisters**
@@ -108,78 +105,3 @@ export async function uploadKhet(khet) {
 
     return khet; // Return immediately with the cached reference
 }
-
-// Legacy file buttons are not in the assets tab. New models are added in the
-// Library and placed from there. These listeners stay only if those elements
-// are present, and they still call uploadKhet / saveTreehouseKhet.
-const uploadBtn = document.getElementById('upload-btn');
-if (uploadBtn) uploadBtn.addEventListener('click', async () => {
-    const fileInput = document.getElementById('upload-khet');
-    const files = fileInput.files;
-    
-    // Check if at least one file is selected
-    if (files.length === 0) {
-        alert('Please select a file to upload.');
-        return;
-    }
-    
-    const file = files[0]; // Get the first selected file
-    const textures = files[1] ? { 'texture1': files[1] } : {}; // Optional texture file
-    const khetType = document.getElementById('khet-type').value; // Get selected Khet type
-    
-    try {
-        // Read Code from Input or Agent
-        console.log(khetType);
-        
-        let khetCode = '';
-        if (khetType == 'SceneObject') {
-        } else {
-            khetCode = '';
-        }
-        
-        // Create a Khet object with a simple rotation behavior
-        const khet = await createKhet(file, khetType, textures, khetCode);
-        
-        // Upload the Khet to the node
-        const khetWithRef = await uploadKhet(khet);
-        
-        // Clear the file input after successful upload
-        fileInput.value = '';
-
-        document.getElementById("upload-container").style.display = "block";
-    } catch (error) {
-        console.error('Upload process failed:', error);
-    }
-});
-
-// Add to Cache
-const cacheBtn = document.getElementById('cache-btn');
-if (cacheBtn) cacheBtn.addEventListener('click', async () => {
-    const fileInput = document.getElementById('upload-khet');
-    const files = fileInput.files;
-    if (files.length === 0) {
-        alert('Please select a file to upload.');
-        return;
-    }
-    const file = files[0];
-    const textures = files[1] ? { 'texture1': files[1] } : {};
-    const khetType = document.getElementById('khet-type').value;
-    try {
-        console.log(khetType);
-        
-        let khetCode = '';
-        if (khetType == 'SceneObject') {
-        } else {
-            // khetCode = 'object.rotation.y += 0.01;';
-        }
-
-        const khet = await createKhet(file, khetType, textures, khetCode);
-        await saveTreehouseKhet(khet, { saveToCache, nodeSettings, khetController });
-
-        fileInput.value = '';
-        console.log(`Khet ${khet.khetId} saved to treehouse`);
-        await updateKhetTable();
-    } catch (error) {
-        console.error('Error saving Khet to treehouse:', error);
-    }
-});

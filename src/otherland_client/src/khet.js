@@ -16,6 +16,3 @@ export {
     setCurrentEditingKhetId,
     clearCurrentEditingKhetId,
 } from './khet/editingState.js';
-
-// Side-effect: register upload / cache button listeners
-import './khet/upload.js';
