@@ -406,6 +406,9 @@
             <button type="button" id="scene-editor-rotate">Rotate (E)</button>
             <button type="button" id="scene-editor-scale">Scale (R)</button>
             <button type="button" id="scene-editor-snap">Snap (G)</button>
+            <button type="button" id="scene-editor-grid">Grid</button>
+            <button type="button" id="scene-editor-undo">Undo</button>
+            <button type="button" id="scene-editor-redo">Redo</button>
         </div>
         <div class="scene-editor-fields">
             <label>Position</label>
@@ -423,10 +426,27 @@
         </div>
         <div id="scene-editor-actions">
             <button type="button" id="scene-editor-save">Save</button>
+            <button type="button" id="scene-editor-duplicate">Duplicate</button>
+            <button type="button" id="scene-editor-delete">Delete</button>
             <button type="button" id="scene-editor-exit">Exit 3D Edit</button>
         </div>
         <p id="scene-editor-status" role="status"></p>
-        <p id="scene-editor-hint">W move · E rotate · R scale · G snap · Esc exit</p>
+        <p id="scene-editor-hint">W move · E rotate · R scale · G snap · Ctrl+Z undo · Esc exit</p>
+    </div>
+
+    <div id="scene-outliner" class="hidden">
+        <div class="scene-panel-title">Scene Outliner</div>
+        <div id="scene-outliner-folders"></div>
+    </div>
+
+    <div id="scene-quick-library" class="hidden">
+        <div class="scene-panel-title">
+            Quick Library
+            <button type="button" id="scene-quick-library-toggle">Hide</button>
+        </div>
+        <p id="scene-quick-library-empty">No Library resources yet.</p>
+        <div id="scene-quick-library-list"></div>
+        <p id="scene-quick-library-status" role="status"></p>
     </div>
 
     <!-- Game Menu -->

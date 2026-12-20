@@ -25,6 +25,15 @@ import {
 } from '../khet/pose.js';
 import { getUserNodeActor } from '../nodeManager.js';
 import { animator } from '../animation.js';
+import { editorHistory } from './history.js';
+import {
+    bindOutlinerChrome,
+    renderOutliner,
+    renderQuickLibrary,
+    setOutlinerVisible,
+} from './outliner.js';
+import { applySkyDome, hideEditGrid, setEditGridVisible } from '../runtime/environment.js';
+import { showConfirmDialog } from '../ui/dialogs.js';
 import { createLogger } from '../utils/logger.js';
 
 export {
@@ -51,6 +60,10 @@ const editor = {
     pointer: new THREE.Vector2(),
     pointerDown: null,
     dirty: false,
+    gridVisible: true,
+    libraryOpen: true,
+    dragBefore: null,
+    applyingHistory: false,
 };
 
 export function isSceneEditorActive() {
@@ -231,6 +244,7 @@ function clearSelection() {
         editor.boxHelper = null;
     }
     refreshHud();
+    refreshEditorChrome();
 }
 
 function selectMesh(mesh) {
@@ -249,6 +263,103 @@ function selectMesh(mesh) {
     editor.boxHelper = new THREE.BoxHelper(mesh, 0x00d4ff);
     viewerState.scene.add(editor.boxHelper);
     refreshHud();
+    refreshEditorChrome();
+}
+
+function posesEqual(a, b) {
+    if (!a || !b) return false;
+    return ['position', 'rotation', 'scale'].every((key) =>
+        a[key].every((value, index) => Math.abs(value - b[key][index]) < 1e-6));
+}
+
+function clonePose(pose) {
+    return {
+        position: [...pose.position],
+        rotation: [...pose.rotation],
+        scale: [...pose.scale],
+    };
+}
+
+function findMeshByKhetId(khetId) {
+    const loaded = worldController.loadedKhets.get(khetId);
+    if (loaded?.mesh) return loaded.mesh;
+    return sceneObjects.find((obj) => obj?.userData?.khetId === khetId) || null;
+}
+
+function applyPoseToKhet(khetId, pose) {
+    const mesh = findMeshByKhetId(khetId);
+    const khet = khetController.getKhet(khetId);
+    if (!mesh || !khet || !pose) return;
+    applyPoseToMesh(mesh, pose);
+    khet.position = [...pose.position];
+    khet.rotation = [...pose.rotation];
+    khet.scale = [...pose.scale];
+    if (viewerState.world) {
+        syncKhetCollider(mesh, viewerState.world);
+        const loaded = worldController.loadedKhets.get(khetId);
+        if (loaded) loaded.body = mesh.userData.body;
+    }
+    if (editor.selectedKhetId === khetId) {
+        editor.selectedMesh = mesh;
+        if (editor.transform) editor.transform.attach(mesh);
+        if (editor.boxHelper) editor.boxHelper.update();
+        writeHudPose(pose);
+    }
+}
+
+function recordTransform(khetId, before, after) {
+    if (editor.applyingHistory || !khetId || !before || !after || posesEqual(before, after)) return;
+    editorHistory.push({
+        type: 'transform',
+        khetId,
+        before: clonePose(before),
+        after: clonePose(after),
+    });
+    updateHistoryButtons();
+}
+
+function updateHistoryButtons() {
+    const undoBtn = document.getElementById('scene-editor-undo');
+    const redoBtn = document.getElementById('scene-editor-redo');
+    if (undoBtn) undoBtn.disabled = !editorHistory.canUndo();
+    if (redoBtn) redoBtn.disabled = !editorHistory.canRedo();
+}
+
+function undoEdit() {
+    const command = editorHistory.undo();
+    if (!command || command.type !== 'transform') {
+        updateHistoryButtons();
+        return;
+    }
+    editor.applyingHistory = true;
+    applyPoseToKhet(command.khetId, command.before);
+    editor.applyingHistory = false;
+    updateHistoryButtons();
+}
+
+function redoEdit() {
+    const command = editorHistory.redo();
+    if (!command || command.type !== 'transform') {
+        updateHistoryButtons();
+        return;
+    }
+    editor.applyingHistory = true;
+    applyPoseToKhet(command.khetId, command.after);
+    editor.applyingHistory = false;
+    updateHistoryButtons();
+}
+
+function refreshEditorChrome() {
+    renderOutliner({
+        selectedKhetId: editor.selectedKhetId,
+        onSelect: (khetId) => {
+            const mesh = findMeshByKhetId(khetId);
+            if (mesh) selectMesh(mesh);
+        },
+    });
+    updateHistoryButtons();
+    const gridBtn = document.getElementById('scene-editor-grid');
+    if (gridBtn) gridBtn.classList.toggle('is-active', editor.gridVisible);
 }
 
 function syncSelectedCollider() {
@@ -258,11 +369,19 @@ function syncSelectedCollider() {
     if (loaded) loaded.body = editor.selectedMesh.userData.body;
 }
 
+function onTransformMouseDown() {
+    if (editor.selectedMesh) editor.dragBefore = clonePose(meshToKhetPose(editor.selectedMesh));
+}
+
 function onDraggingChanged(event) {
     if (editor.orbit) editor.orbit.enabled = !event.value;
     if (!event.value) {
         syncSelectedCollider();
         editor.dirty = true;
+        if (editor.selectedMesh && editor.dragBefore) {
+            recordTransform(editor.selectedKhetId, editor.dragBefore, meshToKhetPose(editor.selectedMesh));
+        }
+        editor.dragBefore = null;
         refreshHud();
     }
 }
@@ -279,6 +398,7 @@ function ensureControls() {
         editor.helper = editor.transform.getHelper();
         editor.transform.addEventListener('dragging-changed', onDraggingChanged);
         editor.transform.addEventListener('objectChange', onObjectChange);
+        editor.transform.addEventListener('mouseDown', onTransformMouseDown);
         applySnap();
         editor.transform.setMode(editor.mode);
     }
@@ -300,6 +420,7 @@ function teardownControls() {
     if (editor.transform) {
         editor.transform.removeEventListener('dragging-changed', onDraggingChanged);
         editor.transform.removeEventListener('objectChange', onObjectChange);
+        editor.transform.removeEventListener('mouseDown', onTransformMouseDown);
         editor.transform.dispose();
         editor.transform = null;
         editor.helper = null;
@@ -350,6 +471,22 @@ function onKeyDown(event) {
         exitSceneEditor();
         return;
     }
+    const modifier = event.ctrlKey || event.metaKey;
+    if (modifier && key === 'z' && event.shiftKey) {
+        event.preventDefault();
+        redoEdit();
+        return;
+    }
+    if (modifier && key === 'z') {
+        event.preventDefault();
+        undoEdit();
+        return;
+    }
+    if (modifier && key === 'y') {
+        event.preventDefault();
+        redoEdit();
+        return;
+    }
     if (key === 'w') setMode('translate');
     if (key === 'e') setMode('rotate');
     if (key === 'r') setMode('scale');
@@ -358,6 +495,7 @@ function onKeyDown(event) {
 
 function onHudInput() {
     if (!editor.selectedMesh) return;
+    const before = clonePose(meshToKhetPose(editor.selectedMesh));
     const pose = readHudPose();
     if (editor.snap) {
         pose.position = snapVec3(pose.position, TRANSLATE_SNAP);
@@ -368,6 +506,7 @@ function onHudInput() {
     applyPoseToMesh(editor.selectedMesh, pose);
     syncSelectedCollider();
     editor.dirty = true;
+    recordTransform(editor.selectedKhetId, before, meshToKhetPose(editor.selectedMesh));
     if (editor.boxHelper) editor.boxHelper.update();
 }
 
@@ -430,6 +569,11 @@ async function ensureWorldLoaded() {
         khetState,
     };
     await worldController.syncWithNode(params);
+    applySkyDome(viewerState.scene);
+    const hasSceneObject = Object.values(khetController.khets).some((khet) => khet.khetType === 'SceneObject');
+    if (!hasSceneObject && nodeSettings.groundPlane && !worldController.fallbackGround) {
+        await worldController.loadFallbackGround(nodeSettings);
+    }
     const mainMenu = document.getElementById('main-menu');
     if (mainMenu) mainMenu.style.display = 'none';
     const gameMenu = document.getElementById('game-menu');
@@ -443,6 +587,124 @@ function editorFrame() {
     if (!editor.active) return;
     if (editor.orbit) editor.orbit.update();
     if (editor.boxHelper) editor.boxHelper.update();
+}
+
+function worldParams() {
+    return {
+        scene: viewerState.scene,
+        world: viewerState.world,
+        sceneObjects,
+        animationMixers,
+        khetState,
+    };
+}
+
+async function refreshLoadedWorld() {
+    await worldController.syncWithNode(worldParams());
+    const hasSceneObject = Object.values(khetController.khets).some((khet) => khet.khetType === 'SceneObject');
+    if (hasSceneObject) {
+        worldController.unloadFallbackGround(viewerState.scene, viewerState.world);
+    } else if (nodeSettings.groundPlane && !worldController.fallbackGround) {
+        await worldController.loadFallbackGround(nodeSettings);
+    }
+    refreshEditorChrome();
+}
+
+function cameraFrontPose() {
+    const camera = viewerState.camera;
+    const direction = new THREE.Vector3();
+    camera.getWorldDirection(direction);
+    const point = camera.position.clone().add(direction.multiplyScalar(4));
+    return {
+        position: [point.x, Math.max(0, point.y - 1.2), point.z],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+    };
+}
+
+function toggleGrid() {
+    editor.gridVisible = !editor.gridVisible;
+    setEditGridVisible(editor.active && editor.gridVisible);
+    refreshEditorChrome();
+}
+
+async function duplicateSelected() {
+    if (!editor.selectedKhetId) return;
+    const source = khetController.getKhet(editor.selectedKhetId);
+    if (!source) return;
+    if (!source.gltfData) {
+        await khetController.fetchGltfDataForKhet(source.khetId);
+    }
+    if (!source.gltfData) {
+        log.error(`Cannot duplicate ${source.khetId}: missing asset bytes`);
+        return;
+    }
+    const pose = editor.selectedMesh ? meshToKhetPose(editor.selectedMesh) : serializeKhetTransform(source);
+    const copy = {
+        ...source,
+        khetId: crypto.randomUUID(),
+        gltfData: source.gltfData,
+        hash: source.hash,
+        position: [pose.position[0] + 1, pose.position[1], pose.position[2]],
+        rotation: [...pose.rotation],
+        scale: [...pose.scale],
+    };
+
+    if (nodeSettings.nodeType === 0) {
+        const { saveToCache } = await import('../storage/idbCache.js');
+        const { saveTreehouseKhet } = await import('../khet/placeLocal.js');
+        await saveTreehouseKhet(copy, { saveToCache, nodeSettings, khetController });
+    } else if (nodeSettings.nodeType === 2) {
+        const { uploadKhet } = await import('../khet/upload.js');
+        await uploadKhet(copy);
+        khetController.khets[copy.khetId] = copy;
+    }
+
+    await refreshLoadedWorld();
+    const mesh = findMeshByKhetId(copy.khetId);
+    if (mesh) selectMesh(mesh);
+}
+
+async function deleteSelected() {
+    if (!editor.selectedKhetId) return;
+    const khetId = editor.selectedKhetId;
+    const confirmed = await showConfirmDialog({
+        title: 'Delete object',
+        message: 'Delete this placed object from the world?',
+        confirmLabel: 'Delete',
+        danger: true,
+    });
+    if (!confirmed) return;
+    clearSelection();
+    await khetController.removeEntry(khetId);
+    worldController.unloadKhet(khetId, viewerState.scene, viewerState.world);
+    await refreshLoadedWorld();
+}
+
+async function placeLibraryInFront(entryId) {
+    const { placeLibraryResource } = await import('../ui/libraryPlace.js');
+    const status = document.getElementById('scene-quick-library-status');
+    const placed = await placeLibraryResource(entryId, {
+        pose: cameraFrontPose(),
+        onMessage: (text) => {
+            if (status) status.textContent = text || '';
+        },
+    });
+    if (!placed) return;
+    await khetController.loadAllKhets();
+    await refreshLoadedWorld();
+    await renderQuickLibrary({ onPlace: placeLibraryInFront });
+}
+
+function toggleLibraryDrawer() {
+    editor.libraryOpen = !editor.libraryOpen;
+    const drawer = document.getElementById('scene-quick-library');
+    const toggle = document.getElementById('scene-quick-library-toggle');
+    if (drawer) {
+        drawer.style.display = editor.libraryOpen ? 'block' : 'none';
+        drawer.classList.toggle('hidden', !editor.libraryOpen);
+    }
+    if (toggle) toggle.textContent = editor.libraryOpen ? 'Hide' : 'Show';
 }
 
 export async function enterSceneEditor() {
@@ -462,10 +724,17 @@ export async function enterSceneEditor() {
         ensureControls();
         viewerState.editorFrameHook = editorFrame;
         setHudVisible(true);
+        setOutlinerVisible(true);
+        editor.libraryOpen = true;
         const friendsHud = document.getElementById('friends-list-hud');
         if (friendsHud) friendsHud.style.display = 'none';
+        const infoBox = document.getElementById('info-box');
+        if (infoBox) infoBox.style.display = 'none';
+        setEditGridVisible(editor.gridVisible);
         refreshWorldEditButton();
         refreshHud();
+        refreshEditorChrome();
+        await renderQuickLibrary({ onPlace: placeLibraryInFront });
         viewerState.canvas?.focus();
         return true;
     } catch (error) {
@@ -480,11 +749,17 @@ export function exitSceneEditor() {
     teardownControls();
     editor.active = false;
     editor.dirty = false;
+    editor.dragBefore = null;
     viewerState.sceneEditorActive = false;
     viewerState.editorFrameHook = null;
     setHudVisible(false);
+    setOutlinerVisible(false);
+    hideEditGrid();
+    editorHistory.clear();
     const friendsHud = document.getElementById('friends-list-hud');
     if (friendsHud) friendsHud.style.display = '';
+    const infoBox = document.getElementById('info-box');
+    if (infoBox) infoBox.style.display = '';
     const walkPrompt = document.getElementById('walk-prompt');
     if (walkPrompt) walkPrompt.classList.remove('hidden');
     refreshWorldEditButton();
@@ -506,6 +781,14 @@ function bindHud() {
     bindClick('scene-editor-snap', () => toggleSnap());
     bindClick('scene-editor-save', () => { persistSelected(); });
     bindClick('scene-editor-exit', () => { exitSceneEditor(); });
+    bindClick('scene-editor-undo', () => { undoEdit(); });
+    bindClick('scene-editor-redo', () => { redoEdit(); });
+    bindClick('scene-editor-grid', () => { toggleGrid(); });
+    bindOutlinerChrome({
+        onDuplicate: () => { duplicateSelected(); },
+        onDelete: () => { deleteSelected(); },
+        onToggleLibrary: () => { toggleLibraryDrawer(); },
+    });
 
     for (const id of [
         'scene-editor-pos-x', 'scene-editor-pos-y', 'scene-editor-pos-z',
@@ -531,5 +814,6 @@ export function initSceneEditor() {
         canvas.addEventListener('pointerup', onPointerUp);
     }
     setHudVisible(false);
+    setOutlinerVisible(false);
     setWorldEditButtonVisible(false);
 }

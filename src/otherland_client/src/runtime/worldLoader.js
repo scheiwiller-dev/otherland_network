@@ -1,5 +1,3 @@
-import * as THREE from 'three';
-import RAPIER from '@dimforge/rapier3d-compat';
 import { khetController } from '../khet/controller.js';
 import { loadKhet } from '../khet/load.js';
 import { avatarState } from '../avatar.js';
@@ -7,6 +5,7 @@ import { online } from '../peermesh.js';
 import { nodeSettings } from './nodeState.js';
 import { createLogger } from '../utils/logger.js';
 import { animationMixers, khetState, sceneObjects, viewerState } from './sceneContext.js';
+import { applySkyDome, createOpenGround } from './environment.js';
 
 const log = createLogger('runtime/worldLoader');
 
@@ -130,6 +129,7 @@ export const worldController = {
         params.khetState.executors.length = 0;
 
         this.unloadFallbackGround(params.scene, params.world);
+        applySkyDome(params.scene);
 
         await worldController.syncWithNode(params);
 
@@ -186,25 +186,12 @@ export const worldController = {
 
     async loadFallbackGround(nodeSettings) {
         const size = nodeSettings.groundPlaneSize || 100;
-        const color = nodeSettings.groundPlaneColor || 0x555555;
-
-        const rigidBodyDesc = RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.1, 0);
-        const groundBody = viewerState.world.createRigidBody(rigidBodyDesc);
-        const colliderDesc = RAPIER.ColliderDesc.cuboid(size / 2, 0.1, size / 2)
-            .setFriction(0.3)
-            .setRestitution(0.0);
-        viewerState.world.createCollider(colliderDesc, groundBody);
-        groundBody.userData = { type: 'sceneObject' };
-
-        const groundGeometry = new THREE.BoxGeometry(size, 0.1, size);
-        const groundMaterialVisual = new THREE.MeshLambertMaterial({ color: color });
-        const groundPlane = new THREE.Mesh(groundGeometry, groundMaterialVisual);
-        groundPlane.position.y = -0.05;
-        groundPlane.userData = { body: groundBody };
-        viewerState.scene.add(groundPlane);
-        sceneObjects.push(groundPlane);
-        this.fallbackGround = { mesh: groundPlane, body: groundBody };
-        log.debug('Loaded fallback ground plane');
+        const color = nodeSettings.groundPlaneColor || 0x6f8f62;
+        const { mesh, body } = createOpenGround({ size, color, world: viewerState.world });
+        viewerState.scene.add(mesh);
+        sceneObjects.push(mesh);
+        this.fallbackGround = { mesh, body };
+        log.debug('Loaded open fallback ground plane');
     }
 };
 
