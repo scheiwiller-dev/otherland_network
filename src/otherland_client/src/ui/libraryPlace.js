@@ -3,7 +3,7 @@
  * New files are written to the Library first, then handed to the existing
  * TreeHouse cache path or the chunked node upload.
  */
-import { nodeSettings } from '../nodeManager.js';
+import { nodeSettings } from '../runtime/nodeState.js';
 import { saveTreehouseKhet } from '../khet/placeLocal.js';
 import {
     LIBRARY_MESSAGES,

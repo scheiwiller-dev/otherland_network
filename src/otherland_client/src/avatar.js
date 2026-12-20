@@ -1,4 +1,4 @@
-import { khetController } from './khet.js';
+import { khetController } from './khet/controller.js';
 import { sceneObjects, animationMixers, khetState } from './runtime/sceneContext.js';
 import { createLogger } from './utils/logger.js';
 

@@ -46,6 +46,7 @@ vi.mock('./dialogs.js', () => ({
 }));
 
 import { initNodeAssets } from './nodeAssets.js';
+import { initNodeSettings } from './nodeSettings.js';
 import { getCardinalActor, getUserNodeActor, nodeSettings, refreshNodeList } from '../nodeManager.js';
 import * as khetApi from '../khet.js';
 import { showNoticeDialog } from './dialogs.js';
@@ -156,6 +157,7 @@ describe('node settings access', () => {
         getCardinalActor.mockReset();
         getCardinalActor.mockResolvedValue(actor);
         initNodeAssets();
+        initNodeSettings();
     });
 
     async function openSettings() {

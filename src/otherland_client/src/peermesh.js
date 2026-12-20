@@ -1,15 +1,24 @@
 import Peer from 'peerjs';
-import { nodeSettings, getUserNodeActor } from './nodeManager.js';
+import { nodeSettings } from './runtime/nodeState.js';
+import { getUserNodeActor } from './nodeManager.js';
 import { Principal } from '@icp-sdk/core/principal';
 import { viewerState } from './runtime/sceneContext.js';
 import { avatarState } from './avatar.js';
 import { userIsInWorld } from './ui/menuEvents.js';
-import { user } from './user.js';
-import { chat } from './chat.js';
-import { khetController, loadKhetMeshOnly, saveToCache, getFromCache } from './khet.js';
+import { user } from './runtime/userState.js';
+import { khetController } from './khet/controller.js';
+import { loadKhetMeshOnly } from './khet/load.js';
+import { saveToCache, getFromCache } from './storage/idbCache.js';
 import { createLogger } from './utils/logger.js';
 
 const log = createLogger('peermesh');
+
+let chatHandler = () => {};
+
+/** Receive inbound peer chat without importing chat.js. */
+export function setChatHandler(handler) {
+    chatHandler = typeof handler === 'function' ? handler : () => {};
+}
 
 function prepareForSending(khet) {
     const prepared = { ...khet };
@@ -187,12 +196,12 @@ export const online = {
         const peerId = conn.peer;
         this.connectedPeers.set(peerId, conn);
         this.connected = true;
-        conn.on('open', () => {
+        conn.on('open', async () => {
             log.debug(`Connected to ${peerId}`);
             if (this.isHosting) {
                 const otherPeers = [...this.connectedPeers.keys()].filter(id => id !== peerId);
                 conn.send({ type: "peerList", value: otherPeers });
-                const nodeConfig = nodeSettings.exportNodeConfig();
+                const nodeConfig = await nodeSettings.exportNodeConfig();
                 conn.send({ type: "init", value: nodeConfig });
 
                 // Send avatar IDs of all connected peers, including self
@@ -496,7 +505,7 @@ export const online = {
                             if (conn.peer !== peerId) conn.send({ type: "chat", value: data.value });
                         }
                     }
-                    chat.receiveMessage(data.value);
+                    chatHandler(data.value);
                     break;
 
                 default:

@@ -5,7 +5,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 // Import Internal Modules
 import { viewerState, sceneObjects, khetState } from './runtime/sceneContext.js';
 import { avatarState } from './avatar.js';
-import { nodeSettings } from './nodeManager.js';
+import { nodeSettings } from './runtime/nodeState.js';
 import { getUserNodeActor } from './nodeManager.js';
 import { online } from './peermesh.js';
 import { applyPlayerMovement } from './movement.js';

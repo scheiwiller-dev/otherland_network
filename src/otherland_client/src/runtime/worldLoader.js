@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { khetController, loadKhet } from '../khet.js';
+import { khetController } from '../khet/controller.js';
+import { loadKhet } from '../khet/load.js';
 import { avatarState } from '../avatar.js';
 import { online } from '../peermesh.js';
-import { nodeSettings } from '../nodeManager.js';
+import { nodeSettings } from './nodeState.js';
 import { createLogger } from '../utils/logger.js';
 import { animationMixers, khetState, sceneObjects, viewerState } from './sceneContext.js';
 

@@ -9,50 +9,33 @@ import { reportCardinalUnavailable } from './networkStatus.js';
 import { showSignInScreen } from './ui/guestEntry.js';
 import { showNoticeDialog } from './ui/dialogs.js';
 import { createLogger } from './utils/logger.js';
+import { user, setIdentity, setAuthReady, getIdentity as readIdentity } from './runtime/userState.js';
 
 const log = createLogger('user');
 
+export { user };
+
 // Authentication client instance and identity
 let authClient;
-let identity;
 
 // Promise to track authentication readiness
 export let authReady = null;
 
-// Existing user object
-export const user = {
-    userPrincipal: "",
-    userName: "",
-
-    setUserPrincipal(newPrincipal) {
-        this.userPrincipal = newPrincipal;
-    },
-    getUserPrincipal() {
-        return this.userPrincipal;
-    },
-
-    setUserName(newName) {
-        this.userName = newName;
-    },
-    getUserName() {
-        return this.userName;
-    }
-};
-
 function applyAnonymousIdentity() {
-    identity = new AnonymousIdentity();
+    setIdentity(new AnonymousIdentity());
     user.setUserPrincipal("");
 }
 
 function applySignedInIdentity(nextIdentity) {
-    identity = nextIdentity;
-    user.setUserPrincipal(identity.getPrincipal().toText());
+    setIdentity(nextIdentity);
+    user.setUserPrincipal(nextIdentity.getPrincipal().toText());
 }
 
 function syncIdentityFromAuthStatus() {
     if (!authClient) return;
     const status = authClient.getStatus();
     if (status.state === 'signed-in') return;
+    const identity = readIdentity();
     if (!identity || identity.getPrincipal().isAnonymous()) return;
     applyAnonymousIdentity();
     invalidateActors();
@@ -72,14 +55,16 @@ export async function initAuth() {
         log.error("Error initializing auth client:", error);
         applyAnonymousIdentity();
     }
-    return identity;
+    return readIdentity();
 }
 
 // Start authentication immediately and store the promise
 authReady = initAuth();
+setAuthReady(authReady);
 
 // Get the current identity
 export function getIdentity() {
+    const identity = readIdentity();
     if (!identity) {
         log.warn("Identity accessed before initAuth completed");
     }

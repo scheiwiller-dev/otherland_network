@@ -1,5 +1,5 @@
-import { nodeSettings, getUserNodeActor } from '../nodeManager.js';
-import { online } from '../peermesh.js';
+import { nodeSettings } from '../runtime/nodeState.js';
+import { getUserNodeActor } from '../nodeManager.js';
 import { getFromCache, saveToCache } from '../storage/idbCache.js';
 import { createLogger } from '../utils/logger.js';
 
@@ -31,6 +31,7 @@ export const khetController = {
             return allKhets;
             
         } else if (nodeSettings.nodeType == 1) {// Friend's TreeHouse: Load from online.khets via PeerJS
+            const { online } = await import('../peermesh.js');
             for (const [khetId, khet] of Object.entries(online.khets)) {
                 khetController.khets[khetId] = { ...khetController.khets[khetId], gltfData: khet.gltfData };
             }
