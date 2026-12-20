@@ -1,5 +1,5 @@
 import { Principal } from '@icp-sdk/core/principal';
-import { nodeSettings, getCardinalActor, getUserNodeActor, refreshNodeList } from '../nodeManager.js';
+import { nodeSettings, getCardinalActor, getUserNodeActor, refreshNodeList, invalidateAccessibleCanistersCache } from '../nodeManager.js';
 import { user } from '../user.js';
 import { showTab } from './tabs.js';
 import { lookupPersonLabel, renderPerson } from '../principalLabel.js';
@@ -35,6 +35,7 @@ async function commitNodeAccessChange(action) {
             await showNoticeDialog({ title: 'Node', message: 'Error: ' + message });
             return false;
         }
+        invalidateAccessibleCanistersCache();
         updateNodeSettings();
         return true;
     } catch (error) {
@@ -463,11 +464,22 @@ export function initNodeSettings() {
                 return;
             }
             const nodeId = Principal.fromText(nodeSettings.nodeId);
+            const principals = missing.map((friend) => (
+                typeof friend.toText === 'function' ? friend : Principal.fromText(principalKey(friend))
+            ));
+            if (typeof actor.addAllowedUsers === 'function') {
+                const ok = await commitNodeAccessChange(() => actor.addAllowedUsers(nodeId, principals));
+                if (!ok) return;
+                await showNoticeDialog({
+                    title: 'Node',
+                    message: principals.length === 1
+                        ? '1 friend can now visit this node.'
+                        : `${principals.length} friends can now visit this node.`,
+                });
+                return;
+            }
             let added = 0;
-            for (const friend of missing) {
-                const friendPrincipal = typeof friend.toText === 'function'
-                    ? friend
-                    : Principal.fromText(principalKey(friend));
+            for (const friendPrincipal of principals) {
                 const ok = await commitNodeAccessChange(() => actor.addAllowedUser(nodeId, friendPrincipal));
                 if (!ok) return;
                 added += 1;

@@ -110,6 +110,11 @@ actor UserNode {
         players.remove(principalCompare, user);
     };
 
+    func pruneStaleSessions() {
+        let kept = Presence.pruneStalePlayers(players.entries().toArray(), Time.now());
+        players := Map.fromIter<Principal, PlayerData>(kept.values(), principalCompare);
+    };
+
     func cardinalAllows(caller : Principal) : async Bool {
         switch (owner) {
             case null { false };
@@ -362,6 +367,23 @@ actor UserNode {
         };
     };
 
+    public shared({ caller }) func addReaders(readers: [Principal]) : async () {
+        switch (owner) {
+            case (?own) {
+                if (caller != own and caller != cardinalId) {
+                    assert (false);
+                };
+                if (readers.size() > 50) { return };
+                for (reader in readers.values()) {
+                    allowedReaders.add(principalCompare, reader, ());
+                };
+            };
+            case null {
+                assert (false);
+            };
+        };
+    };
+
     public shared ({ caller }) func removeReader(reader : Principal) : async () {
         switch (owner) {
             case (?own) {
@@ -404,7 +426,11 @@ actor UserNode {
     // Store a chunk of a blob's data (owner or writers only)
     public shared ({ caller }) func storeBlobChunk(blobId : Text, chunkIndex : Nat, chunkData : Blob) : async () {
         assert (Access.isWriter(owner, allowedWriters, caller));
+        assert (Presence.blobChunkAllowed(blobId, chunkIndex, chunkData.size()));
         let existingChunks = blobStore.get(Text.compare, blobId).get([]); // Get existing chunks or empty array
+        if (Presence.hasChunkIndex(existingChunks, chunkIndex)) {
+            return; // Retry of an already stored chunk: skip a redundant write.
+        };
         let newChunks = Array.tabulate(existingChunks.size() + 1, func(i) : (Nat, Blob) = if (i < existingChunks.size()) existingChunks[i] else (chunkIndex, chunkData)); // Append new chunk
         blobStore.add(Text.compare, blobId, newChunks); // Update blob storage
     };
@@ -481,8 +507,11 @@ actor UserNode {
 
     // Join Session: Register a player after ban and access checks.
     public shared ({ caller }) func joinSession() : async Principal {
-        let allowedByCardinal = await cardinalAllows(caller);
-        assert (Presence.canJoinSession(owner, bannedUsers, allowedReaders, caller, allowedByCardinal));
+        pruneStaleSessions();
+        // Local allow-list / owner checks avoid an inter-canister hop when the answer is already here.
+        let locallyAllowed = Access.isOwner(owner, caller) or Access.isReader(owner, allowedReaders, caller);
+        let allowedByCardinal = if (locallyAllowed) { false } else { await cardinalAllows(caller) };
+        assert (Presence.canJoinSession(owner, bannedUsers, allowedReaders, caller, allowedByCardinal or locallyAllowed));
         let playerData = {
             principal = caller;
             position = (0.0, 0.0, 0.0);
@@ -496,6 +525,7 @@ actor UserNode {
     // Leave Session: Remove a player
     public shared ({ caller }) func leaveSession() : async () {
         players.remove(principalCompare, caller);
+        pruneStaleSessions();
     };
 
     public query ({ caller }) func getSessionPlayers() : async [Types.SessionPlayer] {
@@ -578,13 +608,18 @@ actor UserNode {
 
     // Update Position: Receive player positions
     public shared ({ caller }) func updatePosition(pos: Position) : async () {
+        pruneStaleSessions();
         switch (players.get(principalCompare, caller)) {
             case (?player) {
+                let now = Time.now();
+                if (Presence.shouldSkipPositionWrite(player.position, pos, player.lastUpdate, now)) {
+                    return;
+                };
                 let updatedPlayer = {
                     principal = player.principal;
                     position = pos;
                     signalingMessages = player.signalingMessages;
-                    lastUpdate = Time.now();
+                    lastUpdate = now;
                 };
                 players.add(principalCompare, caller, updatedPlayer);
             };
@@ -608,13 +643,15 @@ actor UserNode {
 
     // Signaling Messages: Facilitate WebRTC P2P connections
     public shared ({ caller }) func sendSignalingMessage(to: Principal, message: Text) : async () {
+        if (not Presence.signalingTextAllowed(message)) { return };
+        if (Option.isNull(players.get(principalCompare, caller))) { return };
         switch (players.get(principalCompare, to)) {
             case (?recipient) {
-                let updatedMessages = Array.tabulate(recipient.signalingMessages.size() + 1, func(i) : (Principal, Text) = if (i < recipient.signalingMessages.size()) recipient.signalingMessages[i] else (caller, message));
+                let appended = Array.tabulate(recipient.signalingMessages.size() + 1, func(i) : (Principal, Text) = if (i < recipient.signalingMessages.size()) recipient.signalingMessages[i] else (caller, message));
                 let updatedPlayer = {
                     principal = recipient.principal;
                     position = recipient.position;
-                    signalingMessages = updatedMessages;
+                    signalingMessages = Presence.boundSignalingMessages(appended);
                     lastUpdate = recipient.lastUpdate;
                 };
                 players.add(principalCompare, to, updatedPlayer);
@@ -681,7 +718,7 @@ actor UserNode {
         };
     };
 
-    public shared({ caller }) func backupKhets() : async Text {
+    public query({ caller }) func backupKhets() : async Text {
         switch (owner) { 
             case (?own) { 
                 if (caller == own) { 
@@ -753,6 +790,7 @@ actor UserNode {
 
     // Get Nearby Players: Identify the 5 closest players
     public query ({ caller }) func getNearbyPlayers(count: Nat) : async [Principal] {
+        let limit = Presence.nearbyCount(count);
         switch (players.get(principalCompare, caller)) {
             case (?callerData) {
                 let distances = Iter.toArray<(Principal, Float)>(
@@ -773,7 +811,7 @@ actor UserNode {
                 let sorted = distances.sort(func (a: (Principal, Float), b: (Principal, Float)) : Order.Order {
                     Float.compare(a.1, b.1)
                 });
-                let topN = Array.tabulate(Nat.min(count + 1, sorted.size()), func(i) = sorted[i]);
+                let topN = Array.tabulate(Nat.min(limit + 1, sorted.size()), func(i) = sorted[i]);
                 topN.filterMap(func ((p, _): (Principal, Float)) : ?Principal {
                     if (p == caller) { null } else { ?p }
                 })
@@ -785,6 +823,7 @@ actor UserNode {
     // Store new Chat message into Array (session participants / readers only)
     public shared ({ caller }) func sendChatMessage(message: Message) : async () {
         assert (Presence.canSendChat(owner, allowedReaders, players, bannedUsers, mutedUsers, caller));
+        assert (Presence.chatTextAllowed(message.text));
         let stamped : Message = {
             sender = caller.toText();
             text = message.text;

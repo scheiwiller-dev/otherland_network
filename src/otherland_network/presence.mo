@@ -8,6 +8,7 @@ import Nat "mo:core/Nat";
 import Int "mo:core/Int";
 import Array "mo:core/Array";
 import Text "mo:core/Text";
+import Blob "mo:core/Blob";
 import Types "types";
 import Compare "compare";
 import Access "access";
@@ -18,9 +19,19 @@ module {
   public let MAX_MODERATORS : Nat = 50;
   public let MAX_NODE_ROLES : Nat = 200;
   public let MAX_PRESENCE_ENTRIES : Nat = 4096;
+  public let PRESENCE_PRUNE_WATERMARK : Nat = 256;
   public let PRESENCE_TTL_NS : Int = 86_400_000_000_000; // 1 day
   public let ONLINE_WINDOW_NS : Int = 180_000_000_000; // 3 minutes
   public let AWAY_WINDOW_NS : Int = 900_000_000_000; // 15 minutes
+  public let SESSION_TTL_NS : Int = 120_000_000_000; // 2 minutes
+  public let POSITION_KEEPALIVE_NS : Int = 20_000_000_000; // 20 seconds
+  public let MAX_CHAT_TEXT : Nat = 500;
+  public let MAX_SIGNALING_MESSAGES : Nat = 32;
+  public let MAX_SIGNALING_TEXT : Nat = 2048;
+  public let MAX_BLOB_CHUNK_BYTES : Nat = 2_100_000;
+  public let MAX_BLOB_CHUNKS : Nat = 512;
+  public let MAX_NEARBY_PLAYERS : Nat = 20;
+  public let MAX_BLOB_ID : Nat = 128;
 
   public func roleLabel(role : Types.NodeRole) : Text {
     switch (role) {
@@ -135,5 +146,63 @@ module {
       Int.compare(b.1, a.1)
     });
     Array.tabulate<(Principal, Int)>(MAX_PRESENCE_ENTRIES, func(i) { sorted[i] })
+  };
+
+  public func positionsEqual(a : Types.Position, b : Types.Position) : Bool {
+    a.0 == b.0 and a.1 == b.1 and a.2 == b.2
+  };
+
+  public func shouldSkipPositionWrite(
+    previous : Types.Position,
+    next : Types.Position,
+    lastUpdate : Int,
+    now : Int,
+  ) : Bool {
+    positionsEqual(previous, next) and (now - lastUpdate) < POSITION_KEEPALIVE_NS
+  };
+
+  public func pruneStalePlayers(
+    entries : [(Principal, Types.PlayerData)],
+    now : Int,
+  ) : [(Principal, Types.PlayerData)] {
+    entries.filter(func((_, data)) {
+      now - data.lastUpdate <= SESSION_TTL_NS
+    })
+  };
+
+  public func boundSignalingMessages(
+    messages : [(Principal, Text)],
+  ) : [(Principal, Text)] {
+    if (messages.size() <= MAX_SIGNALING_MESSAGES) { return messages };
+    let drop = Nat.sub(messages.size(), MAX_SIGNALING_MESSAGES);
+    Array.tabulate<(Principal, Text)>(MAX_SIGNALING_MESSAGES, func(i) {
+      messages[Nat.add(drop, i)]
+    })
+  };
+
+  public func chatTextAllowed(text : Text) : Bool {
+    let size = Text.size(text);
+    size > 0 and size <= MAX_CHAT_TEXT
+  };
+
+  public func signalingTextAllowed(text : Text) : Bool {
+    let size = Text.size(text);
+    size > 0 and size <= MAX_SIGNALING_TEXT
+  };
+
+  public func blobChunkAllowed(blobId : Text, chunkIndex : Nat, chunkSize : Nat) : Bool {
+    Text.size(blobId) > 0
+      and Text.size(blobId) <= MAX_BLOB_ID
+      and chunkIndex < MAX_BLOB_CHUNKS
+      and chunkSize > 0
+      and chunkSize <= MAX_BLOB_CHUNK_BYTES
+  };
+
+  public func nearbyCount(requested : Nat) : Nat {
+    if (requested == 0 or requested > MAX_NEARBY_PLAYERS) { MAX_NEARBY_PLAYERS } else { requested }
+  };
+
+  public func hasChunkIndex(chunks : [(Nat, Blob)], chunkIndex : Nat) : Bool {
+    chunks.find<(Nat, Blob)>(func(chunk) { chunk.0 == chunkIndex }) != null
   };
 };

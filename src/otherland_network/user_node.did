@@ -65,7 +65,8 @@ service : {
   abortKhetUpload: (khetId: text) -> ();
   acceptCycles: () -> ();
   addReader: (reader: principal) -> ();
-  backupKhets: () -> (text);
+  addReaders: (readers: vec principal) -> ();
+  backupKhets: () -> (text) query;
   banUser: (user: principal) -> (Result);
   clearAllKhets: () -> ();
   clearBlobs: () -> ();

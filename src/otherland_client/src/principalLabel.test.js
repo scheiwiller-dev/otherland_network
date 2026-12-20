@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { personLabel } from './principalLabel.js';
+import { describe, expect, it, vi } from 'vitest';
+import { lookupPersonLabel, personLabel } from './principalLabel.js';
 
 describe('personLabel', () => {
     it('shows a username with the principal as secondary text', () => {
@@ -14,5 +14,13 @@ describe('personLabel', () => {
             primary: 'aaaaa-aa',
             secondary: '',
         });
+    });
+
+    it('reuses a short-TTL username lookup instead of repeating the query', async () => {
+        const actor = { getUsername: vi.fn(async () => ['ada']) };
+        const principal = { toText: () => 'aaaaa-aa' };
+        await lookupPersonLabel(actor, principal);
+        await lookupPersonLabel(actor, principal);
+        expect(actor.getUsername).toHaveBeenCalledTimes(1);
     });
 });

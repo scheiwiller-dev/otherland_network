@@ -123,6 +123,20 @@ Test.suite("Cardinal Canister Tests", func() {
     assert (pruned.size() == 1);
     assert (pruned[0].0 == fresh);
     assert (Presence.MAX_PRESENCE_ENTRIES == 4096);
+    assert (Presence.PRESENCE_PRUNE_WATERMARK == 256);
+  });
+
+  Test.test("Social - expired invites are pruned and allow batches stay bounded", func() {
+    let inviter = Principal.fromText("aaaaa-aa");
+    let now : Int = 100;
+    let kept = Social.pruneExpiredInvites([
+      ("fresh", { inviter; expiration = 150 }),
+      ("stale", { inviter; expiration = 50 }),
+    ], now);
+    assert (kept.size() == 1);
+    assert (kept[0].0 == "fresh");
+    assert (Social.MAX_ALLOW_BATCH == 50);
+    assert (Social.MAX_FRIEND_REQUESTS_PER_USER == 50);
   });
 
   Test.test("Presence - node roles map to builder and moderator rights", func() {

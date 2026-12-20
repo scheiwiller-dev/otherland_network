@@ -24,6 +24,7 @@ import { openDirectMessage } from './chat.js';
 import { createLogger } from './utils/logger.js';
 
 const log = createLogger('friends');
+let friendsListInflight = null;
 
 function setPendingBadge(count) {
     const badge = document.getElementById('profile-pending-badge');
@@ -199,11 +200,17 @@ function renderFriendsHud(entries) {
 
 // Function to update and display the friends list and pending requests
 export async function updateFriendsList() {
-    try {
-        await loadFriendsList();
-    } catch (error) {
-        reportCardinalUnavailable(error);
-    }
+    if (friendsListInflight) return friendsListInflight;
+    friendsListInflight = (async () => {
+        try {
+            await loadFriendsList();
+        } catch (error) {
+            reportCardinalUnavailable(error);
+        } finally {
+            friendsListInflight = null;
+        }
+    })();
+    return friendsListInflight;
 }
 
 async function loadFriendsList() {

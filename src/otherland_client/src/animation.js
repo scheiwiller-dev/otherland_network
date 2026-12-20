@@ -18,6 +18,11 @@ import { user } from './user.js';
 import { isNetworkNodeType } from './networkSession.js';
 import { updateNameTags } from './nameTags.js';
 import { createLogger } from './utils/logger.js';
+import {
+    shouldRunBackgroundCanisterWork,
+    shouldSendPositionUpdate,
+    tabIsVisible,
+} from './cycleGuards.js';
 
 const log = createLogger('animation');
 
@@ -30,35 +35,63 @@ let lastPositionUpdate = 0;
 const POSITION_UPDATE_INTERVAL = 1000; // 1 second
 let lastPlayerQuery = 0;
 const PLAYER_QUERY_INTERVAL = 5000; // 5 seconds
+let lastSentPosition = null;
+let lastSentPositionAt = 0;
+let othersPresent = false;
+let visibilityBound = false;
+
+function backgroundWorkAllowed() {
+    return shouldRunBackgroundCanisterWork({
+        signedIn: Boolean(user.getUserPrincipal()),
+        inNetworkNode: isNetworkNodeType(),
+        visible: tabIsVisible(),
+    });
+}
+
+function currentAvatarPosition() {
+    const isVR = !!(viewerState.renderer && viewerState.renderer.xr && viewerState.renderer.xr.isPresenting);
+    return isVR && avatarState.avatarBody
+        ? avatarState.avatarBody.translation()
+        : (viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position);
+}
 
 const animationMixers = [];
 const timer = new THREE.Timer();
 
 // Send position to canister every 1s
 async function sendPositionUpdate() {
-    if (isNetworkNodeType() && (avatarState.avatarMesh || viewerState.playerRig)) { // Own node and visited nodes
-        try {
-            const actor = await getUserNodeActor();
-            const isVR = !!(viewerState.renderer && viewerState.renderer.xr && viewerState.renderer.xr.isPresenting);
-            const pos = isVR && avatarState.avatarBody
-                ? avatarState.avatarBody.translation()
-                : (viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position);
-            await actor.updatePosition([pos.x, pos.y, pos.z]);
-        } catch (error) {
-            log.error("Failed to update position:", error);
+    if (!backgroundWorkAllowed()) return;
+    if (!(avatarState.avatarMesh || viewerState.playerRig)) return;
+    try {
+        const pos = currentAvatarPosition();
+        const next = { x: pos.x, y: pos.y, z: pos.z };
+        if (!shouldSendPositionUpdate({
+            visible: tabIsVisible(),
+            inNetworkNode: true,
+            othersPresent,
+            lastSent: lastSentPosition,
+            next,
+            lastSentAt: lastSentPositionAt,
+        })) {
+            return;
         }
+        const actor = await getUserNodeActor();
+        if (!actor) return;
+        await actor.updatePosition([pos.x, pos.y, pos.z]);
+        lastSentPosition = next;
+        lastSentPositionAt = Date.now();
+    } catch (error) {
+        log.error("Failed to update position:", error);
     }
 }
 
 // Check nearby players every 5s
 async function queryPlayerPositions() {
+    if (!backgroundWorkAllowed()) return;
     if (isNetworkNodeType()) {
 
-        await online.connectToNearbyPeers();
-    
-        online.handleSignaling();
-
         const actor = await getUserNodeActor();
+        if (!actor) return;
         const allPositions = await actor.getAllPlayerPositions(); // Returns [principal, [x, y, z]] pairs
         const selfPrincipal = user.getUserPrincipal();
         const present = [];
@@ -72,6 +105,11 @@ async function queryPlayerPositions() {
                 online.peerLabels.set(peerId, principalText);
             }
         });
+        othersPresent = present.length > 0;
+        if (othersPresent) {
+            await online.connectToNearbyPeers();
+            await online.handleSignaling();
+        }
         import('./chat.js').then(({ chat }) => {
             chat.notePlayersPresent(present);
             chat.refreshModeration?.();
@@ -116,6 +154,14 @@ export const animator = {
             }, 5000);
 
             viewerState.renderer.setAnimationLoop(() => animator.renderFrame());
+            if (typeof document !== 'undefined' && !visibilityBound) {
+                visibilityBound = true;
+                document.addEventListener('visibilitychange', () => {
+                    if (!animator.isAnimating || !tabIsVisible()) return;
+                    queryPlayerPositions();
+                    sendPositionUpdate();
+                });
+            }
         }
     },
 
@@ -130,6 +176,9 @@ export const animator = {
             clearInterval(this.queryInterval);
             this.queryInterval = null;
         }
+        lastSentPosition = null;
+        lastSentPositionAt = 0;
+        othersPresent = false;
     },
 
     // Fallback Animation Loop
