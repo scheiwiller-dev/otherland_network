@@ -1,6 +1,5 @@
 import { khetController } from './khet.js';
-import { worldController } from './index.js';
-import { sceneObjects, animationMixers, khetState } from './index.js';
+import { sceneObjects, animationMixers, khetState } from './runtime/sceneContext.js';
 import { createLogger } from './utils/logger.js';
 
 const log = createLogger('avatar');
@@ -54,7 +53,8 @@ export function populateAvatarButtons() {
             log.info(`Selected Avatar ${avatar.khetId}`);
 
             // Load Avatar
-            await worldController.setAvatar(avatar.khetId, { sceneObjects, animationMixers, khetState }); // Start animation for 1 frame?
+            const { worldController } = await import('./runtime/worldLoader.js');
+            await worldController.setAvatar(avatar.khetId, { sceneObjects, animationMixers, khetState });
             log.info(`Avatar loaded sucessfully`);
         });
         avatarButtonsContainer.appendChild(button);

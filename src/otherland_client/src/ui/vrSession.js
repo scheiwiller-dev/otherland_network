@@ -1,4 +1,4 @@
-import { viewerState } from '../index.js';
+import { viewerState } from '../runtime/sceneContext.js';
 import { showNoticeDialog } from './dialogs.js';
 import { createLogger } from '../utils/logger.js';
 

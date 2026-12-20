@@ -1,9 +1,9 @@
 import Peer from 'peerjs';
 import { nodeSettings, getUserNodeActor } from './nodeManager.js';
 import { Principal } from '@icp-sdk/core/principal';
-import { viewerState } from './index.js';
+import { viewerState } from './runtime/sceneContext.js';
 import { avatarState } from './avatar.js';
-import { userIsInWorld } from './menu.js';
+import { userIsInWorld } from './ui/menuEvents.js';
 import { user } from './user.js';
 import { chat } from './chat.js';
 import { khetController, loadKhetMeshOnly, saveToCache, getFromCache } from './khet.js';

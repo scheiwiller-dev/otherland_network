@@ -1,4 +1,5 @@
-import { viewerState, sceneObjects, worldController, animationMixers, khetState } from '../index.js';
+import { viewerState, sceneObjects, animationMixers, khetState } from '../runtime/sceneContext.js';
+import { worldController } from '../runtime/worldLoader.js';
 import { nodeSettings, requestNewCanister, refreshNodeList, getAccessibleCanisters } from '../nodeManager.js';
 import { online } from '../peermesh.js';
 import { animator } from '../animation.js';

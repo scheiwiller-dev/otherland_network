@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import nipplejs from 'nipplejs';
 import RAPIER from '@dimforge/rapier3d-compat';
 
-import { keys, escButtonPress } from './menu.js';
-import { viewerState, sceneObjects } from './index.js';
+import { keys, escButtonPress } from './ui/menuEvents.js';
+import { viewerState, sceneObjects } from './runtime/sceneContext.js';
 import { avatarState } from './avatar.js';
 import { triggerInteraction, preApprovedFunctions } from './interaction.js';
 import { online } from './peermesh.js';

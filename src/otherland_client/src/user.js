@@ -4,7 +4,7 @@ import { getUserNodeActor, invalidateActors } from './nodeManager.js';
 import { syncPendingUsername } from './usernameSync.js';
 import { authClientOptions } from './network.js';
 import { updateFriendsList, handleInvitation } from './friends.js';
-import { showLoggedInUI } from './menu.js';
+import { showLoggedInUI } from './ui/menuEvents.js';
 import { reportCardinalUnavailable } from './networkStatus.js';
 import { showSignInScreen } from './ui/guestEntry.js';
 import { showNoticeDialog } from './ui/dialogs.js';

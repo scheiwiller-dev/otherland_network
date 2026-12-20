@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { getUserNodeActor } from '../nodeManager.js';
-import { viewerState } from '../index.js';
+import { viewerState } from '../runtime/sceneContext.js';
 import { createKhetCodeExecutor } from './codeExecutor.js';
 import { khetController } from './controller.js';
 import { createLogger } from '../utils/logger.js';

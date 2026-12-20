@@ -4,7 +4,7 @@ import { XRHandModelFactory } from 'three/examples/jsm/webxr/XRHandModelFactory.
 import { HTMLMesh } from 'three/examples/jsm/interactive/HTMLMesh.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 
-import { viewerState, sceneObjects } from './index.js';
+import { viewerState, sceneObjects } from './runtime/sceneContext.js';
 import { avatarState } from './avatar.js';
 import { createLogger } from './utils/logger.js';
 

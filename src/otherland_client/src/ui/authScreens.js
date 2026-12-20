@@ -3,7 +3,7 @@ import { updateFriendsList, handleInvitation } from '../friends.js';
 import { getUserNodeActor, nodeSettings, refreshNodeList } from '../nodeManager.js';
 import { applyUsername } from '../usernameSync.js';
 import { online } from '../peermesh.js';
-import { viewerState } from '../index.js';
+import { viewerState } from '../runtime/sceneContext.js';
 import { showTab } from './tabs.js';
 import { refreshAdminAccess } from './adminPanel.js';
 import { enterWorld } from './treehouseControls.js';
