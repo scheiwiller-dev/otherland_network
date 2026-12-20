@@ -11,40 +11,41 @@ https://www.youtube.com/@Otherland_Network
 
 `Tech Stack`
 
-- Dfinity ICP Application
-- written in Motoko and HTML5 / CSS / JS
-- for VR, Desktop and Mobile (cross play)
-- using three.js for 3D Rendering
-- using Rapier as Physics Engine
-- using peer.js for P2P communication
-- using esprima for custom code
-- written with assistance from Grok and Cursor
+- Dfinity ICP Application (`@icp-sdk/core`, `@icp-sdk/auth`, `icp-cli`)
+- Written in Motoko (`moc` 2.3.1 via `mops`) and HTML5 / Sass / JavaScript (Vite + Vitest)
+- Cross-play for VR (WebXR), Desktop, and Mobile (installable PWA)
+- Three.js for 3D rendering and portal render targets
+- Rapier (`@dimforge/rapier3d-compat`) for 3D physics
+- PeerJS for WebRTC P2P state sync and spatial voice
+- Esprima for custom code parsing
+- Written with assistance from Grok and Cursor
 
 `Current Functionality`
 
-- Loads the environment, list of entities and program code from the local/network node
-- Caches data of nodes with hash, loads data from cache if hash stayed the same
-- Subscribes to other entities via WebRTC to stream their position, movement, etc.
-- Broadcasts own location, movement, etc. at WebRTC address deposited in the node
-- Renders the view of the environment and entities, animated with program code
-- Reacts to basic gestures from the user provides menu options Basic User Interface
+- **Decentralized Nodes & Local TreeHouse:** Loads environments, Khet assets, and entity metadata from ICP canisters (`cardinal` / `user_node`) or the local offline TreeHouse, with hash-validated IndexedDB caching (`KhetCache`) and chunked asset uploads.
+- **Asset Library & Format Pipeline:** Local IndexedDB Library with folders, tags, search/filter, drag-and-drop upload, storage usage stats, portable backup export/import, in-browser conversion of `.gltf`, `.obj`, `.fbx`, `.stl`, `.ply`, `.dae`, and `.usdz` into `.glb`, plus pluggable free online 3D sources (Khronos glTF Sample Assets, Poly Haven CC0, and optional-key Poly Pizza).
+- **Live 3D Scene Editor & Large-World Foundations:** In-world **Edit in 3D** mode with raycast selection, Three.js `TransformControls` (Move/Rotate/Scale/Snap) backed by persisted Euler rotation metadata, live Rapier collider rebuild and per-object collider modes (`auto`, `trimesh`, `box`, `sphere`, `none`), undo/redo history, grouped Scene Outliner, Quick Library placement drawer, persistable sky/lighting/fog presets, open ground + toggleable edit grid, and proximity visibility streaming / `THREE.LOD` / `InstancedMesh` helpers.
+- **VR Spatial UI & Multi-Headset Input:** Semantic WebXR input action layer (Meta Quest Touch primary + HTC Vive touchpad fallback), room-scale XZ head-offset sync to the Rapier avatar and PeerJS pose, smooth + snap-turn locomotion comfort, Canvas-backed floating 3D Spatial Menu (laser-pointer hover/click and thumbstick scrolling), direct controller grab and two-handed scaling in 3D Edit Mode, 3D Library preview turntable, and a compact left-wrist HUD.
+- **Unified Portals:** `WebGLRenderTarget` portal planes with virtual camera projection and oblique near-plane clipping supporting both range-gated **Node Portal Doors** (opaque and unloaded outside range, open within close proximity) and seamless invisible **Non-Euclidean Reality-Level Barriers** inside a world.
+- **Multiplayer, Spatial Voice & Presence Radar:** WebRTC P2P avatar position/movement sync via PeerJS, `THREE.PositionalAudio` spatial WebRTC voice with microphone toggle, and a dark-glass Near-Field Presence Radar plotting remote users, portals, and entities.
+- **Autonomous Software Entities ("Replicants") API v1:** Local `ReplicantRegistry` with perception radius, `moveTo`/`lookAt`/`say` actions, an opt-in external agent bridge interface, and a spawnable demo Greeter in 3D Edit Mode.
+- **Offline-First PWA & Clean UI:** Production Service Worker with network-first HTML/API handling and installable `manifest.json` icons, plus in-app modal dialogs and structured module logging.
 
 `Future Roadmap`
 
-- In-World Chat and VoiceChat (Global / Channel / Single)
-- Inventory, Items and Scarcity mechanisms for RPG economy
-- Radar for Interaction Points
-- Friendlist with direct calling, messaging and data sharing
-- Better Avatar and visibility management
-- Automate user movement & gestures with pre recorded macros
-- Better Interface for Node and TreeHouse management, allow external asset sources
-- Wallet to pay for all expenses in Otherland and to receive donations
-- Convert glTF, obj, 3ds and other file formats to glb in App
-- NPCs controlled by LLMs through APIs (custom)
+- In-World Text Chat and multi-channel Voice Chat (Global / Channel / Direct)
+- Friendlist with direct calling, messaging, and shared asset/node invites
+- Inventory, Items, and Scarcity mechanisms for an RPG economy
+- Wallet integration to cover ICP cycles/expenses and receive donations
+- Richer Avatar customization, skeletal animations, and granular visibility/permissions management
+- Sandboxed custom in-world scripting and user-made UI panels
+- Live LLM-controlled Replicants via persistent external agent bridges
+- Automated large-world streaming pipelines (KTX2/Draco compression, automatic LOD generation, horizon shells)
+- Standalone user-hosted nodes and pre-recorded movement/gesture macros
 
 `Setup`
 
-Install [icp-cli](https://cli.internetcomputer.org/1.11/guides/installation) and ic-wasm, plus Node.js 22 or newer, npm, and mops. The local gateway is `127.0.0.1:8000`. Internet Identity is started with the local network and served at `http://id.ai.localhost:8000`. Motoko compiles through mops (`moc` 2.3.1 in `mops.toml`).
+Install [icp-cli](https://cli.internetcomputer.org/1.11/guides/installation) and `ic-wasm`, plus Node.js 22 or newer, npm, and `mops`. The local gateway is `127.0.0.1:8000`. Internet Identity is started with the local network and served at `http://id.ai.localhost:8000`. Motoko compiles through `mops` (`moc` 2.3.1 in `mops.toml`).
 
 ```bash
 npm i -g @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops
@@ -62,7 +63,34 @@ npm run deploy
 
 `npm run deploy` builds the Motoko canisters, generates the JavaScript bindings, builds the frontend, and installs everything. Open the `otherland_client` URL printed at the end (`http://otherland_client.local.localhost:8000`). Login uses `http://id.ai.localhost:8000`.
 
-Run the Motoko canister tests with `mops test`. Run the client tests with `npm test`.
+### Tests & Verification
+
+```bash
+# Client unit tests (Vitest)
+npm test
+
+# Static circular-import check (must stay 0 cycles)
+npm run check:cycles
+
+# TypeScript check + production Vite build
+npm run build
+
+# Motoko typecheck and canister tests
+mops check -- -Werror
+mops test --mode wasi
+```
+
+(`mops test` also works directly on `ic-mops >= 3.9`; `--mode wasi` avoids an interpreter flag mismatch on older `mops` CLI builds with `moc 2.3.1`.)
+
+### Local Vite Dev Server (Fast Frontend Iteration)
+
+For a Vite dev server on port 3000, fill `ICP_CLI_CID_*` in `.env` from `icp canister list`, then run:
+
+```bash
+npm start
+```
+
+You can also test the offline TreeHouse, 3D Scene Editor, Library, Portals, Radar, and Replicants immediately in the browser without deploying canisters by running `npm start` (or `npm run build` followed by `npx vite preview` inside `src/otherland_client`).
 
 `First admin`
 
@@ -86,12 +114,6 @@ icp canister top-up cardinal --amount 20T
 ```
 
 `icp canister status cardinal` prints the canister balance afterward. Repeat the top-up whenever creating another node reports that Cardinal is short on cycles.
-
-For a Vite dev server on port 3000, fill `ICP_CLI_CID_*` in `.env` from `icp canister list`, then:
-
-```bash
-npm start
-```
 
 `Restart the local network`
 
