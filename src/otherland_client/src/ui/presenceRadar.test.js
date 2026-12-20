@@ -58,4 +58,12 @@ describe('presence radar math', () => {
 
         expect(filtered.map((entry) => entry.id)).toEqual(['near', 'portal']);
     });
+
+    it('keeps friend markers distinct from other radar kinds', () => {
+        const filtered = filterRadarEntities([
+            { id: 'friend', kind: 'friend', position: { x: 3, y: 0, z: -2 } },
+            { id: 'player', kind: 'user', position: { x: -4, y: 0, z: -1 } },
+        ], player, DEFAULT_RADAR_RANGE);
+        expect(filtered.map((entry) => entry.kind)).toEqual(['friend', 'user']);
+    });
 });

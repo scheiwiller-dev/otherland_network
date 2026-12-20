@@ -1,6 +1,8 @@
 // chat.js
 import { Principal } from '@icp-sdk/core/principal';
-import { online, setChatHandler, setPeerPresenceHandler } from './peermesh.js';
+import { online, setChatHandler, setPeerPresenceHandler, setDmHandler } from './peermesh.js';
+import { formatDmTargetLabel, isDirectMessage } from './directMessages.js';
+import { showConfirmDialog, showNoticeDialog } from './ui/dialogs.js';
 import { nodeSettings } from './runtime/nodeState.js';
 import { getCardinalActor, getUserNodeActor } from './nodeManager.js';
 import { user } from './runtime/userState.js';
@@ -28,6 +30,9 @@ let chatPanelVisible = true;
 let knownPeerIds = [];
 let knownPlayerIds = [];
 let playerSnapshotReady = false;
+let chatChannel = 'room';
+let dmTarget = null;
+const dmMessages = [];
 
 function chatDom() {
     return {
@@ -40,7 +45,55 @@ function chatDom() {
         badge: document.getElementById('chat-unread-badge'),
         error: document.getElementById('chat-input-error'),
         settingsToggle: document.getElementById('toggle-chat'),
+        title: document.querySelector('#chat-header h3'),
+        dmBar: document.getElementById('chat-dm-bar'),
+        roomTab: document.getElementById('chat-room-tab'),
+        dmTab: document.getElementById('chat-dm-tab'),
+        moderation: document.getElementById('chat-moderation'),
     };
+}
+
+export function openDirectMessage({ targetId, label }) {
+    dmTarget = { targetId, label: label || targetId };
+    chatChannel = 'dm';
+    renderChatChrome();
+    setChatPanelVisible(true);
+    setChatCollapsed(false);
+}
+
+export function setChatChannel(channel) {
+    if (channel === 'dm' && !dmTarget) {
+        setChatError('Choose DM on a friend or nearby player first.');
+        chatChannel = 'room';
+        renderChatChrome();
+        return;
+    }
+    chatChannel = channel === 'dm' && dmTarget ? 'dm' : 'room';
+    setChatError('');
+    renderChatChrome();
+}
+
+function renderChatChrome() {
+    const { title, dmBar, roomTab, dmTab, input } = chatDom();
+    if (title) {
+        title.textContent = chatChannel === 'dm' && dmTarget
+            ? formatDmTargetLabel(dmTarget.label, dmTarget.targetId)
+            : 'Group Chat';
+    }
+    if (dmBar) {
+        dmBar.classList.toggle('hidden', !dmTarget);
+        dmBar.hidden = !dmTarget;
+    }
+    if (roomTab) roomTab.classList.toggle('is-active', chatChannel === 'room');
+    if (dmTab) {
+        dmTab.classList.toggle('is-active', chatChannel === 'dm');
+        dmTab.textContent = dmTarget ? `DM · ${dmTarget.label}` : 'DM';
+    }
+    if (input) {
+        input.placeholder = chatChannel === 'dm' && dmTarget
+            ? `Message ${dmTarget.label}...`
+            : 'Press Enter to chat...';
+    }
 }
 
 function isChatVisible() {
@@ -182,6 +235,19 @@ export const chat = {
             timestamp: Date.now()
         };
 
+        if (chatChannel === 'dm' && dmTarget) {
+            const peerId = online.peerIdForPrincipal(dmTarget.targetId) || dmTarget.targetId;
+            if (!online.connectedPeers.has(peerId)) {
+                setChatError('That player is not connected for a live DM.');
+                return false;
+            }
+            const dm = { ...message, channel: 'dm', to: dmTarget.targetId };
+            online.sendDm(peerId, dm);
+            dmMessages.push(dm);
+            this.notifyListeners(dm);
+            return true;
+        }
+
         if (nodeSettings.nodeType === 0 || nodeSettings.nodeType === 1) {
             // P2P Mode
             online.send('chat', message);
@@ -198,6 +264,14 @@ export const chat = {
 
     receiveMessage(message) {
         if (shouldHideChatSender(message && message.sender, currentBlockedUsers())) return;
+        if (isDirectMessage(message)) {
+            dmMessages.push(message);
+            if (!dmTarget) {
+                dmTarget = { targetId: message.sender, label: message.sender };
+            }
+            this.notifyListeners(message);
+            return;
+        }
         this.messages.push(message);
         this.notifyListeners(message);
     },
@@ -262,6 +336,15 @@ export function initChat() {
 
     chat.onMessage((message) => {
         const incoming = message.sender !== (user.getUserPrincipal() || 'Anonymous');
+        if (isDirectMessage(message) && chatChannel !== 'dm') {
+            unreadCount = nextUnreadCount(unreadCount, {
+                chatVisible: isChatVisible(),
+                incoming: true,
+            });
+            renderUnreadBadge();
+            return;
+        }
+        if (!isDirectMessage(message) && chatChannel === 'dm') return;
         renderChatMessage(message, { countUnread: incoming });
     });
 
@@ -319,6 +402,12 @@ export function initChat() {
     });
 
     setChatHandler((value) => chat.receiveMessage(value));
+    setDmHandler((value) => chat.receiveMessage(value));
+    refreshChatModeration();
+    const { roomTab, dmTab } = chatDom();
+    if (roomTab) roomTab.addEventListener('click', () => setChatChannel('room'));
+    if (dmTab) dmTab.addEventListener('click', () => setChatChannel('dm'));
+    renderChatChrome();
     setPeerPresenceHandler((kind, peerId) => {
         if (kind === 'joined') {
             if (!knownPeerIds.includes(peerId)) knownPeerIds = [...knownPeerIds, peerId];
@@ -338,5 +427,104 @@ export function initChat() {
         }).catch((error) => {
             log.error('Failed to load chat history:', error);
         });
+    }
+}
+
+export async function refreshChatModeration() {
+    const { moderation } = chatDom();
+    if (!moderation) return;
+    moderation.innerHTML = '';
+    if (!nodeSettings.canModerate) {
+        moderation.classList.add('hidden');
+        return;
+    }
+    moderation.classList.remove('hidden');
+    const title = document.createElement('div');
+    title.className = 'chat-moderation-title';
+    title.textContent = 'Moderation';
+    moderation.appendChild(title);
+    const ids = [...new Set([
+        ...knownPlayerIds,
+        ...knownPeerIds,
+    ])].filter(Boolean);
+    if (!ids.length) {
+        const empty = document.createElement('div');
+        empty.className = 'chat-system';
+        empty.textContent = 'No visitors to moderate.';
+        moderation.appendChild(empty);
+        return;
+    }
+    for (const id of ids) {
+        const row = document.createElement('div');
+        row.className = 'chat-moderation-row';
+        const label = document.createElement('span');
+        label.textContent = await displayNameFor(id);
+        const muteBtn = document.createElement('button');
+        muteBtn.type = 'button';
+        muteBtn.textContent = 'Mute';
+        muteBtn.addEventListener('click', async () => {
+            const confirmed = await showConfirmDialog({
+                title: 'Mute visitor',
+                message: `Mute ${label.textContent} in this node chat?`,
+                confirmLabel: 'Mute',
+                cancelLabel: 'Cancel',
+            });
+            if (!confirmed) return;
+            await moderateVisitor('mute', id, label.textContent);
+        });
+        const kickBtn = document.createElement('button');
+        kickBtn.type = 'button';
+        kickBtn.textContent = 'Kick';
+        kickBtn.addEventListener('click', async () => {
+            const confirmed = await showConfirmDialog({
+                title: 'Kick visitor',
+                message: `Kick ${label.textContent} from this node?`,
+                confirmLabel: 'Kick',
+                cancelLabel: 'Cancel',
+                danger: true,
+            });
+            if (!confirmed) return;
+            await moderateVisitor('kick', id, label.textContent);
+        });
+        row.appendChild(label);
+        row.appendChild(muteBtn);
+        row.appendChild(kickBtn);
+        moderation.appendChild(row);
+    }
+}
+
+async function moderateVisitor(action, id, label) {
+    try {
+        if (nodeSettings.nodeType === 0 || nodeSettings.nodeType === 1) {
+            if (action === 'mute') {
+                const { setMutedPeers } = await import('./peermesh.js');
+                setMutedPeers({ peerIds: [id] });
+            } else {
+                online.kickPeer(id);
+            }
+            return;
+        }
+        const actor = await getUserNodeActor();
+        const principal = looksLikePrincipal(id) ? Principal.fromText(id) : null;
+        if (!principal) {
+            await showNoticeDialog({ title: 'Moderation', message: 'Could not resolve that visitor.' });
+            return;
+        }
+        const result = action === 'mute' ? await actor.muteUser(principal) : await actor.kickUser(principal);
+        if (result && typeof result === 'object' && 'err' in result) {
+            await showNoticeDialog({ title: 'Moderation', message: 'Error: ' + result.err });
+            return;
+        }
+        if (action === 'kick') {
+            const peerId = online.peerIdForPrincipal(id);
+            if (peerId) online.kickPeer(peerId);
+        }
+        await showNoticeDialog({
+            title: 'Moderation',
+            message: action === 'mute' ? `${label} is muted.` : `${label} was kicked.`,
+        });
+    } catch (error) {
+        const message = error && error.message ? error.message : String(error);
+        await showNoticeDialog({ title: 'Moderation', message: 'Error: ' + message });
     }
 }

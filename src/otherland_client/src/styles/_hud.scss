@@ -45,6 +45,26 @@
   }
 }
 
+#nameTags {
+  pointer-events: none;
+}
+
+.name-tag {
+  position: fixed;
+  transform: translate(-50%, -120%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(6, 14, 18, 0.78);
+  color: #e8fff8;
+  font-size: 12px;
+  border: 1px solid rgba(62, 224, 255, 0.55);
+}
+
+.name-tag.is-friend {
+  border-color: #ff4fd8;
+  color: #ffd6f4;
+}
+
 #world-edit-in-3d-btn {
   position: fixed;
   top: 16px;
@@ -485,6 +505,18 @@ button.is-unavailable:hover {
           border-bottom: 1px solid rgba($primary-color, 0.25);
         }
       }
+
+      .presence-badge {
+        display: inline-block;
+        margin-right: 6px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        font-size: 11px;
+      }
+
+      .presence-badge.is-online { background: #1f7a3a; color: #e8fff0; }
+      .presence-badge.is-away { background: #8a6a12; color: #fff6d8; }
+      .presence-badge.is-offline { background: #3a4148; color: #c5ced6; }
     }
   }
 
@@ -536,6 +568,38 @@ button.is-unavailable:hover {
         color: #9aa3ad;
         font-size: 12px;
         font-style: italic;
+        margin: 4px 0;
+      }
+
+      #chat-dm-bar {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+
+        &.hidden {
+          display: none;
+        }
+      }
+
+      #chat-dm-bar button.is-active {
+        color: $primary-color;
+      }
+
+      #whos-here {
+        font-size: 12px;
+        color: #9aa3ad;
+        margin-bottom: 6px;
+      }
+
+      #chat-moderation {
+        margin-bottom: 8px;
+        font-size: 12px;
+      }
+
+      .chat-moderation-row {
+        display: flex;
+        gap: 6px;
+        align-items: center;
         margin: 4px 0;
       }
 
@@ -595,7 +659,8 @@ button.is-unavailable:hover {
       bottom: 20px;
       right: 20px;
       width: 250px;
-      height: 250px;
+      height: 280px;
+      position: fixed;
 
       #mini-map-canvas {
           width: 200px;
@@ -603,6 +668,29 @@ button.is-unavailable:hover {
           border: 2px solid black;
           background-color: #333;
       }
+
+      #presence-radar-canvas {
+        position: absolute;
+        right: 18px;
+        bottom: 18px;
+        width: 120px;
+        height: 120px;
+        border-radius: 50%;
+        pointer-events: none;
+      }
+
+      #map-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 11px;
+        margin-bottom: 6px;
+      }
+
+      .legend-friend { color: #ff4fd8; }
+      .legend-user { color: #3ee0ff; }
+      .legend-portal { color: #d4a017; }
+      .legend-replicant { color: #35bd00; }
     }
   }
 }

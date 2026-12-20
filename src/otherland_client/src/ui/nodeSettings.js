@@ -1,11 +1,12 @@
 import { Principal } from '@icp-sdk/core/principal';
-import { nodeSettings, getCardinalActor, refreshNodeList } from '../nodeManager.js';
+import { nodeSettings, getCardinalActor, getUserNodeActor, refreshNodeList } from '../nodeManager.js';
 import { user } from '../user.js';
 import { showTab } from './tabs.js';
 import { lookupPersonLabel, renderPerson } from '../principalLabel.js';
 import { showConfirmDialog, showNoticeDialog } from './dialogs.js';
 import { friendHasAccess, friendsMissingAccess, principalKey } from '../friendNodes.js';
 import { accessModeKey, accessModeLabel, accessModeVariant } from '../nodeAccess.js';
+import { roleKey, roleLabel, roleVariant } from '../nodeRoles.js';
 
 async function updateNodeSettings() {
     const nodeSettingsBtn = document.getElementById('node-settings-btn');
@@ -67,6 +68,170 @@ async function loadAccessMode(actor) {
     return isPublic ? 'public' : 'allowlist';
 }
 
+async function renderNodeRoles(cardinal, allowedUsers) {
+    const host = document.getElementById('node-roles-list');
+    if (!host) return;
+    host.innerHTML = '';
+    const roles = typeof cardinal.getNodeRoles === 'function' ? await cardinal.getNodeRoles() : [];
+    const roleByUser = new Map((roles || []).map(([principal, role]) => [principal.toText(), roleKey(role)]));
+    const users = (allowedUsers || []).filter((principal) => principal.toText() !== user.getUserPrincipal());
+    if (!users.length) {
+        host.textContent = 'Allow someone first, then assign Visitor, Builder, or Moderator.';
+        return;
+    }
+    for (const principal of users) {
+        const row = document.createElement('div');
+        row.className = 'node-role-row';
+        renderPerson(row, await lookupPersonLabel(cardinal, principal));
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', `Role for ${principal.toText()}`);
+        for (const role of ['visitor', 'builder', 'moderator']) {
+            const option = document.createElement('option');
+            option.value = role;
+            option.textContent = roleLabel(role);
+            select.appendChild(option);
+        }
+        select.value = roleByUser.get(principal.toText()) || 'visitor';
+        select.addEventListener('change', async () => {
+            const next = select.value;
+            const confirmed = await showConfirmDialog({
+                title: 'Change node role',
+                message: `Set this user to ${roleLabel(next)}? Builders can edit objects. Moderators can also kick, ban, and mute visitors.`,
+                confirmLabel: 'Save role',
+                cancelLabel: 'Cancel',
+            });
+            if (!confirmed) {
+                select.value = roleByUser.get(principal.toText()) || 'visitor';
+                return;
+            }
+            await commitNodeAccessChange(() => cardinal.setNodeRole(principal, roleVariant(next)));
+        });
+        row.appendChild(select);
+        host.appendChild(row);
+    }
+}
+
+async function renderSessionPlayers() {
+    const host = document.getElementById('node-session-players');
+    if (!host) return;
+    host.innerHTML = '';
+    try {
+        const actor = await getUserNodeActor();
+        const cardinal = await getCardinalActor();
+        if (!actor?.getSessionPlayers) {
+            host.textContent = 'Live session list is unavailable on this node.';
+            return;
+        }
+        const players = await actor.getSessionPlayers();
+        if (!players.length) {
+            host.textContent = 'Nobody is on this node right now.';
+            return;
+        }
+        const list = document.createElement('ul');
+        for (const player of players) {
+            const principal = player.principal || player[0];
+            if (!principal) continue;
+            if (principal.toText() === user.getUserPrincipal()) continue;
+            const item = document.createElement('li');
+            const label = await lookupPersonLabel(cardinal, principal);
+            renderPerson(item, label);
+            const kickBtn = document.createElement('button');
+            kickBtn.textContent = 'Kick';
+            kickBtn.addEventListener('click', async () => {
+                const confirmed = await showConfirmDialog({
+                    title: 'Kick visitor',
+                    message: `Kick ${label.primary} from this node?`,
+                    confirmLabel: 'Kick',
+                    cancelLabel: 'Cancel',
+                    danger: true,
+                });
+                if (!confirmed) return;
+                const result = await actor.kickUser(principal);
+                const message = canisterErrorText(result);
+                if (message) {
+                    await showNoticeDialog({ title: 'Kick visitor', message: 'Error: ' + message });
+                    return;
+                }
+                await renderSessionPlayers();
+            });
+            const banBtn = document.createElement('button');
+            banBtn.textContent = 'Ban';
+            banBtn.addEventListener('click', async () => {
+                const confirmed = await showConfirmDialog({
+                    title: 'Ban visitor',
+                    message: `Ban ${label.primary} from this node? They will be removed and cannot rejoin until unbanned.`,
+                    confirmLabel: 'Ban',
+                    cancelLabel: 'Cancel',
+                    danger: true,
+                });
+                if (!confirmed) return;
+                const result = await actor.banUser(principal);
+                const message = canisterErrorText(result);
+                if (message) {
+                    await showNoticeDialog({ title: 'Ban visitor', message: 'Error: ' + message });
+                    return;
+                }
+                await renderSessionPlayers();
+                await renderBannedUsers();
+            });
+            item.appendChild(kickBtn);
+            item.appendChild(banBtn);
+            list.appendChild(item);
+        }
+        host.appendChild(list);
+    } catch (error) {
+        host.textContent = error && error.message ? error.message : 'Could not load players.';
+    }
+}
+
+async function renderBannedUsers() {
+    const host = document.getElementById('node-banned-users');
+    if (!host) return;
+    host.innerHTML = '';
+    try {
+        const actor = await getUserNodeActor();
+        const cardinal = await getCardinalActor();
+        if (!actor?.getBannedUsers) {
+            host.textContent = 'Ban list is unavailable on this node.';
+            return;
+        }
+        const banned = await actor.getBannedUsers();
+        if (!banned.length) {
+            host.textContent = 'No banned users.';
+            return;
+        }
+        const list = document.createElement('ul');
+        for (const principal of banned) {
+            const item = document.createElement('li');
+            const label = await lookupPersonLabel(cardinal, principal);
+            renderPerson(item, label);
+            const unbanBtn = document.createElement('button');
+            unbanBtn.textContent = 'Unban';
+            unbanBtn.addEventListener('click', async () => {
+                const confirmed = await showConfirmDialog({
+                    title: 'Unban visitor',
+                    message: `Unban ${label.primary}? They can request or use node access again.`,
+                    confirmLabel: 'Unban',
+                    cancelLabel: 'Cancel',
+                });
+                if (!confirmed) return;
+                const result = await actor.unbanUser(principal);
+                const message = canisterErrorText(result);
+                if (message) {
+                    await showNoticeDialog({ title: 'Unban visitor', message: 'Error: ' + message });
+                    return;
+                }
+                await renderBannedUsers();
+            });
+            item.appendChild(unbanBtn);
+            list.appendChild(item);
+        }
+        host.appendChild(list);
+    } catch (error) {
+        host.textContent = error && error.message ? error.message : 'Could not load banned users.';
+    }
+}
+
 /** Node title, access mode, allow-list, and private access requests for an owned node. */
 export function initNodeSettings() {
     const nodeSettingsBtn = document.getElementById('node-settings-btn');
@@ -126,6 +291,9 @@ export function initNodeSettings() {
                         accessList.appendChild(item);
                     }
                 }
+                await renderNodeRoles(actor, allowedUsers);
+                await renderSessionPlayers();
+                await renderBannedUsers();
                 const requestsHost = document.getElementById('node-access-requests');
                 if (requestsHost && actor.getNodeAccessRequests) {
                     requestsHost.innerHTML = '';

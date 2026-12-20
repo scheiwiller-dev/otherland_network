@@ -19,8 +19,11 @@ import {
 const log = createLogger('peermesh');
 
 let chatHandler = () => {};
+let dmHandler = () => {};
 let peerPresenceHandler = () => {};
 const announcedPeers = new Set();
+const mutedPeerIds = new Set();
+const mutedPrincipals = new Set();
 
 /** Receive inbound peer chat without importing chat.js. */
 export function setChatHandler(handler) {
@@ -30,6 +33,23 @@ export function setChatHandler(handler) {
 /** Join/leave notices for chat, without importing chat.js. */
 export function setPeerPresenceHandler(handler) {
     peerPresenceHandler = typeof handler === 'function' ? handler : () => {};
+}
+
+export function setDmHandler(handler) {
+    dmHandler = typeof handler === 'function' ? handler : () => {};
+}
+
+export function setMutedPeers({ peerIds = [], principals = [] } = {}) {
+    mutedPeerIds.clear();
+    mutedPrincipals.clear();
+    peerIds.forEach((id) => mutedPeerIds.add(id));
+    principals.forEach((id) => mutedPrincipals.add(id));
+}
+
+export function isPeerMuted(peerId) {
+    if (mutedPeerIds.has(peerId)) return true;
+    const principal = online.peerPrincipals.get(peerId);
+    return Boolean(principal && mutedPrincipals.has(principal));
 }
 
 function prepareForSending(khet) {
@@ -112,6 +132,9 @@ export const online = {
     gltfDataResolvers: new Map(), // Added to store resolve/reject functions
     remoteAvatarQueue: new Map(),
     latestPositions: new Map(), // peerId => { position, quaternion }
+    peerPrincipals: new Map(),
+    peerLabels: new Map(),
+    friendPrincipals: new Set(),
     khetQueue: [],
     currentKhetId: null,
     networkMode: false,
@@ -138,7 +161,11 @@ export const online = {
             try {
                 await actor.sendSignalingMessage(
                     principal,
-                    JSON.stringify({ type: 'peer-announce', peerId: this.ownID })
+                    JSON.stringify({
+                        type: 'peer-announce',
+                        peerId: this.ownID,
+                        principal: user.getUserPrincipal() || '',
+                    })
                 );
             } catch (err) {
                 log.warn('Failed to announce peer ID to', principalText, err);
@@ -161,6 +188,10 @@ export const online = {
             // Accept PeerJS IDs advertised over the canister signaling channel.
             if (parsed.type === 'peer-announce' && typeof parsed.peerId === 'string') {
                 const peerId = parsed.peerId;
+                if (typeof parsed.principal === 'string' && parsed.principal) {
+                    this.peerPrincipals.set(peerId, parsed.principal);
+                    this.peerLabels.set(peerId, parsed.principal);
+                }
                 if (peerId === this.ownID || this.connectedPeers.has(peerId)) continue;
                 const conn = this.peer.connect(peerId);
                 conn.on('open', () => this.addConnection(conn));
@@ -213,6 +244,14 @@ export const online = {
         } else if (nodeSettings.nodeType === 1) {
             this.isHosting = false;
             this.isJoined = true;
+        } else if (nodeSettings.nodeType === 2) {
+            this.isHosting = true;
+            this.isJoined = false;
+            this.networkMode = true;
+        } else if (nodeSettings.nodeType === 3) {
+            this.isHosting = false;
+            this.isJoined = true;
+            this.networkMode = true;
         } else {
             this.isHosting = false;
             this.isJoined = false;
@@ -559,12 +598,32 @@ export const online = {
                     break;
 
                 case "chat":
+                    if (isPeerMuted(peerId)) break;
                     if (this.isHosting) {
                         for (const conn of this.connectedPeers.values()) {
                             if (conn.peer !== peerId) conn.send({ type: "chat", value: data.value });
                         }
                     }
                     chatHandler(data.value);
+                    break;
+
+                case "dm":
+                    dmHandler({
+                        ...(data.value || {}),
+                        channel: 'dm',
+                        fromPeerId: peerId,
+                    });
+                    break;
+
+                case "moderation":
+                    if (data.value?.action === 'kick') {
+                        import('./ui/dialogs.js').then(({ showNoticeDialog }) => {
+                            showNoticeDialog({
+                                title: 'Removed from node',
+                                message: 'A moderator removed you from this session.',
+                            });
+                        }).catch(() => {});
+                    }
                     break;
 
                 default:
@@ -678,6 +737,28 @@ export const online = {
                 document.getElementById('download-container').style.display = 'none';
             }, 2000);
         }
+    },
+
+    peerIdForPrincipal(principalText) {
+        const needle = String(principalText || '');
+        if (!needle) return null;
+        for (const [peerId, principal] of this.peerPrincipals.entries()) {
+            if (principal === needle) return peerId;
+        }
+        return this.connectedPeers.has(needle) ? needle : null;
+    },
+
+    sendDm(targetPeerId, value) {
+        this.send('dm', value, targetPeerId);
+    },
+
+    kickPeer(peerId) {
+        const conn = this.connectedPeers.get(peerId);
+        if (conn) {
+            try { conn.send({ type: 'moderation', value: { action: 'kick' } }); } catch { /* ignore */ }
+            conn.close();
+        }
+        this.removeConnection(peerId);
     },
 
     send: function (type, value, targetPeerId = null) {

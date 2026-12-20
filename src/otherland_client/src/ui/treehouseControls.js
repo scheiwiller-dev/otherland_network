@@ -29,6 +29,12 @@ export async function enterWorld({ lockPointer = true } = {}) {
         return false;
     }
 
+    const { ensureNetworkSession, isNetworkNodeType } = await import('../networkSession.js');
+    if (isNetworkNodeType()) {
+        const joined = await ensureNetworkSession();
+        if (!joined) return false;
+    }
+
     const params = { scene: viewerState.scene, world: viewerState.world, sceneObjects, animationMixers, khetState };
     await worldController.loadScene(params, nodeSettings);
 

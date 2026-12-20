@@ -15,6 +15,7 @@ import Cycles "mo:core/Cycles";
 import Types "types";
 import Compare "compare";
 import Access "access";
+import Presence "presence";
 
 actor UserNode {
 
@@ -45,6 +46,10 @@ actor UserNode {
     var messages : [Message] = [];
     var playerStore : [(Principal, PlayerData)] = [];
     var username: ?Text = null;
+    // New stable fields default empty so existing canister state upgrades cleanly.
+    var bannedUsersEntries : [(Principal, ())] = [];
+    var mutedUsersEntries : [(Principal, ())] = [];
+    var moderatorEntries : [(Principal, ())] = [];
 
     // **In-Memory HashMaps**
     transient var allowedReaders = Map.fromIter<Principal, ()>(allowedReadersEntries.values(), principalCompare);
@@ -56,6 +61,9 @@ actor UserNode {
     transient var blobStore = Map.empty<Text, [(Nat, Blob)]>();
     transient var blobMetaStore = Map.empty<Text, Nat>();
     transient var players = Map.fromIter<Principal, PlayerData>(playerStore.values(), principalCompare);
+    transient var bannedUsers = Map.fromIter<Principal, ()>(bannedUsersEntries.values(), principalCompare);
+    transient var mutedUsers = Map.fromIter<Principal, ()>(mutedUsersEntries.values(), principalCompare);
+    transient var moderators = Map.fromIter<Principal, ()>(moderatorEntries.values(), principalCompare);
 
     transient let MAX_MESSAGES = 100;
 
@@ -70,6 +78,9 @@ actor UserNode {
         blobMetaStoreStable := blobMetaStore.entries().toArray(); // Save blob metadata
         khetPermissionsEntries := khetPermissions.entries().toArray();
         playerStore := players.entries().toArray();
+        bannedUsersEntries := bannedUsers.entries().toArray();
+        mutedUsersEntries := mutedUsers.entries().toArray();
+        moderatorEntries := moderators.entries().toArray();
     };
 
     system func postupgrade() {
@@ -82,6 +93,38 @@ actor UserNode {
         blobMetaStore := Map.fromIter<Text, Nat>(blobMetaStoreStable.values(), Text.compare); // Restore metadata
         khetPermissions := Map.fromIter<Text, ([Principal], [Principal])>(khetPermissionsEntries.values(), Text.compare);
         players := Map.fromIter<Principal, PlayerData>(playerStore.values(), principalCompare);
+        bannedUsers := Map.fromIter<Principal, ()>(bannedUsersEntries.values(), principalCompare);
+        mutedUsers := Map.fromIter<Principal, ()>(mutedUsersEntries.values(), principalCompare);
+        moderators := Map.fromIter<Principal, ()>(moderatorEntries.values(), principalCompare);
+    };
+
+    func canReadWorld(caller : Principal) : Bool {
+        Presence.canReadWorld(owner, allowedReaders, players, bannedUsers, caller)
+    };
+
+    func canModerate(caller : Principal) : Bool {
+        Access.isModerator(owner, moderators, caller)
+    };
+
+    func dropPlayer(user : Principal) {
+        players.remove(principalCompare, user);
+    };
+
+    func cardinalAllows(caller : Principal) : async Bool {
+        switch (owner) {
+            case null { false };
+            case (?own) {
+                if (cardinalId == Principal.fromText("aaaaa-aa")) { return false };
+                let cardinal = actor(cardinalId.toText()) : actor {
+                    canPrincipalAccessNode : (Principal, Principal) -> async Bool;
+                };
+                try {
+                    await cardinal.canPrincipalAccessNode(caller, own)
+                } catch (_) {
+                    false
+                }
+            };
+        }
     };
 
     // **Initialization by Cardinal**
@@ -128,11 +171,45 @@ actor UserNode {
     };
 
     public shared({ caller }) func grantWriteAccess(user: Principal) : async () {
-        switch (owner) { case (?own) { if (caller == own) allowedWriters.add(principalCompare, user, ()); }; case null {}; };
+        switch (owner) {
+            case (?own) {
+                if (caller == own or caller == cardinalId) {
+                    allowedWriters.add(principalCompare, user, ());
+                };
+            };
+            case null {};
+        };
     };
 
     public shared({ caller }) func revokeWriteAccess(user: Principal) : async () {
-        switch (owner) { case (?own) { if (caller == own) allowedWriters.remove(principalCompare, user); }; case null {}; };
+        switch (owner) {
+            case (?own) {
+                if ((caller == own or caller == cardinalId) and user != own) {
+                    allowedWriters.remove(principalCompare, user);
+                };
+            };
+            case null {};
+        };
+    };
+
+    // Cardinal or the owner records Moderator so kick/ban/mute can be enforced locally.
+    public shared({ caller }) func setModerator(user : Principal, enabled : Bool) : async () {
+        switch (owner) {
+            case (?own) {
+                if (caller != own and caller != cardinalId) { return };
+                if (user == own) { return };
+                if (enabled) {
+                    if (moderators.size() >= Presence.MAX_MODERATORS and Option.isNull(moderators.get(principalCompare, user))) {
+                        return;
+                    };
+                    moderators.add(principalCompare, user, ());
+                    allowedWriters.add(principalCompare, user, ());
+                } else {
+                    moderators.remove(principalCompare, user);
+                };
+            };
+            case null {};
+        };
     };
 
     // **Upload Functions**
@@ -223,8 +300,8 @@ actor UserNode {
     // **Query Functions**
     public query ({ caller }) func getKhet(khetId : Text) : async ?KhetMetadata {
         switch (owner) {
-            case (?own) {
-                if (caller == own or Option.isSome(allowedReaders.get(principalCompare, caller))) {
+            case (?_own) {
+                if (canReadWorld(caller)) {
                     return khets.get(Text.compare, khetId);
                 };
                 return null;
@@ -237,8 +314,8 @@ actor UserNode {
 
     public query ({ caller }) func getAllKhets() : async [KhetMetadata] {
         switch (owner) {
-            case (?own) {
-                if (caller == own or Option.isSome(allowedReaders.get(principalCompare, caller))) {
+            case (?_own) {
+                if (canReadWorld(caller)) {
                     return khets.entries().map(func((k,v)) { v }).toArray();
                 };
                 return [];
@@ -251,8 +328,8 @@ actor UserNode {
 
     public query ({ caller }) func getSceneObjectKhets() : async [KhetMetadata] {
         switch (owner) {
-            case (?own) {
-                if (caller == own or Option.isSome(allowedReaders.get(principalCompare, caller))) {
+            case (?_own) {
+                if (canReadWorld(caller)) {
                     let allKhets = khets.entries().toArray();
                     let filtered = allKhets.filter<(Text, KhetMetadata)>(
                         func((_, khet)) {
@@ -365,7 +442,7 @@ actor UserNode {
 
     // Query function to retrieve a specific chunk of a blob
     public query ({ caller }) func getBlobChunk(blobId : Text, chunkIndex : Nat) : async ?Blob {
-        if (not Access.isReader(owner, allowedReaders, caller)) {
+        if (not canReadWorld(caller)) {
             return null;
         };
         switch (blobStore.get(Text.compare, blobId)) {
@@ -382,7 +459,7 @@ actor UserNode {
 
     // Query function to get the total size of a blob
     public query ({ caller }) func getBlobSize(blobId : Text) : async ?Nat {
-        if (not Access.isReader(owner, allowedReaders, caller)) {
+        if (not canReadWorld(caller)) {
             return null;
         };
         blobMetaStore.get(Text.compare, blobId) // Return size if found, otherwise null
@@ -402,8 +479,10 @@ actor UserNode {
         blobMetaStore := Map.empty<Text, Nat>(); // Reset metadata storage
     };
 
-    // Join Session: Register a player
+    // Join Session: Register a player after ban and access checks.
     public shared ({ caller }) func joinSession() : async Principal {
+        let allowedByCardinal = await cardinalAllows(caller);
+        assert (Presence.canJoinSession(owner, bannedUsers, allowedReaders, caller, allowedByCardinal));
         let playerData = {
             principal = caller;
             position = (0.0, 0.0, 0.0);
@@ -417,6 +496,84 @@ actor UserNode {
     // Leave Session: Remove a player
     public shared ({ caller }) func leaveSession() : async () {
         players.remove(principalCompare, caller);
+    };
+
+    public query ({ caller }) func getSessionPlayers() : async [Types.SessionPlayer] {
+        if (not canModerate(caller) and Option.isNull(players.get(principalCompare, caller))) {
+            return [];
+        };
+        Iter.toArray<Types.SessionPlayer>(
+            players.entries().map<(Principal, PlayerData), Types.SessionPlayer>(
+                func ((principal, data) : (Principal, PlayerData)) : Types.SessionPlayer {
+                    {
+                        principal;
+                        position = data.position;
+                        lastUpdate = data.lastUpdate;
+                    }
+                }
+            )
+        )
+    };
+
+    public query ({ caller }) func getBannedUsers() : async [Principal] {
+        if (not canModerate(caller)) { return [] };
+        bannedUsers.keys().toArray()
+    };
+
+    public query ({ caller }) func getMutedUsers() : async [Principal] {
+        if (not canModerate(caller) and Option.isNull(players.get(principalCompare, caller))) {
+            return [];
+        };
+        mutedUsers.keys().toArray()
+    };
+
+    public shared ({ caller }) func kickUser(user : Principal) : async Result.Result<(), Text> {
+        if (not canModerate(caller)) { return #err("Unauthorized") };
+        switch (owner) {
+            case (?own) { if (user == own) { return #err("Cannot kick the node owner") } };
+            case null { return #err("Owner not set") };
+        };
+        dropPlayer(user);
+        #ok(())
+    };
+
+    public shared ({ caller }) func banUser(user : Principal) : async Result.Result<(), Text> {
+        if (not canModerate(caller)) { return #err("Unauthorized") };
+        switch (owner) {
+            case (?own) { if (user == own) { return #err("Cannot ban the node owner") } };
+            case null { return #err("Owner not set") };
+        };
+        if (bannedUsers.size() >= Presence.MAX_BANNED_USERS and Option.isNull(bannedUsers.get(principalCompare, user))) {
+            return #err("Ban list is full");
+        };
+        bannedUsers.add(principalCompare, user, ());
+        dropPlayer(user);
+        #ok(())
+    };
+
+    public shared ({ caller }) func unbanUser(user : Principal) : async Result.Result<(), Text> {
+        if (not canModerate(caller)) { return #err("Unauthorized") };
+        bannedUsers.remove(principalCompare, user);
+        #ok(())
+    };
+
+    public shared ({ caller }) func muteUser(user : Principal) : async Result.Result<(), Text> {
+        if (not canModerate(caller)) { return #err("Unauthorized") };
+        switch (owner) {
+            case (?own) { if (user == own) { return #err("Cannot mute the node owner") } };
+            case null { return #err("Owner not set") };
+        };
+        if (mutedUsers.size() >= Presence.MAX_MUTED_USERS and Option.isNull(mutedUsers.get(principalCompare, user))) {
+            return #err("Mute list is full");
+        };
+        mutedUsers.add(principalCompare, user, ());
+        #ok(())
+    };
+
+    public shared ({ caller }) func unmuteUser(user : Principal) : async Result.Result<(), Text> {
+        if (not canModerate(caller)) { return #err("Unauthorized") };
+        mutedUsers.remove(principalCompare, user);
+        #ok(())
     };
 
     // Update Position: Receive player positions
@@ -437,7 +594,7 @@ actor UserNode {
 
     // Get All Player Positions: Query positions
     public query ({ caller }) func getAllPlayerPositions() : async [(Principal, Position)] {
-        if (Option.isSome(allowedReaders.get(principalCompare, caller))) {
+        if (Presence.canReadPositions(owner, allowedReaders, players, caller) and not Presence.isBanned(bannedUsers, caller)) {
             Iter.toArray<(Principal, Position)>(
                 players.entries().map<(Principal, PlayerData), (Principal, Position)>(
                     func (entry: (Principal, PlayerData)) : (Principal, Position) {
@@ -503,7 +660,7 @@ actor UserNode {
 
     // Filtered khets query (same access rules as getAllKhets)
     public query({ caller }) func getKhetsByType(khetType: Text, _includePrivate: Bool) : async [KhetMetadata] {
-        if (not Access.isReader(owner, allowedReaders, caller)) {
+        if (not canReadWorld(caller)) {
             return [];
         };
         khets.entries().map(func((_, v)) { v }).toArray().filter(
@@ -627,7 +784,7 @@ actor UserNode {
 
     // Store new Chat message into Array (session participants / readers only)
     public shared ({ caller }) func sendChatMessage(message: Message) : async () {
-        assert (Access.isReader(owner, allowedReaders, caller) or Option.isSome(players.get(principalCompare, caller)));
+        assert (Presence.canSendChat(owner, allowedReaders, players, bannedUsers, mutedUsers, caller));
         let stamped : Message = {
             sender = caller.toText();
             text = message.text;
@@ -641,7 +798,7 @@ actor UserNode {
 
     // Query function to get the last 100 chat messages
     public query ({ caller }) func getChatHistory() : async [Message] {
-        if (not Access.isReader(owner, allowedReaders, caller) and Option.isNull(players.get(principalCompare, caller))) {
+        if (not canReadWorld(caller)) {
             return [];
         };
         messages;

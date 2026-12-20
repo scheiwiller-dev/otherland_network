@@ -8,11 +8,23 @@ type Result =
    err: text;
    ok;
  };
+type PresenceStatus = 
+ variant {
+   away;
+   offline;
+   online;
+ };
 type NodeStatus = 
  record {
    canisterId: principal;
    cycles: nat;
    isPublic: bool;
+ };
+type NodeRole = 
+ variant {
+   builder;
+   moderator;
+   visitor;
  };
 type NodeAccessRequest = 
  record {
@@ -37,6 +49,12 @@ type FriendRequest =
    timestamp: int;
    to: principal;
  };
+type FriendPresence = 
+ record {
+   friend: principal;
+   lastSeen: int;
+   status: PresenceStatus;
+ };
 type CanisterDetails = 
  record {
    canisterId: principal;
@@ -60,7 +78,10 @@ service : {
   addFriend: (friend: principal) -> ();
   blockPersonalUser: (user: principal) -> (Result);
   blockUser: (user: principal, block: bool) -> ();
+  callerCanAccessNode: (owner: principal) -> (bool) query;
   callerIsAdmin: () -> (bool) query;
+  canPrincipalAccessNode: (visitor: principal, owner: principal) ->
+   (bool) query;
   cancelFriendRequest: (to: principal) -> (Result);
   cancelInvitation: (token: text) -> (Result);
   claimAdmin: (token: text) -> (Result);
@@ -82,9 +103,15 @@ service : {
   getBlockedUsers: () -> (vec principal) query;
   getCanisterId: (user: principal) -> (opt principal) query;
   getCyclesBalance: () -> (opt nat) query;
+  getFriendPresence: () -> (vec FriendPresence) query;
   getFriends: () -> (vec principal) query;
+  getMyNodeRole: (owner: principal) -> (NodeRole) query;
   getNodeAccessMode: () -> (opt NodeAccessMode) query;
   getNodeAccessRequests: () -> (vec NodeAccessRequest) query;
+  getNodeRoles: () -> (vec record {
+                             principal;
+                             NodeRole;
+                           }) query;
   getNodeStatus: (user: principal) -> (opt NodeStatus);
   getNodeTitle: () -> (opt text) query;
   getNodeVisibility: () -> (opt bool) query;
@@ -99,6 +126,7 @@ service : {
   isBlocked: (user: principal) -> (bool) query;
   isFriendWith: (userA: principal, userB: principal) -> (bool) query;
   isUsernameTaken: (name: text) -> (bool) query;
+  recordHeartbeat: () -> ();
   registerUsername: (name: text, user: principal) -> (Result);
   removeAllowed: (allowed: principal) -> (Result);
   removeFriend: (friend: principal) -> ();
@@ -109,6 +137,7 @@ service : {
   sendFriendRequest: (identifier: text) -> (Result);
   setAdmin: (newAdmin: principal) -> ();
   setNodeAccessMode: (mode: NodeAccessMode) -> (Result);
+  setNodeRole: (user: principal, role: NodeRole) -> (Result);
   setNodeTitle: (title: text) -> (Result);
   setNodeVisibility: (isPublic: bool) -> ();
   topUpNodeCycles: (user: principal, amount: nat) -> ();

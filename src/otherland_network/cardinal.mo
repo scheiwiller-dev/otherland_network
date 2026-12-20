@@ -12,6 +12,7 @@ import Text "mo:core/Text";
 import Nat "mo:core/Nat";
 import Nat8 "mo:core/Nat8";
 import Nat32 "mo:core/Nat32";
+import Int "mo:core/Int";
 import Time "mo:core/Time";
 import Debug "mo:core/Debug";
 import Random "mo:core/Random";
@@ -21,6 +22,7 @@ import Types "types";
 import Compare "compare";
 import IcManagement "ic_management";
 import Social "social";
+import Presence "presence";
 
 actor Cardinal {
 
@@ -38,6 +40,8 @@ actor Cardinal {
   type CanisterDetails = Types.CanisterDetails;
   type NodeAccessMode  = Types.NodeAccessMode;
   type NodeAccessRequest = Types.NodeAccessRequest;
+  type NodeRole        = Types.NodeRole;
+  type FriendPresence  = Types.FriendPresence;
 
   transient let principalCompare = Compare.principalCompare;
 
@@ -64,6 +68,8 @@ actor Cardinal {
   var userBlocksEntries : [(Principal, [Principal])] = [];
   var nodeAccessModeEntries : [(Principal, NodeAccessMode)] = [];
   var nodeAccessRequestsEntries : [(Principal, [NodeAccessRequest])] = [];
+  var nodeRolesEntries : [(Principal, [(Principal, NodeRole)])] = [];
+  var lastSeenEntries : [(Principal, Int)] = [];
 
   // In-memory HashMaps reconstructed from stable data
   transient var registry = Map.fromIter<Principal, Principal>(
@@ -116,6 +122,18 @@ actor Cardinal {
     nodeAccessRequestsEntries.values(),
     principalCompare
   );
+  transient var nodeRoles = Map.fromIter<Principal, Map.Map<Principal, NodeRole>>(
+    nodeRolesEntries.values().map<(Principal, [(Principal, NodeRole)]), (Principal, Map.Map<Principal, NodeRole>)>(
+      func((owner, roles)) {
+        (owner, Map.fromIter<Principal, NodeRole>(roles.values(), principalCompare))
+      }
+    ),
+    principalCompare
+  );
+  transient var lastSeen = Map.fromIter<Principal, Int>(
+    lastSeenEntries.values(),
+    principalCompare
+  );
   
   // Upgrade hooks to save and restore HashMap data
   system func preupgrade() {
@@ -142,6 +160,14 @@ actor Cardinal {
     userBlocksEntries := userBlocks.entries().toArray();
     nodeAccessModeEntries := nodeAccessModes.entries().toArray();
     nodeAccessRequestsEntries := nodeAccessRequests.entries().toArray();
+    nodeRolesEntries := Iter.toArray(
+      nodeRoles.entries().map<(Principal, Map.Map<Principal, NodeRole>), (Principal, [(Principal, NodeRole)])>(
+        func((owner, roleMap)) {
+          (owner, roleMap.entries().toArray())
+        }
+      )
+    );
+    lastSeenEntries := lastSeen.entries().toArray();
   };
 
   system func postupgrade() {
@@ -196,6 +222,18 @@ actor Cardinal {
     );
     nodeAccessRequests := Map.fromIter<Principal, [NodeAccessRequest]>(
       nodeAccessRequestsEntries.values(),
+      principalCompare
+    );
+    nodeRoles := Map.fromIter<Principal, Map.Map<Principal, NodeRole>>(
+      nodeRolesEntries.values().map<(Principal, [(Principal, NodeRole)]), (Principal, Map.Map<Principal, NodeRole>)>(
+        func((owner, roles)) {
+          (owner, Map.fromIter<Principal, NodeRole>(roles.values(), principalCompare))
+        }
+      ),
+      principalCompare
+    );
+    lastSeen := Map.fromIter<Principal, Int>(
+      lastSeenEntries.values(),
       principalCompare
     );
   };
@@ -383,6 +421,35 @@ actor Cardinal {
         isOnAllowlist(owner, caller)
       };
     }
+  };
+
+  func rolesFor(owner : Principal) : Map.Map<Principal, NodeRole> {
+    switch (nodeRoles.get(principalCompare, owner)) {
+      case (?roleMap) { roleMap };
+      case null {
+        let created = Map.empty<Principal, NodeRole>();
+        nodeRoles.add(principalCompare, owner, created);
+        created
+      };
+    }
+  };
+
+  func roleFor(owner : Principal, user : Principal) : NodeRole {
+    if (user == owner) { return #moderator };
+    switch (nodeRoles.get(principalCompare, owner)) {
+      case (?roleMap) {
+        switch (roleMap.get(principalCompare, user)) {
+          case (?role) { role };
+          case null { #visitor };
+        }
+      };
+      case null { #visitor };
+    }
+  };
+
+  func persistLastSeen() {
+    lastSeenEntries := Presence.prunePresence(lastSeen.entries().toArray(), Time.now());
+    lastSeen := Map.fromIter<Principal, Int>(lastSeenEntries.values(), principalCompare);
   };
 
   func grantAllowlist(owner : Principal, user : Principal) {
@@ -1156,5 +1223,80 @@ actor Cardinal {
 
   public query func getUsername(user: Principal) : async ?Text {
     usernameFor(user)
+  };
+
+  // Used by user_node.joinSession so public/friends visitors can enter without a permanent allowlist row.
+  public query({ caller }) func callerCanAccessNode(owner : Principal) : async Bool {
+    canAccessNode(caller, owner)
+  };
+
+  public query func canPrincipalAccessNode(visitor : Principal, owner : Principal) : async Bool {
+    canAccessNode(visitor, owner)
+  };
+
+  public query({ caller }) func getNodeRoles() : async [(Principal, NodeRole)] {
+    switch (nodeRoles.get(principalCompare, caller)) {
+      case (?roleMap) { roleMap.entries().toArray() };
+      case null { [] };
+    }
+  };
+
+  public query({ caller }) func getMyNodeRole(owner : Principal) : async NodeRole {
+    roleFor(owner, caller)
+  };
+
+  public shared({ caller }) func setNodeRole(user : Principal, role : NodeRole) : async Result.Result<(), Text> {
+    switch (registry.get(principalCompare, caller)) {
+      case null { #err("No node for this account") };
+      case (?nodeId) {
+        if (user == caller) { return #err("The node owner already has full control") };
+        let roleMap = rolesFor(caller);
+        if (roleMap.size() >= Presence.MAX_NODE_ROLES and Option.isNull(roleMap.get(principalCompare, user))) {
+          return #err("This node has too many role assignments");
+        };
+        switch (role) {
+          case (#visitor) { roleMap.remove(principalCompare, user) };
+          case (_) { roleMap.add(principalCompare, user, role) };
+        };
+        let userNodeActor = actor(nodeId.toText()) : actor {
+          grantWriteAccess : (Principal) -> async ();
+          revokeWriteAccess : (Principal) -> async ();
+          setModerator : (Principal, Bool) -> async ();
+        };
+        if (Presence.roleCanBuild(role)) {
+          await userNodeActor.grantWriteAccess(user);
+        } else {
+          await userNodeActor.revokeWriteAccess(user);
+        };
+        await userNodeActor.setModerator(user, Presence.roleCanModerate(role));
+        #ok(())
+      };
+    }
+  };
+
+  // Motoko reserves `heartbeat` as a system timer hook, so the client-facing
+  // presence pulse is `recordHeartbeat`. It stores one timestamp per principal.
+  public shared({ caller }) func recordHeartbeat() : async () {
+    if (caller.isAnonymous()) { return };
+    lastSeen.add(principalCompare, caller, Time.now());
+    if (lastSeen.size() > Presence.MAX_PRESENCE_ENTRIES) {
+      persistLastSeen();
+    };
+  };
+
+  public query({ caller }) func getFriendPresence() : async [FriendPresence] {
+    let now = Time.now();
+    let friends = switch (friendLists.get(principalCompare, caller)) {
+      case (?list) { list };
+      case null { [] };
+    };
+    friends.map<Principal, FriendPresence>(func(friend) {
+      let seen = lastSeen.get(principalCompare, friend).get(0);
+      {
+        friend;
+        lastSeen = seen;
+        status = Presence.presenceStatus(seen, now);
+      }
+    })
   };
 };

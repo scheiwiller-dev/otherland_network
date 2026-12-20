@@ -31,6 +31,15 @@ module {
     Option.isSome(allowedWriters.get(Compare.principalCompare, caller))
   };
 
+  public func isModerator(
+    owner : ?Principal,
+    moderators : Map.Map<Principal, ()>,
+    caller : Principal
+  ) : Bool {
+    if (isOwner(owner, caller)) { return true };
+    Option.isSome(moderators.get(Compare.principalCompare, caller))
+  };
+
   public func canWriteKhet(
     owner : ?Principal,
     allowedWriters : Map.Map<Principal, ()>,
