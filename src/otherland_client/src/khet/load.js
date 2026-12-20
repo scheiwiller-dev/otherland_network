@@ -5,7 +5,7 @@ import { getUserNodeActor } from '../nodeManager.js';
 import { viewerState } from '../runtime/sceneContext.js';
 import { createKhetCodeExecutor } from './codeExecutor.js';
 import { khetController } from './controller.js';
-import { applyKhetPoseDefaults, normalizeRotation, normalizeScale } from './pose.js';
+import { applyKhetPoseDefaults, normalizeColliderMode, normalizeRotation, normalizeScale } from './pose.js';
 import { syncKhetCollider } from './collider.js';
 import { createLogger } from '../utils/logger.js';
 
@@ -162,6 +162,11 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                         }
 
                     } else if (khet.khetType === 'MobileObject') { // Mobile Object
+                        object.userData.khetType = khet.khetType;
+                        object.userData.colliderMode = normalizeColliderMode(khet.colliderMode);
+                        if (object.userData.colliderMode !== 'auto') {
+                            rigidBody = syncKhetCollider(object, viewerState.world);
+                        } else {
                         const halfExtents = new THREE.Vector3(size.x / 2, size.y / 2, size.z / 2);
                         
                         // Create a dynamic rigid body for the mobile object
@@ -193,8 +198,10 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                             viewerState.scene.add(debugMesh);
                             object.userData.debugMesh = debugMesh;
                         }
+                        }
                     } else { // Scene Objects
                         object.userData.khetType = khet.khetType;
+                        object.userData.colliderMode = normalizeColliderMode(khet.colliderMode);
                         rigidBody = syncKhetCollider(object, viewerState.world);
                     }
 

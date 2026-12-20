@@ -9,6 +9,7 @@ import { nodeSettings } from './runtime/nodeState.js';
 import { getUserNodeActor } from './nodeManager.js';
 import { online } from './peermesh.js';
 import { applyPlayerMovement } from './movement.js';
+import { worldStreaming } from './runtime/largeWorld.js';
 import { user } from './user.js';
 import { createLogger } from './utils/logger.js';
 
@@ -181,6 +182,11 @@ export const animator = {
 
         if (typeof viewerState.editorFrameHook === 'function') {
             viewerState.editorFrameHook();
+        }
+
+        worldStreaming.forceVisible = Boolean(viewerState.sceneEditorActive);
+        if (viewerState.camera) {
+            worldStreaming.update(viewerState.camera.position);
         }
 
         // Render main scene - use XR camera in VR for correct viewpoint

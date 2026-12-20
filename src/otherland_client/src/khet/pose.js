@@ -77,7 +77,14 @@ export function applyKhetPoseDefaults(khet) {
     khet.position = normalizePosition(khet.position);
     khet.rotation = normalizeRotation(khet.rotation);
     khet.scale = normalizeScale(khet.scale);
+    khet.colliderMode = normalizeColliderMode(khet.colliderMode);
     return khet;
+}
+
+export const COLLIDER_MODES = ['auto', 'trimesh', 'box', 'sphere', 'none'];
+
+export function normalizeColliderMode(value) {
+    return COLLIDER_MODES.includes(value) ? value : 'auto';
 }
 
 function candidOpt(value) {

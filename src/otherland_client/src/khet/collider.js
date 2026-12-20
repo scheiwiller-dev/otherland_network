@@ -61,6 +61,26 @@ function setBodyPose(body, mesh) {
     }, true);
 }
 
+function meshBounds(mesh) {
+    const box = new THREE.Box3().setFromObject(mesh);
+    const size = box.getSize(new THREE.Vector3());
+    return {
+        size,
+        halfExtents: new THREE.Vector3(
+            Math.max(size.x / 2, 0.01),
+            Math.max(size.y / 2, 0.01),
+            Math.max(size.z / 2, 0.01),
+        ),
+        radius: Math.max(size.length() / 2, 0.05),
+    };
+}
+
+function resolveColliderMode(mesh) {
+    const mode = mesh.userData?.colliderMode || 'auto';
+    if (mode !== 'auto') return mode;
+    return mesh.userData?.khetType === 'MobileObject' ? 'box' : 'trimesh';
+}
+
 /** Create or replace the Rapier body so it matches the live mesh transform. */
 export function syncKhetCollider(mesh, world) {
     if (!mesh || !world) return null;
@@ -70,39 +90,46 @@ export function syncKhetCollider(mesh, world) {
     removeKhetBody(mesh, world);
     mesh.updateMatrixWorld(true);
 
-    if (khetType === 'MobileObject') {
-        const box = new THREE.Box3().setFromObject(mesh);
-        const size = box.getSize(new THREE.Vector3());
-        const halfExtents = new THREE.Vector3(
-            Math.max(size.x / 2, 0.01),
-            Math.max(size.y / 2, 0.01),
-            Math.max(size.z / 2, 0.01),
-        );
-        const rigidBodyDesc = new RAPIER.RigidBodyDesc(RAPIER.RigidBodyType.Dynamic)
-            .setTranslation(mesh.position.x, mesh.position.y + halfExtents.y, mesh.position.z);
-        const rigidBody = world.createRigidBody(rigidBodyDesc);
-        const colliderDesc = new RAPIER.ColliderDesc(new RAPIER.Cuboid(halfExtents.x, halfExtents.y, halfExtents.z))
-            .setFriction(0.5)
-            .setRestitution(0.3);
-        const collider = world.createCollider(colliderDesc, rigidBody);
-        rigidBody.userData = { type: 'mobileObject', colliderHandle: collider.handle };
-        setBodyPose(rigidBody, mesh);
-        mesh.userData.body = rigidBody;
-        return rigidBody;
+    const mode = resolveColliderMode(mesh);
+    if (mode === 'none') {
+        mesh.userData.body = null;
+        return null;
     }
 
-    const { vertices, indices } = collectLocalTrimesh(mesh);
-    const rigidBodyDesc = RAPIER.RigidBodyDesc.fixed()
-        .setTranslation(mesh.position.x, mesh.position.y, mesh.position.z);
-    const rigidBody = world.createRigidBody(rigidBodyDesc);
-    if (vertices.length >= 9 && indices.length >= 3) {
-        const colliderDesc = RAPIER.ColliderDesc.trimesh(vertices, indices)
-            .setFriction(0.8)
-            .setRestitution(0.0);
-        const collider = world.createCollider(colliderDesc, rigidBody);
-        rigidBody.userData = { type: 'sceneObject', colliderHandle: collider.handle };
+    const dynamic = khetType === 'MobileObject';
+    const { halfExtents, radius } = meshBounds(mesh);
+    const bodyDesc = dynamic
+        ? new RAPIER.RigidBodyDesc(RAPIER.RigidBodyType.Dynamic)
+        : RAPIER.RigidBodyDesc.fixed();
+    if (dynamic && mode === 'box') {
+        bodyDesc.setTranslation(mesh.position.x, mesh.position.y + halfExtents.y, mesh.position.z);
     } else {
-        rigidBody.userData = { type: 'sceneObject' };
+        bodyDesc.setTranslation(mesh.position.x, mesh.position.y, mesh.position.z);
+    }
+    const rigidBody = world.createRigidBody(bodyDesc);
+
+    let colliderDesc;
+    if (mode === 'sphere') {
+        colliderDesc = new RAPIER.ColliderDesc(new RAPIER.Ball(radius));
+    } else if (mode === 'box') {
+        colliderDesc = new RAPIER.ColliderDesc(new RAPIER.Cuboid(halfExtents.x, halfExtents.y, halfExtents.z));
+    } else {
+        const { vertices, indices } = collectLocalTrimesh(mesh);
+        if (vertices.length >= 9 && indices.length >= 3) {
+            colliderDesc = RAPIER.ColliderDesc.trimesh(vertices, indices);
+        }
+    }
+
+    if (colliderDesc) {
+        colliderDesc.setFriction(dynamic ? 0.5 : 0.8).setRestitution(dynamic ? 0.3 : 0.0);
+        const collider = world.createCollider(colliderDesc, rigidBody);
+        rigidBody.userData = {
+            type: dynamic ? 'mobileObject' : 'sceneObject',
+            colliderHandle: collider.handle,
+            colliderMode: mode,
+        };
+    } else {
+        rigidBody.userData = { type: dynamic ? 'mobileObject' : 'sceneObject', colliderMode: mode };
     }
     setBodyPose(rigidBody, mesh);
     mesh.userData.body = rigidBody;

@@ -33,6 +33,8 @@ import {
     setOutlinerVisible,
 } from './outliner.js';
 import { applySkyDome, hideEditGrid, setEditGridVisible } from '../runtime/environment.js';
+import { bindEnvironmentForm, EDITOR_ENV_IDS, writeEnvironmentForm } from '../ui/environmentControls.js';
+import { normalizeColliderMode } from '../khet/pose.js';
 import { showConfirmDialog } from '../ui/dialogs.js';
 import { createLogger } from '../utils/logger.js';
 
@@ -191,6 +193,10 @@ function refreshHud() {
         label.textContent = `${type} · ${editor.selectedKhetId}`;
     }
     writeHudPose(meshToKhetPose(editor.selectedMesh));
+    const colliderSelect = document.getElementById('scene-editor-collider');
+    if (colliderSelect) {
+        colliderSelect.value = normalizeColliderMode(khet?.colliderMode || editor.selectedMesh.userData.colliderMode);
+    }
     updateModeButtons();
 }
 
@@ -493,6 +499,21 @@ function onKeyDown(event) {
     if (key === 'g') toggleSnap();
 }
 
+function applyColliderMode() {
+    if (!editor.selectedMesh || !editor.selectedKhetId) return;
+    const mode = normalizeColliderMode(document.getElementById('scene-editor-collider')?.value);
+    const khet = khetController.getKhet(editor.selectedKhetId);
+    editor.selectedMesh.userData.colliderMode = mode;
+    if (khet) khet.colliderMode = mode;
+    syncSelectedCollider();
+    if (nodeSettings.nodeType === 0 && khet) {
+        const metadata = { ...khet };
+        delete metadata.gltfData;
+        nodeSettings.localKhets[khet.khetId] = metadata;
+        nodeSettings.saveLocalKhets();
+    }
+}
+
 function onHudInput() {
     if (!editor.selectedMesh) return;
     const before = clonePose(meshToKhetPose(editor.selectedMesh));
@@ -538,6 +559,9 @@ async function persistSelected() {
     khet.position = pose.position;
     khet.rotation = pose.rotation;
     khet.scale = pose.scale;
+    khet.colliderMode = normalizeColliderMode(
+        document.getElementById('scene-editor-collider')?.value || khet.colliderMode,
+    );
     khetController.khets[khet.khetId] = khet;
 
     if (nodeSettings.nodeType === 0) {
@@ -734,6 +758,7 @@ export async function enterSceneEditor() {
         refreshWorldEditButton();
         refreshHud();
         refreshEditorChrome();
+        writeEnvironmentForm(EDITOR_ENV_IDS);
         await renderQuickLibrary({ onPlace: placeLibraryInFront });
         viewerState.canvas?.focus();
         return true;
@@ -784,6 +809,12 @@ function bindHud() {
     bindClick('scene-editor-undo', () => { undoEdit(); });
     bindClick('scene-editor-redo', () => { redoEdit(); });
     bindClick('scene-editor-grid', () => { toggleGrid(); });
+    bindEnvironmentForm(EDITOR_ENV_IDS, { live: true });
+    const colliderSelect = document.getElementById('scene-editor-collider');
+    if (colliderSelect && colliderSelect.dataset.bound !== '1') {
+        colliderSelect.dataset.bound = '1';
+        colliderSelect.addEventListener('change', () => { applyColliderMode(); });
+    }
     bindOutlinerChrome({
         onDuplicate: () => { duplicateSelected(); },
         onDelete: () => { deleteSelected(); },

@@ -6,6 +6,7 @@ import { nodeSettings } from './nodeState.js';
 import { createLogger } from '../utils/logger.js';
 import { animationMixers, khetState, sceneObjects, viewerState } from './sceneContext.js';
 import { applySkyDome, createOpenGround } from './environment.js';
+import { boundingRadiusOf, worldStreaming } from './largeWorld.js';
 
 const log = createLogger('runtime/worldLoader');
 
@@ -54,6 +55,9 @@ export const worldController = {
         }
         const { mesh, body, isAvatar } = await loadKhet(khetId, params);
         this.loadedKhets.set(khetId, { mesh, body, isAvatar });
+        if (mesh && !isAvatar) {
+            worldStreaming.register(mesh, { radius: boundingRadiusOf(mesh) });
+        }
         return { mesh, body, isAvatar };
     },
 
@@ -61,6 +65,7 @@ export const worldController = {
         const khet = this.loadedKhets.get(khetId);
         if (khet) {
             if (khet.mesh) {
+                worldStreaming.unregister(khet.mesh);
                 const parent = khet.mesh.parent;
                 if (parent) {
                     parent.remove(khet.mesh);
@@ -96,6 +101,7 @@ export const worldController = {
             if (khet.body) world.removeRigidBody(khet.body);
         }
         this.loadedKhets.clear();
+        worldStreaming.clear();
         avatarState.setAvatarBody(null);
         avatarState.setAvatarMesh(null);
         avatarState.setSelectedAvatarId(null);

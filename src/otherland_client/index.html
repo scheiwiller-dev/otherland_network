@@ -243,6 +243,29 @@
             <div id="node-config-tab" class="tab">
                 <h1>TreeHouse settings</h1>
                 <p>These settings are for your TreeHouse.</p>
+                <div id="treehouse-environment" class="environment-panel">
+                    <h2>Environment</h2>
+                    <label for="treehouse-sky-preset">Sky</label>
+                    <select id="treehouse-sky-preset">
+                        <option value="day">Day</option>
+                        <option value="sunset">Sunset</option>
+                        <option value="night">Night</option>
+                        <option value="nebula">Nebula</option>
+                    </select>
+                    <label for="treehouse-ambient">Ambient intensity</label>
+                    <input type="range" id="treehouse-ambient" min="0" max="2" step="0.05" value="1">
+                    <label for="treehouse-sun">Sun intensity</label>
+                    <input type="range" id="treehouse-sun" min="0" max="2" step="0.05" value="1">
+                    <label><input type="checkbox" id="treehouse-fog-enabled"> Fog</label>
+                    <label for="treehouse-fog-density">Fog density</label>
+                    <input type="number" id="treehouse-fog-density" min="0" max="0.2" step="0.001" value="0.018">
+                    <label for="treehouse-fog-near">Fog near</label>
+                    <input type="number" id="treehouse-fog-near" min="0" step="1" value="8">
+                    <label for="treehouse-fog-far">Fog far</label>
+                    <input type="number" id="treehouse-fog-far" min="1" step="1" value="42">
+                    <button type="button" id="treehouse-environment-save">Save environment</button>
+                    <p id="treehouse-environment-status" role="status"></p>
+                </div>
             </div>
 
             <!-- Node Settings Tab -->
@@ -423,6 +446,29 @@
             <input type="number" id="scene-editor-scale-x" step="0.1" value="1">
             <input type="number" id="scene-editor-scale-y" step="0.1" value="1">
             <input type="number" id="scene-editor-scale-z" step="0.1" value="1">
+            <label>Collider</label>
+            <select id="scene-editor-collider">
+                <option value="auto">Auto</option>
+                <option value="trimesh">Trimesh</option>
+                <option value="box">Box</option>
+                <option value="sphere">Sphere</option>
+                <option value="none">None</option>
+            </select>
+        </div>
+        <div id="scene-editor-environment" class="environment-panel">
+            <div class="scene-panel-title">Environment</div>
+            <select id="scene-editor-sky-preset">
+                <option value="day">Day</option>
+                <option value="sunset">Sunset</option>
+                <option value="night">Night</option>
+                <option value="nebula">Nebula</option>
+            </select>
+            <label>Ambient <input type="range" id="scene-editor-ambient" min="0" max="2" step="0.05" value="1"></label>
+            <label>Sun <input type="range" id="scene-editor-sun" min="0" max="2" step="0.05" value="1"></label>
+            <label><input type="checkbox" id="scene-editor-fog-enabled"> Fog</label>
+            <label>Density <input type="number" id="scene-editor-fog-density" min="0" max="0.2" step="0.001" value="0.018"></label>
+            <label>Near <input type="number" id="scene-editor-fog-near" min="0" step="1" value="8"></label>
+            <label>Far <input type="number" id="scene-editor-fog-far" min="1" step="1" value="42"></label>
         </div>
         <div id="scene-editor-actions">
             <button type="button" id="scene-editor-save">Save</button>
