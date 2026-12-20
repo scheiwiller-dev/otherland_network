@@ -769,6 +769,95 @@ export async function enterSceneEditor() {
     }
 }
 
+export function undoSceneEdit() {
+    undoEdit();
+}
+
+export function redoSceneEdit() {
+    redoEdit();
+}
+
+export function canUndoSceneEdit() {
+    return editorHistory.canUndo();
+}
+
+export function canRedoSceneEdit() {
+    return editorHistory.canRedo();
+}
+
+export function getSelectedKhetId() {
+    return editor.selectedKhetId;
+}
+
+export function selectKhetById(khetId) {
+    const mesh = findMeshByKhetId(khetId);
+    if (!mesh) return false;
+    selectMesh(mesh);
+    return true;
+}
+
+export function focusSelectedKhet() {
+    if (!editor.selectedMesh) return false;
+    selectMesh(editor.selectedMesh);
+    return true;
+}
+
+export async function deleteSelectedKhet({ confirm = true } = {}) {
+    if (!editor.selectedKhetId) return false;
+    if (confirm) {
+        await deleteSelected();
+        return true;
+    }
+    const khetId = editor.selectedKhetId;
+    clearSelection();
+    await khetController.removeEntry(khetId);
+    worldController.unloadKhet(khetId, viewerState.scene, viewerState.world);
+    await refreshLoadedWorld();
+    return true;
+}
+
+export function getEditableKhetMeshes() {
+    return sceneObjects.filter((obj) => obj?.userData?.khetId && !obj.userData?.isAvatar);
+}
+
+export function readKhetPose(khetId) {
+    const mesh = findMeshByKhetId(khetId);
+    return mesh ? meshToKhetPose(mesh) : null;
+}
+
+export function applyLiveKhetWorldPose(khetId, { position, quaternion, scale } = {}) {
+    const mesh = findMeshByKhetId(khetId);
+    if (!mesh) return false;
+    if (position) mesh.position.set(position.x, position.y, position.z);
+    if (quaternion) mesh.quaternion.set(quaternion.x, quaternion.y, quaternion.z, quaternion.w);
+    if (scale) mesh.scale.set(scale.x ?? scale[0], scale.y ?? scale[1], scale.z ?? scale[2]);
+    mesh.updateMatrixWorld(true);
+    if (editor.selectedKhetId === khetId && editor.boxHelper) editor.boxHelper.update();
+    return true;
+}
+
+export async function commitKhetTransform(khetId, beforePose) {
+    const mesh = findMeshByKhetId(khetId);
+    if (!mesh || !beforePose) return false;
+    selectMesh(mesh);
+    const after = meshToKhetPose(mesh);
+    applyPoseToKhet(khetId, after);
+    recordTransform(khetId, beforePose, after);
+    editor.dirty = true;
+    await persistSelected();
+    return true;
+}
+
+export function isSceneEditorGridVisible() {
+    return Boolean(editor.gridVisible);
+}
+
+export function setSceneEditorGridVisible(visible) {
+    editor.gridVisible = Boolean(visible);
+    setEditGridVisible(editor.active && editor.gridVisible);
+    refreshHud();
+}
+
 export function exitSceneEditor() {
     if (!editor.active && !viewerState.sceneEditorActive) return;
     teardownControls();

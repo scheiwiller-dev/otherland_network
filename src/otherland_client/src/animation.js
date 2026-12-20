@@ -29,7 +29,10 @@ async function sendPositionUpdate() {
     if (nodeSettings.nodeType === 2 && (avatarState.avatarMesh || viewerState.playerRig)) { // Adjust conditions as needed
         try {
             const actor = await getUserNodeActor();
-            const pos = viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
+            const isVR = !!(viewerState.renderer && viewerState.renderer.xr && viewerState.renderer.xr.isPresenting);
+            const pos = isVR && avatarState.avatarBody
+                ? avatarState.avatarBody.translation()
+                : (viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position);
             await actor.updatePosition([pos.x, pos.y, pos.z]);
         } catch (error) {
             log.error("Failed to update position:", error);
@@ -139,6 +142,8 @@ export const animator = {
             applyPlayerMovement(delta);
         }
 
+        const isVRRender = !!(viewerState.renderer && viewerState.renderer.xr && viewerState.renderer.xr.isPresenting);
+
         // Sync all scene objects with their physics bodies, skipping picked-up objects
         sceneObjects.forEach(obj => {
             if (viewerState.sceneEditorActive) return;
@@ -147,7 +152,9 @@ export const animator = {
                 if (obj.userData.isPickedUp) {
                     
                 // Calculate the offset in world space based on avatar's position and orientation
-                const avatarPos = viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
+                const avatarPos = isVRRender && avatarState.avatarBody
+                    ? avatarState.avatarBody.translation()
+                    : (viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position);
                 const offset = new THREE.Vector3(0, 1, 1); // y=1 (above), z=-0.3 (in front)
                 offset.applyQuaternion(avatarState.avatarMesh.quaternion); // Align with avatar's rotation
                 obj.position.copy(avatarPos).add(offset); // Set position in world space
@@ -175,7 +182,6 @@ export const animator = {
         animationMixers.forEach(mixer => mixer.update(delta));
         
         // Hide player indicator (red sphere) in VR to fix left-eye only artifact
-        const isVRRender = !!(viewerState.renderer && viewerState.renderer.xr && viewerState.renderer.xr.isPresenting);
         if (viewerState.playerIndicator) {
             viewerState.playerIndicator.visible = !isVRRender;
         }

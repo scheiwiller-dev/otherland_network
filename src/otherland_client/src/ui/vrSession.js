@@ -18,8 +18,8 @@ async function enterVR() {
 
     try {
         const sessionInit = {
-            requiredFeatures: ['local-floor', 'bounded-floor'],
-            optionalFeatures: ['local', 'viewer']
+            requiredFeatures: ['local-floor'],
+            optionalFeatures: ['bounded-floor', 'local', 'viewer']
         };
 
         log.info('Requesting immersive-vr session with features:', sessionInit);
