@@ -45,6 +45,11 @@ export function leaveViewer() {
     const closeBtn = document.getElementById('close-btn');
     closeBtn.disabled = true;
     document.getElementById('guiLayer').style.display = 'none';
+    const radar = document.getElementById('presence-radar');
+    if (radar) {
+        radar.classList.add('hidden');
+        radar.style.display = 'none';
+    }
     if (isTouchDevice) {
         document.getElementById('mobile-controls').style.display = 'none';
     }
@@ -175,6 +180,15 @@ export function initGameMenu() {
     if (toggleMap && mapArea) {
         toggleMap.addEventListener('change', () => {
             mapArea.style.display = toggleMap.checked ? 'block' : 'none';
+        });
+    }
+
+    const toggleRadar = document.getElementById('toggle-radar');
+    if (toggleRadar && toggleRadar.dataset.menuBound !== '1') {
+        toggleRadar.dataset.menuBound = '1';
+        toggleRadar.addEventListener('change', async () => {
+            const { setRadarVisible } = await import('./presenceRadar.js');
+            setRadarVisible(toggleRadar.checked);
         });
     }
 }

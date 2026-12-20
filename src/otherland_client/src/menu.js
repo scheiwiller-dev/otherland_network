@@ -21,6 +21,8 @@ import { initLibraryPanel } from './ui/libraryPanel.js';
 import { initLibraryPlace } from './ui/libraryPlace.js';
 import { initSceneEditor } from './editor/sceneEditor.js';
 import { portalRuntime } from './runtime/portals.js';
+import { initPresenceRadar } from './ui/presenceRadar.js';
+import { peerSync } from './runtime/peerSync.js';
 import { initAdminWasm } from './ui/adminWasm.js';
 import { initAdminPanel } from './ui/adminPanel.js';
 import { registerEscapeHandler, registerShowLoggedInUI } from './ui/menuEvents.js';
@@ -58,6 +60,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     initLibraryPanel();
     initLibraryPlace();
     initSceneEditor();
+    initPresenceRadar();
+    peerSync.bind();
     initAdminWasm();
     initAdminPanel();
 

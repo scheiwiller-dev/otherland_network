@@ -11,6 +11,8 @@ import { online } from './peermesh.js';
 import { applyPlayerMovement } from './movement.js';
 import { worldStreaming } from './runtime/largeWorld.js';
 import { portalRuntime } from './runtime/portals.js';
+import { peerSync } from './runtime/peerSync.js';
+import { updatePresenceRadar } from './ui/presenceRadar.js';
 import { user } from './user.js';
 import { createLogger } from './utils/logger.js';
 
@@ -197,6 +199,8 @@ export const animator = {
         }
 
         portalRuntime.updateFromViewer(delta);
+        peerSync.tick();
+        updatePresenceRadar();
 
         // Render main scene - use XR camera in VR for correct viewpoint
         const renderCamera = isVRRender ? viewerState.renderer.xr.getCamera() : viewerState.camera;
