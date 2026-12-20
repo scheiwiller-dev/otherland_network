@@ -16,7 +16,7 @@ import Types "types";
 import Compare "compare";
 import Access "access";
 
-persistent actor UserNode {
+actor UserNode {
 
     // Set on init() to the factory canister that created this node.
     var cardinalId : Principal = Principal.fromText("aaaaa-aa");
@@ -47,48 +47,48 @@ persistent actor UserNode {
     var username: ?Text = null;
 
     // **In-Memory HashMaps**
-    transient var allowedReaders = Map.fromIter<Principal, ()>(allowedReadersEntries.vals(), principalCompare);
-    transient var allowedWriters = Map.fromIter<Principal, ()>(allowedWritersEntries.vals(), principalCompare);
-    transient var khets = Map.fromIter<Text, KhetMetadata>(khetStore.vals(), Text.compare);
-    transient var khetPermissions = Map.fromIter<Text, ([Principal], [Principal])>(khetPermissionsEntries.vals(), Text.compare);
-    transient var pendingKhets = Map.fromIter<Text, KhetMetadata>(pendingKhetStore.vals(), Text.compare);
-    transient var hashToBlobId = Map.fromIter<Text, (Text, Bool)>(hashToBlobIdStore.vals(), Text.compare);
+    transient var allowedReaders = Map.fromIter<Principal, ()>(allowedReadersEntries.values(), principalCompare);
+    transient var allowedWriters = Map.fromIter<Principal, ()>(allowedWritersEntries.values(), principalCompare);
+    transient var khets = Map.fromIter<Text, KhetMetadata>(khetStore.values(), Text.compare);
+    transient var khetPermissions = Map.fromIter<Text, ([Principal], [Principal])>(khetPermissionsEntries.values(), Text.compare);
+    transient var pendingKhets = Map.fromIter<Text, KhetMetadata>(pendingKhetStore.values(), Text.compare);
+    transient var hashToBlobId = Map.fromIter<Text, (Text, Bool)>(hashToBlobIdStore.values(), Text.compare);
     transient var blobStore = Map.empty<Text, [(Nat, Blob)]>();
     transient var blobMetaStore = Map.empty<Text, Nat>();
-    transient var players = Map.fromIter<Principal, PlayerData>(playerStore.vals(), principalCompare);
+    transient var players = Map.fromIter<Principal, PlayerData>(playerStore.values(), principalCompare);
 
     transient let MAX_MESSAGES = 100;
 
     // **Upgrade Hooks**
     system func preupgrade() {
-        allowedReadersEntries := Iter.toArray(allowedReaders.entries());
-        allowedWritersEntries := Iter.toArray(allowedWriters.entries());
-        khetStore := Iter.toArray(khets.entries());
-        pendingKhetStore := Iter.toArray(pendingKhets.entries());
-        hashToBlobIdStore := Iter.toArray(hashToBlobId.entries());
-        blobStoreStable := Iter.toArray(blobStore.entries()); // Save blob chunks
-        blobMetaStoreStable := Iter.toArray(blobMetaStore.entries()); // Save blob metadata
-        khetPermissionsEntries := Iter.toArray(khetPermissions.entries());
-        playerStore := Iter.toArray(players.entries());
+        allowedReadersEntries := allowedReaders.entries().toArray();
+        allowedWritersEntries := allowedWriters.entries().toArray();
+        khetStore := khets.entries().toArray();
+        pendingKhetStore := pendingKhets.entries().toArray();
+        hashToBlobIdStore := hashToBlobId.entries().toArray();
+        blobStoreStable := blobStore.entries().toArray(); // Save blob chunks
+        blobMetaStoreStable := blobMetaStore.entries().toArray(); // Save blob metadata
+        khetPermissionsEntries := khetPermissions.entries().toArray();
+        playerStore := players.entries().toArray();
     };
 
     system func postupgrade() {
-        allowedReaders := Map.fromIter<Principal, ()>(allowedReadersEntries.vals(), principalCompare);
-        allowedWriters := Map.fromIter<Principal, ()>(allowedWritersEntries.vals(), principalCompare);
-        khets := Map.fromIter<Text, KhetMetadata>(khetStore.vals(), Text.compare);
-        pendingKhets := Map.fromIter<Text, KhetMetadata>(pendingKhetStore.vals(), Text.compare);
-        hashToBlobId := Map.fromIter<Text, (Text, Bool)>(hashToBlobIdStore.vals(), Text.compare);
-        blobStore := Map.fromIter<Text, [(Nat, Blob)]>(blobStoreStable.vals(), Text.compare); // Restore chunks
-        blobMetaStore := Map.fromIter<Text, Nat>(blobMetaStoreStable.vals(), Text.compare); // Restore metadata
-        khetPermissions := Map.fromIter<Text, ([Principal], [Principal])>(khetPermissionsEntries.vals(), Text.compare);
-        players := Map.fromIter<Principal, PlayerData>(playerStore.vals(), principalCompare);
+        allowedReaders := Map.fromIter<Principal, ()>(allowedReadersEntries.values(), principalCompare);
+        allowedWriters := Map.fromIter<Principal, ()>(allowedWritersEntries.values(), principalCompare);
+        khets := Map.fromIter<Text, KhetMetadata>(khetStore.values(), Text.compare);
+        pendingKhets := Map.fromIter<Text, KhetMetadata>(pendingKhetStore.values(), Text.compare);
+        hashToBlobId := Map.fromIter<Text, (Text, Bool)>(hashToBlobIdStore.values(), Text.compare);
+        blobStore := Map.fromIter<Text, [(Nat, Blob)]>(blobStoreStable.values(), Text.compare); // Restore chunks
+        blobMetaStore := Map.fromIter<Text, Nat>(blobMetaStoreStable.values(), Text.compare); // Restore metadata
+        khetPermissions := Map.fromIter<Text, ([Principal], [Principal])>(khetPermissionsEntries.values(), Text.compare);
+        players := Map.fromIter<Principal, PlayerData>(playerStore.values(), principalCompare);
     };
 
     // **Initialization by Cardinal**
     public shared ({ caller }) func init(ownerPrincipal : Principal) : async () {
         assert (Option.isNull(owner));  // Prevent re-initialization
         // First initializer is treated as the factory (Cardinal). Prefer canister callers.
-        assert (Principal.isCanister(caller));
+        assert (caller.isCanister());
         cardinalId := caller;
         owner := ?ownerPrincipal;
         allowedReaders.add(principalCompare, ownerPrincipal, ()); // Owner is always allowed
@@ -239,7 +239,7 @@ persistent actor UserNode {
         switch (owner) {
             case (?own) {
                 if (caller == own or Option.isSome(allowedReaders.get(principalCompare, caller))) {
-                    return Iter.toArray(Iter.map(khets.entries(), func((k,v)) { v }));
+                    return khets.entries().map(func((k,v)) { v }).toArray();
                 };
                 return [];
             };
@@ -253,14 +253,13 @@ persistent actor UserNode {
         switch (owner) {
             case (?own) {
                 if (caller == own or Option.isSome(allowedReaders.get(principalCompare, caller))) {
-                    let allKhets = Iter.toArray(khets.entries());
-                    let filtered = Array.filter<(Text, KhetMetadata)>(
-                        allKhets,
+                    let allKhets = khets.entries().toArray();
+                    let filtered = allKhets.filter<(Text, KhetMetadata)>(
                         func((_, khet)) {
                             khet.khetType == "SceneObject";
                         },
                     );
-                    return Array.map<(Text, KhetMetadata), KhetMetadata>(filtered, func((_, khet)) { khet });
+                    return filtered.map<(Text, KhetMetadata), KhetMetadata>(func((_, khet)) { khet });
                 };
                 return [];
             };
@@ -328,7 +327,7 @@ persistent actor UserNode {
     // Store a chunk of a blob's data (owner or writers only)
     public shared ({ caller }) func storeBlobChunk(blobId : Text, chunkIndex : Nat, chunkData : Blob) : async () {
         assert (Access.isWriter(owner, allowedWriters, caller));
-        let existingChunks = Option.get(blobStore.get(Text.compare, blobId), []); // Get existing chunks or empty array
+        let existingChunks = blobStore.get(Text.compare, blobId).get([]); // Get existing chunks or empty array
         let newChunks = Array.tabulate(existingChunks.size() + 1, func(i) : (Nat, Blob) = if (i < existingChunks.size()) existingChunks[i] else (chunkIndex, chunkData)); // Append new chunk
         blobStore.add(Text.compare, blobId, newChunks); // Update blob storage
     };
@@ -341,14 +340,14 @@ persistent actor UserNode {
             };
             case (?chunks) {
                 if (chunks.size() != totalChunks) {
-                    return ?("Missing chunks for blobId: " # blobId # ". Expected " # Nat.toText(totalChunks) # ", got " # Nat.toText(chunks.size()));
+                    return ?("Missing chunks for blobId: " # blobId # ". Expected " # totalChunks.toText() # ", got " # chunks.size().toText());
                 };
                 var actualSize : Nat = 0;
-                for ((_, chunk) in chunks.vals()) {
+                for ((_, chunk) in chunks.values()) {
                     actualSize += chunk.size();
                 };
                 if (actualSize != totalSize) {
-                    return ?("Size mismatch for blobId: " # blobId # ". Expected " # Nat.toText(totalSize) # ", got " # Nat.toText(actualSize));
+                    return ?("Size mismatch for blobId: " # blobId # ". Expected " # totalSize.toText() # ", got " # actualSize.toText());
                 };
                 blobMetaStore.add(Text.compare, blobId, totalSize);
                 null
@@ -372,7 +371,7 @@ persistent actor UserNode {
         switch (blobStore.get(Text.compare, blobId)) {
             case (null) { null }; // No blob found
             case (?chunks) {
-                let chunkOpt = Array.find<(Nat, Blob)>(chunks, func(chunk) { chunk.0 == chunkIndex });
+                let chunkOpt = chunks.find<(Nat, Blob)>(func(chunk) { chunk.0 == chunkIndex });
                 switch (chunkOpt) {
                     case (null) { null }; // Chunk not found
                     case (?(_, chunkData)) { ?chunkData }; // Return chunk data
@@ -440,8 +439,7 @@ persistent actor UserNode {
     public query ({ caller }) func getAllPlayerPositions() : async [(Principal, Position)] {
         if (Option.isSome(allowedReaders.get(principalCompare, caller))) {
             Iter.toArray<(Principal, Position)>(
-                Iter.map<(Principal, PlayerData), (Principal, Position)>(
-                    players.entries(),
+                players.entries().map<(Principal, PlayerData), (Principal, Position)>(
                     func (entry: (Principal, PlayerData)) : (Principal, Position) {
                         let (p, d) = entry;
                         (p, d.position)
@@ -508,8 +506,7 @@ persistent actor UserNode {
         if (not Access.isReader(owner, allowedReaders, caller)) {
             return [];
         };
-        Array.filter(
-            Iter.toArray(Iter.map(khets.entries(), func((_, v)) { v })),
+        khets.entries().map(func((_, v)) { v }).toArray().filter(
             func(k : KhetMetadata) : Bool { k.khetType == khetType }
         )
     };
@@ -531,7 +528,7 @@ persistent actor UserNode {
         switch (owner) { 
             case (?own) { 
                 if (caller == own) { 
-                    return debug_show(Iter.toArray(khets.entries())); 
+                    return debug_show(khets.entries().toArray()); 
                 } else {
                     return "";   // or "Unauthorized" if you prefer
                 }; 
@@ -562,7 +559,7 @@ persistent actor UserNode {
         if (caller != own) return #err("Only owner can set username");
 
         // Call Cardinal to check uniqueness
-        let cardinal = actor(Principal.toText(cardinalId)) : actor {
+        let cardinal = actor(cardinalId.toText()) : actor {
             isUsernameTaken : (Text) -> async Bool;
             registerUsername : (Text, Principal) -> async Result.Result<(), Text>;
         };
@@ -593,8 +590,7 @@ persistent actor UserNode {
         switch (players.get(principalCompare, caller)) {
             case (?callerData) {
                 let distances = Iter.toArray<(Principal, Float)>(
-                    Iter.map<(Principal, PlayerData), (Principal, Float)>(
-                        players.entries(),
+                    players.entries().map<(Principal, PlayerData), (Principal, Float)>(
                         func (entry: (Principal, PlayerData)) : (Principal, Float) {
                             let (p, d) = entry;
                             if (p == caller) {
@@ -608,11 +604,11 @@ persistent actor UserNode {
                         }
                     )
                 );
-                let sorted = Array.sort(distances, func (a: (Principal, Float), b: (Principal, Float)) : Order.Order {
+                let sorted = distances.sort(func (a: (Principal, Float), b: (Principal, Float)) : Order.Order {
                     Float.compare(a.1, b.1)
                 });
                 let topN = Array.tabulate(Nat.min(count + 1, sorted.size()), func(i) = sorted[i]);
-                Array.filterMap(topN, func ((p, _): (Principal, Float)) : ?Principal {
+                topN.filterMap(func ((p, _): (Principal, Float)) : ?Principal {
                     if (p == caller) { null } else { ?p }
                 })
             };
@@ -624,7 +620,7 @@ persistent actor UserNode {
     public shared ({ caller }) func sendChatMessage(message: Message) : async () {
         assert (Access.isReader(owner, allowedReaders, caller) or Option.isSome(players.get(principalCompare, caller)));
         let stamped : Message = {
-            sender = Principal.toText(caller);
+            sender = caller.toText();
             text = message.text;
             timestamp = Time.now();
         };

@@ -41,7 +41,7 @@ module {
     if (isWriter(owner, allowedWriters, caller)) { return true };
     switch (khetWriters) {
       case (?list) {
-        Option.isSome(Array.find<Principal>(list, func(p) { p == caller }))
+        Option.isSome(list.find<Principal>(func(p) { p == caller }))
       };
       case null { false };
     }
