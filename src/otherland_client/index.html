@@ -84,6 +84,10 @@
                 </div>
 
                 <p id="node-request-error"></p>
+                <div id="request-node-access-row">
+                    <input type="text" id="request-node-access-input" placeholder="Username, principal, or node id" autocomplete="off" spellcheck="false">
+                    <button id="request-node-access-btn" type="button">Request node access</button>
+                </div>
                 
                 <div id="quick-connect-invitation">
                     <div>
@@ -145,8 +149,14 @@
                 </div>
                 <div id="friends-info">
                     <div id="pending-requests"></div>
+                    <div id="outgoing-requests"></div>
                     <div id="outgoing-invites"></div>
                     <div id="friends-list"></div>
+                    <div id="block-user-row">
+                        <input type="text" id="block-user-input" placeholder="Username or principal to block" autocomplete="off" spellcheck="false">
+                        <button id="block-user-btn" type="button">Block</button>
+                    </div>
+                    <div id="blocked-users"></div>
                     <p id="invitation-link"></p>
                     <button id="copy-invitation-btn" class="hidden" type="button">Copy link</button>
                 </div>
@@ -281,8 +291,13 @@
                     <p id="node-title-error"></p>
                 </div>
                 <div id="visibility-control">
-                    <label>Node Visibility:</label>
-                    <input type="checkbox" id="public-toggle"> Public
+                    <label for="node-access-mode">Node Visibility:</label>
+                    <select id="node-access-mode">
+                        <option value="public">Public</option>
+                        <option value="friends">Friends only</option>
+                        <option value="allowlist">Allowlist only</option>
+                    </select>
+                    <label class="hidden"><input type="checkbox" id="public-toggle"> Public</label>
                 </div>
                 <div id="access-control">
                     <h3>Allowed Users</h3>
@@ -292,6 +307,11 @@
                     <button id="add-friend-access-btn">Add</button>
                     <button id="allow-all-friends-btn" type="button">Allow all friends</button>
                     <ul id="node-friends-access-list"></ul>
+                    <h3>Add anyone by username or principal</h3>
+                    <input type="text" id="allowlist-identifier-input" placeholder="Username or principal" autocomplete="off" spellcheck="false">
+                    <button id="add-allowlist-btn" type="button">Add to allowlist</button>
+                    <h3>Access requests</h3>
+                    <div id="node-access-requests"></div>
                 </div>
             </div>
 
@@ -448,6 +468,10 @@
                     <input type="text" id="admin-set-principal" placeholder="New admin principal" autocomplete="off" spellcheck="false">
                     <button id="admin-set-btn" type="button">Set admin</button>
                 </div>
+                <h2>Audit log</h2>
+                <button id="refresh-admin-audit-btn" type="button">Refresh audit log</button>
+                <button id="admin-audit-more-btn" type="button">Load more</button>
+                <div id="admin-audit-log"></div>
                 <p id="admin-action-status" role="status"></p>
             </div>
         </div>

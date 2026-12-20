@@ -1,0 +1,25 @@
+import { messageTimeMs } from './chatDisplay.js';
+
+export const AUDIT_PAGE_SIZE = 20;
+
+export function auditLogRows(entries) {
+    if (!Array.isArray(entries)) return [];
+    return entries.map((entry) => {
+        const user = entry && entry.user;
+        const userText = user && typeof user.toText === 'function' ? user.toText() : String(user || '');
+        const timestamp = entry && entry.timestamp;
+        return {
+            time: new Date(messageTimeMs(timestamp)).toLocaleString(),
+            user: userText,
+            action: String(entry && entry.action ? entry.action : ''),
+            details: String(entry && entry.details ? entry.details : ''),
+        };
+    });
+}
+
+export function nextAuditOffset(currentOffset, pageSize, received) {
+    const offset = Math.max(0, Number(currentOffset) || 0);
+    const size = Math.max(1, Number(pageSize) || AUDIT_PAGE_SIZE);
+    if (!received) return offset;
+    return offset + size;
+}

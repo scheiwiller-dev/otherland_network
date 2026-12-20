@@ -3,6 +3,9 @@ import { user, updateAccountSwitcher, updateProfileDisplay } from '../user.js';
 import { online } from '../peermesh.js';
 import { applyUsername } from '../usernameSync.js';
 import { showNoticeDialog } from './dialogs.js';
+import { updateFriendsList, confirmBlockUser } from '../friends.js';
+import { formatInviteExpiry, invitationRecord, invitationToken } from '../inviteLinks.js';
+import { Principal } from '@icp-sdk/core/principal';
 import { isCopyablePeerId } from '../peerDisplay.js';
 import { createLogger } from '../utils/logger.js';
 
@@ -23,10 +26,26 @@ async function copyWithFeedback(btn, text) {
 export async function generateFriendInviteLink() {
     const actor = await getCardinalActor();
     const token = await actor.generateFriendInvitation();
+    if (!token) {
+        await showNoticeDialog({
+            title: 'Friends',
+            message: 'Could not create an invite link. You may already have the maximum number of active links.',
+        });
+        return;
+    }
     const invitationLink = `${window.location.origin}/?invite=${token}`;
-    document.getElementById('invitation-link').textContent = invitationLink;
+    let expiryText = '';
+    try {
+        const pending = await actor.getPendingInvitations();
+        const match = (pending || []).find((entry) => invitationToken(entry) === token);
+        if (match) expiryText = ` · ${formatInviteExpiry(invitationRecord(match).expiration)}`;
+    } catch (err) {
+        log.warn('Could not read invite expiry:', err);
+    }
+    document.getElementById('invitation-link').textContent = invitationLink + expiryText;
     const copyBtn = document.getElementById('copy-invitation-btn');
     if (copyBtn) copyBtn.classList.remove('hidden');
+    await updateFriendsList();
 }
 
 /** Username edit, copy username/principal/peerid, friend invite/request UI. */
@@ -69,6 +88,7 @@ export function initProfile() {
                 document.getElementById('friend-identifier-input').value = '';
                 document.getElementById('add-friend-row').classList.add('hidden');
                 if (addFriendBtn) addFriendBtn.classList.remove('hidden');
+                await updateFriendsList();
             } else {
                 await showNoticeDialog({ title: 'Friends', message: 'Error: ' + result.err });
             }
@@ -165,6 +185,29 @@ export function initProfile() {
                     log.error('Failed to copy principal:', err);
                 }
             }
+        });
+    }
+
+    const blockUserBtn = document.getElementById('block-user-btn');
+    if (blockUserBtn) {
+        blockUserBtn.addEventListener('click', async () => {
+            const identifier = document.getElementById('block-user-input')?.value.trim();
+            if (!identifier) return;
+            const actor = await getCardinalActor();
+            let principal = null;
+            try {
+                principal = Principal.fromText(identifier);
+            } catch {
+                const resolved = actor.resolveUsername ? await actor.resolveUsername(identifier) : [];
+                principal = Array.isArray(resolved) ? resolved[0] : resolved;
+            }
+            if (!principal) {
+                await showNoticeDialog({ title: 'Block user', message: 'Username not found or invalid principal.' });
+                return;
+            }
+            await confirmBlockUser(principal, identifier);
+            const input = document.getElementById('block-user-input');
+            if (input) input.value = '';
         });
     }
 

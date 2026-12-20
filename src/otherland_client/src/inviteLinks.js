@@ -1,0 +1,28 @@
+import { messageTimeMs } from './chatDisplay.js';
+
+/** Motoko invitation expiry is nanoseconds; show a local date for the UI. */
+export function formatInviteExpiry(expiration) {
+    if (expiration == null || expiration === '' || Number(expiration) <= 0) return 'Expiry unknown';
+    const ms = messageTimeMs(expiration);
+    if (!Number.isFinite(ms) || ms <= 0) return 'Expiry unknown';
+    return `Expires ${new Date(ms).toLocaleString()}`;
+}
+
+export function invitePath(token) {
+    const value = String(token || '').trim();
+    return value ? `/?invite=${value}` : '';
+}
+
+export function isLegacyInviteToken(token) {
+    return String(token || '').includes('-');
+}
+
+export function invitationToken(entry) {
+    if (Array.isArray(entry)) return String(entry[0] || '');
+    return String(entry && entry.token ? entry.token : '');
+}
+
+export function invitationRecord(entry) {
+    if (Array.isArray(entry)) return entry[1] || {};
+    return entry && entry.invitation ? entry.invitation : entry || {};
+}

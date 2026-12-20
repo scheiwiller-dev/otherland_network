@@ -3,6 +3,7 @@ import {
     CHAT_MAX_LENGTH,
     chronologicalHistory,
     formatChatSender,
+    shouldHideChatSender,
     formatGuestName,
     messageTimeMs,
     nextUnreadCount,
@@ -55,6 +56,12 @@ describe('chat display helpers', () => {
         expect(shouldCollapseChatByDefault(null, 800)).toBe(true);
         expect(presenceDiff(['a'], ['a', 'b'])).toEqual({ joined: ['b'], left: [] });
         expect(presenceDiff(['a', 'b'], ['b'])).toEqual({ joined: [], left: ['a'] });
+    });
+
+    it('hides chat senders that the user personally blocked', () => {
+        const blocked = new Set(['aaaaa-aa']);
+        expect(shouldHideChatSender('aaaaa-aa', blocked)).toBe(true);
+        expect(shouldHideChatSender('2vxsx-fae', blocked)).toBe(false);
     });
 
     it('converts Motoko nanosecond timestamps to milliseconds', () => {

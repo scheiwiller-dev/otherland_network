@@ -111,7 +111,8 @@
     border-radius: 5px;
   }
 
-  #admin-users-list {
+  #admin-users-list,
+  #admin-audit-log {
     margin: 12px 0 20px;
   }
 
@@ -122,7 +123,19 @@
 }
 
 #main-menu #node-settings-tab {
-  #allow-all-friends-btn {
+  #node-access-mode,
+  #allowlist-identifier-input,
+  #friends-dropdown {
+    min-width: min(280px, 100%);
+    padding: 8px;
+    background: #222;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 5px;
+  }
+
+  #allow-all-friends-btn,
+  #add-allowlist-btn {
     margin-left: 8px;
   }
 
@@ -139,6 +152,25 @@
 
 #main-menu #profile-tab .friends-table button.is-unavailable {
   color: #9aa3ad;
+}
+
+#main-menu #profile-tab #block-user-row,
+#main-menu #otherland-tab #request-node-access-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+#main-menu #profile-tab #block-user-input,
+#main-menu #otherland-tab #request-node-access-input {
+  min-width: min(280px, 100%);
+  padding: 8px;
+  background: #222;
+  color: $secondary-color;
+  border: 1px solid $primary-color;
+  border-radius: 5px;
 }
 
 #main-menu #profile-tab #claim-admin-row {
