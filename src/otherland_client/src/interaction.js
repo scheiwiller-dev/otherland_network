@@ -1,4 +1,7 @@
 import { avatarState } from "./avatar.js";
+import { createLogger } from './utils/logger.js';
+
+const log = createLogger('interaction');
 
 // Pre-approved functions
 export const preApprovedFunctions = {
@@ -7,7 +10,7 @@ export const preApprovedFunctions = {
 
     // Change color of object
     editProperty: function(content, object) {
-        console.log(`Editing ${content.property} to ${content.value}`);
+        log.debug(`Editing ${content.property} to ${content.value}`);
         object.traverse(child => {
             if (child.isMesh && child.material) {
                 child.material.color.set("red");
@@ -18,10 +21,10 @@ export const preApprovedFunctions = {
     // In your main script where pickupObject is defined
     pickupObject: function(content, object) {
         if (object.userData.khetType !== 'MobileObject') {
-            console.log(`Wrong object type: ${object.userData.khetType}`);
+            log.debug(`Wrong object type: ${object.userData.khetType}`);
             return;
         }
-        console.log('Picking up object');
+        log.debug('Picking up object');
 
         // Keep the object in the scene, not as a child of avatarMesh
         this.pickedUpObject = object;
@@ -40,7 +43,7 @@ export const preApprovedFunctions = {
 
     // Ensure placeObject remains consistent (assuming it’s already working as desired)
     placeObject: function() {
-        console.log('Placing down object');
+        log.debug('Placing down object');
         let object = this.pickedUpObject;
         if (object) {
             // Update state flags
@@ -65,7 +68,7 @@ export const preApprovedFunctions = {
             // Clear the picked-up reference
             this.pickedUpObject = null;
         } else {
-            console.log('No object to place down');
+            log.debug('No object to place down');
         }
     }
 };
@@ -79,16 +82,16 @@ export function triggerInteraction(point, object) {
         hintEl.textContent = typeof point.action === 'string'
             ? "Action not allowed"
             : "No action defined for interaction type";
-        console.log(`No approved action for interaction: ${point.action} (type: ${point.type})`);
+        log.debug(`No approved action for interaction: ${point.action} (type: ${point.type})`);
         return;
     }
 
     try {
-        console.log(`Interaction triggered: ${point.action} at ${object}`);
+        log.debug(`Interaction triggered: ${point.action} at ${object}`);
         preApprovedFunctions[point.action](point.content, object);
         hintEl.textContent = point.action;
     } catch (error) {
-        console.error('Error executing interaction action:', error);
+        log.error('Error executing interaction action:', error);
         hintEl.textContent = "Error executing action";
     }
 }

@@ -4,51 +4,38 @@ import { getUserNodeActor, invalidateActors } from './nodeManager.js';
 import { syncPendingUsername } from './usernameSync.js';
 import { authClientOptions } from './network.js';
 import { updateFriendsList, handleInvitation } from './friends.js';
-import { showLoggedInUI } from './menu.js';
+import { showLoggedInUI } from './ui/menuEvents.js';
 import { reportCardinalUnavailable } from './networkStatus.js';
 import { showSignInScreen } from './ui/guestEntry.js';
+import { showNoticeDialog } from './ui/dialogs.js';
+import { createLogger } from './utils/logger.js';
+import { user, setIdentity, setAuthReady, getIdentity as readIdentity } from './runtime/userState.js';
+
+const log = createLogger('user');
+
+export { user };
 
 // Authentication client instance and identity
 let authClient;
-let identity;
 
 // Promise to track authentication readiness
 export let authReady = null;
 
-// Existing user object
-export const user = {
-    userPrincipal: "",
-    userName: "",
-
-    setUserPrincipal(newPrincipal) {
-        this.userPrincipal = newPrincipal;
-    },
-    getUserPrincipal() {
-        return this.userPrincipal;
-    },
-
-    setUserName(newName) {
-        this.userName = newName;
-    },
-    getUserName() {
-        return this.userName;
-    }
-};
-
 function applyAnonymousIdentity() {
-    identity = new AnonymousIdentity();
+    setIdentity(new AnonymousIdentity());
     user.setUserPrincipal("");
 }
 
 function applySignedInIdentity(nextIdentity) {
-    identity = nextIdentity;
-    user.setUserPrincipal(identity.getPrincipal().toText());
+    setIdentity(nextIdentity);
+    user.setUserPrincipal(nextIdentity.getPrincipal().toText());
 }
 
 function syncIdentityFromAuthStatus() {
     if (!authClient) return;
     const status = authClient.getStatus();
     if (status.state === 'signed-in') return;
+    const identity = readIdentity();
     if (!identity || identity.getPrincipal().isAnonymous()) return;
     applyAnonymousIdentity();
     invalidateActors();
@@ -65,19 +52,21 @@ export async function initAuth() {
             applyAnonymousIdentity();
         }
     } catch (error) {
-        console.error("Error initializing auth client:", error);
+        log.error("Error initializing auth client:", error);
         applyAnonymousIdentity();
     }
-    return identity;
+    return readIdentity();
 }
 
 // Start authentication immediately and store the promise
 authReady = initAuth();
+setAuthReady(authReady);
 
 // Get the current identity
 export function getIdentity() {
+    const identity = readIdentity();
     if (!identity) {
-        console.warn("Identity accessed before initAuth completed");
+        log.warn("Identity accessed before initAuth completed");
     }
     return identity;
 }
@@ -87,7 +76,7 @@ export async function login() {
     try {
         applySignedInIdentity(await authClient.signIn());
         invalidateActors();
-        console.log("Logged in with principal:", user.getUserPrincipal());
+        log.info("Logged in with principal:", user.getUserPrincipal());
 
         try {
             const { claimAdminIfNeeded } = await import('./ui/adminWasm.js');
@@ -103,10 +92,10 @@ export async function login() {
                 nodeSettings.nodeId = nodeSettings.userOwnedNodes[0];
                 nodeSettings.nodeType = 0;
                 nodeSettings.displayNodeConfig?.();
-                console.log("Node initialized after II login");
+                log.info("Node initialized after II login");
             }
         } catch (e) {
-            console.warn("Could not auto-select node after login", e);
+            log.warn("Could not auto-select node after login", e);
         }
 
         const usernameReady = await setupUsername();
@@ -116,7 +105,7 @@ export async function login() {
             showLoggedInUI();
         }
     } catch (error) {
-        console.error("Error during login:", error);
+        log.error("Error during login:", error);
     }
 }
 
@@ -126,9 +115,9 @@ export async function logout() {
         await authClient.signOut();
         applyAnonymousIdentity();
         invalidateActors();
-        console.log("Logged out, reverted to anonymous identity");
+        log.info("Logged out, reverted to anonymous identity");
     } catch (error) {
-        console.error("Error during logout:", error);
+        log.error("Error during logout:", error);
     }
 }
 
@@ -146,7 +135,7 @@ async function setupUsername() {
                 currentUsername = result && result[0] ? result[0] : null;
                 hasUsername = !!currentUsername;
             } catch (e) {
-                console.warn('Could not read username from actor):', e);
+                log.warn('Could not read username from actor):', e);
             }
         }
 
@@ -155,7 +144,7 @@ async function setupUsername() {
             localStorage.setItem('username', currentUsername);
             localStorage.setItem('usernameSynced', currentUsername);
             user.setUserName(currentUsername);
-            console.log('Username loaded:', currentUsername);
+            log.info('Username loaded:', currentUsername);
             return true;  // username ready
         }
 
@@ -166,20 +155,20 @@ async function setupUsername() {
                 await syncPendingUsername({
                     actor,
                     storage: localStorage,
-                    notify: (message) => alert('Error: ' + message),
+                    notify: (message) => showNoticeDialog({ title: 'Username', message: 'Error: ' + message }),
                 });
             }
-            console.log('Username loaded from this browser:', storedUsername);
+            log.info('Username loaded from this browser:', storedUsername);
             return true;
         }
 
         // No username yet → show the dedicated screen
-        console.log('No username found - showing username setup screen');
+        log.info('No username found - showing username setup screen');
         document.getElementById('start-screen').style.display = 'none';
         document.getElementById('username-screen').style.display = 'flex';  // use flex for centering
         return false; // username screen shown
     } catch (error) {
-        console.error('Error during username setup:', error);
+        log.error('Error during username setup:', error);
         return false;
     }
 }
@@ -195,14 +184,14 @@ export async function abortUsernameSetup() {
         localStorage.removeItem('username');
         localStorage.removeItem('usernameSynced');
         invalidateActors();
-        console.log("Username setup aborted - session cleared, returning to start screen");
+        log.info("Username setup aborted - session cleared, returning to start screen");
 
         // Force UI back to start screen
         document.getElementById('username-screen').style.display = 'none';
         document.getElementById('main-menu').style.display = 'none';
         showSignInScreen();
     } catch (error) {
-        console.error("Error during abort:", error);
+        log.error("Error during abort:", error);
     }
 }
 
@@ -291,6 +280,6 @@ export function updateProfileDisplay() {
     import('./ui/adminClaimDialog.js')
         .then(({ refreshAdminClaimEntry }) => refreshAdminClaimEntry())
         .catch((error) => {
-            console.error('Could not refresh admin claim entry:', error);
+            log.error('Could not refresh admin claim entry:', error);
         });
 }

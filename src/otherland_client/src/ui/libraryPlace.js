@@ -3,7 +3,7 @@
  * New files are written to the Library first, then handed to the existing
  * TreeHouse cache path or the chunked node upload.
  */
-import { nodeSettings } from '../nodeManager.js';
+import { nodeSettings } from '../runtime/nodeState.js';
 import { saveTreehouseKhet } from '../khet/placeLocal.js';
 import {
     LIBRARY_MESSAGES,
@@ -23,6 +23,9 @@ import {
     listLibraryEntries,
     saveLibraryEntry,
 } from '../library/store.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('ui/libraryPlace');
 
 function setPlaceMessage(text, kind) {
     const el = document.getElementById('library-place-message');
@@ -71,7 +74,7 @@ async function placeBytes(bytes, entryName) {
     try {
         khet = await createKhetFromBytes(bytes, readKhetType(), readPose());
     } catch (error) {
-        console.error('Library place parse failed:', error);
+        log.error('Library place parse failed:', error);
         setPlaceMessage(LIBRARY_MESSAGES.notGlbPayload, 'error');
         return false;
     }
@@ -84,7 +87,7 @@ async function placeBytes(bytes, entryName) {
             setPlaceMessage(`Placed ${entryName} in your TreeHouse.`, 'ok');
             return true;
         } catch (error) {
-            console.error('Library TreeHouse place failed:', error);
+            log.error('Library TreeHouse place failed:', error);
             const detail = error && error.message ? error.message : 'Could not place this resource in your TreeHouse.';
             setPlaceMessage(detail, 'error');
             return false;
@@ -99,7 +102,7 @@ async function placeBytes(bytes, entryName) {
         setPlaceMessage(`Uploading ${entryName} to this node.`, 'ok');
         return true;
     } catch (error) {
-        console.error('Library node place failed:', error);
+        log.error('Library node place failed:', error);
         const detail = error && error.message ? error.message : 'Could not upload this resource to the node.';
         setPlaceMessage(detail, 'error');
         return false;
@@ -118,7 +121,7 @@ async function placeEntry(entry) {
     try {
         await rememberUrlSize(entry, resolved.bytes.byteLength);
     } catch (error) {
-        console.error('Library size update failed:', error);
+        log.error('Library size update failed:', error);
     }
     return placeBytes(resolved.bytes, entry.name);
 }
@@ -135,7 +138,7 @@ export async function refreshLibraryPlace() {
     try {
         entries = await listLibraryEntries();
     } catch (error) {
-        console.error('Library place list failed:', error);
+        log.error('Library place list failed:', error);
         setPlaceMessage(LIBRARY_MESSAGES.storageFailed, 'error');
         return;
     }
@@ -210,7 +213,7 @@ async function onAddAndPlace() {
     try {
         await saveLibraryEntry(entry, bytes);
     } catch (error) {
-        console.error('Library save before place failed:', error);
+        log.error('Library save before place failed:', error);
         setPlaceMessage(storageFailureMessage(error), 'error');
         return;
     }

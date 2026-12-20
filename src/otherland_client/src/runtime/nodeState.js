@@ -1,0 +1,101 @@
+import { loadLocalKhets, saveLocalKhets as persistLocalKhets } from '../storage/treehouseStore.js';
+
+export const NODE_TYPE = {
+    OWN_TREEHOUSE: 0,
+    FRIEND_TREEHOUSE: 1,
+    OWN_NODE: 2,
+    OTHER_NODE: 3,
+};
+
+/** Shared connected-node and TreeHouse state. Actor and UI lifecycle stay in nodeManager. */
+export const nodeSettings = {
+    groundPlane: true,
+    groundPlaneSize: 50,
+    groundPlaneColor: 0x555555,
+
+    localKhets: {},
+
+    init() {
+        this.localKhets = loadLocalKhets();
+    },
+
+    saveLocalKhets() {
+        persistLocalKhets(this.localKhets);
+    },
+
+    getLocalKhet(khetId) {
+        return this.localKhets[khetId] || null;
+    },
+
+    userOwnedNodes: [],
+    availableNodes: null,
+
+    nodeId: null,
+    nodeType: NODE_TYPE.OWN_TREEHOUSE,
+    nodeOwnerPrincipal: null,
+    peerNetworkAllowed: false,
+    freeAvatarChoice: true,
+    standardAccessMode: 'standard',
+
+    importNodeConfig(data) {
+        this.type = data.type;
+        this.nodeOwner = data.owner;
+        this.peerNetworkAllowed = data.peerNetworkAllowed;
+        this.freeAvatarChoice = data.freeAvatarChoice;
+        this.standardAccessMode = data.standardAccessMode;
+        this.displayNodeConfig();
+    },
+
+    togglePeerNetworkAllowed() {
+        if (this.peerNetworkAllowed) {
+            this.peerNetworkAllowed = false;
+            document.getElementById('toggle-p2p-btn').innerHTML = 'Open TreeHouse';
+            document.getElementById('share-th-link-btn').style.display = 'none';
+        } else {
+            this.peerNetworkAllowed = true;
+            document.getElementById('toggle-p2p-btn').innerHTML = 'Close TreeHouse';
+            document.getElementById('share-th-link-btn').style.display = 'block';
+        }
+        this.displayNodeConfig();
+    },
+
+    displayNodeConfig() {
+        if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+        const nodeInfo = document.getElementById('node-info');
+        const connInfo = document.getElementById('conn-info');
+        if (!nodeInfo || !connInfo) return;
+        switch (this.nodeType) {
+        case 0:
+            nodeInfo.innerHTML = 'Node: My TreeHouse';
+            if (this.peerNetworkAllowed) {
+                document.getElementById('node-info').innerHTML = 'Node: My TreeHouse\n(open)';
+            } else {
+                document.getElementById('node-info').innerHTML = 'Node: My TreeHouse';
+            }
+            break;
+        case 1:
+            if (this.nodeOwner) {
+                document.getElementById('node-info').innerHTML = 'Node: TreeHouse of \n\n' + this.nodeOwner;
+            } else {
+                document.getElementById('node-info').innerHTML = 'Node: Connecting ...';
+            }
+            break;
+        case 2:
+            document.getElementById('node-info').innerHTML = 'Node: My Node';
+            break;
+        case 3:
+            document.getElementById('node-info').innerHTML = 'Node: Node of' + this.nodeOwner;
+            break;
+        case 4:
+            document.getElementById('node-info').innerHTML = 'Node: Otherland Node';
+            break;
+        default:
+        }
+        document.getElementById('conn-info').innerHTML = this.nodeId;
+    },
+};
+
+if (typeof document !== 'undefined') {
+    nodeSettings.init();
+    nodeSettings.displayNodeConfig();
+}

@@ -1,14 +1,18 @@
-import { viewerState } from '../index.js';
+import { viewerState } from '../runtime/sceneContext.js';
+import { showNoticeDialog } from './dialogs.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('ui/vrSession');
 
 async function enterVR() {
     if (!navigator.xr) {
-        alert('WebXR is not supported on this device/browser');
+        await showNoticeDialog({ title: 'VR', message: 'WebXR is not supported on this device/browser' });
         return;
     }
 
     const isVRAvailable = await navigator.xr.isSessionSupported('immersive-vr');
     if (!isVRAvailable) {
-        alert('VR is not available on this device');
+        await showNoticeDialog({ title: 'VR', message: 'VR is not available on this device' });
         return;
     }
 
@@ -18,13 +22,13 @@ async function enterVR() {
             optionalFeatures: ['local', 'viewer']
         };
 
-        console.log('Requesting immersive-vr session with features:', sessionInit);
+        log.info('Requesting immersive-vr session with features:', sessionInit);
 
         const session = await navigator.xr.requestSession('immersive-vr', sessionInit);
-        console.log('VR session created successfully');
+        log.info('VR session created successfully');
 
         await viewerState.renderer.xr.setSession(session);
-        console.log('XR session set on renderer successfully');
+        log.info('XR session set on renderer successfully');
 
         if (viewerState.controls && viewerState.controls.isLocked) {
             viewerState.controls.unlock();
@@ -36,7 +40,7 @@ async function enterVR() {
         }
 
         session.addEventListener('end', () => {
-            console.log('VR session ended');
+            log.info('VR session ended');
 
             if (viewerState.renderer && viewerState.renderer.xr) {
                 viewerState.renderer.xr.enabled = false;
@@ -46,11 +50,11 @@ async function enterVR() {
             }
         });
 
-        console.log('VR session started successfully - SteamVR should now be active');
+        log.info('VR session started successfully - SteamVR should now be active');
     } catch (error) {
-        console.error('Failed to start VR session:', error);
-        console.error('Error name:', error.name);
-        console.error('Error message:', error.message);
+        log.error('Failed to start VR session:', error);
+        log.error('Error name:', error.name);
+        log.error('Error message:', error.message);
 
         let errorMessage = 'Failed to start VR session: ';
         if (error.name === 'NotSupportedError') {
@@ -61,7 +65,7 @@ async function enterVR() {
             errorMessage += error.message;
         }
 
-        alert(errorMessage);
+        await showNoticeDialog({ title: 'VR', message: errorMessage });
     }
 }
 

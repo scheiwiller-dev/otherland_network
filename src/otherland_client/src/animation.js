@@ -3,13 +3,16 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 
 // Import Internal Modules
-import { viewerState, sceneObjects, khetState } from './index.js';
+import { viewerState, sceneObjects, khetState } from './runtime/sceneContext.js';
 import { avatarState } from './avatar.js';
-import { nodeSettings } from './nodeManager.js';
+import { nodeSettings } from './runtime/nodeState.js';
 import { getUserNodeActor } from './nodeManager.js';
 import { online } from './peermesh.js';
 import { applyPlayerMovement } from './movement.js';
 import { user } from './user.js';
+import { createLogger } from './utils/logger.js';
+
+const log = createLogger('animation');
 
 // Sync Variables
 let lastPositionUpdate = 0;
@@ -28,7 +31,7 @@ async function sendPositionUpdate() {
             const pos = viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
             await actor.updatePosition([pos.x, pos.y, pos.z]);
         } catch (error) {
-            console.error("Failed to update position:", error);
+            log.error("Failed to update position:", error);
         }
     }
 }
@@ -64,7 +67,7 @@ export const animator = {
     // Start animation Loop
     start() {
         if (!RAPIER) {
-            console.error('RAPIER not fully initialized. Delaying animation start.');
+            log.error('RAPIER not fully initialized. Delaying animation start.');
             setTimeout(animator.start, 100); // Retry after 100ms
             return;
         }

@@ -4,8 +4,11 @@ import { XRHandModelFactory } from 'three/examples/jsm/webxr/XRHandModelFactory.
 import { HTMLMesh } from 'three/examples/jsm/interactive/HTMLMesh.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 
-import { viewerState, sceneObjects } from './index.js';
+import { viewerState, sceneObjects } from './runtime/sceneContext.js';
 import { avatarState } from './avatar.js';
+import { createLogger } from './utils/logger.js';
+
+const log = createLogger('vrui');
 
 // VR controller management
 export const vrManager = {
@@ -48,7 +51,7 @@ export const vrManager = {
 
     // Initialize VR Controllers
     initVRControllers() {
-        console.log('Initializing VR controllers...');
+        log.debug('Initializing VR controllers...');
 
         // Reset VR teleport state
         this.pendingTeleportPosition = null;
@@ -75,7 +78,7 @@ export const vrManager = {
             // Create VR UI panel for the main menu
             this.createUIPanel('main-menu', new THREE.Vector3(0, 1.5, -1), new THREE.Euler(-Math.PI / 6, 0, 0), 0.5);
 
-            console.log('VR session started - XR camera attached to playerRig');
+            log.debug('VR session started - XR camera attached to playerRig');
 
             // Unlock pointer controls when entering VR
             if (viewerState.controls && viewerState.controls.isLocked) {
@@ -84,7 +87,7 @@ export const vrManager = {
         });
 
         viewerState.renderer.xr.addEventListener('sessionend', () => {
-            console.log('VR session ended');
+            log.debug('VR session ended');
             // Remove VR UI panels
             this.uiPanels.forEach(panel => {
                 this.removeUIPanel(panel.id);
@@ -95,7 +98,7 @@ export const vrManager = {
         // Create controller instances
         for (let i = 0; i < 2; i++) {
             const controller = viewerState.renderer.xr.getController(i);
-            console.log(`Controller ${i} created:`, controller);
+            log.debug(`Controller ${i} created:`, controller);
 
             // Add controller to playerRig so it moves with the player
             viewerState.playerRig.add(controller);
@@ -112,22 +115,22 @@ export const vrManager = {
 
             // Add event listeners for buttons
             controller.addEventListener('selectstart', (event) => {
-                console.log(`Controller ${i} select button pressed`);
+                log.debug(`Controller ${i} select button pressed`);
                 this.handleControllerSelectStart(i, event);
             });
 
             controller.addEventListener('selectend', (event) => {
-                console.log(`Controller ${i} select button released`);
+                log.debug(`Controller ${i} select button released`);
                 this.handleControllerSelectEnd(i, event);
             });
 
             controller.addEventListener('squeezestart', (event) => {
-                console.log(`Controller ${i} squeeze button pressed`);
+                log.debug(`Controller ${i} squeeze button pressed`);
                 this.handleControllerSqueezeStart(i, event);
             });
 
             controller.addEventListener('squeezeend', (event) => {
-                console.log(`Controller ${i} squeeze button released`);
+                log.debug(`Controller ${i} squeeze button released`);
                 this.handleControllerSqueezeEnd(i, event);
             });
 
@@ -141,22 +144,22 @@ export const vrManager = {
 
             // Add connected/disconnected listeners
             controller.addEventListener('connected', (event) => {
-                console.log(`Controller ${i} connected:`, event.data);
-                console.log(`Controller ${i} gamepad:`, event.data.gamepad);
+                log.debug(`Controller ${i} connected:`, event.data);
+                log.debug(`Controller ${i} gamepad:`, event.data.gamepad);
                 if (event.data.gamepad) {
-                    console.log(`Controller ${i} has ${event.data.gamepad.buttons.length} buttons and ${event.data.gamepad.axes.length} axes`);
+                    log.debug(`Controller ${i} has ${event.data.gamepad.buttons.length} buttons and ${event.data.gamepad.axes.length} axes`);
                 }
                 // Assign inputSource so polling and raycasting see it in update loop
                 controller.inputSource = event.inputSource || event.data;
                 // Hide default model to show only the Vive controller
                 if (controller.model) {
                     controller.model.visible = false;
-                    console.log(`Hidden default model for controller ${i}`);
+                    log.debug(`Hidden default model for controller ${i}`);
                 }
             });
 
             controller.addEventListener('disconnected', (event) => {
-                console.log(`Controller ${i} disconnected`);
+                log.debug(`Controller ${i} disconnected`);
                 controller.inputSource = null;
             });
         }
@@ -164,12 +167,12 @@ export const vrManager = {
         // Create teleport marker
         this.createTeleportMarker();
 
-        console.log('VR controllers initialized');
+        log.debug('VR controllers initialized');
     },
 
     // Create visual marker for teleport destination
     createTeleportMarker() {
-        console.log('Creating teleport marker...');
+        log.debug('Creating teleport marker...');
 
         // Create a ring geometry for the teleport marker
         const markerGeometry = new THREE.RingGeometry(0.1, 0.15, 16);
@@ -185,14 +188,14 @@ export const vrManager = {
         this.teleportMarker.visible = false; // Initially hidden
         viewerState.scene.add(this.teleportMarker);
 
-        console.log('Teleport marker created');
+        log.debug('Teleport marker created');
     },
 
     // Create a VR UI panel from a DOM element
     createUIPanel(elementId, position = new THREE.Vector3(0, 1.5, -1), rotation = new THREE.Euler(-Math.PI / 6, 0, 0), scale = 0.5, attachToRig = true) {
         const uiElement = document.getElementById(elementId);
         if (!uiElement) {
-            console.error(`Element with id '${elementId}' not found`);
+            log.error(`Element with id '${elementId}' not found`);
             return null;
         }
 
@@ -228,7 +231,7 @@ export const vrManager = {
         };
         this.uiPanels.push(panel);
 
-        console.log(`VR UI panel created for '${elementId}'`);
+        log.debug(`VR UI panel created for '${elementId}'`);
         return panel;
     },
 
@@ -243,12 +246,12 @@ export const vrManager = {
         document.body.removeChild(panel.element);
         this.uiPanels.splice(panelIndex, 1);
 
-        console.log(`VR UI panel removed for '${panelId}'`);
+        log.debug(`VR UI panel removed for '${panelId}'`);
     },
 
     // Handle controller select start (trigger button) - only left controller for teleport
     handleControllerSelectStart(controllerIndex, event) {
-        console.log(`Controller ${controllerIndex} select button pressed`);
+        log.debug(`Controller ${controllerIndex} select button pressed`);
         const controller = this.controllers[controllerIndex];
         if (!controller || controller.inputSource?.handedness !== 'left') return;
 
@@ -264,13 +267,13 @@ export const vrManager = {
             this.teleportMarker.position.y += 0.02;
             this.teleportMarker.visible = true;
             this.pendingTeleportPosition = intersection.point.clone();
-            console.log(`[Teleport] Initial preview at`, intersection.point);
+            log.debug(`[Teleport] Initial preview at`, intersection.point);
         }
     },
 
     // Handle controller select end (trigger release) - only left controller for teleport
     handleControllerSelectEnd(controllerIndex, event) {
-        console.log(`Controller ${controllerIndex} select button released`);
+        log.debug(`Controller ${controllerIndex} select button released`);
         const controller = this.controllers[controllerIndex];
         if (!controller || controller.inputSource?.handedness !== 'left') return;
 
@@ -287,7 +290,7 @@ export const vrManager = {
     performTeleport() {
         if (!this.pendingTeleportPosition) return;
 
-        console.log('Executing teleport to:', this.pendingTeleportPosition);
+        log.debug('Executing teleport to:', this.pendingTeleportPosition);
 
         // Teleport player rig to new position
         if (viewerState.playerRig) {
@@ -296,7 +299,7 @@ export const vrManager = {
             viewerState.playerRig.position.copy(this.pendingTeleportPosition);
             viewerState.playerRig.position.y = currentY;
 
-            console.log('Player rig teleported to new position');
+            log.debug('Player rig teleported to new position');
 
             // Also update avatar position if it exists
             if (avatarState.avatarBody) {
@@ -305,7 +308,7 @@ export const vrManager = {
                 newPos.z = this.pendingTeleportPosition.z;
                 avatarState.avatarBody.setTranslation(newPos, true);
                 avatarState.avatarBody.wakeUp();
-                console.log('Avatar body position updated');
+                log.debug('Avatar body position updated');
             }
         }
 
@@ -315,18 +318,18 @@ export const vrManager = {
         this.teleportAimActive = false;
         this.pendingTeleportPosition = null;
 
-        console.log('Teleport completed');
+        log.debug('Teleport completed');
     },
 
     // Handle controller squeeze start (grip button)
     handleControllerSqueezeStart(controllerIndex, event) {
-        console.log(`Controller ${controllerIndex} squeeze start`);
+        log.debug(`Controller ${controllerIndex} squeeze start`);
         // Could be used for other interactions like grabbing objects
     },
 
     // Handle controller squeeze end (grip release)
     handleControllerSqueezeEnd(controllerIndex, event) {
-        console.log(`Controller ${controllerIndex} squeeze end`);
+        log.debug(`Controller ${controllerIndex} squeeze end`);
         // Could be used for releasing grabbed objects
     },
 
@@ -363,7 +366,7 @@ export const vrManager = {
                     });
 
                     panel.element.dispatchEvent(event);
-                    console.log(`VR UI interaction: ${eventType} at (${x.toFixed(1)}, ${y.toFixed(1)}) on ${panel.id}`);
+                    log.debug(`VR UI interaction: ${eventType} at (${x.toFixed(1)}, ${y.toFixed(1)}) on ${panel.id}`);
                 }
             }
         }
@@ -381,9 +384,9 @@ export const vrManager = {
         // Throttled debug to diagnose controller/gamepad/analog input (every 500ms)
         const now = Date.now();
         if (now - (this.lastDebugTime || 0) > 500) {
-            console.log(`[VR-DEBUG] updateVRControllers - #controllers=${this.controllers.length}, presenting=${!!(viewerState.renderer.xr && viewerState.renderer.xr.isPresenting)}`);
-            console.log(`[VR-DEBUG] Left controller: connected=${this.controllerState.left.connected}, trigger=${this.controllerState.left.trigger.value.toFixed(2)}, grip=${this.controllerState.left.grip.pressed}`);
-            console.log(`[VR-DEBUG] Right controller: connected=${this.controllerState.right.connected}, trigger=${this.controllerState.right.trigger.value.toFixed(2)}, grip=${this.controllerState.right.grip.pressed}`);
+            log.debug(`[VR-DEBUG] updateVRControllers - #controllers=${this.controllers.length}, presenting=${!!(viewerState.renderer.xr && viewerState.renderer.xr.isPresenting)}`);
+            log.debug(`[VR-DEBUG] Left controller: connected=${this.controllerState.left.connected}, trigger=${this.controllerState.left.trigger.value.toFixed(2)}, grip=${this.controllerState.left.grip.pressed}`);
+            log.debug(`[VR-DEBUG] Right controller: connected=${this.controllerState.right.connected}, trigger=${this.controllerState.right.trigger.value.toFixed(2)}, grip=${this.controllerState.right.grip.pressed}`);
             this.lastDebugTime = now;
         }
 
@@ -514,7 +517,7 @@ export const vrManager = {
             return; // Skip if thumbstick is in deadzone
         }
 
-        console.log(`Left controller thumbstick: x=${thumbstickX.toFixed(2)}, y=${thumbstickY.toFixed(2)}`);
+        log.debug(`Left controller thumbstick: x=${thumbstickX.toFixed(2)}, y=${thumbstickY.toFixed(2)}`);
 
         // Get camera direction for movement relative to view
         const camDirection = new THREE.Vector3();
@@ -553,29 +556,29 @@ export const vrManager = {
         viewerState.playerRig.position.x = newPosition.x;
         viewerState.playerRig.position.z = newPosition.z;
 
-        console.log(`VR locomotion applied: dx=${correctedMovement.x.toFixed(3)}, dz=${correctedMovement.z.toFixed(3)}`);
+        log.debug(`VR locomotion applied: dx=${correctedMovement.x.toFixed(3)}, dz=${correctedMovement.z.toFixed(3)}`);
     },
 
     // Debug method to log current controller state
     debugControllerState() {
-        console.log('=== VR Controller State ===');
-        console.log('Left Controller:');
-        console.log(`  Connected: ${this.controllerState.left.connected}`);
-        console.log(`  Trigger: value=${this.controllerState.left.trigger.value.toFixed(2)}, pressed=${this.controllerState.left.trigger.pressed}`);
-        console.log(`  Grip: pressed=${this.controllerState.left.grip.pressed}`);
-        console.log(`  Touchpad: touched=${this.controllerState.left.touchpad.touched}, pressed=${this.controllerState.left.touchpad.pressed}, x=${this.controllerState.left.touchpad.x.toFixed(2)}, y=${this.controllerState.left.touchpad.y.toFixed(2)}`);
-        console.log(`  Thumbstick: x=${this.controllerState.left.thumbstick.x.toFixed(2)}, y=${this.controllerState.left.thumbstick.y.toFixed(2)}, pressed=${this.controllerState.left.thumbstick.pressed}`);
-        console.log(`  Menu: pressed=${this.controllerState.left.menu.pressed}`);
-        console.log(`  System: pressed=${this.controllerState.left.system.pressed}`);
+        log.debug('=== VR Controller State ===');
+        log.debug('Left Controller:');
+        log.debug(`  Connected: ${this.controllerState.left.connected}`);
+        log.debug(`  Trigger: value=${this.controllerState.left.trigger.value.toFixed(2)}, pressed=${this.controllerState.left.trigger.pressed}`);
+        log.debug(`  Grip: pressed=${this.controllerState.left.grip.pressed}`);
+        log.debug(`  Touchpad: touched=${this.controllerState.left.touchpad.touched}, pressed=${this.controllerState.left.touchpad.pressed}, x=${this.controllerState.left.touchpad.x.toFixed(2)}, y=${this.controllerState.left.touchpad.y.toFixed(2)}`);
+        log.debug(`  Thumbstick: x=${this.controllerState.left.thumbstick.x.toFixed(2)}, y=${this.controllerState.left.thumbstick.y.toFixed(2)}, pressed=${this.controllerState.left.thumbstick.pressed}`);
+        log.debug(`  Menu: pressed=${this.controllerState.left.menu.pressed}`);
+        log.debug(`  System: pressed=${this.controllerState.left.system.pressed}`);
 
-        console.log('Right Controller:');
-        console.log(`  Connected: ${this.controllerState.right.connected}`);
-        console.log(`  Trigger: value=${this.controllerState.right.trigger.value.toFixed(2)}, pressed=${this.controllerState.right.trigger.pressed}`);
-        console.log(`  Grip: pressed=${this.controllerState.right.grip.pressed}`);
-        console.log(`  Touchpad: touched=${this.controllerState.right.touchpad.touched}, pressed=${this.controllerState.right.touchpad.pressed}, x=${this.controllerState.right.touchpad.x.toFixed(2)}, y=${this.controllerState.right.touchpad.y.toFixed(2)}`);
-        console.log(`  Thumbstick: x=${this.controllerState.right.thumbstick.x.toFixed(2)}, y=${this.controllerState.right.thumbstick.y.toFixed(2)}, pressed=${this.controllerState.right.thumbstick.pressed}`);
-        console.log(`  Menu: pressed=${this.controllerState.right.menu.pressed}`);
-        console.log(`  System: pressed=${this.controllerState.right.system.pressed}`);
-        console.log('===========================');
+        log.debug('Right Controller:');
+        log.debug(`  Connected: ${this.controllerState.right.connected}`);
+        log.debug(`  Trigger: value=${this.controllerState.right.trigger.value.toFixed(2)}, pressed=${this.controllerState.right.trigger.pressed}`);
+        log.debug(`  Grip: pressed=${this.controllerState.right.grip.pressed}`);
+        log.debug(`  Touchpad: touched=${this.controllerState.right.touchpad.touched}, pressed=${this.controllerState.right.touchpad.pressed}, x=${this.controllerState.right.touchpad.x.toFixed(2)}, y=${this.controllerState.right.touchpad.y.toFixed(2)}`);
+        log.debug(`  Thumbstick: x=${this.controllerState.right.thumbstick.x.toFixed(2)}, y=${this.controllerState.right.thumbstick.y.toFixed(2)}, pressed=${this.controllerState.right.thumbstick.pressed}`);
+        log.debug(`  Menu: pressed=${this.controllerState.right.menu.pressed}`);
+        log.debug(`  System: pressed=${this.controllerState.right.system.pressed}`);
+        log.debug('===========================');
     }
 };

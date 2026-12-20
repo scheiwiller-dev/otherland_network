@@ -40,9 +40,16 @@ vi.mock('../user.js', () => ({
 
 vi.mock('./tabs.js', () => ({ showTab: vi.fn() }));
 
+vi.mock('./dialogs.js', () => ({
+    showNoticeDialog: vi.fn(async () => {}),
+    showConfirmDialog: vi.fn(async () => true),
+}));
+
 import { initNodeAssets } from './nodeAssets.js';
+import { initNodeSettings } from './nodeSettings.js';
 import { getCardinalActor, getUserNodeActor, nodeSettings, refreshNodeList } from '../nodeManager.js';
 import * as khetApi from '../khet.js';
+import { showNoticeDialog } from './dialogs.js';
 
 function createElement(tag) {
     const listeners = {};
@@ -132,7 +139,7 @@ describe('node settings access', () => {
 
     beforeEach(() => {
         elements = installDom();
-        globalThis.alert = vi.fn();
+        showNoticeDialog.mockClear();
         isPublic = false;
         nodeSettings.nodeId = nodeId;
         nodeSettings.nodeType = 2;
@@ -150,6 +157,7 @@ describe('node settings access', () => {
         getCardinalActor.mockReset();
         getCardinalActor.mockResolvedValue(actor);
         initNodeAssets();
+        initNodeSettings();
     });
 
     async function openSettings() {
@@ -182,7 +190,7 @@ describe('node settings access', () => {
         expect(nodeArg.toText()).toBe(nodeId);
         expect(userArg.toText()).toBe(friendId);
         expect(reloads).toBe(1);
-        expect(globalThis.alert).not.toHaveBeenCalled();
+        expect(showNoticeDialog).not.toHaveBeenCalled();
     });
 
     it('shows addAllowedUser #err and does not reload', async () => {
@@ -192,7 +200,7 @@ describe('node settings access', () => {
 
         const reloads = await reloadsAfter(() => elements['add-friend-access-btn'].click());
 
-        expect(globalThis.alert).toHaveBeenCalledWith('Error: Not the owner of this node');
+        expect(showNoticeDialog).toHaveBeenCalledWith({ title: 'Node', message: 'Error: Not the owner of this node' });
         expect(reloads).toBe(0);
     });
 
@@ -202,7 +210,7 @@ describe('node settings access', () => {
 
         await elements['add-friend-access-btn'].click();
 
-        expect(globalThis.alert).toHaveBeenCalledWith('Error: Not connected to a node');
+        expect(showNoticeDialog).toHaveBeenCalledWith({ title: 'Node', message: 'Error: Not connected to a node' });
         expect(actor.addAllowedUser).not.toHaveBeenCalled();
     });
 
@@ -214,7 +222,7 @@ describe('node settings access', () => {
 
         expect(actor.removeAllowed).toHaveBeenCalledTimes(1);
         expect(actor.removeAllowed.mock.calls[0][0].toText()).toBe(friendId);
-        expect(globalThis.alert).toHaveBeenCalledWith('Error: No canister found for this user.');
+        expect(showNoticeDialog).toHaveBeenCalledWith({ title: 'Node', message: 'Error: No canister found for this user.' });
         expect(reloads).toBe(0);
     });
 
@@ -225,7 +233,7 @@ describe('node settings access', () => {
 
         expect(actor.removeAllowed).toHaveBeenCalledTimes(1);
         expect(reloads).toBe(1);
-        expect(globalThis.alert).not.toHaveBeenCalled();
+        expect(showNoticeDialog).not.toHaveBeenCalled();
     });
 
     it('shows a public-toggle #err, restores the checkbox, and does not reload', async () => {
@@ -239,7 +247,7 @@ describe('node settings access', () => {
         expect(actor.setNodeVisibility).toHaveBeenCalledTimes(1);
         expect(actor.setNodeVisibility).toHaveBeenCalledWith(true);
         expect(elements['public-toggle'].checked).toBe(false);
-        expect(globalThis.alert).toHaveBeenCalledWith('Error: No canister found for this user.');
+        expect(showNoticeDialog).toHaveBeenCalledWith({ title: 'Node', message: 'Error: No canister found for this user.' });
         expect(reloads).toBe(0);
     });
 
@@ -253,7 +261,7 @@ describe('node settings access', () => {
         expect(actor.setNodeVisibility).toHaveBeenCalledWith(true);
         expect(elements['public-toggle'].checked).toBe(true);
         expect(reloads).toBe(1);
-        expect(globalThis.alert).not.toHaveBeenCalled();
+        expect(showNoticeDialog).not.toHaveBeenCalled();
     });
 
     it('shows a thrown visibility error and restores the checkbox', async () => {
@@ -264,7 +272,7 @@ describe('node settings access', () => {
             elements['public-toggle'].checked = true;
         });
 
-        expect(globalThis.alert).toHaveBeenCalledWith('Error: network down');
+        expect(showNoticeDialog).toHaveBeenCalledWith({ title: 'Node', message: 'Error: network down' });
         expect(elements['public-toggle'].checked).toBe(false);
         expect(reloads).toBe(0);
     });
@@ -329,7 +337,7 @@ describe('node settings access', () => {
         expect(id).toBe('khet-1');
         expect(metadata.position).toEqual([9, 8, 7]);
         expect(metadata.scale).toEqual([2, 2, 2]);
-        expect(globalThis.alert).toHaveBeenCalledWith('Error: Unauthorized');
+        expect(showNoticeDialog).toHaveBeenCalledWith({ title: 'Node', message: 'Error: Unauthorized' });
         expect(khet.position).toEqual([1, 2, 3]);
 
         nodeActor.updateKhetMetadata.mockResolvedValue({ ok: null });

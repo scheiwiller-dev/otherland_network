@@ -1,0 +1,106 @@
+@use 'variables' as *;
+
+// Main Menu
+#main-menu {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 999;
+
+  h1 {
+    font-size: 36px;
+    color: $primary-color;
+    margin: 0 0 15px;
+  }
+
+  // Side Bar
+  #side-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: absolute;
+    border-right: 2.1px $primary-color solid;
+    left: 0;
+    top: 0;
+    width: 199px;
+    height: 100%;
+    background: $background-dark;
+    padding: 100px 40px;
+    box-shadow: 2px 0 5px rgba(0, 0, 0, 0.5);
+
+    button {
+      @include button-style;
+      width: 100%;
+      margin: 20px 0;
+    }
+  }
+
+  #khet-type {
+    width: 300px;
+  }
+
+  // Tab Content
+  #tab-content {
+    position: absolute;
+    left: 280px;
+    top: 0;
+    height: 100%;
+    width: calc(100% - 280px);
+    overflow: hidden;
+    min-width: 0;
+    box-sizing: border-box;
+    background: $background-semi;
+    padding: 100px 40px;
+    color: $secondary-color;
+
+    .principal-id,
+    #principal-display,
+    #node-table td:first-child {
+      overflow-wrap: anywhere;
+    }
+
+    h2 {
+      color: $primary-color;
+      margin: 10px 0 15px;
+    }
+
+    h3 {
+      color: $secondary-color;
+      margin: 15px 0 5px;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+
+      li {
+        padding: 5px 0;
+      }
+    }
+
+    button {
+      @include button-style;
+      margin: 20px 40px 20px 0;
+    }
+
+    .tab {
+      display: none;
+    }
+
+    .flex-row {
+      display: flex;
+      align-items: center;
+    }
+
+    #welcome-message {
+      color: $primary-color;
+      font-size: 24px;
+      text-align: center;
+      margin-top: 20%;
+    }
+
+  }
+}

@@ -4,6 +4,9 @@ import { CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE } from '../network.js';
 import { reportCardinalUnavailable } from '../networkStatus.js';
 import { loadAdminClaimStatus } from './adminClaim.js';
 import { initAdminClaimDialog, promptAdminClaim, refreshAdminClaimEntry } from './adminClaimDialog.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('ui/adminWasm');
 
 /**
  * Ask the logged-in principal to claim admin while Cardinal is still unclaimed.
@@ -57,7 +60,7 @@ export function initAdminWasm() {
                 }
                 setWasmStatus('Node upgraded.');
             } catch (error) {
-                console.error('Node upgrade failed:', error);
+                log.error('Node upgrade failed:', error);
                 setWasmStatus('Node upgrade failed.');
             }
         });
@@ -89,7 +92,7 @@ export function initAdminWasm() {
                 }
                 setWasmStatus('WASM module uploaded. Upgrade the node to install it.');
             } catch (error) {
-                console.error('Error uploading WASM module:', error);
+                log.error('Error uploading WASM module:', error);
                 setWasmStatus('WASM upload failed.');
             }
         };

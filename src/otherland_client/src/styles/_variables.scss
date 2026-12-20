@@ -1,0 +1,39 @@
+// Variables for consistent theming
+$primary-color: #00d4ff;
+$secondary-color: #ffffff;
+$high-contrast-color: black;
+$background-dark: rgba(0, 0, 0, 0.9);
+$background-semi: rgba(0, 0, 0, 0.7);
+$accent-color: #35bd00;
+$font-family: 'Orbitron', Arial, sans-serif;
+
+// Mixins for reusability
+@mixin flex-center {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+@mixin button-style {
+  padding: 12px 20px;
+  background: $background-dark;
+  color: $secondary-color;
+  border: 1px solid $primary-color;
+  box-shadow: 0 0 20px rgba($primary-color, 0.2);
+  border-radius: 8px;
+  font-size: 16px;
+  transition: transform 0.2s, opacity 0.2s;
+
+  &:disabled {
+    color: darkgrey;
+  }
+
+  &:hover {
+    transform: scale(1.05);
+    opacity: 0.9;
+  }
+
+  .highlighted {
+    color: $primary-color;
+  }
+}

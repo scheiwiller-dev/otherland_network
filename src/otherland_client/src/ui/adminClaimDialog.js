@@ -7,6 +7,9 @@ import {
     loadAdminClaimStatus,
     submitAdminClaim,
 } from './adminClaim.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('ui/adminClaimDialog');
 
 let boundDocument = null;
 let session = null;
@@ -122,7 +125,7 @@ async function onDismiss() {
     try {
         await refreshAdminClaimEntry();
     } catch (error) {
-        console.error('Could not refresh admin claim entry:', error);
+        log.error('Could not refresh admin claim entry:', error);
     }
     resolve(succeeded);
 }
@@ -153,7 +156,7 @@ async function onSubmit() {
             try {
                 await refreshAdminAccess();
             } catch (error) {
-                console.error('Could not refresh admin access:', error);
+                log.error('Could not refresh admin access:', error);
             }
             return;
         }
@@ -261,7 +264,7 @@ export function promptAdminClaim({ principal, status } = {}) {
     ensureBound();
     const modal = byId('admin-claim-modal');
     if (!modal) {
-        console.error('Admin claim dialog is missing from the page');
+        log.error('Admin claim dialog is missing from the page');
         return Promise.resolve(false);
     }
     if (session) return session.promise;

@@ -1,4 +1,5 @@
-import { viewerState } from '../index.js';
+import { viewerState } from '../runtime/sceneContext.js';
+import { setUserIsInWorld } from './menuEvents.js';
 import { animator } from '../animation.js';
 import { avatarState, populateAvatarButtons } from '../avatar.js';
 import { isTouchDevice } from '../movement.js';
@@ -7,10 +8,15 @@ import { hideWalkPrompt } from './guestEntry.js';
 
 export let userIsInWorld = false;
 
+function syncWorldPresence(value) {
+    userIsInWorld = value;
+    setUserIsInWorld(value);
+}
+
 /** Enter 3D world HUD / mobile controls after pointer lock (or touch). */
 export function enterViewer() {
     hideWalkPrompt();
-    userIsInWorld = true;
+    syncWorldPresence(true);
     document.getElementById('guiLayer').style.display = 'block';
     if (isTouchDevice) {
         document.getElementById('mobile-controls').style.display = 'block';
@@ -92,7 +98,7 @@ export function initGameMenu() {
             document.getElementById('game-menu').style.display = 'none';
             document.getElementById('main-menu').style.display = 'flex';
 
-            userIsInWorld = false;
+            syncWorldPresence(false);
             animator.stop();
 
             if (!isTouchDevice) {

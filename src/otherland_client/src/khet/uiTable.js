@@ -1,5 +1,8 @@
 import { khetController } from './controller.js';
 import { setCurrentEditingKhetId } from './editingState.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('khet/uiTable');
 
 // The asset editor sits in normal document flow. Opening it scrolls the
 // panel into view; it is not a viewport-fixed drawer.
@@ -101,7 +104,7 @@ export async function updateKhetTable() {
 
                 // Delete Khet from Khetcontroller, keep asset in cache
                 await khetController.removeEntry(khet.khetId);
-                console.log('Khet deleted'); // Log confirmation
+                log.debug('Khet deleted'); // Log confirmation
                 await updateKhetTable();
             });
             tdDelete.appendChild(deleteKhetButton);

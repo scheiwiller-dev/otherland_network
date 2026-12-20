@@ -1,7 +1,8 @@
 // chat.js
-import { online } from './peermesh.js';
-import { nodeSettings, getUserNodeActor } from './nodeManager.js';
-import { user } from './user.js';
+import { online, setChatHandler } from './peermesh.js';
+import { nodeSettings } from './runtime/nodeState.js';
+import { getUserNodeActor } from './nodeManager.js';
+import { user } from './runtime/userState.js';
 
 export const chat = {
     messages: [],
@@ -83,6 +84,8 @@ export function initChat() {
             }
         }
     });
+
+    setChatHandler((value) => chat.receiveMessage(value));
 
     // Fetch history for canister mode
     if (nodeSettings.nodeType === 2 || nodeSettings.nodeType === 3) {

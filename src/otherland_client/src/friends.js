@@ -4,6 +4,10 @@ import { getCardinalActor } from './nodeManager.js';
 import { CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE, withTimeout } from './network.js';
 import { reportCardinalUnavailable } from './networkStatus.js';
 import { lookupPersonLabel, renderPerson } from './principalLabel.js';
+import { showConfirmDialog, showNoticeDialog } from './ui/dialogs.js';
+import { createLogger } from './utils/logger.js';
+
+const log = createLogger('friends');
 
 // Function to update and display the friends list and pending requests
 export async function updateFriendsList() {
@@ -17,7 +21,7 @@ export async function updateFriendsList() {
 async function loadFriendsList() {
     const actor = await getCardinalActor();
     if (!actor) {
-        console.error("Not connected to Cardinal canister");
+        log.error("Not connected to Cardinal canister");
         return;
     }
     const friends = await withTimeout(actor.getFriends(), CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE);
@@ -63,10 +67,10 @@ async function loadFriendsList() {
             acceptBtn.addEventListener('click', async () => {
                 const result = await actor.acceptFriendRequest(request.from);
                 if ('ok' in result) {
-                    alert('Friend request accepted!');
+                    await showNoticeDialog({ title: 'Friends', message: 'Friend request accepted!' });
                     await updateFriendsList();
                 } else {
-                    alert('Error: ' + result.err);
+                    await showNoticeDialog({ title: 'Friends', message: 'Error: ' + result.err });
                 }
             });
 
@@ -78,7 +82,7 @@ async function loadFriendsList() {
                 if ('ok' in result) {
                     await updateFriendsList();
                 } else {
-                    alert('Error: ' + result.err);
+                    await showNoticeDialog({ title: 'Friends', message: 'Error: ' + result.err });
                 }
             });
 
@@ -115,7 +119,7 @@ async function loadFriendsList() {
                 cancelBtn.addEventListener('click', async () => {
                     const result = await actor.cancelInvitation(token);
                     if (result && typeof result === 'object' && 'err' in result) {
-                        alert('Error: ' + result.err);
+                        await showNoticeDialog({ title: 'Friends', message: 'Error: ' + result.err });
                         return;
                     }
                     await updateFriendsList();
@@ -187,16 +191,21 @@ export async function handleInvitation() {
     const urlParams = new URLSearchParams(window.location.search);
     const inviteToken = urlParams.get('invite');
     if (inviteToken) {
-        const confirmAccept = confirm('Accept friend request?');
+        const confirmAccept = await showConfirmDialog({
+            title: 'Friends',
+            message: 'Accept friend request?',
+            confirmLabel: 'Accept',
+            cancelLabel: 'Not now',
+        });
         if (confirmAccept) {
             const actor = await getCardinalActor();
             const result = await actor.acceptFriendInvitation(inviteToken);
             if ('ok' in result) {
-                alert('Friend request accepted');
+                await showNoticeDialog({ title: 'Friends', message: 'Friend request accepted' });
                 window.history.replaceState({}, document.title, window.location.pathname);
                 await updateFriendsList(); // Refresh list after accepting invitation
             } else {
-                alert('Error accepting invitation: ' + result.err);
+                await showNoticeDialog({ title: 'Friends', message: 'Error accepting invitation: ' + result.err });
             }
         }
     }

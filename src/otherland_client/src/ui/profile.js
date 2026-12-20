@@ -2,6 +2,10 @@ import { getCardinalActor, getUserNodeActor } from '../nodeManager.js';
 import { user, updateAccountSwitcher, updateProfileDisplay } from '../user.js';
 import { online } from '../peermesh.js';
 import { applyUsername } from '../usernameSync.js';
+import { showNoticeDialog } from './dialogs.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('ui/profile');
 
 async function copyWithFeedback(btn, text) {
     await navigator.clipboard.writeText(text);
@@ -40,7 +44,7 @@ export function initProfile() {
             try {
                 await copyWithFeedback(copyInvitationBtn, link);
             } catch (err) {
-                console.error('Failed to copy invite link:', err);
+                log.error('Failed to copy invite link:', err);
             }
         });
     }
@@ -60,12 +64,12 @@ export function initProfile() {
             const actor = await getCardinalActor();
             const result = await actor.sendFriendRequest(identifier);
             if ('ok' in result) {
-                alert('Friend request sent!');
+                await showNoticeDialog({ title: 'Friends', message: 'Friend request sent!' });
                 document.getElementById('friend-identifier-input').value = '';
                 document.getElementById('add-friend-row').classList.add('hidden');
                 if (addFriendBtn) addFriendBtn.classList.remove('hidden');
             } else {
-                alert('Error: ' + result.err);
+                await showNoticeDialog({ title: 'Friends', message: 'Error: ' + result.err });
             }
         });
     }
@@ -113,14 +117,14 @@ export function initProfile() {
                     return;
                 }
 
-                console.log('Username updated successfully:', newUsername);
+                log.info('Username updated successfully:', newUsername);
 
                 document.getElementById('edit-username-row').classList.add('hidden');
                 errorEl.classList.add('hidden');
                 updateProfileDisplay();
                 updateAccountSwitcher(false);
             } catch (err) {
-                console.error('Failed to update username:', err);
+                log.error('Failed to update username:', err);
                 errorEl.textContent = err && err.message ? err.message : 'Failed to update username. Please try again.';
                 errorEl.classList.remove('hidden');
             }
@@ -143,7 +147,7 @@ export function initProfile() {
                 try {
                     await copyWithFeedback(copyUsernameBtn, username);
                 } catch (err) {
-                    console.error('Failed to copy username:', err);
+                    log.error('Failed to copy username:', err);
                 }
             }
         });
@@ -157,7 +161,7 @@ export function initProfile() {
                 try {
                     await copyWithFeedback(copyPrincipalBtn, principal);
                 } catch (err) {
-                    console.error('Failed to copy principal:', err);
+                    log.error('Failed to copy principal:', err);
                 }
             }
         });
@@ -173,7 +177,7 @@ export function initProfile() {
             try {
                 await copyWithFeedback(copyPeeridBtn, peerId);
             } catch (err) {
-                console.error('Failed to copy peer ID:', err);
+                log.error('Failed to copy peer ID:', err);
             }
         });
     }
