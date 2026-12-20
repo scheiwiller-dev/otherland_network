@@ -22,6 +22,7 @@ import {
     listLibraryEntries,
     saveLibraryEntry,
 } from '../library/store.js';
+import { degreesToRadians } from '../khet/pose.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/libraryPlace');
@@ -46,6 +47,11 @@ function readPose() {
             parseFloat(document.getElementById('scale-y').value) || 1,
             parseFloat(document.getElementById('scale-z').value) || 1,
         ],
+        rotation: degreesToRadians([
+            parseFloat(document.getElementById('rot-x')?.value) || 0,
+            parseFloat(document.getElementById('rot-y')?.value) || 0,
+            parseFloat(document.getElementById('rot-z')?.value) || 0,
+        ]),
     };
 }
 

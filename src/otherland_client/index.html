@@ -168,11 +168,13 @@
                             <th><p>Type</p></th>
                             <th><p>Position</p></th>
                             <th><p>Scale</p></th>
+                            <th><p>Rotation°</p></th>
                             <th><p>Code</p></th>
                         </tr>
                     </table>
                 </div>
                 <button id="clear-khets-btn">Delete All Objects</button>
+                <button id="edit-in-3d-btn" type="button">Edit in 3D</button>
         
                 <!-- Khet Editor -->
                 <div id="khet-editor">
@@ -217,6 +219,15 @@
                         </div>
                     </div>
                     
+                    <div class="input-group">
+                        <label>Rotation (x, y, z) °:</label>
+                        <div>
+                            <input type="number" id="rot-x" placeholder="X" step="1" value="0">
+                            <input type="number" id="rot-y" placeholder="Y" step="1" value="0">
+                            <input type="number" id="rot-z" placeholder="Z" step="1" value="0">
+                        </div>
+                    </div>
+
                     <div class="input-group">
                         <label>Scale (x, y, z):</label>
                         <div>
@@ -385,6 +396,38 @@
     </div>
 
     <button id="walk-prompt" type="button" class="hidden">Click to look around your TreeHouse</button>
+    <button id="world-edit-in-3d-btn" type="button" class="hidden">Edit in 3D</button>
+
+    <div id="scene-editor-hud" class="hidden">
+        <div id="scene-editor-title">3D Edit</div>
+        <p id="scene-editor-selection">Click a placed object to select it</p>
+        <div id="scene-editor-modes">
+            <button type="button" id="scene-editor-move">Move (W)</button>
+            <button type="button" id="scene-editor-rotate">Rotate (E)</button>
+            <button type="button" id="scene-editor-scale">Scale (R)</button>
+            <button type="button" id="scene-editor-snap">Snap (G)</button>
+        </div>
+        <div class="scene-editor-fields">
+            <label>Position</label>
+            <input type="number" id="scene-editor-pos-x" step="0.1">
+            <input type="number" id="scene-editor-pos-y" step="0.1">
+            <input type="number" id="scene-editor-pos-z" step="0.1">
+            <label>Rotation °</label>
+            <input type="number" id="scene-editor-rot-x" step="1">
+            <input type="number" id="scene-editor-rot-y" step="1">
+            <input type="number" id="scene-editor-rot-z" step="1">
+            <label>Scale</label>
+            <input type="number" id="scene-editor-scale-x" step="0.1" value="1">
+            <input type="number" id="scene-editor-scale-y" step="0.1" value="1">
+            <input type="number" id="scene-editor-scale-z" step="0.1" value="1">
+        </div>
+        <div id="scene-editor-actions">
+            <button type="button" id="scene-editor-save">Save</button>
+            <button type="button" id="scene-editor-exit">Exit 3D Edit</button>
+        </div>
+        <p id="scene-editor-status" role="status"></p>
+        <p id="scene-editor-hint">W move · E rotate · R scale · G snap · Esc exit</p>
+    </div>
 
     <!-- Game Menu -->
     <div id="game-menu">

@@ -4,6 +4,7 @@ import { toArrayBuffer } from '../library/bytes.js';
 import { computeSHA256 } from '../utils/sha256.js';
 import { assembleKhet } from './record.js';
 import { mapKhetType } from './types.js';
+import { degreesToRadians } from './pose.js';
 
 function parseGlbBuffer(buffer) {
     const loader = new GLTFLoader();
@@ -22,6 +23,7 @@ function parseGlbBuffer(buffer) {
 export async function createKhetFromBytes(gltfData, khetTypeStr, {
     position = [0, 0, 0],
     scale = [1, 1, 1],
+    rotation = [0, 0, 0],
     textures = [],
     code = null,
     khetId = crypto.randomUUID(),
@@ -40,6 +42,7 @@ export async function createKhetFromBytes(gltfData, khetTypeStr, {
         hash,
         position,
         scale,
+        rotation,
         originalSize: [originalSize.x, originalSize.y, originalSize.z],
         animations,
         textures,
@@ -61,6 +64,11 @@ export async function createKhet(file, khetTypeStr, textures = {}, code = null, 
     const scaleX = parseFloat(document.getElementById('scale-x').value) || 1;
     const scaleY = parseFloat(document.getElementById('scale-y').value) || 1;
     const scaleZ = parseFloat(document.getElementById('scale-z').value) || 1;
+    const rotation = degreesToRadians([
+        parseFloat(document.getElementById('rot-x')?.value) || 0,
+        parseFloat(document.getElementById('rot-y')?.value) || 0,
+        parseFloat(document.getElementById('rot-z')?.value) || 0,
+    ]);
 
     // Define supported pre-approved interactions
     const supportedInteractions = ['editProperty'];
@@ -97,6 +105,7 @@ export async function createKhet(file, khetTypeStr, textures = {}, code = null, 
                             position: [posX, posY, posZ], // Use input values for position
                             originalSize: [originalSize.x, originalSize.y, originalSize.z],
                             scale: [scaleX, scaleY, scaleZ], // Use input values for scale
+                            rotation,
                             textures: textureArray.length > 0 ? textureArray : [],
                             animations,
                             code: code ? [code] : [],

@@ -29,6 +29,7 @@ Test.suite("Cardinal Canister Tests", func() {
       position = (0.0, 0.0, 0.0);
       originalSize = (1.0, 1.0, 1.0);
       scale = (1.0, 1.0, 1.0);
+      rotation = null;
       textures = null;
       animations = null;
       code = null;

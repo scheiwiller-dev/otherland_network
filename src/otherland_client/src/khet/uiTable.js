@@ -1,5 +1,6 @@
 import { khetController } from './controller.js';
 import { setCurrentEditingKhetId } from './editingState.js';
+import { applyKhetPoseDefaults, radiansToDegrees } from './pose.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('khet/uiTable');
@@ -38,6 +39,7 @@ export async function updateKhetTable() {
         document.getElementById("khet-table").style.display = "block";
         document.getElementById("clear-khets-btn").style.display = "block";
         for (const khet of khets) {
+            applyKhetPoseDefaults(khet);
             const tr = document.createElement('tr');
             
             // KhetID column
@@ -59,6 +61,11 @@ export async function updateKhetTable() {
             const tdScale = document.createElement('td');
             tdScale.textContent = `[${khet.scale.join(', ')}]`;
             tr.appendChild(tdScale);
+
+            // Rotation column (degrees)
+            const tdRotation = document.createElement('td');
+            tdRotation.textContent = `[${radiansToDegrees(khet.rotation).map((deg) => deg.toFixed(1)).join(', ')}]`;
+            tr.appendChild(tdRotation);
             
             // Code column
             const tdCode = document.createElement('td');
@@ -72,6 +79,7 @@ export async function updateKhetTable() {
             editKhetButton.addEventListener('click', async () => {
                 setCurrentEditingKhetId(khet.khetId, {
                     position: [khet.position[0], khet.position[1], khet.position[2]],
+                    rotation: [khet.rotation[0], khet.rotation[1], khet.rotation[2]],
                     scale: [khet.scale[0], khet.scale[1], khet.scale[2]],
                 });
 
@@ -91,6 +99,10 @@ export async function updateKhetTable() {
                 document.getElementById('scale-x').value = khet.scale[0];
                 document.getElementById('scale-y').value = khet.scale[1];
                 document.getElementById('scale-z').value = khet.scale[2];
+                const rotationDeg = radiansToDegrees(khet.rotation);
+                document.getElementById('rot-x').value = rotationDeg[0];
+                document.getElementById('rot-y').value = rotationDeg[1];
+                document.getElementById('rot-z').value = rotationDeg[2];
             });
             
             tdEdit.appendChild(editKhetButton);

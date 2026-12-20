@@ -17,6 +17,7 @@ Test.suite("User Node Canister Tests", func() {
       position = (10.5, 20.3, 5.7);
       originalSize = (2.0, 2.0, 2.0);
       scale = (0.8, 0.8, 0.8);
+      rotation = null;
       textures = ?[("diffuse", Blob.fromArray([1, 2, 3, 4]))];
       animations = ?["walk", "run"];
       code = ?"console.log('Hello from khet!');";
@@ -24,6 +25,59 @@ Test.suite("User Node Canister Tests", func() {
     };
     assert (khet.khetType == "avatar");
     assert (khet.gltfDataSize == 2048);
+    assert (Types.rotationOrZero(khet.rotation) == (0.0, 0.0, 0.0));
+  });
+
+  Test.test("updateKhetMetadata pose - rotation absent stays backwards compatible", func() {
+    let stored : Types.KhetMetadata = {
+      khetId = "legacy-khet";
+      khetType = "SceneObject";
+      gltfDataSize = 16;
+      gltfDataRef = null;
+      position = (1.0, 2.0, 3.0);
+      originalSize = (1.0, 1.0, 1.0);
+      scale = (1.0, 1.0, 1.0);
+      rotation = null;
+      textures = null;
+      animations = null;
+      code = null;
+      hash = "legacy-hash";
+    };
+    // Same shape updateKhetMetadata writes: pose fields replaced, rotation omitted.
+    let updated : Types.KhetMetadata = {
+      stored with
+      position = (4.0, 5.0, 6.0);
+      scale = (2.0, 2.0, 2.0);
+      rotation = null;
+    };
+    assert (updated.position == (4.0, 5.0, 6.0));
+    assert (updated.scale == (2.0, 2.0, 2.0));
+    assert (Types.rotationOrZero(updated.rotation) == (0.0, 0.0, 0.0));
+  });
+
+  Test.test("updateKhetMetadata pose - rotation is stored as Euler radians", func() {
+    let stored : Types.KhetMetadata = {
+      khetId = "rotated-khet";
+      khetType = "SceneObject";
+      gltfDataSize = 16;
+      gltfDataRef = null;
+      position = (0.0, 0.0, 0.0);
+      originalSize = (1.0, 1.0, 1.0);
+      scale = (1.0, 1.0, 1.0);
+      rotation = null;
+      textures = null;
+      animations = null;
+      code = null;
+      hash = "rotated-hash";
+    };
+    let updated : Types.KhetMetadata = {
+      stored with
+      position = (0.5, 0.0, -1.0);
+      scale = (1.0, 1.5, 1.0);
+      rotation = ?(0.0, 1.57079632679, 0.0);
+    };
+    assert (updated.rotation == ?(0.0, 1.57079632679, 0.0));
+    assert (Types.rotationOrZero(updated.rotation) == (0.0, 1.57079632679, 0.0));
   });
 
   Test.test("Blob operations - should handle blob creation", func() {

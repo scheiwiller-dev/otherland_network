@@ -3,6 +3,7 @@ import { nodeSettings } from '../runtime/nodeState.js';
 import { getUserNodeActor } from '../nodeManager.js';
 import { saveToCache } from '../storage/idbCache.js';
 import { updateKhetTable } from './uiTable.js';
+import { khetMetadataForCanister } from './pose.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('khet/upload');
@@ -27,19 +28,13 @@ export async function uploadKhet(khet) {
 
     // Create a metadata-only khet object (exclude the large gltfData)
     const khetMetadata = {
-        khetId: khet.khetId,
-        khetType: khet.khetType,
-        gltfDataSize: khet.gltfData.byteLength,
-        gltfDataRef: [], // Will be set by initKhetUpload
-        position: khet.position,
-        originalSize: khet.originalSize,
-        scale: khet.scale,
-        textures: khet.textures,
-        animations: khet.animations,
-        code: khet.code,
+        ...khetMetadataForCanister({
+            ...khet,
+            gltfDataSize: khet.gltfData.byteLength,
+            gltfDataRef: [],
+        }),
         supportedInteractions: khet.supportedInteractions,
         interactionPoints: khet.interactionPoints,
-        hash: khet.hash
     };
     const result = await backendActor.initKhetUpload(khetMetadata);
 

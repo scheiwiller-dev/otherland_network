@@ -10,6 +10,12 @@ type Scale =
    float64;
    float64;
  };
+type Rotation = 
+ record {
+   float64;
+   float64;
+   float64;
+ };
 type Result = 
  variant {
    err: text;
@@ -42,6 +48,7 @@ type KhetMetadata =
    khetType: text;
    originalSize: Size;
    position: Position;
+   rotation: opt Rotation;
    scale: Scale;
    textures: opt vec record {
                        text;

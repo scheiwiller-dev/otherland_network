@@ -1,5 +1,89 @@
 @use 'variables' as *;
 
+#world-edit-in-3d-btn {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 40;
+  padding: 10px 14px;
+  background: $background-dark;
+  color: $secondary-color;
+  border: 1px solid $primary-color;
+  border-radius: 8px;
+}
+
+#scene-editor-hud {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 80;
+  width: 280px;
+  padding: 12px;
+  background: $background-dark;
+  color: $secondary-color;
+  border: 1px solid $primary-color;
+  border-radius: 10px;
+  box-shadow: 0 0 20px rgba($primary-color, 0.2);
+
+  #scene-editor-title {
+    color: $primary-color;
+    font-size: 18px;
+    margin-bottom: 8px;
+  }
+
+  #scene-editor-selection,
+  #scene-editor-status,
+  #scene-editor-hint {
+    margin: 0 0 8px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  #scene-editor-modes,
+  #scene-editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  button {
+    padding: 6px 8px;
+    background: #111;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+
+  button.is-active {
+    background: $primary-color;
+    color: $high-contrast-color;
+  }
+
+  .scene-editor-fields {
+    display: grid;
+    grid-template-columns: 72px 1fr 1fr 1fr;
+    gap: 4px;
+    align-items: center;
+    margin-bottom: 8px;
+
+    label {
+      font-size: 12px;
+    }
+
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 4px;
+      background: #222;
+      color: $secondary-color;
+      border: 1px solid $primary-color;
+      border-radius: 4px;
+    }
+  }
+}
+
 // Game Menu
 #game-menu {
   position: fixed;

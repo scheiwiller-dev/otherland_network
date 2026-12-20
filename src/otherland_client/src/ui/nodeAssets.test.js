@@ -112,6 +112,9 @@ function installDom() {
         'scale-x',
         'scale-y',
         'scale-z',
+        'rot-x',
+        'rot-y',
+        'rot-z',
         'node-title-input',
         'node-title-error',
         'save-node-title-btn',
@@ -312,6 +315,7 @@ describe('node settings access', () => {
             position: [1, 2, 3],
             originalSize: [1, 1, 1],
             scale: [1, 1, 1],
+            rotation: [0, 0, 0],
             textures: [],
             animations: [],
             code: [],
@@ -329,6 +333,9 @@ describe('node settings access', () => {
         elements['scale-x'].value = '2';
         elements['scale-y'].value = '2';
         elements['scale-z'].value = '2';
+        elements['rot-x'].value = '0';
+        elements['rot-y'].value = '90';
+        elements['rot-z'].value = '0';
 
         await elements['save-edit-btn'].click();
 
@@ -337,6 +344,7 @@ describe('node settings access', () => {
         expect(id).toBe('khet-1');
         expect(metadata.position).toEqual([9, 8, 7]);
         expect(metadata.scale).toEqual([2, 2, 2]);
+        expect(metadata.rotation[0][1]).toBeCloseTo(Math.PI / 2);
         expect(showNoticeDialog).toHaveBeenCalledWith({ title: 'Node', message: 'Error: Unauthorized' });
         expect(khet.position).toEqual([1, 2, 3]);
 
@@ -344,11 +352,13 @@ describe('node settings access', () => {
         await elements['save-edit-btn'].click();
         expect(khet.position).toEqual([9, 8, 7]);
         expect(khet.scale).toEqual([2, 2, 2]);
+        expect(khet.rotation[1]).toBeCloseTo(Math.PI / 2);
     });
 
     it('restores the pose captured when Edit was clicked', async () => {
         khetApi.editor.editFormSnapshot = {
             position: [4, 5, 6],
+            rotation: [0, 0, 0],
             scale: [2, 3, 4],
         };
         elements['pos-x'].value = '0';

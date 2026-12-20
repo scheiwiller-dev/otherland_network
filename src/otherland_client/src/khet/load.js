@@ -5,6 +5,8 @@ import { getUserNodeActor } from '../nodeManager.js';
 import { viewerState } from '../runtime/sceneContext.js';
 import { createKhetCodeExecutor } from './codeExecutor.js';
 import { khetController } from './controller.js';
+import { applyKhetPoseDefaults, normalizeRotation, normalizeScale } from './pose.js';
+import { syncKhetCollider } from './collider.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('khet/load');
@@ -20,7 +22,11 @@ export async function loadKhetMeshOnly(khetId, scene) {
     return new Promise((resolve) => {
         loader.parse(khet.gltfData.buffer, '', (gltf) => {
             const object = gltf.scene;
-            object.scale.set(khet.scale[0], khet.scale[1], khet.scale[2]);
+            applyKhetPoseDefaults(khet);
+            const scale = normalizeScale(khet.scale);
+            const rotation = normalizeRotation(khet.rotation);
+            object.scale.set(scale[0], scale[1], scale[2]);
+            object.rotation.set(rotation[0], rotation[1], rotation[2]);
             
             // Set an initial position (will be updated by peer data)
             object.position.set(khet.position[0], khet.position[1], khet.position[2]);
@@ -46,6 +52,7 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
             log.error(`Khet ${khetId} not found in khetController`);
             return result;
         }
+        applyKhetPoseDefaults(khet);
         if (!khet.gltfData) {
 
             // Show downloading message
@@ -74,8 +81,13 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                     log.debug(`Parsing GLTF for Khet ${khetId}`);
                     const object = gltf.scene;
 
-                    // Scale Object
-                    object.scale.set(khet.scale[0], khet.scale[1], khet.scale[2]);
+                    // Scale and rotate before measuring the placed bounds.
+                    const scale = normalizeScale(khet.scale);
+                    const rotation = normalizeRotation(khet.rotation);
+                    object.scale.set(scale[0], scale[1], scale[2]);
+                    if (khet.khetType !== 'Avatar') {
+                        object.rotation.set(rotation[0], rotation[1], rotation[2]);
+                    }
 
                     // Compute bounding box
                     const box = new THREE.Box3().setFromObject(object);
@@ -156,7 +168,6 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                         let rigidBodyDesc = new RAPIER.RigidBodyDesc(RAPIER.RigidBodyType.Dynamic)
                             .setTranslation(khet.position[0], khet.position[1] + halfExtents.y, khet.position[2]);
                         rigidBody = viewerState.world.createRigidBody(rigidBodyDesc);
-                        let rigidBodyHandle = rigidBody.handle;
                         
                         // Create a box collider
                         const colliderDesc = new RAPIER.ColliderDesc(new RAPIER.Cuboid(halfExtents.x, halfExtents.y, halfExtents.z))
@@ -166,6 +177,12 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                         
                         // Position the visual object to match the physics body
                         object.position.set(rigidBody.translation().x, rigidBody.translation().y - halfExtents.y, rigidBody.translation().z);
+                        rigidBody.setRotation({
+                            x: object.quaternion.x,
+                            y: object.quaternion.y,
+                            z: object.quaternion.z,
+                            w: object.quaternion.w,
+                        }, true);
                         
                         // Optional debug visualization
                         if (debugPhysics) {
@@ -177,65 +194,18 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                             object.userData.debugMesh = debugMesh;
                         }
                     } else { // Scene Objects
-                        let vertexOffset = 0;
-                        const allVertices = [];
-                        const allIndices = [];
-
-                        object.traverse(child => {
-                            if (child.isMesh && child.geometry) {
-                                const geometry = child.geometry.isBufferGeometry ? child.geometry : new THREE.BufferGeometry().fromGeometry(child.geometry);
-                                const position = geometry.attributes.position;
-                                const index = geometry.index;
-
-                                // Collect vertices
-                                for (let i = 0; i < position.count; i++) {
-                                    const vertex = new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(child.matrixWorld);
-                                    allVertices.push(vertex.x, vertex.y, vertex.z);
-                                }
-
-                                // Collect indices with offset
-                                if (index) {
-                                    for (let i = 0; i < index.count; i++) {
-                                        allIndices.push(index.getX(i) + vertexOffset);
-                                    }
-                                }
-
-                                // Update offset for the next mesh
-                                vertexOffset += position.count;
-                            }
-                        });
-
-                        const vertices = new Float32Array(allVertices);
-                        const indices = new Uint32Array(allIndices);
-
-                        const rigidBodyDesc = RAPIER.RigidBodyDesc.fixed()
-                            .setTranslation(object.position.x, object.position.y, object.position.z);
-                        rigidBody = viewerState.world.createRigidBody(rigidBodyDesc);
-                        const colliderDesc = RAPIER.ColliderDesc.trimesh(vertices, indices)
-                            .setFriction(0.8)
-                            .setRestitution(0.0);
-                        const collider = viewerState.world.createCollider(colliderDesc, rigidBody); // Get collider handle
-                        rigidBody.userData = {
-                            type: 'sceneObject',
-                            colliderHandle: collider.handle // Store handle if needed
-                        };
-
-                        if (debugPhysics) {
-                            const geometry = new THREE.BufferGeometry();
-                            geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-                            geometry.setIndex(new THREE.Uint32BufferAttribute(indices, 1));
-                            const material = new THREE.MeshBasicMaterial({ color: 0x00ff00, wireframe: true });
-                            debugMesh = new THREE.Mesh(geometry, material);
-                            debugMesh.position.copy(rigidBody.translation());
-                            viewerState.scene.add(debugMesh);
-                        }
+                        object.userData.khetType = khet.khetType;
+                        rigidBody = syncKhetCollider(object, viewerState.world);
                     }
 
                     // Common physics properties
                     object.userData.body = rigidBody;
                     object.userData.isAvatar = isAvatar;
                     object.userData.khetType = khet.khetType;
-                    log.debug(`Khet ${khetId} initial position:`, object.position, 'Body position:', rigidBody.translation());
+                    object.userData.khetId = khetId;
+                    object.userData.loadMeshPosition = object.position.clone();
+                    object.userData.loadKhetPosition = [khet.position[0], khet.position[1], khet.position[2]];
+                    log.debug(`Khet ${khetId} initial position:`, object.position, 'Body position:', rigidBody?.translation?.());
 
                     // Animations
                     if (khet.animations && khet.animations.length > 0) {
@@ -300,6 +270,7 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                             const markerMaterial = new THREE.MeshBasicMaterial({ color: 0xff0000 });
                             const marker = new THREE.Mesh(markerGeometry, markerMaterial);
                             marker.position.set(point.position[0], point.position[1], point.position[2]);
+                            marker.userData.skipCollider = true;
                             object.add(marker); // Attach marker to the Khet object
                         });
                         object.userData.interactionPoints = khet.interactionPoints;

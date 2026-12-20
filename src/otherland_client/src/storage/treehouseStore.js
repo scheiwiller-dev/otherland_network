@@ -1,3 +1,5 @@
+import { applyKhetPoseDefaults } from '../khet/pose.js';
+
 const LOCAL_KHETS_KEY = 'localKhets';
 
 /** Read TreeHouse khet metadata from localStorage. */
@@ -7,7 +9,11 @@ export function loadLocalKhets(storage = globalThis.localStorage) {
     if (!saved) return {};
     try {
         const parsed = JSON.parse(saved);
-        return parsed && typeof parsed === 'object' ? parsed : {};
+        if (!parsed || typeof parsed !== 'object') return {};
+        for (const khet of Object.values(parsed)) {
+            applyKhetPoseDefaults(khet);
+        }
+        return parsed;
     } catch {
         return {};
     }
