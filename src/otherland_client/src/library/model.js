@@ -5,7 +5,7 @@ export const LIBRARY_NAME_MAX = 80;
 export const LEGACY_STORAGE_KEY = 'libraryObjects';
 
 export const LIBRARY_MESSAGES = {
-    notGlb: 'Library uploads accept GLB files (.glb).',
+    notGlb: 'Choose a GLB, glTF, OBJ, FBX, STL, PLY, DAE, or USDZ file. Companion .bin, .mtl, and texture files can be selected with the model.',
     tooLarge: 'File exceeds the 100MB size limit.',
     cors: 'Could not load this URL. The host is blocking cross-origin requests (CORS), or the address cannot be reached from this page. The link stays in your library.',
     notGlbPayload: 'This did not load as a GLB file. The entry stays in your library, but there is no preview.',
@@ -30,6 +30,16 @@ export function isGlbFileName(name) {
     return typeof name === 'string' && name.trim().toLowerCase().endsWith('.glb');
 }
 
+const CONVERTIBLE_UPLOAD_EXTS = new Set(['glb', 'gltf', 'obj', 'fbx', 'stl', 'ply', 'dae', 'usdz']);
+
+export function isConvertibleUploadName(name) {
+    if (typeof name !== 'string') return false;
+    const base = name.trim().split(/[/\\]/).pop() || '';
+    const dot = base.lastIndexOf('.');
+    if (dot < 0 || dot === base.length - 1) return false;
+    return CONVERTIBLE_UPLOAD_EXTS.has(base.slice(dot + 1).toLowerCase());
+}
+
 export function looksLikeGlb(bytes) {
     if (!bytes || bytes.byteLength < 12) return false;
     const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -37,7 +47,7 @@ export function looksLikeGlb(bytes) {
 }
 
 export function validateUploadFile({ name, size }) {
-    if (!isGlbFileName(name)) {
+    if (!isConvertibleUploadName(name)) {
         return { ok: false, message: LIBRARY_MESSAGES.notGlb };
     }
     if (typeof size === 'number' && size > LIBRARY_MAX_BYTES) {

@@ -10,6 +10,7 @@ import {
     entrySourceLine,
     formatByteSize,
     httpStatusMessage,
+    isConvertibleUploadName,
     isGlbFileName,
     legacyObjectsToRecords,
     looksLikeGlb,
@@ -27,12 +28,16 @@ import {
 const GLB_MAGIC = new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0, 12, 0, 0, 0]);
 
 describe('library names and files', () => {
-    it('accepts a GLB under the size cap and rejects other formats', () => {
+    it('accepts convertible 3D uploads under the size cap and rejects other formats', () => {
         expect(validateUploadFile({ name: 'Box.GLB', size: LIBRARY_MAX_BYTES })).toEqual({ ok: true });
-        expect(validateUploadFile({ name: 'mesh.gltf', size: 10 }).message).toBe(LIBRARY_MESSAGES.notGlb);
-        expect(validateUploadFile({ name: 'mesh.obj', size: 10 }).ok).toBe(false);
+        expect(validateUploadFile({ name: 'mesh.gltf', size: 10 })).toEqual({ ok: true });
+        expect(validateUploadFile({ name: 'mesh.obj', size: 10 }).ok).toBe(true);
+        expect(validateUploadFile({ name: 'mesh.fbx', size: 10 }).ok).toBe(true);
+        expect(validateUploadFile({ name: 'notes.txt', size: 10 }).message).toBe(LIBRARY_MESSAGES.notGlb);
         expect(validateUploadFile({ name: 'big.glb', size: LIBRARY_MAX_BYTES + 1 }).message).toBe(LIBRARY_MESSAGES.tooLarge);
         expect(isGlbFileName(' folder/Avatar.glb ')).toBe(true);
+        expect(isConvertibleUploadName('Chair.USDZ')).toBe(true);
+        expect(isConvertibleUploadName('wood.mtl')).toBe(false);
     });
 
     it('recognizes the glTF binary magic', () => {

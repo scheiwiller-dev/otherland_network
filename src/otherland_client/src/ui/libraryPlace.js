@@ -12,7 +12,6 @@ import {
     looksLikeGlb,
     sourceLabel,
     storageFailureMessage,
-    validateUploadFile,
 } from '../library/model.js';
 import { placementActionLabel, placementTarget, placementUnavailableMessage } from '../library/placement.js';
 import { resolveLibraryGlb } from '../library/resolve.js';
@@ -188,24 +187,30 @@ async function onPlace() {
 async function onAddAndPlace() {
     const input = document.getElementById('library-place-file');
     const nameInput = document.getElementById('library-place-name');
-    const file = input && input.files && input.files[0];
-    if (!file) {
-        setPlaceMessage('Choose a GLB file to add to your Library.', 'error');
+    const files = input && input.files ? Array.from(input.files) : [];
+    if (!files.length) {
+        setPlaceMessage('Choose a 3D file to add to your Library.', 'error');
         return;
     }
-    const check = validateUploadFile({ name: file.name, size: file.size });
-    if (!check.ok) {
-        setPlaceMessage(check.message, 'error');
+    let converted;
+    try {
+        const { convertFilesToGlb } = await import('../library/convert.js');
+        converted = await convertFilesToGlb(files, {
+            onStatus: (text) => setPlaceMessage(text, 'ok'),
+        });
+    } catch (error) {
+        log.error('Library convert before place failed:', error);
+        setPlaceMessage(error && error.message ? error.message : LIBRARY_MESSAGES.notGlb, 'error');
         return;
     }
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const bytes = converted.bytes;
     if (!looksLikeGlb(bytes)) {
         setPlaceMessage(LIBRARY_MESSAGES.notGlbPayload, 'error');
         return;
     }
     const entry = buildFileEntry({
         id: createLibraryId(),
-        filename: file.name,
+        filename: converted.fileName,
         name: nameInput ? nameInput.value : '',
         byteSize: bytes.byteLength,
         now: new Date().toISOString(),
@@ -223,10 +228,19 @@ async function onAddAndPlace() {
     const select = document.getElementById('library-place-select');
     if (select) select.value = entry.id;
     const placed = await placeBytes(bytes, entry.name);
+    const warningText = converted.warnings && converted.warnings.length
+        ? ` ${converted.warnings.join(' ')}`
+        : '';
     if (!placed) {
         const existing = document.getElementById('library-place-message');
         const detail = existing && existing.textContent ? existing.textContent : 'It could not be placed.';
-        setPlaceMessage(`Saved ${entry.name} in your Library. ${detail}`, 'error');
+        setPlaceMessage(`Saved ${entry.name} in your Library. ${detail}${warningText}`, 'error');
+        return;
+    }
+    if (warningText) {
+        const existing = document.getElementById('library-place-message');
+        const detail = existing && existing.textContent ? existing.textContent : `Placed ${entry.name}.`;
+        setPlaceMessage(`${detail}${warningText}`, 'ok');
     }
 }
 

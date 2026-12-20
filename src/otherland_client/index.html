@@ -179,7 +179,7 @@
                     <div id="upload-group">
                         <h3>Place from Library</h3>
                         <p class="library-hint">Models live in your Library. Place one into this TreeHouse or node. This list is what is already in the world.</p>
-                        <p id="library-place-empty">No Library resources yet. Add a GLB below, or open the Library tab.</p>
+                        <p id="library-place-empty">No Library resources yet. Add a 3D file below, or open the Library tab.</p>
                         <div id="library-place-list" class="hidden">
                             <label for="library-place-select">Library resource</label>
                             <select id="library-place-select"></select>
@@ -194,9 +194,9 @@
                             </select>
                             <button id="library-place-btn" type="button">Place in TreeHouse</button>
                         </div>
-                        <h3>Add a GLB to your Library</h3>
-                        <p class="library-hint">The file is saved in your Library, then placed here.</p>
-                        <input type="file" id="library-place-file" accept=".glb,model/gltf-binary">
+                        <h3>Add a 3D file to your Library</h3>
+                        <p class="library-hint">GLB, glTF, OBJ, FBX, STL, PLY, DAE, and USDZ files up to 100MB. Files are automatically converted to standard .glb and stored locally in IndexedDB. Select companion .bin, .mtl, and texture files together when needed. The GLB is saved in your Library, then placed here.</p>
+                        <input type="file" id="library-place-file" accept=".glb,.gltf,.bin,.obj,.mtl,.fbx,.stl,.ply,.dae,.usdz,.png,.jpg,.jpeg,.webp,.tga,model/gltf-binary,model/gltf+json" multiple>
                         <input type="text" id="library-place-name" maxlength="80" placeholder="Name (optional)" autocomplete="off">
                         <button id="library-place-add-btn" type="button">Add and place</button>
                         <p id="library-place-message" class="library-message" role="status"></p>
@@ -264,7 +264,7 @@
                 <div id="library-layout">
                     <div id="library-catalogue">
                         <h2>Your resources</h2>
-                        <p id="library-empty">No resources yet. Upload a GLB or paste a URL.</p>
+                        <p id="library-empty">No resources yet. Upload a 3D file or paste a URL.</p>
                         <div id="library-object-list" class="hidden">
                             <table id="library-object-table">
                                 <thead>
@@ -299,10 +299,10 @@
 
                 <div id="library-upload-section">
                     <div class="library-add-block">
-                        <h3>Upload GLB</h3>
-                        <p class="library-hint">GLB files up to 100MB. Stored on this device.</p>
+                        <h3>Upload 3D file</h3>
+                        <p class="library-hint">GLB, glTF, OBJ, FBX, STL, PLY, DAE, and USDZ files up to 100MB. Files are automatically converted to standard .glb and stored locally in IndexedDB. Select companion .bin, .mtl, and texture files together when needed.</p>
                         <div class="upload-controls">
-                            <input type="file" id="library-upload-input" accept=".glb,model/gltf-binary">
+                            <input type="file" id="library-upload-input" accept=".glb,.gltf,.bin,.obj,.mtl,.fbx,.stl,.ply,.dae,.usdz,.png,.jpg,.jpeg,.webp,.tga,model/gltf-binary,model/gltf+json" multiple>
                             <input type="text" id="library-description-input" maxlength="80" placeholder="Name (optional)" autocomplete="off">
                             <button id="library-upload-btn" type="button">Add file</button>
                         </div>

@@ -1,6 +1,7 @@
 /**
- * Library tab: local catalogue, GLB upload, URL source, and preview.
+ * Library tab: local catalogue, 3D upload, URL source, and preview.
  * Guest and TreeHouse use this without Cardinal or a user node.
+ * Uploaded models are converted to GLB, then stored in OtherlandLibrary.
  */
 import { fetchRemoteGlb } from '../library/remote.js';
 import {
@@ -23,7 +24,6 @@ import {
     sourceLabel,
     storageFailureMessage,
     validateRemoteUrl,
-    validateUploadFile,
 } from '../library/model.js';
 import { showConfirmDialog } from './dialogs.js';
 import { createLogger } from '../utils/logger.js';
@@ -211,18 +211,25 @@ async function addFile() {
     await ready;
     const input = document.getElementById('library-upload-input');
     const nameInput = document.getElementById('library-description-input');
-    const file = input && input.files && input.files[0];
-    if (!file) {
-        setMessage('library-upload-message', 'Choose a GLB file to add.', 'error');
-        return;
-    }
-    const check = validateUploadFile({ name: file.name, size: file.size });
-    if (!check.ok) {
-        setMessage('library-upload-message', check.message, 'error');
+    const files = input && input.files ? Array.from(input.files) : [];
+    if (!files.length) {
+        setMessage('library-upload-message', 'Choose a 3D file to add.', 'error');
         return;
     }
 
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    let converted;
+    try {
+        const { convertFilesToGlb } = await import('../library/convert.js');
+        converted = await convertFilesToGlb(files, {
+            onStatus: (text) => setMessage('library-upload-message', text, 'ok'),
+        });
+    } catch (error) {
+        log.error('Library convert failed:', error);
+        setMessage('library-upload-message', error && error.message ? error.message : LIBRARY_MESSAGES.notGlb, 'error');
+        return;
+    }
+
+    const bytes = converted.bytes;
     if (!looksLikeGlb(bytes)) {
         setMessage('library-upload-message', LIBRARY_MESSAGES.notGlbPayload, 'error');
         return;
@@ -231,7 +238,7 @@ async function addFile() {
 
     const entry = buildFileEntry({
         id: createLibraryId(),
-        filename: file.name,
+        filename: converted.fileName,
         name: nameInput ? nameInput.value : '',
         byteSize: bytes.byteLength,
         now: nowIso(),
@@ -268,7 +275,10 @@ async function addFile() {
     await renderList();
     showDetail(entry);
     setMessage('library-preview-message', LIBRARY_MESSAGES.previewReady, 'ok');
-    setMessage('library-upload-message', `Added ${entry.name}.`, 'ok');
+    const warningText = converted.warnings && converted.warnings.length
+        ? ` ${converted.warnings.join(' ')}`
+        : '';
+    setMessage('library-upload-message', `Added ${entry.name}.${warningText}`, 'ok');
 }
 
 async function addUrl() {
