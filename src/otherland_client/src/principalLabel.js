@@ -1,3 +1,7 @@
+import { createLogger } from './utils/logger.js';
+
+const log = createLogger('principalLabel');
+
 /** Username as the main label, principal as the secondary line when a name exists. */
 export function personLabel(principalText, nameOpt) {
     const name = nameOpt && nameOpt.length && nameOpt[0] ? String(nameOpt[0]) : '';
@@ -13,7 +17,7 @@ export async function lookupPersonLabel(actor, principal) {
         const nameOpt = await actor.getUsername(principal);
         return personLabel(principalText, nameOpt);
     } catch (error) {
-        console.error('Failed to look up username:', error);
+        log.error('Failed to look up username:', error);
         return personLabel(principalText, []);
     }
 }

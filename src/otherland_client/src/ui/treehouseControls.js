@@ -5,6 +5,9 @@ import { animator } from '../animation.js';
 import { isTouchDevice } from '../movement.js';
 import { CANISTER_IDS } from '../canisterIds.js';
 import { enterViewer } from './gameMenu.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('ui/treehouseControls');
 
 /**
  * Load the current node scene and enter the 3D viewer.
@@ -18,7 +21,7 @@ export async function enterWorld({ lockPointer = true } = {}) {
         await viewerState.ready;
     }
     if (!viewerState.scene || !viewerState.controls) {
-        console.error('3D viewer is not ready');
+        log.error('3D viewer is not ready');
         return false;
     }
 

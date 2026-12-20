@@ -1,6 +1,9 @@
 import { nodeSettings, getUserNodeActor } from '../nodeManager.js';
 import { online } from '../peermesh.js';
 import { getFromCache, saveToCache } from '../storage/idbCache.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('khet/controller');
 
 // Khet Controller
 export const khetController = {
@@ -21,10 +24,10 @@ export const khetController = {
                     this.khets[khetId] = khet;
                     allKhets.push(khet);
                 } else {
-                    console.warn(`Khet ${khetId} in localKhets missing gltfData in cache`);
+                    log.warn(`Khet ${khetId} in localKhets missing gltfData in cache`);
                 }
             }
-            console.log(`Loaded ${allKhets.length} Khets from TreeHouse`);
+            log.debug(`Loaded ${allKhets.length} Khets from TreeHouse`);
             return allKhets;
             
         } else if (nodeSettings.nodeType == 1) {// Friend's TreeHouse: Load from online.khets via PeerJS
@@ -32,7 +35,7 @@ export const khetController = {
                 khetController.khets[khetId] = { ...khetController.khets[khetId], gltfData: khet.gltfData };
             }
             if (online.khetsAreLoaded) {
-                console.log("Loading Khets from Peer Network");
+                log.debug("Loading Khets from Peer Network");
                 this.khets = { ...online.khets }; // Clone to avoid direct reference issues
                 allKhets = Object.values(this.khets);
     
@@ -42,7 +45,7 @@ export const khetController = {
                         const cachedKhet = await getFromCache(khetId);
                         if (cachedKhet && cachedKhet.gltfData) {
                             khet.gltfData = cachedKhet.gltfData;
-                            console.log(`Loaded gltfData for Khet ${khetId} from cache`);
+                            log.debug(`Loaded gltfData for Khet ${khetId} from cache`);
                         } else {
 
                             // Request gltfData from the peer (host)
@@ -51,12 +54,12 @@ export const khetController = {
                                 if (fullKhet && fullKhet.gltfData) {
                                     khet.gltfData = fullKhet.gltfData;
                                     await saveToCache(khetId, khet);
-                                    console.log(`Fetched gltfData for Khet ${khetId} from peer`);
+                                    log.debug(`Fetched gltfData for Khet ${khetId} from peer`);
                                 } else {
-                                    console.warn(`Failed to fetch gltfData for Khet ${khetId} from peer`);
+                                    log.warn(`Failed to fetch gltfData for Khet ${khetId} from peer`);
                                 }
                             } catch (error) {
-                                console.error(`Error fetching gltfData for Khet ${khetId}:`, error);
+                                log.error(`Error fetching gltfData for Khet ${khetId}:`, error);
                             }
                         }
                     } else {
@@ -65,15 +68,15 @@ export const khetController = {
                 }
                 return allKhets;
             } else {
-                console.log("Still loading Khets from Peer Network");
+                log.debug("Still loading Khets from Peer Network");
                 return [];
             }
         } else { // Own Node (2) or Otherland Node (3): Load from user_node
-            console.log("Loading Khet List from Node Backend");
+            log.debug("Loading Khet List from Node Backend");
             const backendActor = await getUserNodeActor();
             try {
                 const backendKhets = await backendActor.getAllKhets();
-                console.log(`Backend returned ${backendKhets.length} Khets`);
+                log.debug(`Backend returned ${backendKhets.length} Khets`);
                 for (const khet of backendKhets) {
                     this.khets[khet.khetId] = khet;
 
@@ -81,7 +84,7 @@ export const khetController = {
                     const cachedKhet = await getFromCache(khet.khetId);
                     if (cachedKhet && cachedKhet.gltfData) {
                         khet.gltfData = cachedKhet.gltfData;
-                        console.log(`Loaded gltfData for Khet ${khet.khetId} from cache`);
+                        log.debug(`Loaded gltfData for Khet ${khet.khetId} from cache`);
 
                     } else { // Get 3D data from user_node
                         const [[nodeId, blobId, gltfDataSize]] = khet.gltfDataRef;
@@ -93,7 +96,7 @@ export const khetController = {
                             if (chunkOpt && chunkOpt.length > 0) {
                                 gltfDataChunks.push(chunkOpt[0]);
                             } else {
-                                console.warn(`Failed to fetch chunk ${i} for Khet ${khet.khetId}`);
+                                log.warn(`Failed to fetch chunk ${i} for Khet ${khet.khetId}`);
                                 break;
                             }
                         }
@@ -109,10 +112,10 @@ export const khetController = {
                     }
                     allKhets.push(khet);
                 }
-                console.log(`Total Khets loaded from backend: ${allKhets.length}`);
+                log.debug(`Total Khets loaded from backend: ${allKhets.length}`);
                 return allKhets;
             } catch (error) {
-                console.error('Error loading all Khets from backend:', error);
+                log.error('Error loading all Khets from backend:', error);
                 return [];
             }
         }
@@ -122,7 +125,7 @@ export const khetController = {
     async fetchGltfDataForKhet(khetId) {
         const khet = this.khets[khetId];
         if (!khet) {
-            console.error(`Khet ${khetId} not found`);
+            log.error(`Khet ${khetId} not found`);
             return false;
         }
         if (khet.gltfData) {
@@ -133,7 +136,7 @@ export const khetController = {
         const cachedKhet = await getFromCache(khetId);
         if (cachedKhet && cachedKhet.gltfData) {
             khet.gltfData = cachedKhet.gltfData;
-            console.log(`Loaded gltfData for Khet ${khetId} from cache`);
+            log.debug(`Loaded gltfData for Khet ${khetId} from cache`);
             return true;
         }
 
@@ -142,20 +145,20 @@ export const khetController = {
             const backendActor = await getUserNodeActor();
             const [[nodeId, blobId, gltfDataSize]] = khet.gltfDataRef;
 
-            console.log(khet.gltfDataRef);
+            log.debug(khet.gltfDataRef);
 
             const CHUNK_SIZE = 2000000; // Must match upload chunk size
             const totalChunks = Math.ceil(Number(gltfDataSize) / CHUNK_SIZE);
             let gltfDataChunks = [];
 
-            console.log(totalChunks);
+            log.debug(totalChunks);
             
             for (let i = 0; i < totalChunks; i++) {
                 const chunkOpt = await backendActor.getBlobChunk(blobId, i);
                 if (chunkOpt && chunkOpt.length > 0) {
                     gltfDataChunks.push(chunkOpt[0]);
                 } else {
-                    console.warn(`Failed to fetch chunk ${i} for Khet ${khetId}`);
+                    log.warn(`Failed to fetch chunk ${i} for Khet ${khetId}`);
                     return false;
                 }
             }
@@ -167,7 +170,7 @@ export const khetController = {
                     offset += chunk.length;
                 }
                 await saveToCache(khetId, khet);
-                console.log(`Fetched and cached gltfData for Khet ${khetId}`);
+                log.debug(`Fetched and cached gltfData for Khet ${khetId}`);
                 return true;
             }
         }
@@ -181,9 +184,9 @@ export const khetController = {
 
     // Get all avatars
     getAvatars() {
-        console.log('All Khets before filtering:', khetController.khets);
+        log.debug('All Khets before filtering:', khetController.khets);
         const avatars = Object.values(this.khets).filter(khet => khet.khetType === 'Avatar');
-        console.log('Filtered Avatars:', avatars);
+        log.debug('Filtered Avatars:', avatars);
         return avatars;
     },
 
@@ -202,7 +205,7 @@ export const khetController = {
             await backendActor.removeKhet(khetId);
             delete this.khets[khetId];
         } else {
-            console.warn(`Cannot remove Khet for nodeType ${nodeSettings.nodeType}`);
+            log.warn(`Cannot remove Khet for nodeType ${nodeSettings.nodeType}`);
         }
     },
 

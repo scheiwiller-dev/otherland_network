@@ -1,3 +1,7 @@
+import { createLogger } from './utils/logger.js';
+
+const log = createLogger('networkStatus');
+
 /** Calm copy for the Nodes tab when Cardinal cannot be reached. TreeHouse stays usable. */
 export const CARDINAL_OFFLINE_STATUS =
     'Network features are offline. TreeHouse still works without Cardinal.';
@@ -12,6 +16,6 @@ export function clearNetworkStatus() {
 }
 
 export function reportCardinalUnavailable(error) {
-    console.warn(CARDINAL_OFFLINE_STATUS, error);
+    log.warn(CARDINAL_OFFLINE_STATUS, error);
     setNetworkStatus(CARDINAL_OFFLINE_STATUS);
 }

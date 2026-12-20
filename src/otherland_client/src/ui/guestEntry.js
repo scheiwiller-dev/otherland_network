@@ -1,3 +1,7 @@
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('ui/guestEntry');
+
 const SIGN_IN_LEAD = 'Building connected virtual realms on the Internet Computer to create a shared environment for humans and digital lifeforms.';
 
 function isAnonymous(identity) {
@@ -60,7 +64,7 @@ export function initWalkPrompt(lockPointer) {
         try {
             await lockPointer();
         } catch (error) {
-            console.warn('Pointer lock was not granted', error);
+            log.warn('Pointer lock was not granted', error);
             showWalkPrompt();
         }
     };

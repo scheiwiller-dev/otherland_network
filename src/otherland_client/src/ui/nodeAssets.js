@@ -14,6 +14,10 @@ import { user } from '../user.js';
 import { showTab } from './tabs.js';
 import { refreshLibraryPlace } from './libraryPlace.js';
 import { lookupPersonLabel, renderPerson } from '../principalLabel.js';
+import { showNoticeDialog } from './dialogs.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('ui/nodeAssets');
 
 async function updateNodeSettings() {
     const nodeSettingsBtn = document.getElementById('node-settings-btn');
@@ -32,21 +36,21 @@ function canisterErrorText(result) {
 
 /**
  * Run an allow-list or visibility update.
- * `#err` uses the same alert as friend requests. The allow-list reloads only after success.
+ * `#err` uses the same in-app notice as friend requests. The allow-list reloads only after success.
  */
 async function commitNodeAccessChange(action) {
     try {
         const result = await action();
         const message = canisterErrorText(result);
         if (message != null) {
-            alert('Error: ' + message);
+            await showNoticeDialog({ title: 'Node', message: 'Error: ' + message });
             return false;
         }
         updateNodeSettings();
         return true;
     } catch (error) {
         const message = error && error.message ? error.message : String(error);
-        alert('Error: ' + message);
+        await showNoticeDialog({ title: 'Node', message: 'Error: ' + message });
         return false;
     }
 }
@@ -111,10 +115,10 @@ export function initNodeAssets() {
         clearBtn.addEventListener('click', async () => {
             if (nodeSettings.nodeType == 0) {
                 await khetController.clearKhet();
-                console.log('Khets cleared from treehouse');
+                log.info('Khets cleared from treehouse');
             } else if (nodeSettings.nodeType == 2) {
                 await clearAllKhets();
-                console.log('Khets cleared from node');
+                log.info('Khets cleared from node');
             }
             await updateKhetTable();
         });
@@ -156,12 +160,12 @@ export function initNodeAssets() {
     if (saveEditButton) {
         saveEditButton.addEventListener('click', async () => {
             if (!currentEditingKhetId) {
-                console.error('No Khet selected for editing');
+                log.error('No Khet selected for editing');
                 return;
             }
             const khet = khetController.getKhet(currentEditingKhetId);
             if (!khet) {
-                console.error(`Khet ${currentEditingKhetId} not found`);
+                log.error(`Khet ${currentEditingKhetId} not found`);
                 return;
             }
 
@@ -170,7 +174,7 @@ export function initNodeAssets() {
             if (nodeSettings.nodeType == 2) {
                 const actor = await getUserNodeActor();
                 if (!actor) {
-                    alert('Error: Not connected to a node');
+                    await showNoticeDialog({ title: 'Node', message: 'Error: Not connected to a node' });
                     return;
                 }
                 const result = await actor.updateKhetMetadata(
@@ -178,7 +182,7 @@ export function initNodeAssets() {
                     khetMetadataForSave(khet, pose.position, pose.scale),
                 );
                 if (result && typeof result === 'object' && 'err' in result) {
-                    alert('Error: ' + result.err);
+                    await showNoticeDialog({ title: 'Node', message: 'Error: ' + result.err });
                     return;
                 }
             }
@@ -295,7 +299,7 @@ export function initNodeAssets() {
             const friendPrincipalText = document.getElementById('friends-dropdown').value;
             if (!friendPrincipalText) return;
             if (!nodeSettings.nodeId) {
-                alert('Error: Not connected to a node');
+                await showNoticeDialog({ title: 'Node', message: 'Error: Not connected to a node' });
                 return;
             }
             const actor = await getCardinalActor();

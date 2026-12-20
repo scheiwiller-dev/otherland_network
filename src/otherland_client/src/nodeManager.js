@@ -9,6 +9,10 @@ import { CANISTER_IDS } from './canisterIds.js';
 import { CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE, httpAgentOptions, withTimeout } from './network.js';
 import { clearNetworkStatus, reportCardinalUnavailable } from './networkStatus.js';
 import { nodeHeading, ownerLine } from './nodeListLabel.js';
+import { showNoticeDialog } from './ui/dialogs.js';
+import { createLogger } from './utils/logger.js';
+
+const log = createLogger('nodeManager');
 
 let cardinalAgentInstance = null;
 let cardinalActor = null;
@@ -41,7 +45,7 @@ async function createAgent(identity) {
         ? await withTimeout(HttpAgent.create(options), CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE)
         : await HttpAgent.create(options);
     if (options.shouldFetchRootKey) {
-        console.log('Root key fetched successfully');
+        log.info('Root key fetched successfully');
     }
     return agent;
 }
@@ -96,7 +100,7 @@ export async function getCardinalActor() {
 export async function getUserNodeActor() {
     // Guard for new users who don't have a node yet (prevents canister ID error during first II login)
     if (!nodeSettings.nodeId || typeof nodeSettings.nodeId !== 'string') {
-        console.warn('No user node ID available yet - returning null (normal for new users)');
+        log.warn('No user node ID available yet - returning null (normal for new users)');
         return null;
     }
 
@@ -187,7 +191,7 @@ export async function refreshNodeList() {
 
     // Get updated list of accessible canisters and update nodeSettings
     nodeSettings.availableNodes = await getAccessibleCanisters()
-    console.log(nodeSettings.availableNodes);
+    log.info(nodeSettings.availableNodes);
 
     // Select the table
     const table = document.querySelector('#node-table');
@@ -265,12 +269,12 @@ async function syncUsernameForNode(canisterId) {
         await syncPendingUsername({
             actor,
             storage: localStorage,
-            notify: (message) => alert('Error: ' + message),
+            notify: (message) => showNoticeDialog({ title: 'Username', message: 'Error: ' + message }),
         });
     } catch (error) {
-        console.error('Failed to sync username:', error);
+        log.error('Failed to sync username:', error);
         const message = error && error.message ? error.message : String(error);
-        alert('Error: ' + message);
+        await showNoticeDialog({ title: 'Username', message: 'Error: ' + message });
     } finally {
         if (switched && previousId) nodeSettings.nodeId = previousId;
     }
@@ -295,7 +299,7 @@ export async function requestNewCanister() {
             const userCanisterId = result.ok; // Result.ok is the Principal
             const createdId = userCanisterId.toText();
             localStorage.setItem('userCanisterId', createdId);
-            console.log(`User Canister ID: ${userCanisterId}`);
+            log.info(`User Canister ID: ${userCanisterId}`);
             showNodeRequestError('');
             await syncUsernameForNode(createdId);
             return userCanisterId;
@@ -303,7 +307,7 @@ export async function requestNewCanister() {
             throw new Error(result.err);
         }
     } catch (error) {
-        console.error('Error requesting canister:', error);
+        log.error('Error requesting canister:', error);
         const message = error && error.message ? error.message : String(error);
         showNodeRequestError(message);
     }
@@ -313,7 +317,7 @@ export async function requestNewCanister() {
 export async function getUserCanisterId() {
     const canisterId = nodeSettings.userOwnedNodes[0] || null;
     if (!canisterId) {
-        console.error('No canister assigned. Please request a canister first.');
+        log.error('No canister assigned. Please request a canister first.');
         return null;
     } else {
         return canisterId;
@@ -324,7 +328,7 @@ export async function getUserCanisterId() {
 export async function joinNetworkSession() {
     const actor = await getUserNodeActor();
     const principal = await actor.joinSession();
-    console.log(`Joined Network session with principal: ${principal}`);
+    log.info(`Joined Network session with principal: ${principal}`);
     return principal;
 }
 
@@ -332,7 +336,7 @@ export async function joinNetworkSession() {
 export async function leaveNetworkSession() {
     const actor = await getUserNodeActor();
     await actor.leaveSession();
-    console.log("Left Network session");
+    log.info("Left Network session");
 }
 
 // Create the nodeSettings object

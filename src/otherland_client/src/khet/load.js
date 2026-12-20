@@ -5,12 +5,15 @@ import { getUserNodeActor } from '../nodeManager.js';
 import { viewerState } from '../index.js';
 import { createKhetCodeExecutor } from './codeExecutor.js';
 import { khetController } from './controller.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('khet/load');
 
 // Load Remote Avatar Mesh but no physics
 export async function loadKhetMeshOnly(khetId, scene) {
     const khet = khetController.getKhet(khetId);
     if (!khet || !khet.gltfData) {
-        console.error(`Khet ${khetId} not found or no gltfData`);
+        log.error(`Khet ${khetId} not found or no gltfData`);
         return null;
     }
     const loader = new GLTFLoader();
@@ -24,7 +27,7 @@ export async function loadKhetMeshOnly(khetId, scene) {
             scene.add(object);
             resolve(object);
         }, (error) => {
-            console.error(`Error loading mesh for Khet ${khetId}:`, error);
+            log.error(`Error loading mesh for Khet ${khetId}:`, error);
             resolve(null);
         });
     });
@@ -40,7 +43,7 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
     try {
         const khet = khetController.getKhet(khetId);
         if (!khet) {
-            console.error(`Khet ${khetId} not found in khetController`);
+            log.error(`Khet ${khetId} not found in khetController`);
             return result;
         }
         if (!khet.gltfData) {
@@ -49,10 +52,10 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
             const downloadContainer = document.getElementById('download-container');
             const downloadBar = document.getElementById('download-bar');
             downloadContainer.style.display = 'block';
-            console.log(`Fetching gltfData for Khet ${khetId}`);
+            log.debug(`Fetching gltfData for Khet ${khetId}`);
             const success = await khetController.fetchGltfDataForKhet(khetId);
             if (!success || !khet.gltfData) {
-                console.error(`Failed to fetch gltfData for Khet ${khetId}`);
+                log.error(`Failed to fetch gltfData for Khet ${khetId}`);
                 downloadBar.innerHTML = "Error Downloading Asset";
                 setTimeout(() => {
                     downloadContainer.style.display = 'none';
@@ -68,7 +71,7 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
             loader.parse(khet.gltfData.buffer, '', (gltf) => {
                 
                 try {
-                    console.log(`Parsing GLTF for Khet ${khetId}`);
+                    log.debug(`Parsing GLTF for Khet ${khetId}`);
                     const object = gltf.scene;
 
                     // Scale Object
@@ -86,7 +89,7 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                         // Center the avatar mesh at the rig origin
                         object.position.set(-center.x, -center.y, -center.z);
                         viewerState.playerRig.add(object);
-                        console.log(`Avatar ${khetId} added to playerRig`);
+                        log.debug(`Avatar ${khetId} added to playerRig`);
                     } else {
                         viewerState.scene.add(object);
                     }
@@ -132,7 +135,7 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                         const collider = viewerState.world.createCollider(colliderDesc, rigidBody); // Get collider handle
                         rigidBody.userData = { type: 'avatar', colliderHandle: collider.handle };
 
-                        console.log(`Avatar collider handle set to: ${collider.handle}, type: ${typeof collider.handle}, raw: ${collider.handle.toString()}`);
+                        log.debug(`Avatar collider handle set to: ${collider.handle}, type: ${typeof collider.handle}, raw: ${collider.handle.toString()}`);
                         rigidBody.lockRotations(true, true);
 
                         // Position is now driven by rig sync in animation.js (mesh local = 0 relative to rig)
@@ -232,11 +235,11 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                     object.userData.body = rigidBody;
                     object.userData.isAvatar = isAvatar;
                     object.userData.khetType = khet.khetType;
-                    console.log(`Khet ${khetId} initial position:`, object.position, 'Body position:', rigidBody.translation());
+                    log.debug(`Khet ${khetId} initial position:`, object.position, 'Body position:', rigidBody.translation());
 
                     // Animations
                     if (khet.animations && khet.animations.length > 0) {
-                        console.log(`Khet ${khetId} animations:`, khet.animations);
+                        log.debug(`Khet ${khetId} animations:`, khet.animations);
                         const mixer = new THREE.AnimationMixer(object);
                         khet.animations.forEach(([name]) => {
                             const clip = THREE.AnimationClip.findByName(gltf.animations, name);
@@ -309,16 +312,16 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
 
                     resolve();
                 } catch (error) {
-                    console.error(`Error processing Khet ${khetId}:`, error);
+                    log.error(`Error processing Khet ${khetId}:`, error);
                     resolve(); // Still resolve to continue loading other Khets
                 }
             }, (error) => {
-                console.error(`GLTF parse error for Khet ${khetId}:`, error);
+                log.error(`GLTF parse error for Khet ${khetId}:`, error);
                 resolve(); // Resolve even on error to avoid hanging
             });
         });
     } catch (error) {
-        console.error('Error loading Khet:', error);
+        log.error('Error loading Khet:', error);
     }
     return result;
 }
@@ -331,8 +334,8 @@ export async function clearAllKhets() {
 
     try {
         await backendActor.clearAllKhets();
-        console.log('All Khets cleared successfully');
+        log.debug('All Khets cleared successfully');
     } catch (error) {
-        console.error('Error clearing Khets:', error);
+        log.error('Error clearing Khets:', error);
     }
 }

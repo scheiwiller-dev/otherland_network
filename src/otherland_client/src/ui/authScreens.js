@@ -16,6 +16,9 @@ import {
     showSignInScreen,
     showWalkPrompt,
 } from './guestEntry.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('ui/authScreens');
 
 const startScreen = document.getElementById('start-screen');
 const mainMenu = document.getElementById('main-menu');
@@ -63,7 +66,7 @@ function initUsernameSetup() {
                     return;
                 }
 
-                console.log('Username set successfully:', newUsername);
+                log.info('Username set successfully:', newUsername);
 
                 usernameScreen.style.display = 'none';
                 showLoggedInUI();
@@ -71,7 +74,7 @@ function initUsernameSetup() {
                 await updateFriendsList();
                 handleInvitation();
             } catch (err) {
-                console.error('Failed to save username:', err);
+                log.error('Failed to save username:', err);
                 errorEl.textContent = err && err.message ? err.message : 'Failed to save username. Please try again.';
                 errorEl.style.display = 'block';
             }
@@ -94,7 +97,7 @@ async function openGuestTreehouse() {
             await nodeSettings.changeNode({ type: 0, id: 'TreeHouse' });
         }
     } catch (error) {
-        console.warn('Continuing into TreeHouse without a node switch', error);
+        log.warn('Continuing into TreeHouse without a node switch', error);
         nodeSettings.nodeType = 0;
         nodeSettings.nodeId = 'TreeHouse';
     }
@@ -151,7 +154,7 @@ export async function initAuthScreens() {
             user.setUserName(savedUsername);
             showLoggedInUI();
         } else {
-            console.log('II auth detected on refresh but no username - aborting to force username setup');
+            log.info('II auth detected on refresh but no username - aborting to force username setup');
             const { abortUsernameSetup } = await import('../user.js');
             await abortUsernameSetup();
         }

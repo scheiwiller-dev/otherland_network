@@ -25,6 +25,10 @@ import {
     validateRemoteUrl,
     validateUploadFile,
 } from '../library/model.js';
+import { showConfirmDialog } from './dialogs.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('ui/libraryPanel');
 
 let preview = null;
 let previewPromise = null;
@@ -184,7 +188,7 @@ async function showPreview(entry) {
         if (token !== previewToken) return { ok: false, stale: true };
         preview?.clear();
         const message = LIBRARY_MESSAGES.notGlbPayload;
-        console.error('Library preview failed:', error);
+        log.error('Library preview failed:', error);
         setMessage('library-preview-message', message, 'error');
         return { ok: false, message };
     }
@@ -241,7 +245,7 @@ async function addFile() {
         if (token !== previewToken) return;
     } catch (error) {
         preview?.clear();
-        console.error('Library file preview failed:', error);
+        log.error('Library file preview failed:', error);
         setMessage('library-upload-message', LIBRARY_MESSAGES.notGlbPayload, 'error');
         setMessage('library-preview-message', LIBRARY_MESSAGES.notGlbPayload, 'error');
         return;
@@ -251,7 +255,7 @@ async function addFile() {
         await saveLibraryEntry(entry, bytes);
     } catch (error) {
         preview?.clear();
-        console.error('Library save failed:', error);
+        log.error('Library save failed:', error);
         setMessage('library-upload-message', storageFailureMessage(error), 'error');
         return;
     }
@@ -287,7 +291,7 @@ async function addUrl() {
     try {
         await saveLibraryEntry(entry);
     } catch (error) {
-        console.error('Library URL save failed:', error);
+        log.error('Library URL save failed:', error);
         setMessage('library-upload-message', storageFailureMessage(error), 'error');
         return;
     }
@@ -331,12 +335,19 @@ async function renameSelected() {
 async function removeSelected() {
     await ready;
     if (!selectedId) return;
-    if (!window.confirm('Remove this resource from your library?')) return;
+    const confirmed = await showConfirmDialog({
+        title: 'Library',
+        message: 'Remove this resource from your library?',
+        confirmLabel: 'Remove',
+        cancelLabel: 'Keep',
+        danger: true,
+    });
+    if (!confirmed) return;
     const id = selectedId;
     try {
         await deleteLibraryEntry(id);
     } catch (error) {
-        console.error('Library delete failed:', error);
+        log.error('Library delete failed:', error);
         setMessage('library-detail-message', storageFailureMessage(error), 'error');
         return;
     }
@@ -355,7 +366,7 @@ async function removeSelected() {
 
 export function refreshLibrary() {
     return ready.then(() => renderList()).catch((error) => {
-        console.error('Library refresh failed:', error);
+        log.error('Library refresh failed:', error);
         setMessage('library-upload-message', LIBRARY_MESSAGES.storageFailed, 'error');
     });
 }
@@ -369,7 +380,7 @@ export function setLibraryActive(isActive) {
     ensurePreview().then((view) => {
         if (active) view.start();
     }).catch((error) => {
-        console.error(error);
+        log.error(error);
         setMessage('library-preview-message', error.message || LIBRARY_MESSAGES.previewUnavailable, 'error');
     });
     refreshLibrary();
@@ -379,7 +390,7 @@ export function initLibraryPanel() {
     if (wired) return;
     wired = true;
     ready = migrateLegacyLibrary(localStorage).catch((error) => {
-        console.error('Library migration failed:', error);
+        log.error('Library migration failed:', error);
     });
 
     const uploadBtn = document.getElementById('library-upload-btn');

@@ -15,6 +15,9 @@ import { nodeSettings } from './nodeManager.js';
 import { reportCardinalUnavailable } from './networkStatus.js';
 import { vrManager } from './vrui.js';
 import { setupTouchControls } from './movement.js';
+import { createLogger } from './utils/logger.js';
+
+const log = createLogger('index');
 
 // Define pitch constraints to prevent camera flipping
 const maxPitch = (85 * Math.PI) / 180; // Max upward angle (85 degrees)
@@ -48,7 +51,7 @@ export const viewerState = {
 
         // Create renderer (WebGL only for VR compatibility testing)
         function createRenderer(canvas) {
-            console.log('Using WebGLRenderer (WebGPU disabled for VR testing)');
+            log.debug('Using WebGLRenderer (WebGPU disabled for VR testing)');
             return new THREE.WebGLRenderer({ canvas, antialias: true });
         }
 
@@ -68,7 +71,7 @@ export const viewerState = {
 
         // Setup Touch Controls for mobile devices
         if ('ontouchstart' in window) {
-            console.log('Touch device detected, setting up touch controls');
+            log.debug('Touch device detected, setting up touch controls');
             setupTouchControls();
         }
 
@@ -155,10 +158,10 @@ export const viewerState = {
         if (onlineParams.standalone) { 
             document.body.requestFullscreen();
         };
-        console.log("Detecting quick connect ...");
+        log.debug("Detecting quick connect ...");
         if (onlineParams.peerId) {
             online.remoteID = onlineParams.peerId;
-            console.log('Found, Remote ID:', online.remoteID);
+            log.debug('Found, Remote ID:', online.remoteID);
             online.quickConnect = true;
             document.getElementById("quick-connect-invitation").style.display = "block";
         };
@@ -288,24 +291,24 @@ export const worldController = {
     async syncWithNode(params) {
 
         try {
-            console.log(`Node Type is ${nodeSettings.nodeType}`);
+            log.debug(`Node Type is ${nodeSettings.nodeType}`);
             
             // Load all Khets freshly into khetController
             await khetController.loadAllKhets();
             const nodeKhetIds = new Set(Object.keys(khetController.khets));
-            console.log(`Target node has ${nodeKhetIds.size} Khets`);
+            log.debug(`Target node has ${nodeKhetIds.size} Khets`);
 
             // Get IDs of currently loaded Khets
             const loadedKhetIds = new Set(this.loadedKhets.keys());
-            console.log(`Current node has ${loadedKhetIds.size} Khets`);
+            log.debug(`Current node has ${loadedKhetIds.size} Khets`);
 
             // Identify Khets to load (in node but not loaded locally)
             const toLoad = [...nodeKhetIds].filter(id => !loadedKhetIds.has(id));
-            console.log('Khets to load:', toLoad);
+            log.debug('Khets to load:', toLoad);
 
             // Identify Khets to unload (loaded locally but not in node)
             const toUnload = [...loadedKhetIds].filter(id => !nodeKhetIds.has(id));
-            console.log('Khets to unload:', toUnload);
+            log.debug('Khets to unload:', toUnload);
 
             // Load missing Khets (excluding avatars)
             for (const khetId of toLoad) {
@@ -320,16 +323,16 @@ export const worldController = {
                 this.unloadKhet(khetId, params.scene, params.world);
             }
 
-            console.log(`Synced with node: loaded ${toLoad.length}, unloaded ${toUnload.length} Khets`);
+            log.debug(`Synced with node: loaded ${toLoad.length}, unloaded ${toUnload.length} Khets`);
         } catch (error) {
-            console.error('Error syncing with node:', error);
+            log.error('Error syncing with node:', error);
         }
     },
 
     // Load a Khet if not already loaded
     async loadKhet(khetId, params) {
         if (this.loadedKhets.has(khetId)) {
-            console.log(`Khet ${khetId} already loaded`);
+            log.debug(`Khet ${khetId} already loaded`);
             return this.loadedKhets.get(khetId);
         }
         const { mesh, body, isAvatar } = await loadKhet(khetId, params);
@@ -403,7 +406,7 @@ export const worldController = {
                 sceneObjects.splice(index, 1);
             }
             this.fallbackGround = null;
-            console.log('Unloaded fallback ground plane');
+            log.debug('Unloaded fallback ground plane');
         }
     },
 
@@ -447,17 +450,17 @@ export const worldController = {
             avatarState.setAvatarMesh(mesh);
             viewerState.cameraController.setTarget(mesh);
         } else {
-            console.warn(`Khet ${newAvatarId} is not an avatar`); // Improve: Only unload if new khet is Avatar, bypass this case
+            log.warn(`Khet ${newAvatarId} is not an avatar`); // Improve: Only unload if new khet is Avatar, bypass this case
         }
     },
     
     async loadAvatarObject({ scene, sceneObjects, world, animationMixers, khetState }) {
         const avatarId = avatarState.getSelectedAvatarId();
-        console.log("Avatar ID: " + avatarId);
+        log.debug("Avatar ID: " + avatarId);
         if (avatarId) {
             await worldController.setAvatar(avatarId, { scene, sceneObjects, world, animationMixers, khetState });
         } else {
-            console.log("Avatar gets selected automatically");
+            log.debug("Avatar gets selected automatically");
             const avatars = khetController.getAvatars();
             if (avatars.length > 0) {
                 const avatarId = avatars[0].khetId;
@@ -469,7 +472,7 @@ export const worldController = {
     
                 await worldController.setAvatar(avatarId, { scene, sceneObjects, world, animationMixers, khetState });
             } else {
-                console.warn("No avatars available to select automatically.");
+                log.warn("No avatars available to select automatically.");
                 avatarState.setAvatarBody(null);
                 avatarState.setAvatarMesh(null);
             }
@@ -499,7 +502,7 @@ export const worldController = {
         viewerState.scene.add(groundPlane);
         sceneObjects.push(groundPlane);
         this.fallbackGround = { mesh: groundPlane, body: groundBody };
-        console.log('Loaded fallback ground plane');
+        log.debug('Loaded fallback ground plane');
     }
 }
 

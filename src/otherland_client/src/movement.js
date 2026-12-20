@@ -8,6 +8,9 @@ import { avatarState } from './avatar.js';
 import { triggerInteraction, preApprovedFunctions } from './interaction.js';
 import { online } from './peermesh.js';
 import { vrManager } from './vrui.js';
+import { createLogger } from './utils/logger.js';
+
+const log = createLogger('movement');
 
 // Constants for movement and jumping
 const BASE_SPEED = 4.0;
@@ -344,7 +347,7 @@ export function applyPlayerMovement(delta) {
                         const distance = avatarPos.distanceTo(pointWorldPosition);
                         if (distance < 1.0 && distance < minDistance) {
                             if (point.action == "pickupObject" && avatarState.hasObjectPickedUp) {
-                                console.log("Can't pick up more than 1 Objects");
+                                log.debug("Can't pick up more than 1 Objects");
                             } else {
                                 document.getElementById("interactionHint").style.display = "block";
                                 document.getElementById("interactionHint").textContent = point.action;

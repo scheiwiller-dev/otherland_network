@@ -20,6 +20,9 @@ import { initLibraryPanel } from './ui/libraryPanel.js';
 import { initLibraryPlace } from './ui/libraryPlace.js';
 import { initAdminWasm } from './ui/adminWasm.js';
 import { initAdminPanel } from './ui/adminPanel.js';
+import { createLogger } from './utils/logger.js';
+
+const log = createLogger('menu');
 
 export { keys };
 export { escButtonPress, userIsInWorld, enterViewer, leaveViewer };
@@ -37,7 +40,7 @@ initGameMenu();
 
 document.addEventListener('DOMContentLoaded', async () => {
     viewerState.ready = viewerState.init().catch((error) => {
-        console.error('Failed to initialize the 3D viewer:', error);
+        log.error('Failed to initialize the 3D viewer:', error);
     });
 
     initTreehouseControls();

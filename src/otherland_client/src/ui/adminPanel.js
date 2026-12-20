@@ -1,5 +1,8 @@
 import { getCardinalActor } from '../nodeManager.js';
 import { getIdentity } from '../user.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('ui/adminPanel');
 
 function formatCycles(value) {
     const cycles = BigInt(value);
@@ -25,7 +28,7 @@ export async function refreshAdminAccess() {
         const isAdmin = await actor.callerIsAdmin();
         button.classList.toggle('hidden', !isAdmin);
     } catch (error) {
-        console.error('Failed to check admin access:', error);
+        log.error('Failed to check admin access:', error);
         button.classList.add('hidden');
     }
 }
@@ -42,7 +45,7 @@ export async function refreshCardinalCycles() {
             ? formatCycles(balance[0])
             : 'Unavailable';
     } catch (error) {
-        console.error('Failed to read Cardinal cycles:', error);
+        log.error('Failed to read Cardinal cycles:', error);
         balanceEl.textContent = 'Unavailable';
     }
 }
