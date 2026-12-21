@@ -419,6 +419,8 @@ nodeSettings.changeNode = async function changeNode(newNode) {
         await refreshKhetTable();
         break;
     case 1: // Friend's TreeHouse
+        this.nodeOwner = null;
+        this.displayNodeConfig();
         document.getElementById("enter-friends-treehouse").style.display = "block";
         break;
     case 2: // Own Otherland Node

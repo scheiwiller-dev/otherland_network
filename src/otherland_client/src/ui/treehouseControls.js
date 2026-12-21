@@ -114,7 +114,7 @@ export function initTreehouseControls() {
     if (joinQuickConnectBtn) {
         joinQuickConnectBtn.addEventListener('click', async () => {
             await nodeSettings.changeNode({ type: 1, id: 'TreeHouse' });
-            online.openPeer();
+            online.joinRemoteTreehouse();
         });
     }
 
