@@ -39,12 +39,57 @@
 
       #library-mine-section.hidden,
       #library-starter-section.hidden,
+      #library-templates-section.hidden,
       #library-sources-section.hidden,
       #library-upload-section.hidden,
       #library-starter-empty.hidden,
       #library-starter-list.hidden,
-      #library-starter-actions.hidden {
+      #library-starter-actions.hidden,
+      #library-templates-detail.hidden,
+      #library-templates-progress.hidden {
         display: none;
+      }
+
+      .library-template-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+        margin: 0 0 16px;
+      }
+
+      .library-template-card {
+        padding: 12px;
+        border: 1px solid $primary-color;
+        border-radius: 8px;
+        background: rgba(0, 0, 0, 0.28);
+        cursor: pointer;
+
+        h3 {
+          margin: 0 0 6px;
+          color: $primary-color;
+        }
+
+        p {
+          margin: 0 0 8px;
+          color: #c9d4dc;
+          line-height: 1.4;
+        }
+
+        button {
+          margin: 0;
+        }
+      }
+
+      .library-template-card.is-selected {
+        outline: 2px solid $primary-color;
+      }
+
+      #library-templates-progress {
+        margin: 12px 0;
+
+        progress {
+          width: min(420px, 100%);
+        }
       }
 
       #library-toolbar {

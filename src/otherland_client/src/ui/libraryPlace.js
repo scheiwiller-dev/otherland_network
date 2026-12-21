@@ -72,7 +72,7 @@ function reportPlace(text, kind, onMessage) {
     else setPlaceMessage(text, kind);
 }
 
-async function placeBytes(bytes, entryName, onMessage, poseOverride = null, colliderMode = 'auto') {
+async function placeBytes(bytes, entryName, onMessage, poseOverride = null, colliderMode = 'auto', textures = []) {
     const target = placementTarget(nodeSettings.nodeType, { canBuild: nodeSettings.canBuild });
     const unavailable = placementUnavailableMessage(nodeSettings.nodeType, { canBuild: nodeSettings.canBuild });
     if (!target) {
@@ -85,6 +85,7 @@ async function placeBytes(bytes, entryName, onMessage, poseOverride = null, coll
         khet = await createKhetFromBytes(bytes, readKhetType(), {
             ...(poseOverride || readPose()),
             colliderMode,
+            textures: Array.isArray(textures) ? textures : [],
         });
     } catch (error) {
         log.error('Library place parse failed:', error);
@@ -98,7 +99,7 @@ async function placeBytes(bytes, entryName, onMessage, poseOverride = null, coll
             await saveTreehouseKhet(khet, { saveToCache, nodeSettings, khetController });
             await updateKhetTable();
             reportPlace(`Placed ${entryName} in your TreeHouse.`, 'ok', onMessage);
-            return true;
+            return khet;
         } catch (error) {
             log.error('Library TreeHouse place failed:', error);
             const detail = error && error.message ? error.message : 'Could not place this resource in your TreeHouse.';
@@ -113,7 +114,7 @@ async function placeBytes(bytes, entryName, onMessage, poseOverride = null, coll
         const { updateKhetTable } = await import('../khet.js');
         await updateKhetTable();
         reportPlace(`Uploading ${entryName} to this node.`, 'ok', onMessage);
-        return true;
+        return khet;
     } catch (error) {
         log.error('Library node place failed:', error);
         const detail = error && error.message ? error.message : 'Could not upload this resource to the node.';
@@ -143,7 +144,7 @@ async function placeEntry(entry, onMessage, poseOverride = null) {
  * Place already-exported GLB bytes through the same TreeHouse/node pipeline.
  * Starter Kit items use this after lazy in-browser generation.
  */
-export async function placeGeneratedGlb(bytes, name, { onMessage, pose, colliderMode } = {}) {
+export async function placeGeneratedGlb(bytes, name, { onMessage, pose, colliderMode, textures } = {}) {
     const unavailable = placementUnavailableMessage(nodeSettings.nodeType, { canBuild: nodeSettings.canBuild });
     if (unavailable) {
         reportPlace(unavailable, 'error', onMessage);
@@ -153,11 +154,11 @@ export async function placeGeneratedGlb(bytes, name, { onMessage, pose, collider
         reportPlace('Choose a Library resource to place.', 'error', onMessage);
         return false;
     }
-    return placeBytes(bytes, name || 'resource', onMessage, pose || null, colliderMode || 'auto');
+    return placeBytes(bytes, name || 'resource', onMessage, pose || null, colliderMode || 'auto', textures || []);
 }
 
 /** Place a built-in Starter Kit block without writing it to IndexedDB first. */
-export async function placeStarterResource(id, { onMessage, pose } = {}) {
+export async function placeStarterResource(id, { onMessage, pose, textures } = {}) {
     const unavailable = placementUnavailableMessage(nodeSettings.nodeType, { canBuild: nodeSettings.canBuild });
     if (unavailable) {
         reportPlace(unavailable, 'error', onMessage);
@@ -174,6 +175,7 @@ export async function placeStarterResource(id, { onMessage, pose } = {}) {
             onMessage,
             pose,
             colliderMode: record.colliderMode,
+            textures,
         });
     } catch (error) {
         log.error('Starter Kit place failed:', error);
