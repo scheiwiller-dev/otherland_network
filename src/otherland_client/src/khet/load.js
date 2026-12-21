@@ -8,6 +8,7 @@ import { khetController } from './controller.js';
 import { applyKhetPoseDefaults, normalizeColliderMode, normalizeRotation, normalizeScale } from './pose.js';
 import { syncKhetCollider } from './collider.js';
 import { createLogger } from '../utils/logger.js';
+import { applyKhetMaterials } from '../materials/applyMaterial.js';
 
 const log = createLogger('khet/load');
 
@@ -75,7 +76,7 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
 
         const loader = new GLTFLoader();
         await new Promise((resolve) => {
-            loader.parse(khet.gltfData.buffer, '', (gltf) => {
+            loader.parse(khet.gltfData.buffer, '', async (gltf) => {
                 
                 try {
                     log.debug(`Parsing GLTF for Khet ${khetId}`);
@@ -225,20 +226,13 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                         animationMixers.push(mixer);
                     }
 
-                    // Textures
+                    // Materials / textures (procedural descriptors, custom maps, or legacy blobs)
                     if (khet.textures && khet.textures.length > 0) {
-                        khet.textures.forEach(([name, blob]) => {
-                            const textureLoader = new THREE.TextureLoader();
-                            const objectUrl = URL.createObjectURL(new Blob([blob]));
-                            const texture = textureLoader.load(objectUrl, () => {
-                                URL.revokeObjectURL(objectUrl);
-                            });
-                            object.traverse(child => {
-                                if (child.isMesh && child.material) {
-                                    child.material.map = texture;
-                                }
-                            });
-                        });
+                        try {
+                            await applyKhetMaterials(object, khet);
+                        } catch (error) {
+                            log.error(`Failed to apply materials for Khet ${khetId}:`, error);
+                        }
                     }
 
                     // Custom Code

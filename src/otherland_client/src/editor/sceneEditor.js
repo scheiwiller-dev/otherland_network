@@ -40,6 +40,24 @@ import { showConfirmDialog } from '../ui/dialogs.js';
 import { portalRuntime } from '../runtime/portals.js';
 import { replicantRuntime } from '../entities/replicantApi.js';
 import { createLogger } from '../utils/logger.js';
+import {
+    applyMaterialConfig,
+    refreshMaterialUv,
+} from '../materials/applyMaterial.js';
+import {
+    cloneMaterialSnapshot,
+    defaultMaterialConfig,
+    materialSnapshotsEqual,
+    treehouseMetadataFromKhet,
+} from '../materials/materialConfig.js';
+import { assignMaterialToKhet, persistTreehouseMaterial, peerMaterialPayload } from '../materials/persistMaterial.js';
+import {
+    bindMaterialInspector,
+    hideMaterialInspector,
+    materialHudStateFromKhet,
+    showMaterialInspector,
+    writeMaterialHud,
+} from './materialInspector.js';
 
 export {
     degreesToRadians,
@@ -206,11 +224,13 @@ function refreshHud() {
             label.textContent = `Portal ${mode} · ${editor.selectedPortalId}`;
         }
         if (portal) writeHudPose(portalPose(portal));
+        hideMaterialInspector();
         updateModeButtons();
         return;
     }
     if (!editor.selectedMesh || !editor.selectedKhetId) {
         if (label) label.textContent = 'Click a placed object to select it';
+        hideMaterialInspector();
         return;
     }
     const khet = khetController.getKhet(editor.selectedKhetId);
@@ -223,6 +243,7 @@ function refreshHud() {
     if (colliderSelect) {
         colliderSelect.value = normalizeColliderMode(khet?.colliderMode || editor.selectedMesh.userData.colliderMode);
     }
+    showMaterialInspector(khet);
     updateModeButtons();
 }
 
@@ -357,6 +378,7 @@ function applyPoseToKhet(khetId, pose) {
         const loaded = worldController.loadedKhets.get(khetId);
         if (loaded) loaded.body = mesh.userData.body;
     }
+    refreshMaterialUv(mesh, khet);
     if (editor.selectedKhetId === khetId) {
         editor.selectedMesh = mesh;
         if (editor.transform) editor.transform.attach(mesh);
@@ -383,26 +405,42 @@ function updateHistoryButtons() {
     if (redoBtn) redoBtn.disabled = !editorHistory.canRedo();
 }
 
-function undoEdit() {
+async function applyMaterialCommand(khetId, snapshot) {
+    const mesh = findMeshByKhetId(khetId);
+    const khet = khetController.getKhet(khetId);
+    if (!mesh || !khet || !snapshot) return;
+    assignMaterialToKhet(khet, snapshot.config, snapshot.albedo);
+    await applyMaterialConfig(mesh, snapshot.config || defaultMaterialConfig(), {
+        albedoBytes: snapshot.albedo,
+        originalSize: khet.originalSize,
+        scale: [mesh.scale.x, mesh.scale.y, mesh.scale.z],
+    });
+    if (editor.selectedKhetId === khetId) writeMaterialHud(snapshot.config, snapshot.albedo);
+    await persistMaterialEdit(khet);
+}
+
+async function undoEdit() {
     const command = editorHistory.undo();
-    if (!command || command.type !== 'transform') {
+    if (!command) {
         updateHistoryButtons();
         return;
     }
     editor.applyingHistory = true;
-    applyPoseToKhet(command.khetId, command.before);
+    if (command.type === 'transform') applyPoseToKhet(command.khetId, command.before);
+    if (command.type === 'material') await applyMaterialCommand(command.khetId, command.before);
     editor.applyingHistory = false;
     updateHistoryButtons();
 }
 
-function redoEdit() {
+async function redoEdit() {
     const command = editorHistory.redo();
-    if (!command || command.type !== 'transform') {
+    if (!command) {
         updateHistoryButtons();
         return;
     }
     editor.applyingHistory = true;
-    applyPoseToKhet(command.khetId, command.after);
+    if (command.type === 'transform') applyPoseToKhet(command.khetId, command.after);
+    if (command.type === 'material') await applyMaterialCommand(command.khetId, command.after);
     editor.applyingHistory = false;
     updateHistoryButtons();
 }
@@ -481,6 +519,7 @@ function onDraggingChanged(event) {
             return;
         }
         syncSelectedCollider();
+        refreshMaterialUv(editor.selectedMesh, khetController.getKhet(editor.selectedKhetId));
         editor.dirty = true;
         if (editor.selectedMesh && editor.dragBefore) {
             recordTransform(editor.selectedKhetId, editor.dragBefore, meshToKhetPose(editor.selectedMesh));
@@ -508,7 +547,10 @@ function onObjectChange() {
         });
         return;
     }
-    if (editor.selectedMesh) writeHudPose(meshToKhetPose(editor.selectedMesh));
+    if (editor.selectedMesh) {
+        writeHudPose(meshToKhetPose(editor.selectedMesh));
+        refreshMaterialUv(editor.selectedMesh, khetController.getKhet(editor.selectedKhetId));
+    }
 }
 
 function ensureControls() {
@@ -626,11 +668,73 @@ function applyColliderMode() {
     if (khet) khet.colliderMode = mode;
     syncSelectedCollider();
     if (nodeSettings.nodeType === 0 && khet) {
-        const metadata = { ...khet };
-        delete metadata.gltfData;
-        nodeSettings.localKhets[khet.khetId] = metadata;
+        nodeSettings.localKhets[khet.khetId] = treehouseMetadataFromKhet(khet);
         nodeSettings.saveLocalKhets();
     }
+}
+
+function currentMaterialState() {
+    if (!editor.selectedKhetId) return null;
+    const khet = khetController.getKhet(editor.selectedKhetId);
+    if (!khet) return null;
+    return materialHudStateFromKhet(khet);
+}
+
+async function previewSelectedMaterial(config, albedo) {
+    if (!editor.selectedMesh || !editor.selectedKhetId) return;
+    const khet = khetController.getKhet(editor.selectedKhetId);
+    await applyMaterialConfig(editor.selectedMesh, config, {
+        albedoBytes: albedo,
+        originalSize: khet?.originalSize,
+        scale: [editor.selectedMesh.scale.x, editor.selectedMesh.scale.y, editor.selectedMesh.scale.z],
+    });
+}
+
+async function persistMaterialEdit(khet) {
+    if (!khet) return;
+    khetController.khets[khet.khetId] = khet;
+    if (nodeSettings.nodeType === 0) {
+        await persistTreehouseMaterial(khet, { nodeSettings, saveToCache });
+    } else if (nodeSettings.nodeType === 2) {
+        try {
+            const actor = await getUserNodeActor();
+            if (actor) {
+                await actor.updateKhetMetadata(khet.khetId, khetMetadataForCanister(khet));
+            }
+        } catch (error) {
+            log.error('Failed to persist material metadata:', error);
+        }
+    }
+    try {
+        const { online } = await import('../peermesh.js');
+        if (online.isHosting) online.send('khet-material', peerMaterialPayload(khet));
+    } catch (error) {
+        log.debug('Peer material broadcast skipped:', error);
+    }
+}
+
+async function commitSelectedMaterial(config, albedo, before) {
+    if (editor.applyingHistory || !editor.selectedKhetId || !editor.selectedMesh) return;
+    const khet = khetController.getKhet(editor.selectedKhetId);
+    if (!khet) return;
+    const next = cloneMaterialSnapshot(config, albedo);
+    const previous = before
+        ? cloneMaterialSnapshot(before.config, before.albedo)
+        : (() => {
+            const state = materialHudStateFromKhet(khet);
+            return cloneMaterialSnapshot(state.config, state.albedo);
+        })();
+    if (materialSnapshotsEqual(previous, next)) return;
+    assignMaterialToKhet(khet, next.config, next.albedo);
+    editorHistory.push({
+        type: 'material',
+        khetId: khet.khetId,
+        before: previous,
+        after: next,
+    });
+    updateHistoryButtons();
+    editor.dirty = true;
+    await persistMaterialEdit(khet);
 }
 
 function onHudInput() {
@@ -654,6 +758,7 @@ function onHudInput() {
     }
     applyPoseToMesh(editor.selectedMesh, pose);
     syncSelectedCollider();
+    refreshMaterialUv(editor.selectedMesh, khetController.getKhet(editor.selectedKhetId));
     editor.dirty = true;
     recordTransform(editor.selectedKhetId, before, meshToKhetPose(editor.selectedMesh));
     if (editor.boxHelper) editor.boxHelper.update();
@@ -701,9 +806,7 @@ async function persistSelected() {
     khetController.khets[khet.khetId] = khet;
 
     if (nodeSettings.nodeType === 0) {
-        const metadata = { ...khet };
-        delete metadata.gltfData;
-        nodeSettings.localKhets[khet.khetId] = metadata;
+        nodeSettings.localKhets[khet.khetId] = treehouseMetadataFromKhet(khet);
         nodeSettings.saveLocalKhets();
         await saveToCache(khet.khetId, khet);
     }
@@ -1053,6 +1156,7 @@ export function exitSceneEditor() {
     setHudVisible(false);
     setOutlinerVisible(false);
     hideEditGrid();
+    hideMaterialInspector();
     editorHistory.clear();
     const friendsHud = document.getElementById('friends-list-hud');
     if (friendsHud) friendsHud.style.display = '';
@@ -1085,6 +1189,15 @@ function bindHud() {
     bindClick('scene-editor-add-portal', () => { addDemoPortals(); });
     bindClick('scene-editor-add-replicant', () => { addDemoReplicant(); });
     bindEnvironmentForm(EDITOR_ENV_IDS, { live: true });
+    bindMaterialInspector({
+        getState: currentMaterialState,
+        onPreview: previewSelectedMaterial,
+        onCommit: commitSelectedMaterial,
+        onStatus: (text) => {
+            const status = document.getElementById('scene-editor-status');
+            if (status) status.textContent = text || '';
+        },
+    });
     const colliderSelect = document.getElementById('scene-editor-collider');
     if (colliderSelect && colliderSelect.dataset.bound !== '1') {
         colliderSelect.dataset.bound = '1';
