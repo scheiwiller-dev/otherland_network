@@ -776,10 +776,56 @@
                     <label>Penumbra <input type="range" id="scene-editor-light-penumbra" min="0" max="1" step="0.01" value="0.25"></label>
                     <label><input type="checkbox" id="scene-editor-light-shadow"> Cast shadow</label>
                     <label>Fixture tint <input type="color" id="scene-editor-light-emissive" value="#ffc27a"></label>
+                    <label>Group <input type="text" id="scene-editor-light-group" maxlength="40" placeholder="Optional group tag"></label>
                 </div>
                 <div id="scene-editor-behaviors-panel" class="hidden" data-right-panel="behaviors">
                     <div class="scene-panel-title">Behaviors</div>
-                    <p class="scene-editor-placeholder">Behavior tools arrive in a later piece.</p>
+                    <p id="scene-editor-behavior-empty" class="scene-editor-placeholder">Select a placed object to attach a behavior.</p>
+                    <div id="scene-editor-behavior-form" class="environment-panel hidden">
+                        <label>Type
+                            <select id="scene-editor-behavior-type">
+                                <option value="none">None</option>
+                                <option value="door">Toggleable Door</option>
+                                <option value="light_switch">Light Switch</option>
+                                <option value="seat">Sit-On Seat</option>
+                                <option value="teleport_pad">Teleport Pad</option>
+                                <option value="info_sign">Info Sign</option>
+                            </select>
+                        </label>
+                        <div data-behavior-fields="door">
+                            <label>Motion
+                                <select id="scene-editor-behavior-door-motion">
+                                    <option value="swing">Swing</option>
+                                    <option value="slide">Slide</option>
+                                </select>
+                            </label>
+                            <label>Auto-close ms <input type="number" id="scene-editor-behavior-autoclose" min="0" max="60000" step="100" value="0"></label>
+                        </div>
+                        <div data-behavior-fields="light_switch">
+                            <label>Light IDs <input type="text" id="scene-editor-behavior-light-ids" placeholder="light-a, light-b"></label>
+                            <label>Light group <input type="text" id="scene-editor-behavior-light-group" maxlength="40"></label>
+                        </div>
+                        <div data-behavior-fields="seat">
+                            <label>Seat height <input type="number" id="scene-editor-behavior-seat-height" min="0.1" max="2" step="0.05" value="0.45"></label>
+                            <label>Facing ° <input type="number" id="scene-editor-behavior-seat-facing" step="1" value="0"></label>
+                        </div>
+                        <div data-behavior-fields="teleport_pad">
+                            <label>Target X <input type="number" id="scene-editor-behavior-tp-x" step="0.1" value="0"></label>
+                            <label>Target Y <input type="number" id="scene-editor-behavior-tp-y" step="0.1" value="0"></label>
+                            <label>Target Z <input type="number" id="scene-editor-behavior-tp-z" step="0.1" value="2"></label>
+                            <label>Target yaw ° <input type="number" id="scene-editor-behavior-tp-yaw" step="1" value="0"></label>
+                            <label>Trigger
+                                <select id="scene-editor-behavior-trigger">
+                                    <option value="click">Click / E</option>
+                                    <option value="step">Step on</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div data-behavior-fields="info_sign">
+                            <label>Title <input type="text" id="scene-editor-behavior-title" maxlength="80"></label>
+                            <label>Text <textarea id="scene-editor-behavior-text" maxlength="400" rows="4"></textarea></label>
+                        </div>
+                    </div>
                 </div>
                 <p id="scene-editor-status" role="status"></p>
                 <p id="scene-editor-hint">W move · E rotate · R scale · G snap · F drop · Ctrl+Z undo · Esc exit</p>

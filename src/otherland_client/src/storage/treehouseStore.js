@@ -6,6 +6,7 @@ const PORTALS_KEY = 'treehousePortals';
 const SCREENS_KEY = 'treehouseScreens';
 const LIFECYCLE_KEY = 'treehouseWorldLifecycle';
 const LIGHTS_KEY = 'treehouseLights';
+const BEHAVIORS_KEY = 'treehouseBehaviors';
 
 /** Read TreeHouse khet metadata from localStorage. */
 export function loadLocalKhets(storage = globalThis.localStorage) {
@@ -123,4 +124,23 @@ export function loadTreehouseLights(storage = globalThis.localStorage) {
 export function saveTreehouseLights(lights, storage = globalThis.localStorage) {
     if (!storage || typeof storage.setItem !== 'function') return;
     storage.setItem(LIGHTS_KEY, JSON.stringify(Array.isArray(lights) ? lights : []));
+}
+
+/** Read TreeHouse interactive behavior metadata. */
+export function loadTreehouseBehaviors(storage = globalThis.localStorage) {
+    if (!storage || typeof storage.getItem !== 'function') return [];
+    const saved = storage.getItem(BEHAVIORS_KEY);
+    if (!saved) return [];
+    try {
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+/** Persist TreeHouse interactive behavior metadata. */
+export function saveTreehouseBehaviors(behaviors, storage = globalThis.localStorage) {
+    if (!storage || typeof storage.setItem !== 'function') return;
+    storage.setItem(BEHAVIORS_KEY, JSON.stringify(Array.isArray(behaviors) ? behaviors : []));
 }

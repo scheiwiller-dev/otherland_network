@@ -12,6 +12,25 @@ import Compare "../src/otherland_network/compare";
 
 Test.suite("User Node Canister Tests", func() {
 
+  Test.test("Types - should create an object behavior record", func() {
+    let behavior : Types.ObjectBehavior = {
+      khetId = "door-1";
+      kind = "door";
+      doorMotion = "swing";
+      autoCloseMs = 0.0;
+      lightIds = [];
+      lightGroup = "";
+      seatHeight = 0.45;
+      seatFacing = 0.0;
+      targetPosition = (0.0, 0.0, 2.0);
+      targetRotation = (0.0, 0.0, 0.0);
+      title = "";
+      body = "";
+      trigger = "click";
+    };
+    assert (behavior.kind == "door");
+  });
+
   Test.test("Types - should create default atmosphere and a world light", func() {
     let atmosphere = Types.defaultAtmosphere();
     assert (atmosphere.skyPreset == "day");
@@ -29,6 +48,7 @@ Test.suite("User Node Canister Tests", func() {
       penumbra = 0.2;
       castShadow = false;
       emissive = "#ffc27a";
+      group = "lobby";
     };
     assert (light.kind == "point");
   });

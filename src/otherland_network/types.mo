@@ -48,6 +48,7 @@ module {
     penumbra : Float;
     castShadow : Bool;
     emissive : Text;
+    group : Text;
   };
 
   public func defaultAtmosphere() : AtmosphereConfig {
@@ -71,6 +72,22 @@ module {
       fogNear = 8.0;
       fogFar = 42.0;
     }
+  };
+
+  public type ObjectBehavior = {
+    khetId : Text;
+    kind : Text;
+    doorMotion : Text;
+    autoCloseMs : Float;
+    lightIds : [Text];
+    lightGroup : Text;
+    seatHeight : Float;
+    seatFacing : Float;
+    targetPosition : Position;
+    targetRotation : Rotation;
+    title : Text;
+    body : Text;
+    trigger : Text;
   };
 
   public type ScreenMetadata = {

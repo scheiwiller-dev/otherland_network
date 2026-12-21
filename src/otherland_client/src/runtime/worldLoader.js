@@ -10,8 +10,9 @@ import { boundingRadiusOf, worldStreaming } from './largeWorld.js';
 import { portalRuntime } from './portals.js';
 import { screenRuntime } from './screens.js';
 import { worldLightRuntime } from './worldLights.js';
+import { syncBehaviorsForWorld } from './behaviors.js';
 import { loadAtmosphereForNode } from './atmospherePersist.js';
-import { applyEnvironmentSettings } from './environment.js';
+import { applyEnvironmentSettings, hideEditGrid } from './environment.js';
 import { peerSync } from './peerSync.js';
 import { spatialAudio } from './spatialAudio.js';
 import { replicantRuntime } from '../entities/replicantApi.js';
@@ -151,7 +152,12 @@ export const worldController = {
         this.unloadFallbackGround(params.scene, params.world);
         applySkyDome(params.scene);
 
-        await worldController.syncWithNode(params);
+            await worldController.syncWithNode(params);
+            for (const loaded of this.loadedKhets.values()) {
+                if (loaded?.mesh && !loaded.isAvatar && !params.sceneObjects.includes(loaded.mesh)) {
+                    params.sceneObjects.push(loaded.mesh);
+                }
+            }
 
         if (!Object.values(khetController.khets).some(khet => khet.khetType === 'SceneObject') && nodeSettings.groundPlane) {
             await this.loadFallbackGround(nodeSettings);
@@ -163,6 +169,7 @@ export const worldController = {
         await portalRuntime.syncWorld();
         await screenRuntime.syncWorld();
         await worldLightRuntime.syncWorld();
+        await syncBehaviorsForWorld();
         const atmosphere = await loadAtmosphereForNode({
             nodeType: nodeSettings.nodeType,
             peerAtmosphere: online.atmosphere || null,
@@ -172,6 +179,7 @@ export const worldController = {
             },
         });
         applyEnvironmentSettings(atmosphere);
+        if (!viewerState.sceneEditorActive) hideEditGrid(params.scene);
         peerSync.onWorldReload();
     },
 

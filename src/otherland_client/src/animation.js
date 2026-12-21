@@ -218,6 +218,7 @@ export const animator = {
         // Sync all scene objects with their physics bodies, skipping picked-up objects
         sceneObjects.forEach(obj => {
             if (viewerState.sceneEditorActive) return;
+            if (obj.userData?.behaviorAnimated) return;
             if (obj.userData && obj.userData.body && !obj.userData.isAvatar) {
                 
                 if (obj.userData.isPickedUp) {
@@ -268,6 +269,9 @@ export const animator = {
 
         portalRuntime.updateFromViewer(delta);
         screenRuntime.updateFromViewer(delta);
+        import('./runtime/behaviors.js').then(({ behaviorRuntime }) => {
+            behaviorRuntime.updateFromViewer();
+        }).catch(() => {});
         import('./runtime/worldLights.js').then(({ worldLightRuntime }) => {
             worldLightRuntime.manager?.updateCulling(viewerState.camera);
         }).catch(() => {});

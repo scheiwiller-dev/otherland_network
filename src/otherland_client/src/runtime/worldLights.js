@@ -128,6 +128,7 @@ class WorldLightManager {
         entry.group.rotation.set(...meta.rotation);
         entry.light.color.set(meta.color);
         entry.light.intensity = meta.intensity;
+        if (patch.enabled != null) meta.enabled = Boolean(patch.enabled);
         entry.light.distance = meta.distance;
         if (entry.light.isSpotLight) {
             entry.light.angle = meta.angle;
@@ -175,9 +176,10 @@ class WorldLightManager {
             const dy = cameraPosition ? entry.meta.position[1] - cameraPosition.y : 0;
             const dz = cameraPosition ? entry.meta.position[2] - cameraPosition.z : 0;
             const dist = Math.hypot(dx, dy, dz);
-            const visible = !cameraPosition || dist <= Math.max(LIGHT_CULL_DISTANCE, entry.meta.distance + 8);
-            entry.light.visible = visible;
-            entry.light.castShadow = Boolean(visible && entry.meta.castShadow && shadows.has(entry.meta.lightId));
+            const inRange = !cameraPosition || dist <= Math.max(LIGHT_CULL_DISTANCE, entry.meta.distance + 8);
+            const switchedOn = entry.meta.enabled !== false;
+            entry.light.visible = inRange && switchedOn;
+            entry.light.castShadow = Boolean(entry.light.visible && entry.meta.castShadow && shadows.has(entry.meta.lightId));
             if (entry.light.shadow) {
                 entry.light.shadow.mapSize.set(512, 512);
             }

@@ -47,6 +47,7 @@ export function normalizeWorldLight(input = {}) {
         penumbra: Math.max(0, Math.min(1, numberOr(input.penumbra, defaults.penumbra || 0.2))),
         castShadow: Boolean(input.castShadow),
         emissive: normalizeHexColor(input.emissive || input.color || defaults.color, defaults.color),
+        group: String(input.group || '').slice(0, 40),
     };
 }
 
@@ -72,6 +73,7 @@ export function lightToCanister(light) {
         penumbra: item.penumbra,
         castShadow: item.castShadow,
         emissive: item.emissive,
+        group: item.group,
     };
 }
 
@@ -90,6 +92,7 @@ export function lightFromCanister(raw) {
         penumbra: raw.penumbra,
         castShadow: raw.castShadow,
         emissive: raw.emissive,
+        group: raw.group,
     });
 }
 

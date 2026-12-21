@@ -33,6 +33,7 @@ actor UserNode {
     type WorldLifecycle = Types.WorldLifecycle;
     type AtmosphereConfig = Types.AtmosphereConfig;
     type WorldLight = Types.WorldLight;
+    type ObjectBehavior = Types.ObjectBehavior;
 
     transient let principalCompare = Compare.principalCompare;
 
@@ -59,6 +60,7 @@ actor UserNode {
     var worldLifecycle : WorldLifecycle = Types.defaultWorldLifecycle();
     var atmosphereStore : ?AtmosphereConfig = null;
     var lightStore : [WorldLight] = [];
+    var behaviorStore : [ObjectBehavior] = [];
 
     // **In-Memory HashMaps**
     transient var allowedReaders = Map.fromIter<Principal, ()>(allowedReadersEntries.values(), principalCompare);
@@ -986,6 +988,29 @@ actor UserNode {
             if (not lightAllowed(light)) { return #err("Invalid light") };
         };
         lightStore := lights;
+        #ok(())
+    };
+
+    func behaviorAllowed(behavior : ObjectBehavior) : Bool {
+        behavior.khetId.size() > 0 and behavior.khetId.size() <= 80
+            and (behavior.kind == "door" or behavior.kind == "light_switch" or behavior.kind == "seat" or behavior.kind == "teleport_pad" or behavior.kind == "info_sign")
+            and behavior.title.size() <= 80
+            and behavior.body.size() <= 400
+            and behavior.lightIds.size() <= 16
+    };
+
+    public query ({ caller }) func getObjectBehaviors() : async [ObjectBehavior] {
+        if (not canReadWorld(caller)) { return [] };
+        behaviorStore
+    };
+
+    public shared ({ caller }) func setObjectBehaviors(behaviors : [ObjectBehavior]) : async Result.Result<(), Text> {
+        if (not canBuild(caller)) { return #err("Unauthorized") };
+        if (behaviors.size() > 64) { return #err("Too many behaviors") };
+        for (behavior in behaviors.values()) {
+            if (not behaviorAllowed(behavior)) { return #err("Invalid behavior") };
+        };
+        behaviorStore := behaviors;
         #ok(())
     };
 

@@ -130,6 +130,7 @@ export const online = {
     screens: [],
     lights: [],
     atmosphere: null,
+    behaviors: [],
     khetLoadingProgress: 0,
     khetLoadingGoal: 0,
     khetsAreLoaded: false,
@@ -399,6 +400,9 @@ export const online = {
                 conn.send({ type: "screenlist", value: this.hostScreenList() });
                 conn.send({ type: 'atmosphere', value: viewerState.environment || null });
                 conn.send({ type: 'lightlist', value: (await import('./runtime/worldLights.js')).worldLightRuntime.definitions() });
+                const behaviors = await import('./runtime/behaviors.js');
+                conn.send({ type: 'behaviorlist', value: behaviors.behaviorRuntime.definitions() });
+                conn.send({ type: 'behaviorstate', value: behaviors.behaviorRuntime.snapshotStates() });
                 import('./worldRuntime.js').then(({ currentLifecycle }) => {
                     conn.send({ type: 'world-lifecycle', value: currentLifecycle() });
                 }).catch(() => {});
@@ -521,6 +525,23 @@ export const online = {
                         this.atmosphere = data.value;
                         import('./runtime/environment.js').then(({ applyEnvironmentSettings }) => {
                             applyEnvironmentSettings(data.value);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "behaviorlist":
+                    if (this.isJoined) {
+                        this.behaviors = Array.isArray(data.value) ? data.value : [];
+                        import('./runtime/behaviors.js').then(({ behaviorRuntime }) => {
+                            behaviorRuntime.replaceAll(this.behaviors);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "behaviorstate":
+                    if (this.isJoined) {
+                        import('./runtime/behaviors.js').then(({ behaviorRuntime }) => {
+                            behaviorRuntime.applyStates(data.value);
                         }).catch(() => {});
                     }
                     break;
