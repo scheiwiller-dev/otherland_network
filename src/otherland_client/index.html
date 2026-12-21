@@ -312,6 +312,13 @@
                     <button id="add-allowlist-btn" type="button">Add to allowlist</button>
                     <h3>Access requests</h3>
                     <div id="node-access-requests"></div>
+                    <h3>Node roles</h3>
+                    <p>Visitor can walk the node. Builder can edit and place objects. Moderator can also kick, ban, and mute visitors.</p>
+                    <div id="node-roles-list"></div>
+                    <h3>Users on my node</h3>
+                    <div id="node-session-players"></div>
+                    <h3>Banned users</h3>
+                    <div id="node-banned-users"></div>
                 </div>
             </div>
 
@@ -574,7 +581,7 @@
             <label><input type="checkbox" id="toggle-chat" checked> Show Chat</label><br>
             <label><input type="checkbox" id="toggle-friends" checked> Friends List</label><br>
             <label><input type="checkbox" id="toggle-map" checked> Show Map</label><br>
-            <label><input type="checkbox" id="toggle-radar" checked> Show Radar</label><br>
+            <label><input type="checkbox" id="toggle-radar" checked> Show presence overlay</label><br>
             <label><input type="checkbox" id="toggle-voice"> Enable Voice</label><br>
             <button id="vr-btn">Enter VR</button><br>
             <button id="back-settings-btn">Back</button>
@@ -645,7 +652,6 @@
             <button type="button" id="presence-radar-toggle">Radar</button>
             <button type="button" id="presence-voice-pill" class="hidden">Enable mic</button>
         </div>
-        <canvas id="presence-radar-canvas" width="160" height="160"></canvas>
     </div>
 
     <!-- GUI Areas -->
@@ -666,6 +672,12 @@
                     <button type="button" id="chat-toggle-btn" aria-expanded="true">Hide</button>
                     <span id="chat-unread-badge" class="nav-badge hidden" aria-live="polite"></span>
                 </div>
+                <div id="chat-dm-bar" class="hidden">
+                    <button type="button" id="chat-room-tab" class="is-active">Room</button>
+                    <button type="button" id="chat-dm-tab">DM</button>
+                </div>
+                <div id="whos-here">Nobody else is here</div>
+                <div id="chat-moderation" class="hidden"></div>
                 <div id="chat-body">
                     <div id="chat-messages"></div>
                     <div id="chat-compose">
@@ -677,7 +689,14 @@
             </div>
             <div id="interactionHint">No interaction detected</div>
             <div id="map">
+                <div id="map-legend">
+                    <span class="legend-friend">Friend</span>
+                    <span class="legend-user">Player</span>
+                    <span class="legend-portal">Portal</span>
+                    <span class="legend-replicant">Replicant</span>
+                </div>
                 <canvas id="mini-map-canvas"></canvas>
+                <canvas id="presence-radar-canvas" width="160" height="160"></canvas>
             </div>
         </div>
         <div id="guiTags">

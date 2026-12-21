@@ -86,6 +86,30 @@ module {
     timestamp : Int;
   };
 
+  public type NodeRole = {
+    #visitor;
+    #builder;
+    #moderator;
+  };
+
+  public type PresenceStatus = {
+    #online;
+    #away;
+    #offline;
+  };
+
+  public type FriendPresence = {
+    friend   : Principal;
+    lastSeen : Int;
+    status   : PresenceStatus;
+  };
+
+  public type SessionPlayer = {
+    principal  : Principal;
+    position   : Position;
+    lastUpdate : Int;
+  };
+
   public type CanisterDetails = {
     canisterId : Principal;
     owner      : Principal;

@@ -76,7 +76,8 @@ export function isSceneEditorActive() {
 }
 
 export function canUseSceneEditor(nodeType = nodeSettings.nodeType) {
-    return nodeType === 0 || nodeType === 2;
+    if (nodeType === 0 || nodeType === 2) return true;
+    return nodeType === 3 && Boolean(nodeSettings.canBuild);
 }
 
 export function refreshWorldEditButton() {

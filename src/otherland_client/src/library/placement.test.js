@@ -7,6 +7,7 @@ describe('library placement target', () => {
         expect(placementTarget(2)).toBe('node');
         expect(placementTarget(1)).toBeNull();
         expect(placementTarget(3)).toBeNull();
+        expect(placementTarget(3, { canBuild: true })).toBe('node');
         expect(placementActionLabel(0)).toBe('Place in TreeHouse');
         expect(placementActionLabel(2)).toBe('Place in this node');
         expect(placementUnavailableMessage(0)).toBe('');

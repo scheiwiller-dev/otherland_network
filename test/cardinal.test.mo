@@ -1,8 +1,10 @@
 import Test "mo:test";
 import Principal "mo:core/Principal";
 import Text "mo:core/Text";
+import Int "mo:core/Int";
 import Types "../src/otherland_network/types";
 import Social "../src/otherland_network/social";
+import Presence "../src/otherland_network/presence";
 
 Test.suite("Cardinal Canister Tests", func() {
 
@@ -103,6 +105,33 @@ Test.suite("Cardinal Canister Tests", func() {
     assert (next[0].action == "one");
     assert (Social.pageAuditLog(entries, 9, 2).size() == 0);
     assert (Social.clampAuditLimit(0) == Social.MAX_AUDIT_PAGE);
+  });
+
+  Test.test("Presence - heartbeat windows classify online, away, and offline", func() {
+    let now : Int = 1_000_000_000_000_000;
+    assert (Presence.presenceStatus(0, now) == #offline);
+    assert (Presence.presenceStatus(now - 60_000_000_000, now) == #online);
+    assert (Presence.presenceStatus(now - 300_000_000_000, now) == #away);
+    assert (Presence.presenceStatus(now - 1_000_000_000_000, now) == #offline);
+  });
+
+  Test.test("Presence - prune drops stale timestamps and stays bounded", func() {
+    let now : Int = Presence.PRESENCE_TTL_NS + 10;
+    let fresh = Principal.fromText("aaaaa-aa");
+    let stale = Principal.fromText("2vxsx-fae");
+    let pruned = Presence.prunePresence([(fresh, now - 5), (stale, 0)], now);
+    assert (pruned.size() == 1);
+    assert (pruned[0].0 == fresh);
+    assert (Presence.MAX_PRESENCE_ENTRIES == 4096);
+  });
+
+  Test.test("Presence - node roles map to builder and moderator rights", func() {
+    assert (Presence.roleLabel(#visitor) == "visitor");
+    assert (not Presence.roleCanBuild(#visitor));
+    assert (Presence.roleCanBuild(#builder));
+    assert (Presence.roleCanBuild(#moderator));
+    assert (Presence.roleCanModerate(#moderator));
+    assert (not Presence.roleCanModerate(#builder));
   });
 
   Test.test("Principal operations - should work with principals", func() {

@@ -30,6 +30,7 @@ export function showLoggedInUI() {
     updateFriendsList();
     refreshAdminAccess();
     online.openPeer();
+    import('../friendsPresence.js').then(({ startPresenceHeartbeat }) => startPresenceHeartbeat()).catch(() => {});
 }
 
 function initUsernameSetup() {

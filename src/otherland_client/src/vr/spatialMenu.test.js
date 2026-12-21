@@ -58,6 +58,7 @@ function snapshot(overrides = {}) {
         principal: 'Not signed in',
         isGuest: true,
         friends: { count: 0, names: [] },
+        chatMessages: ['Ada: Hello from the node'],
         editor: { active: false, canUndo: false, canRedo: true, selectedKhetId: null, gridVisible: true, canEdit: true },
         ...overrides,
     };
@@ -105,6 +106,11 @@ describe('spatial VR menu', () => {
         expect(menu.getState().layout.buttons.map((button) => button.label)).toEqual(
             expect.arrayContaining(['Day', 'Sunset', 'Night', 'Nebula']),
         );
+        menu.setTab('chat');
+        expect(menu.getState().layout.buttons.map((button) => button.label)).toEqual(
+            expect.arrayContaining(['Hello!', 'On my way']),
+        );
+        expect(menu.getState().layout.lines.map((line) => line.text).join(' ')).toMatch(/Ada: Hello/);
     });
 
     it('maps UV coordinates onto hit regions and dispatches clicks', async () => {

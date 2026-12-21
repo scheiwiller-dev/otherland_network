@@ -15,9 +15,15 @@ import { peerSync } from './runtime/peerSync.js';
 import { updatePresenceRadar } from './ui/presenceRadar.js';
 import { replicantRuntime } from './entities/replicantApi.js';
 import { user } from './user.js';
+import { isNetworkNodeType } from './networkSession.js';
+import { updateNameTags } from './nameTags.js';
 import { createLogger } from './utils/logger.js';
 
 const log = createLogger('animation');
+
+function refreshChatModerationSafe() {
+    import('./chat.js').then(({ refreshChatModeration }) => refreshChatModeration()).catch(() => {});
+}
 
 // Sync Variables
 let lastPositionUpdate = 0;
@@ -30,7 +36,7 @@ const timer = new THREE.Timer();
 
 // Send position to canister every 1s
 async function sendPositionUpdate() {
-    if (nodeSettings.nodeType === 2 && (avatarState.avatarMesh || viewerState.playerRig)) { // Adjust conditions as needed
+    if (isNetworkNodeType() && (avatarState.avatarMesh || viewerState.playerRig)) { // Own node and visited nodes
         try {
             const actor = await getUserNodeActor();
             const isVR = !!(viewerState.renderer && viewerState.renderer.xr && viewerState.renderer.xr.isPresenting);
@@ -46,7 +52,7 @@ async function sendPositionUpdate() {
 
 // Check nearby players every 5s
 async function queryPlayerPositions() {
-    if (nodeSettings.nodeType === 2) {
+    if (isNetworkNodeType()) {
 
         await online.connectToNearbyPeers();
     
@@ -61,14 +67,18 @@ async function queryPlayerPositions() {
             // Exclude yourself (compare IC principals, not PeerJS IDs)
             if (principalText !== selfPrincipal) {
                 present.push(principalText);
-                online.latestPositions.set(principalText, { position: { x, y, z }, quaternion: { x: 0, y: 0, z: 0, w: 1 } });
+                const peerId = online.peerIdForPrincipal(principalText) || principalText;
+                online.latestPositions.set(peerId, { position: { x, y, z }, quaternion: { x: 0, y: 0, z: 0, w: 1 } });
+                online.peerLabels.set(peerId, principalText);
             }
         });
         import('./chat.js').then(({ chat }) => {
             chat.notePlayersPresent(present);
+            chat.refreshModeration?.();
         }).catch((error) => {
             log.warn('Could not update chat presence:', error);
         });
+        refreshChatModerationSafe();
     }
 }
 
@@ -210,6 +220,7 @@ export const animator = {
         replicantRuntime.updateFromViewer(delta);
         peerSync.tick();
         updatePresenceRadar();
+        updateNameTags();
 
         // Render main scene - use XR camera in VR for correct viewpoint
         const renderCamera = isVRRender ? viewerState.renderer.xr.getCamera() : viewerState.camera;

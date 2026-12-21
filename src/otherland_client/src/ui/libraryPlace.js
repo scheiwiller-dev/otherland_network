@@ -73,8 +73,8 @@ function reportPlace(text, kind, onMessage) {
 }
 
 async function placeBytes(bytes, entryName, onMessage, poseOverride = null) {
-    const target = placementTarget(nodeSettings.nodeType);
-    const unavailable = placementUnavailableMessage(nodeSettings.nodeType);
+    const target = placementTarget(nodeSettings.nodeType, { canBuild: nodeSettings.canBuild });
+    const unavailable = placementUnavailableMessage(nodeSettings.nodeType, { canBuild: nodeSettings.canBuild });
     if (!target) {
         reportPlace(unavailable, 'error', onMessage);
         return false;
@@ -138,7 +138,7 @@ async function placeEntry(entry, onMessage, poseOverride = null) {
 
 /** Place an existing Library resource through the same TreeHouse/node pipeline. */
 export async function placeLibraryResource(id, { onMessage, pose } = {}) {
-    const unavailable = placementUnavailableMessage(nodeSettings.nodeType);
+    const unavailable = placementUnavailableMessage(nodeSettings.nodeType, { canBuild: nodeSettings.canBuild });
     if (unavailable) {
         reportPlace(unavailable, 'error', onMessage);
         return false;
@@ -190,8 +190,8 @@ export async function refreshLibraryPlace() {
     if (empty) empty.classList.toggle('hidden', hasEntries);
     if (list) list.classList.toggle('hidden', !hasEntries);
     if (button) {
-        button.textContent = placementActionLabel(nodeSettings.nodeType);
-        button.disabled = !hasEntries || !placementTarget(nodeSettings.nodeType);
+        button.textContent = placementActionLabel(nodeSettings.nodeType, { canBuild: nodeSettings.canBuild });
+        button.disabled = !hasEntries || !placementTarget(nodeSettings.nodeType, { canBuild: nodeSettings.canBuild });
     }
 }
 

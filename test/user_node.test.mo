@@ -5,6 +5,10 @@ import Text "mo:core/Text";
 import Nat "mo:core/Nat";
 import Array "mo:core/Array";
 import Types "../src/otherland_network/types";
+import Map "mo:core/Map";
+import Access "../src/otherland_network/access";
+import Presence "../src/otherland_network/presence";
+import Compare "../src/otherland_network/compare";
 
 Test.suite("User Node Canister Tests", func() {
 
@@ -106,6 +110,49 @@ Test.suite("User Node Canister Tests", func() {
   Test.test("Nat operations - should handle sizes", func() {
     let size : Nat = 1024 * 1024; // 1MB
     assert (size > 1000000);
+  });
+
+  Test.test("joinSession rejects banned and unauthorized visitors", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let anonymous = Principal.fromText("2vxsx-fae");
+    let banned = Map.empty<Principal, ()>();
+    let readers = Map.empty<Principal, ()>();
+    banned.add(Compare.principalCompare, visitor, ());
+    assert (not Presence.canJoinSession(?owner, banned, readers, visitor, true));
+    banned.remove(Compare.principalCompare, visitor);
+    assert (Presence.canJoinSession(?owner, banned, readers, owner, false));
+    assert (not Presence.canJoinSession(?owner, banned, readers, visitor, false));
+    assert (Presence.canJoinSession(?owner, banned, readers, visitor, true));
+    readers.add(Compare.principalCompare, visitor, ());
+    assert (Presence.canJoinSession(?owner, banned, readers, visitor, false));
+    assert (not Presence.canJoinSession(?owner, banned, readers, anonymous, true));
+  });
+
+  Test.test("session players can read positions and muted users cannot chat", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let readers = Map.empty<Principal, ()>();
+    let players = Map.empty<Principal, Types.PlayerData>();
+    let banned = Map.empty<Principal, ()>();
+    let muted = Map.empty<Principal, ()>();
+    players.add(Compare.principalCompare, visitor, {
+      principal = visitor;
+      position = (1.0, 2.0, 3.0);
+      signalingMessages = [];
+      lastUpdate = 1;
+    });
+    assert (Presence.canReadPositions(?owner, readers, players, visitor));
+    assert (Presence.canSendChat(?owner, readers, players, banned, muted, visitor));
+    muted.add(Compare.principalCompare, visitor, ());
+    assert (not Presence.canSendChat(?owner, readers, players, banned, muted, visitor));
+    assert (Access.isModerator(?owner, Map.empty<Principal, ()>(), owner));
+  });
+
+  Test.test("ban and mute lists stay bounded", func() {
+    assert (Presence.MAX_BANNED_USERS == 200);
+    assert (Presence.MAX_MUTED_USERS == 200);
+    assert (Presence.MAX_MODERATORS == 50);
   });
 
 });

@@ -13,6 +13,7 @@ export const RADAR_STORAGE_KEY = 'otherland.radar.visible';
 
 const KIND_STYLE = {
     user: { color: '#3ee0ff', shape: 'dot' },
+    friend: { color: '#ff4fd8', shape: 'friend' },
     portal: { color: '#d4a017', shape: 'diamond' },
     replicant: { color: '#35bd00', shape: 'triangle' },
     entity: { color: '#35bd00', shape: 'triangle' },
@@ -96,7 +97,7 @@ function persistVisible(visible) {
 }
 
 function radarRoot() {
-    return typeof document === 'undefined' ? null : document.getElementById('presence-radar');
+    return typeof document === 'undefined' ? null : document.getElementById('map');
 }
 
 function radarCanvas() {
@@ -112,11 +113,11 @@ function inWorldHud() {
 export function setRadarVisible(visible) {
     radarVisible = Boolean(visible);
     persistVisible(radarVisible);
-    const root = radarRoot();
+    const overlay = radarCanvas();
     const show = radarVisible && inWorldHud();
-    if (root) {
-        root.classList.toggle('hidden', !show);
-        root.style.display = show ? 'flex' : 'none';
+    if (overlay) {
+        overlay.classList.toggle('hidden', !show);
+        overlay.style.display = show ? 'block' : 'none';
     }
     const toggle = typeof document === 'undefined' ? null : document.getElementById('toggle-radar');
     if (toggle) toggle.checked = radarVisible;
@@ -149,16 +150,20 @@ export async function collectRadarEntities() {
     const entities = [];
     try {
         const { online } = await import('../peermesh.js');
+        const friendKind = (peerId) => {
+            const principal = online.peerPrincipals?.get(peerId) || peerId;
+            return online.friendPrincipals?.has(principal) ? 'friend' : 'user';
+        };
         for (const [peerId, remote] of online.remoteAvatars.entries()) {
             const meshPos = remote?.mesh?.position;
             const latest = online.latestPositions.get(peerId);
             const position = meshPos || latest?.position;
             if (!position) continue;
-            entities.push({ id: peerId, kind: 'user', position: asVec3(position) });
+            entities.push({ id: peerId, kind: friendKind(peerId), position: asVec3(position) });
         }
         for (const [peerId, latest] of online.latestPositions.entries()) {
             if (online.remoteAvatars.has(peerId) || !latest?.position) continue;
-            entities.push({ id: peerId, kind: 'user', position: asVec3(latest.position) });
+            entities.push({ id: peerId, kind: friendKind(peerId), position: asVec3(latest.position) });
         }
     } catch { /* radar can still draw portals */ }
 
@@ -205,9 +210,16 @@ function drawShape(ctx, shape, x, y, color) {
         ctx.lineTo(x - 4.5, y + 4);
         ctx.closePath();
     } else {
-        ctx.arc(x, y, 3.4, 0, Math.PI * 2);
+        ctx.arc(x, y, shape === 'friend' ? 4.4 : 3.4, 0, Math.PI * 2);
     }
     ctx.fill();
+    if (shape === 'friend') {
+        ctx.strokeStyle = '#ffe56a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, 7, 0, Math.PI * 2);
+        ctx.stroke();
+    }
 }
 
 export function drawRadar(entities, {

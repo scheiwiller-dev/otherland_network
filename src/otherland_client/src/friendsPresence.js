@@ -1,0 +1,146 @@
+import { user } from './runtime/userState.js';
+import { createLogger } from './utils/logger.js';
+
+const log = createLogger('friendsPresence');
+
+export const HEARTBEAT_INTERVAL_MS = 75_000;
+export const ONLINE_WINDOW_MS = 3 * 60_000;
+export const AWAY_WINDOW_MS = 15 * 60_000;
+
+let heartbeatTimer = null;
+let visibilityBound = false;
+let lastPresence = [];
+
+export function presenceStatusFromLastSeen(lastSeenMs, nowMs = Date.now()) {
+    const seen = Number(lastSeenMs) || 0;
+    if (seen <= 0) return 'offline';
+    const age = Math.max(0, nowMs - seen);
+    if (age <= ONLINE_WINDOW_MS) return 'online';
+    if (age <= AWAY_WINDOW_MS) return 'away';
+    return 'offline';
+}
+
+export function candidStatusKey(status) {
+    if (!status) return 'offline';
+    if (typeof status === 'string') return status;
+    if (typeof status === 'object') {
+        if ('online' in status) return 'online';
+        if ('away' in status) return 'away';
+        if ('offline' in status) return 'offline';
+    }
+    return 'offline';
+}
+
+export function lastSeenToMs(value) {
+    if (typeof value === 'bigint') {
+        return value > 100_000_000_000_000n ? Number(value / 1_000_000n) : Number(value);
+    }
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric) || numeric <= 0) return 0;
+    return numeric > 1e14 ? Math.floor(numeric / 1e6) : numeric;
+}
+
+export function presenceBadgeLabel(status) {
+    const key = candidStatusKey(status);
+    if (key === 'online') return 'Online';
+    if (key === 'away') return 'Away';
+    return 'Offline';
+}
+
+function isAuthenticated() {
+    return Boolean(user.getUserPrincipal());
+}
+
+function tabIsVisible() {
+    if (typeof document === 'undefined') return true;
+    return document.visibilityState === 'visible';
+}
+
+export async function sendHeartbeat() {
+    if (!isAuthenticated() || !tabIsVisible()) return false;
+    try {
+        const { getCardinalActor } = await import('./nodeManager.js');
+        const actor = await getCardinalActor();
+        if (typeof actor.recordHeartbeat === 'function') {
+            await actor.recordHeartbeat();
+            return true;
+        }
+    } catch (error) {
+        log.warn('Presence heartbeat failed:', error);
+    }
+    return false;
+}
+
+export async function fetchFriendPresence() {
+    if (!isAuthenticated()) {
+        lastPresence = [];
+        return lastPresence;
+    }
+    try {
+        const { getCardinalActor } = await import('./nodeManager.js');
+        const actor = await getCardinalActor();
+        if (typeof actor.getFriendPresence !== 'function') {
+            lastPresence = [];
+            return lastPresence;
+        }
+        const rows = await actor.getFriendPresence();
+        lastPresence = (rows || []).map((row) => ({
+            principal: row.friend?.toText ? row.friend.toText() : String(row.friend || ''),
+            lastSeenMs: lastSeenToMs(row.lastSeen),
+            status: candidStatusKey(row.status),
+        }));
+        return lastPresence;
+    } catch (error) {
+        log.warn('Could not fetch friend presence:', error);
+        return lastPresence;
+    }
+}
+
+export function currentFriendPresence() {
+    return lastPresence;
+}
+
+export function presenceFor(principalText) {
+    return lastPresence.find((entry) => entry.principal === principalText) || {
+        principal: principalText,
+        lastSeenMs: 0,
+        status: 'offline',
+    };
+}
+
+function stopHeartbeatTimer() {
+    if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+    }
+}
+
+function startHeartbeatTimer() {
+    stopHeartbeatTimer();
+    if (!isAuthenticated() || !tabIsVisible()) return;
+    sendHeartbeat();
+    heartbeatTimer = setInterval(() => {
+        if (!tabIsVisible()) {
+            stopHeartbeatTimer();
+            return;
+        }
+        sendHeartbeat();
+    }, HEARTBEAT_INTERVAL_MS);
+}
+
+function onVisibilityChange() {
+    if (tabIsVisible()) startHeartbeatTimer();
+    else stopHeartbeatTimer();
+}
+
+export function startPresenceHeartbeat() {
+    if (typeof document !== 'undefined' && !visibilityBound) {
+        visibilityBound = true;
+        document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    startHeartbeatTimer();
+}
+
+export function stopPresenceHeartbeat() {
+    stopHeartbeatTimer();
+}

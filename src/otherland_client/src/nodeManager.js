@@ -295,7 +295,7 @@ export async function refreshNodeList() {
             connectNodeBtn.textContent = "Connect";
             connectNodeBtn.addEventListener('click', async () => {
                 document.getElementById("enter-node-btn").style.display = "block";
-                await nodeSettings.changeNode({type: node.owner === userPrincipal ? 2 : 3, id: node.canisterId})
+                await nodeSettings.changeNode({type: node.owner === userPrincipal ? 2 : 3, id: node.canisterId, owner: node.owner})
             });
             tdConnect.appendChild(connectNodeBtn);
             tr.appendChild(tdConnect);
@@ -379,6 +379,9 @@ export async function getUserCanisterId() {
 // Join Node
 export async function joinNetworkSession() {
     const actor = await getUserNodeActor();
+    if (!actor) {
+        throw new Error('No user node is connected');
+    }
     const principal = await actor.joinSession();
     log.info(`Joined Network session with principal: ${principal}`);
     return principal;
@@ -387,13 +390,21 @@ export async function joinNetworkSession() {
 // Leave Node
 export async function leaveNetworkSession() {
     const actor = await getUserNodeActor();
+    if (!actor) return;
     await actor.leaveSession();
     log.info("Left Network session");
 }
 
 nodeSettings.changeNode = async function changeNode(newNode) {
+    const previousType = this.nodeType;
+    const previousId = this.nodeId;
+    if ((previousType === 2 || previousType === 3) && (newNode.type !== previousType || newNode.id !== previousId)) {
+        const { leaveNetworkSession: leaveSession } = await import('./networkSession.js');
+        await leaveSession();
+    }
     this.nodeType = newNode.type;
     this.nodeId = newNode.id;
+    this.nodeOwnerPrincipal = newNode.owner || this.nodeOwnerPrincipal || null;
 
     this.displayNodeConfig();
 

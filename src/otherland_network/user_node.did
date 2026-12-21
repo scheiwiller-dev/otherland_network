@@ -4,6 +4,12 @@ type Size =
    float64;
    float64;
  };
+type SessionPlayer = 
+ record {
+   lastUpdate: int;
+   position: Position;
+   "principal": principal;
+ };
 type Scale = 
  record {
    float64;
@@ -60,6 +66,7 @@ service : {
   acceptCycles: () -> ();
   addReader: (reader: principal) -> ();
   backupKhets: () -> (text);
+  banUser: (user: principal) -> (Result);
   clearAllKhets: () -> ();
   clearBlobs: () -> ();
   deleteBlob: (blobId: text) -> ();
@@ -73,6 +80,7 @@ service : {
                                       principal;
                                       Position;
                                     }) query;
+  getBannedUsers: () -> (vec principal) query;
   getBlobChunk: (blobId: text, chunkIndex: nat) -> (opt blob) query;
   getBlobSize: (blobId: text) -> (opt nat) query;
   getChatHistory: () -> (vec Message) query;
@@ -80,8 +88,10 @@ service : {
   getKhet: (khetId: text) -> (opt KhetMetadata) query;
   getKhetsByType: (khetType: text, _includePrivate: bool) ->
    (vec KhetMetadata) query;
+  getMutedUsers: () -> (vec principal) query;
   getNearbyPlayers: (count: nat) -> (vec principal) query;
   getSceneObjectKhets: () -> (vec KhetMetadata) query;
+  getSessionPlayers: () -> (vec SessionPlayer) query;
   getSignalingMessages: () -> (vec record {
                                      principal;
                                      text;
@@ -97,7 +107,9 @@ service : {
       new: text;
     });
   joinSession: () -> (principal);
+  kickUser: (user: principal) -> (Result);
   leaveSession: () -> ();
+  muteUser: (user: principal) -> (Result);
   removeKhet: (khetId: text) -> ();
   removeReader: (reader: principal) -> ();
   revokeReadAccess: (user: principal) -> ();
@@ -105,8 +117,11 @@ service : {
   sendChatMessage: (message: Message) -> ();
   sendSignalingMessage: (to: principal, message: text) -> ();
   setCardinalId: (newCardinal: principal) -> (Result);
+  setModerator: (user: principal, enabled: bool) -> ();
   setUsername: (newName: text) -> (Result);
   storeBlobChunk: (blobId: text, chunkIndex: nat, chunkData: blob) -> ();
+  unbanUser: (user: principal) -> (Result);
+  unmuteUser: (user: principal) -> (Result);
   updateKhetMetadata: (khetId: text, newMetadata: KhetMetadata) -> (Result);
   updateKhetPermission: (khetId: text, allowedReadersList: vec principal,
    allowedWritersList: vec principal) -> (Result);

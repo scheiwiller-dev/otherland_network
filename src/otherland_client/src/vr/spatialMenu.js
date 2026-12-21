@@ -40,9 +40,12 @@ export const SPATIAL_MENU_TABS = [
     { id: 'library', label: 'Library' },
     { id: 'scene', label: 'Scene' },
     { id: 'environment', label: 'Environment' },
+    { id: 'chat', label: 'Chat' },
     { id: 'settings', label: 'Settings' },
     { id: 'profile', label: 'Profile' },
 ];
+
+export const VR_CHAT_PHRASES = ['Hello!', 'On my way', 'Need help', 'Nice build', 'Goodbye'];
 
 export const MENU_OPEN_DISTANCE = 1.4;
 const LIST_ROW_HEIGHT = 42;
@@ -80,9 +83,18 @@ function defaultDataSource() {
                 principal: principal || 'Not signed in',
                 isGuest: !principal,
                 friends: readFriendsSummary(),
+                chatMessages: readRecentChat(),
             };
         },
     };
+}
+
+function readRecentChat() {
+    if (typeof document === 'undefined') return [];
+    const lines = [...document.querySelectorAll('#chat-messages .chat-line, #chat-messages .chat-system')]
+        .map((el) => (el.textContent || '').trim())
+        .filter(Boolean);
+    return lines.slice(-6);
 }
 
 function readFriendsSummary() {
@@ -98,6 +110,10 @@ function readFriendsSummary() {
 
 function defaultActions() {
     return {
+        async sendChatPhrase(text) {
+            const { chat } = await import('../chat.js');
+            return chat.sendMessage(text);
+        },
         async enterTreeHouse() {
             const { enterWorld } = await import('../ui/treehouseControls.js');
             if (nodeSettings.nodeType !== NODE_TYPE.OWN_TREEHOUSE) {
@@ -199,11 +215,11 @@ function defaultActions() {
 
 function tabRects() {
     const tabs = [];
-    const startX = 28;
+    const startX = 18;
     const y = 70;
-    const w = 156;
+    const w = 132;
     const h = 40;
-    const gap = 8;
+    const gap = 6;
     SPATIAL_MENU_TABS.forEach((tab, index) => {
         tabs.push({
             ...tab,
@@ -500,6 +516,21 @@ export function createSpatialMenu(options = {}) {
             buttons.push(button('treehouse-settings-env', 'TreeHouse Settings', 232, 236, 230, 46, {
                 onClick: () => showNotice('TreeHouse Settings', 'Sky, fog, and Edit Grid stay available here without signing in.'),
             }));
+        } else if (state.tab === 'chat') {
+            lines.push({ text: 'Recent chat (read-only)', y: 140, strong: true });
+            const recent = snap.chatMessages || [];
+            if (!recent.length) {
+                lines.push({ text: 'No messages yet.', y: 172, muted: true });
+            } else {
+                recent.forEach((line, index) => {
+                    lines.push({ text: line.slice(0, 72), y: 168 + index * 26, muted: index < recent.length - 1 });
+                });
+            }
+            VR_CHAT_PHRASES.forEach((phrase, index) => {
+                buttons.push(button(`phrase:${phrase}`, phrase, 36 + (index % 3) * 200, 340 + Math.floor(index / 3) * 52, 188, 44, {
+                    onClick: () => actions.sendChatPhrase(phrase),
+                }));
+            });
         } else if (state.tab === 'settings') {
             lines.push({ text: 'VR locomotion comfort', y: 140, strong: true });
             buttons.push(button('turn-snap', 'Snap Turn', 36, 164, 160, 44, {

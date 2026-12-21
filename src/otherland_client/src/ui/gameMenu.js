@@ -127,6 +127,7 @@ export function initGameMenu() {
 
             syncWorldPresence(false);
             animator.stop();
+            import('../networkSession.js').then(({ leaveNetworkSession }) => leaveNetworkSession()).catch(() => {});
 
             if (!isTouchDevice) {
                 viewerState.controls.unlock();

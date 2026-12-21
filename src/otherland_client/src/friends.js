@@ -15,6 +15,12 @@ import {
 } from './friendNodes.js';
 import { formatInviteExpiry, invitationRecord, invitationToken, invitePath } from './inviteLinks.js';
 import { refreshBlockedUsers } from './personalBlocks.js';
+import {
+    fetchFriendPresence,
+    presenceBadgeLabel,
+    presenceFor,
+} from './friendsPresence.js';
+import { openDirectMessage } from './chat.js';
 import { createLogger } from './utils/logger.js';
 
 const log = createLogger('friends');
@@ -180,7 +186,11 @@ function renderFriendsHud(entries) {
     list.id = 'friends-list-hud-items';
     for (const entry of entries) {
         const item = document.createElement('li');
-        item.textContent = entry.label;
+        const badge = document.createElement('span');
+        badge.className = `presence-badge is-${entry.status || 'offline'}`;
+        badge.textContent = presenceBadgeLabel(entry.status);
+        item.appendChild(badge);
+        item.appendChild(document.createTextNode(` ${entry.label}`));
         item.title = entry.principal;
         list.appendChild(item);
     }
@@ -203,6 +213,12 @@ async function loadFriendsList() {
         return;
     }
     const friends = await withTimeout(actor.getFriends(), CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE);
+    try {
+        const { online } = await import('./peermesh.js');
+        online.friendPrincipals = new Set((friends || []).map((principal) => principal.toText()));
+    } catch (error) {
+        log.warn('Could not mark friend principals for radar:', error);
+    }
     const pendingRequests = await withTimeout(
         actor.getPendingFriendRequests(),
         CARDINAL_CALL_TIMEOUT_MS,
@@ -215,6 +231,8 @@ async function loadFriendsList() {
         ? await withTimeout(actor.getBlockedUsers(), CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE)
         : [];
     await refreshBlockedUsers();
+    const presenceRows = await fetchFriendPresence();
+    const presenceByPrincipal = new Map(presenceRows.map((row) => [row.principal, row.status]));
     setPendingBadge(pendingRequests.length);
 
     let availableNodes = nodeSettings.availableNodes;
@@ -392,13 +410,25 @@ async function loadFriendsList() {
     const hudEntries = [];
     for (const principal of friends) {
         const label = await lookupPersonLabel(actor, principal);
-        hudEntries.push({ label: label.primary, principal: principal.toText() });
+        const status = presenceByPrincipal.get(principal.toText()) || presenceFor(principal.toText()).status;
+        hudEntries.push({ label: label.primary, principal: principal.toText(), status });
         const row = document.createElement('tr');
         
         const cellPrincipal = document.createElement('td');
         renderPerson(cellPrincipal, label);
+        const badge = document.createElement('span');
+        badge.className = `presence-badge is-${status}`;
+        badge.textContent = presenceBadgeLabel(status);
+        cellPrincipal.appendChild(badge);
 
         const cellActions = document.createElement('td');
+
+        const dmBtn = document.createElement('button');
+        dmBtn.textContent = 'DM';
+        dmBtn.style.margin = '5px';
+        dmBtn.addEventListener('click', () => {
+            openDirectMessage({ targetId: principal.toText(), label: label.primary });
+        });
 
         const visitBtn = document.createElement('button');
         visitBtn.textContent = 'Visit node';
@@ -431,6 +461,7 @@ async function loadFriendsList() {
             await confirmBlockUser(principal, label.primary);
         });
 
+        cellActions.appendChild(dmBtn);
         cellActions.appendChild(visitBtn);
         cellActions.appendChild(inviteBtn);
         cellActions.appendChild(removeBtn);
