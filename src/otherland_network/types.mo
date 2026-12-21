@@ -74,6 +74,18 @@ module {
     timestamp : Int;
   };
 
+  public type NodeAccessMode = {
+    #public_;
+    #friends;
+    #allowlist;
+  };
+
+  public type NodeAccessRequest = {
+    from      : Principal;
+    owner     : Principal;
+    timestamp : Int;
+  };
+
   public type CanisterDetails = {
     canisterId : Principal;
     owner      : Principal;

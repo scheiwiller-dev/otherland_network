@@ -60,10 +60,14 @@ function createElement(tag) {
         disabled: false,
         textContent: '',
         value: '',
+        dataset: {},
         style: { display: '' },
         children: [],
         _html: '',
         classList: { add() {}, remove() {} },
+        change() {
+            (listeners.change || []).forEach((fn) => fn({ type: 'change', target: element }));
+        },
         addEventListener(type, fn) {
             (listeners[type] ||= []).push(fn);
         },
@@ -120,12 +124,19 @@ function installDom() {
         'save-node-title-btn',
         'allow-all-friends-btn',
         'node-friends-access-list',
+        'node-access-mode',
+        'allowlist-identifier-input',
+        'add-allowlist-btn',
+        'node-access-requests',
+        'request-node-access-input',
+        'request-node-access-btn',
     ];
     for (const id of ids) {
         const element = createElement(id === 'allowed-users-list' ? 'ul' : 'div');
         element.id = id;
         elements[id] = element;
     }
+    elements['node-access-mode'].value = 'allowlist';
     globalThis.document = {
         getElementById(id) { return elements[id] || null; },
         createElement,
@@ -141,23 +152,38 @@ describe('node settings access', () => {
     let elements;
     let actor;
     let isPublic;
+    let accessMode;
 
     beforeEach(() => {
         elements = installDom();
         showNoticeDialog.mockClear();
         isPublic = false;
+        accessMode = { allowlist: null };
         nodeSettings.nodeId = nodeId;
         nodeSettings.nodeType = 2;
         actor = {
             addAllowed: vi.fn(async () => ({ ok: null })),
             addAllowedUser: vi.fn(async () => ({ ok: null })),
             removeAllowed: vi.fn(async () => ({ ok: null })),
-            setNodeVisibility: vi.fn(async (next) => { isPublic = next; }),
+            setNodeVisibility: vi.fn(async (next) => {
+                isPublic = next;
+                accessMode = next ? { public: null } : { allowlist: null };
+            }),
             getNodeVisibility: vi.fn(async () => [isPublic]),
             getAllowedUsers: vi.fn(async () => [Principal.fromText(userId), friendPrincipal]),
             getFriends: vi.fn(async () => [friendPrincipal]),
             getNodeTitle: vi.fn(async () => ['Dock']),
             setNodeTitle: vi.fn(async () => ({ ok: null })),
+            getNodeAccessMode: vi.fn(async () => [accessMode]),
+            setNodeAccessMode: vi.fn(async (mode) => {
+                accessMode = mode;
+                isPublic = Boolean(mode && mode.public !== undefined);
+                return { ok: null };
+            }),
+            getNodeAccessRequests: vi.fn(async () => []),
+            respondToNodeAccessRequest: vi.fn(async () => ({ ok: null })),
+            resolveUsername: vi.fn(async () => [friendPrincipal]),
+            requestNodeAccess: vi.fn(async () => ({ ok: null })),
         };
         getCardinalActor.mockReset();
         getCardinalActor.mockResolvedValue(actor);
@@ -372,6 +398,27 @@ describe('node settings access', () => {
             title: 'Node',
             message: '1 friend can now visit this node.',
         });
+    });
+
+    it('adds a non-friend to the allowlist by username', async () => {
+        await openSettings();
+        elements['allowlist-identifier-input'].value = 'Ada';
+        const reloads = await reloadsAfter(() => elements['add-allowlist-btn'].click());
+        expect(actor.resolveUsername).toHaveBeenCalledWith('Ada');
+        expect(actor.addAllowedUser).toHaveBeenCalledTimes(1);
+        expect(actor.addAllowedUser.mock.calls[0][1].toText()).toBe(friendId);
+        expect(reloads).toBe(1);
+    });
+
+    it('sets friends-only access mode from Node Settings', async () => {
+        await openSettings();
+        expect(elements['node-access-mode'].value).toBe('allowlist');
+        const reloads = await reloadsAfter(() => {
+            elements['node-access-mode'].value = 'friends';
+            return elements['node-access-mode'].change();
+        });
+        expect(actor.setNodeAccessMode).toHaveBeenCalledWith({ friends: null });
+        expect(reloads).toBe(1);
     });
 
     it('does not call addAllowedUser when every friend already has access', async () => {

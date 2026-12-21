@@ -3,7 +3,7 @@ import { updateFriendsList } from '../friends.js';
 import { updateProfileDisplay } from '../user.js';
 import { setLibraryActive } from './libraryPanel.js';
 import { refreshLibraryPlace } from './libraryPlace.js';
-import { refreshAdminDirectory, refreshCardinalCycles } from './adminPanel.js';
+import { refreshAdminDirectory, refreshAuditLog, refreshCardinalCycles } from './adminPanel.js';
 import { refreshAdminNodeStatus } from './adminWasm.js';
 
 const tabs = document.querySelectorAll('.tab');
@@ -36,6 +36,7 @@ export function showTab(tabId, options = {}) {
             refreshCardinalCycles();
             refreshAdminNodeStatus();
             refreshAdminDirectory();
+            refreshAuditLog();
             break;
     }
 }

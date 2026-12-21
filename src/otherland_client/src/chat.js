@@ -14,8 +14,10 @@ import {
     nextUnreadCount,
     presenceDiff,
     shouldCollapseChatByDefault,
+    shouldHideChatSender,
     validateChatText,
 } from './chatDisplay.js';
+import { currentBlockedUsers, refreshBlockedUsers } from './personalBlocks.js';
 import { createLogger } from './utils/logger.js';
 
 const log = createLogger('chat');
@@ -106,6 +108,7 @@ function appendLine({ className, text }) {
 }
 
 async function renderChatMessage(message, { countUnread = false } = {}) {
+    if (shouldHideChatSender(message && message.sender, currentBlockedUsers())) return;
     const time = new Date(messageTimeMs(message.timestamp)).toLocaleTimeString();
     const sender = await displayNameFor(message.sender);
     appendLine({
@@ -194,6 +197,7 @@ export const chat = {
     },
 
     receiveMessage(message) {
+        if (shouldHideChatSender(message && message.sender, currentBlockedUsers())) return;
         this.messages.push(message);
         this.notifyListeners(message);
     },
@@ -242,6 +246,7 @@ async function sendFromInput() {
 }
 
 export function initChat() {
+    refreshBlockedUsers();
     const {
         messages: chatMessages,
         input: chatInput,

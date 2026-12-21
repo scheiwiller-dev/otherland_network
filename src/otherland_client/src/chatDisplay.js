@@ -91,6 +91,14 @@ export function nextUnreadCount(current, { chatVisible, incoming }) {
     return Math.max(0, Number(current) || 0) + 1;
 }
 
+/** Hide chat from personally blocked principals. Peer-id senders stay visible. */
+export function shouldHideChatSender(sender, blockedUsers) {
+    const key = String(sender || '').trim();
+    if (!key || !blockedUsers) return false;
+    if (typeof blockedUsers.has === 'function') return blockedUsers.has(key);
+    return Array.isArray(blockedUsers) && blockedUsers.includes(key);
+}
+
 export function presenceDiff(previousIds, nextIds) {
     const previous = new Set(previousIds || []);
     const next = new Set(nextIds || []);

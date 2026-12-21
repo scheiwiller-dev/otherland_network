@@ -7,6 +7,7 @@ vi.mock('../library.js', () => ({ loadLibraryObjects: vi.fn() }));
 vi.mock('./adminPanel.js', () => ({
     refreshCardinalCycles: vi.fn(),
     refreshAdminDirectory: vi.fn(),
+    refreshAuditLog: vi.fn(),
 }));
 vi.mock('./adminWasm.js', () => ({ refreshAdminNodeStatus: vi.fn() }));
 
@@ -21,13 +22,14 @@ vi.hoisted(() => {
 import { showTab } from './tabs.js';
 import { refreshNodeList } from '../nodeManager.js';
 import { updateFriendsList } from '../friends.js';
-import { refreshAdminDirectory, refreshCardinalCycles } from './adminPanel.js';
+import { refreshAdminDirectory, refreshAuditLog, refreshCardinalCycles } from './adminPanel.js';
 
 describe('showTab network refresh', () => {
     beforeEach(() => {
         refreshNodeList.mockClear();
         updateFriendsList.mockClear();
         refreshAdminDirectory.mockClear();
+        refreshAuditLog.mockClear();
         refreshCardinalCycles.mockClear();
     });
 
@@ -46,8 +48,10 @@ describe('showTab network refresh', () => {
     it('loads admin directory data only when the admin tab is opened', () => {
         showTab('profile-tab');
         expect(refreshAdminDirectory).not.toHaveBeenCalled();
+        expect(refreshAuditLog).not.toHaveBeenCalled();
         showTab('admin-tab');
         expect(refreshCardinalCycles).toHaveBeenCalledOnce();
         expect(refreshAdminDirectory).toHaveBeenCalledOnce();
+        expect(refreshAuditLog).toHaveBeenCalledOnce();
     });
 });

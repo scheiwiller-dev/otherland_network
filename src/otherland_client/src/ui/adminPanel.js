@@ -12,6 +12,7 @@ import {
     setAdminConfirmMessage,
     topUpConfirmMessage,
 } from '../adminDirectory.js';
+import { AUDIT_PAGE_SIZE, auditLogRows } from '../auditLog.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/adminPanel');
@@ -223,6 +224,57 @@ async function transferAdmin() {
     }
 }
 
+let auditOffset = 0;
+
+/** Load the Cardinal audit log only when the Admin tab is opened or refreshed. */
+export async function refreshAuditLog({ reset = true } = {}) {
+    const list = document.getElementById('admin-audit-log');
+    if (!list) return;
+    if (reset) {
+        auditOffset = 0;
+        list.innerHTML = '';
+    }
+    try {
+        const actor = await getCardinalActor();
+        if (!actor.getAuditLog) {
+            list.textContent = 'Audit log is unavailable.';
+            return;
+        }
+        const entries = await actor.getAuditLog(auditOffset, AUDIT_PAGE_SIZE);
+        const rows = auditLogRows(entries);
+        if (!rows.length) {
+            if (!auditOffset) list.textContent = 'No audit entries yet.';
+            return;
+        }
+        let table = list.querySelector ? list.querySelector('table') : null;
+        if (!table) {
+            table = document.createElement('table');
+            table.className = 'friends-table';
+            const header = document.createElement('tr');
+            for (const title of ['Time', 'User', 'Action', 'Details']) {
+                const th = document.createElement('th');
+                th.textContent = title;
+                header.appendChild(th);
+            }
+            table.appendChild(header);
+            list.appendChild(table);
+        }
+        for (const row of rows) {
+            const tr = document.createElement('tr');
+            for (const value of [row.time, row.user, row.action, row.details]) {
+                const td = document.createElement('td');
+                td.textContent = value;
+                tr.appendChild(td);
+            }
+            table.appendChild(tr);
+        }
+        auditOffset += rows.length;
+    } catch (error) {
+        log.error('Failed to read audit log:', error);
+        list.textContent = 'Could not load the audit log.';
+    }
+}
+
 export function initAdminPanel() {
     const refreshBtn = document.getElementById('refresh-cardinal-cycles-btn');
     if (refreshBtn) {
@@ -246,4 +298,16 @@ export function initAdminPanel() {
     if (unblockBtn) unblockBtn.addEventListener('click', () => setBlocked(false));
     const setAdminBtn = document.getElementById('admin-set-btn');
     if (setAdminBtn) setAdminBtn.addEventListener('click', () => transferAdmin());
+    const refreshAuditBtn = document.getElementById('refresh-admin-audit-btn');
+    if (refreshAuditBtn) {
+        refreshAuditBtn.addEventListener('click', () => {
+            refreshAuditLog({ reset: true });
+        });
+    }
+    const moreAuditBtn = document.getElementById('admin-audit-more-btn');
+    if (moreAuditBtn) {
+        moreAuditBtn.addEventListener('click', () => {
+            refreshAuditLog({ reset: false });
+        });
+    }
 }
