@@ -253,13 +253,49 @@
 }
 
 #scene-quick-library {
-  right: 280px;
+  right: 316px;
   bottom: 16px;
+  width: 240px;
+  box-sizing: border-box;
 
   #scene-quick-library-empty,
   #scene-quick-library-status {
     margin: 0 0 8px;
     font-size: 12px;
+  }
+
+  #scene-quick-library-status {
+    min-height: 1.2em;
+  }
+
+  #scene-quick-library-tabs,
+  #scene-quick-library-categories {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 8px;
+  }
+
+  #scene-quick-library-tabs button,
+  #scene-quick-library-categories button {
+    width: auto;
+    text-align: center;
+  }
+
+  #scene-quick-library-search {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 8px;
+    padding: 6px 8px;
+    background: #111;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+
+  #scene-quick-library-filters.hidden {
+    display: none;
   }
 
   #scene-quick-library-list {

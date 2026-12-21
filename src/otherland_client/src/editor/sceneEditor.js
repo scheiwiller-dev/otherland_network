@@ -28,6 +28,7 @@ import { animator } from '../animation.js';
 import { editorHistory } from './history.js';
 import {
     bindOutlinerChrome,
+    bindQuickLibraryChrome,
     renderOutliner,
     renderQuickLibrary,
     setOutlinerVisible,
@@ -871,6 +872,13 @@ async function deleteSelected() {
     await refreshLoadedWorld();
 }
 
+async function afterQuickPlace(placed) {
+    if (!placed) return;
+    await khetController.loadAllKhets();
+    await refreshLoadedWorld();
+    await renderQuickLibrary({ onPlace: placeLibraryInFront, onPlaceStarter: placeStarterInFront });
+}
+
 async function placeLibraryInFront(entryId) {
     const { placeLibraryResource } = await import('../ui/libraryPlace.js');
     const status = document.getElementById('scene-quick-library-status');
@@ -880,10 +888,19 @@ async function placeLibraryInFront(entryId) {
             if (status) status.textContent = text || '';
         },
     });
-    if (!placed) return;
-    await khetController.loadAllKhets();
-    await refreshLoadedWorld();
-    await renderQuickLibrary({ onPlace: placeLibraryInFront });
+    await afterQuickPlace(placed);
+}
+
+async function placeStarterInFront(itemId) {
+    const { placeStarterResource } = await import('../ui/libraryPlace.js');
+    const status = document.getElementById('scene-quick-library-status');
+    const placed = await placeStarterResource(itemId, {
+        pose: cameraFrontPose(),
+        onMessage: (text) => {
+            if (status) status.textContent = text || '';
+        },
+    });
+    await afterQuickPlace(placed);
 }
 
 function toggleLibraryDrawer() {
@@ -925,7 +942,8 @@ export async function enterSceneEditor() {
         refreshHud();
         refreshEditorChrome();
         writeEnvironmentForm(EDITOR_ENV_IDS);
-        await renderQuickLibrary({ onPlace: placeLibraryInFront });
+        bindQuickLibraryChrome({ onPlace: placeLibraryInFront, onPlaceStarter: placeStarterInFront });
+        await renderQuickLibrary({ onPlace: placeLibraryInFront, onPlaceStarter: placeStarterInFront });
         viewerState.canvas?.focus();
         return true;
     } catch (error) {

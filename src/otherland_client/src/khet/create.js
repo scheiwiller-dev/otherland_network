@@ -4,7 +4,7 @@ import { toArrayBuffer } from '../library/bytes.js';
 import { computeSHA256 } from '../utils/sha256.js';
 import { assembleKhet } from './record.js';
 import { mapKhetType } from './types.js';
-import { degreesToRadians } from './pose.js';
+import { degreesToRadians, normalizeColliderMode } from './pose.js';
 
 function parseGlbBuffer(buffer) {
     const loader = new GLTFLoader();
@@ -27,6 +27,7 @@ export async function createKhetFromBytes(gltfData, khetTypeStr, {
     textures = [],
     code = null,
     khetId = crypto.randomUUID(),
+    colliderMode = 'auto',
 } = {}) {
     const bytes = gltfData instanceof Uint8Array ? gltfData : new Uint8Array(gltfData);
     const hash = await computeSHA256(bytes);
@@ -47,6 +48,7 @@ export async function createKhetFromBytes(gltfData, khetTypeStr, {
         animations,
         textures,
         code,
+        colliderMode: normalizeColliderMode(colliderMode),
     });
 }
 
