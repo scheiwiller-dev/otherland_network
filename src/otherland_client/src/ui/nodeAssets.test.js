@@ -118,6 +118,8 @@ function installDom() {
         'node-title-input',
         'node-title-error',
         'save-node-title-btn',
+        'allow-all-friends-btn',
+        'node-friends-access-list',
     ];
     for (const id of ids) {
         const element = createElement(id === 'allowed-users-list' ? 'ul' : 'div');
@@ -353,6 +355,34 @@ describe('node settings access', () => {
         expect(khet.position).toEqual([9, 8, 7]);
         expect(khet.scale).toEqual([2, 2, 2]);
         expect(khet.rotation[1]).toBeCloseTo(Math.PI / 2);
+    });
+
+    it('allows every friend who is not already on the allow-list', async () => {
+        const otherFriend = Principal.selfAuthenticating(new Uint8Array(32).fill(9));
+        actor.getFriends.mockResolvedValue([friendPrincipal, otherFriend]);
+        actor.getAllowedUsers.mockResolvedValue([Principal.fromText(userId), friendPrincipal]);
+        await openSettings();
+
+        await elements['allow-all-friends-btn'].click();
+        await flush();
+
+        expect(actor.addAllowedUser).toHaveBeenCalledTimes(1);
+        expect(actor.addAllowedUser.mock.calls[0][1].toText()).toBe(otherFriend.toText());
+        expect(showNoticeDialog).toHaveBeenCalledWith({
+            title: 'Node',
+            message: '1 friend can now visit this node.',
+        });
+    });
+
+    it('does not call addAllowedUser when every friend already has access', async () => {
+        await openSettings();
+        await elements['allow-all-friends-btn'].click();
+        await flush();
+        expect(actor.addAllowedUser).not.toHaveBeenCalled();
+        expect(showNoticeDialog).toHaveBeenCalledWith({
+            title: 'Node',
+            message: 'Every friend already has access to this node.',
+        });
     });
 
     it('restores the pose captured when Edit was clicked', async () => {

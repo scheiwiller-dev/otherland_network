@@ -1,13 +1,140 @@
 // Friends management functions
 import { Principal } from '@icp-sdk/core/principal';
-import { getCardinalActor } from './nodeManager.js';
+import { getAccessibleCanisters, getCardinalActor, nodeSettings } from './nodeManager.js';
 import { CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE, withTimeout } from './network.js';
 import { reportCardinalUnavailable } from './networkStatus.js';
 import { lookupPersonLabel, renderPerson } from './principalLabel.js';
-import { showConfirmDialog, showNoticeDialog } from './ui/dialogs.js';
+import { showConfirmDialog, showNoticeDialog, showPickerDialog } from './ui/dialogs.js';
+import { user } from './runtime/userState.js';
+import {
+    inviteNodePlan,
+    listOwnedNodes,
+    nodePickerLabel,
+    nodeShareLink,
+    visitNodeState,
+} from './friendNodes.js';
 import { createLogger } from './utils/logger.js';
 
 const log = createLogger('friends');
+
+function setPendingBadge(count) {
+    const badge = document.getElementById('profile-pending-badge');
+    const button = document.getElementById('profile-btn');
+    if (badge) {
+        if (count > 0) {
+            badge.textContent = count > 99 ? '99+' : String(count);
+            badge.classList.remove('hidden');
+        } else {
+            badge.textContent = '';
+            badge.classList.add('hidden');
+        }
+    }
+    if (button) button.classList.toggle('has-pending-requests', count > 0);
+}
+
+function markUnavailable(button) {
+    button.classList.add('is-unavailable');
+    button.setAttribute('aria-disabled', 'true');
+}
+
+async function visitFriendNode(friendPrincipal, friendLabel) {
+    const nodes = nodeSettings.availableNodes && nodeSettings.availableNodes.length
+        ? nodeSettings.availableNodes
+        : await getAccessibleCanisters();
+    const state = visitNodeState(nodes, friendPrincipal.toText());
+    if (!state.available) {
+        await showNoticeDialog({
+            title: 'Visit node',
+            message: state.reason,
+        });
+        return;
+    }
+    const own = state.node.owner === user.getUserPrincipal();
+    await nodeSettings.changeNode({ type: own ? 2 : 3, id: state.node.canisterId });
+    const { enterWorld } = await import('./ui/treehouseControls.js');
+    await enterWorld();
+    log.info('Visiting node for', friendLabel, state.node.canisterId);
+}
+
+async function grantFriendNodeAccess(friendPrincipal, friendLabel, node) {
+    const confirmed = await showConfirmDialog({
+        title: 'Invite to my node',
+        message: `Grant ${friendLabel} access to ${nodePickerLabel(node)}?`,
+        confirmLabel: 'Invite',
+        cancelLabel: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    const actor = await getCardinalActor();
+    const result = await actor.addAllowedUser(
+        Principal.fromText(node.canisterId),
+        friendPrincipal,
+    );
+    if (result && typeof result === 'object' && 'err' in result) {
+        await showNoticeDialog({ title: 'Invite to my node', message: 'Error: ' + result.err });
+        return;
+    }
+
+    const link = typeof window !== 'undefined'
+        ? nodeShareLink(window.location.origin, node.canisterId)
+        : node.canisterId;
+    await showNoticeDialog({
+        title: 'Invite to my node',
+        message: `${friendLabel} can now visit ${nodePickerLabel(node)}. Node link: ${link}`,
+    });
+}
+
+async function inviteFriendToNode(friendPrincipal, friendLabel) {
+    let nodes = nodeSettings.availableNodes;
+    if (!nodes) nodes = await getAccessibleCanisters();
+    const owned = listOwnedNodes(nodes, user.getUserPrincipal());
+    const plan = inviteNodePlan(owned);
+
+    if (plan.kind === 'none') {
+        await showNoticeDialog({
+            title: 'Invite to my node',
+            message: plan.reason,
+        });
+        return;
+    }
+
+    let chosen = plan.nodes[0];
+    if (plan.kind === 'pick') {
+        const picked = await showPickerDialog({
+            title: 'Invite to my node',
+            message: `Choose which node ${friendLabel} may visit.`,
+            choices: plan.nodes.map((node) => ({
+                id: node.canisterId,
+                label: nodePickerLabel(node),
+            })),
+        });
+        if (!picked) return;
+        chosen = plan.nodes.find((node) => node.canisterId === picked) || chosen;
+    }
+
+    await grantFriendNodeAccess(friendPrincipal, friendLabel, chosen);
+}
+
+function renderFriendsHud(entries) {
+    const hud = document.getElementById('friends-list-hud');
+    const body = document.getElementById('friends-list-hud-body');
+    if (!hud) return;
+    const target = body || hud;
+    target.innerHTML = '';
+    if (!entries.length) {
+        target.textContent = 'No friends yet';
+        return;
+    }
+    const list = document.createElement('ul');
+    list.id = 'friends-list-hud-items';
+    for (const entry of entries) {
+        const item = document.createElement('li');
+        item.textContent = entry.label;
+        item.title = entry.principal;
+        list.appendChild(item);
+    }
+    target.appendChild(list);
+}
 
 // Function to update and display the friends list and pending requests
 export async function updateFriendsList() {
@@ -30,6 +157,17 @@ async function loadFriendsList() {
         CARDINAL_CALL_TIMEOUT_MS,
         CARDINAL_UNREACHABLE,
     );
+    setPendingBadge(pendingRequests.length);
+
+    let availableNodes = nodeSettings.availableNodes;
+    try {
+        availableNodes = await getAccessibleCanisters();
+        nodeSettings.availableNodes = availableNodes;
+    } catch (error) {
+        log.warn('Could not refresh accessible nodes for friends:', error);
+        availableNodes = availableNodes || [];
+    }
+    const ownedNodes = listOwnedNodes(availableNodes, user.getUserPrincipal());
 
     // Update pending requests
     const pendingRequestsDiv = document.getElementById('pending-requests');
@@ -149,14 +287,33 @@ async function loadFriendsList() {
     headerRow.appendChild(headerActions);
     table.appendChild(headerRow);
 
+    const hudEntries = [];
     for (const principal of friends) {
         const label = await lookupPersonLabel(actor, principal);
+        hudEntries.push({ label: label.primary, principal: principal.toText() });
         const row = document.createElement('tr');
         
         const cellPrincipal = document.createElement('td');
         renderPerson(cellPrincipal, label);
 
         const cellActions = document.createElement('td');
+
+        const visitBtn = document.createElement('button');
+        visitBtn.textContent = 'Visit node';
+        visitBtn.style.margin = '5px';
+        const visitState = visitNodeState(availableNodes, principal.toText());
+        if (!visitState.available) markUnavailable(visitBtn);
+        visitBtn.addEventListener('click', async () => {
+            await visitFriendNode(principal, label.primary);
+        });
+
+        const inviteBtn = document.createElement('button');
+        inviteBtn.textContent = 'Invite to my node';
+        inviteBtn.style.margin = '5px';
+        if (!ownedNodes.length) markUnavailable(inviteBtn);
+        inviteBtn.addEventListener('click', async () => {
+            await inviteFriendToNode(principal, label.primary);
+        });
         
         const removeBtn = document.createElement('button');
         removeBtn.textContent = 'Remove';
@@ -165,13 +322,16 @@ async function loadFriendsList() {
             await actor.removeFriend(principal);
             await updateFriendsList(); // Refresh the list after removal
         });
-        
+
+        cellActions.appendChild(visitBtn);
+        cellActions.appendChild(inviteBtn);
         cellActions.appendChild(removeBtn);
         row.appendChild(cellPrincipal);
         row.appendChild(cellActions);
         table.appendChild(row);
     }
     friendsList.appendChild(table);
+    renderFriendsHud(hudEntries);
 
     const friendsDropdown = document.getElementById('friends-dropdown');
     if (friendsDropdown) {

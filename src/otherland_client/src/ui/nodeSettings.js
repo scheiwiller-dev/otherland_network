@@ -4,6 +4,7 @@ import { user } from '../user.js';
 import { showTab } from './tabs.js';
 import { lookupPersonLabel, renderPerson } from '../principalLabel.js';
 import { showNoticeDialog } from './dialogs.js';
+import { friendHasAccess, friendsMissingAccess, principalKey } from '../friendNodes.js';
 
 async function updateNodeSettings() {
     const nodeSettingsBtn = document.getElementById('node-settings-btn');
@@ -77,12 +78,26 @@ export function initNodeSettings() {
                 const friends = await actor.getFriends();
                 const friendsDropdown = document.getElementById('friends-dropdown');
                 friendsDropdown.innerHTML = '<option value="">Select a friend</option>';
+                const accessList = document.getElementById('node-friends-access-list');
+                if (accessList) accessList.innerHTML = '';
                 for (const friend of friends) {
                     const label = await lookupPersonLabel(actor, friend);
+                    const hasAccess = friendHasAccess(friend, allowedUsers);
                     const option = document.createElement('option');
                     option.value = friend.toText();
-                    option.textContent = label.primary;
+                    option.textContent = hasAccess ? `${label.primary} (has access)` : label.primary;
                     friendsDropdown.appendChild(option);
+                    if (accessList) {
+                        const item = document.createElement('li');
+                        renderPerson(item, label);
+                        if (hasAccess) {
+                            const badge = document.createElement('span');
+                            badge.className = 'access-badge';
+                            badge.textContent = 'Has access';
+                            item.appendChild(badge);
+                        }
+                        accessList.appendChild(item);
+                    }
                 }
             }
         });
@@ -142,6 +157,45 @@ export function initNodeSettings() {
                 const friendPrincipal = Principal.fromText(friendPrincipalText);
                 return actor.addAllowedUser(nodeId, friendPrincipal);
             });
+        });
+    }
+
+    const allowAllFriendsBtn = document.getElementById('allow-all-friends-btn');
+    if (allowAllFriendsBtn) {
+        allowAllFriendsBtn.addEventListener('click', async () => {
+            if (!nodeSettings.nodeId) {
+                await showNoticeDialog({ title: 'Node', message: 'Error: Not connected to a node' });
+                return;
+            }
+            const actor = await getCardinalActor();
+            const friends = await actor.getFriends();
+            const allowedUsers = await actor.getAllowedUsers();
+            const missing = friendsMissingAccess(friends, allowedUsers, user.getUserPrincipal());
+            if (!missing.length) {
+                await showNoticeDialog({
+                    title: 'Node',
+                    message: 'Every friend already has access to this node.',
+                });
+                return;
+            }
+            const nodeId = Principal.fromText(nodeSettings.nodeId);
+            let added = 0;
+            for (const friend of missing) {
+                const friendPrincipal = typeof friend.toText === 'function'
+                    ? friend
+                    : Principal.fromText(principalKey(friend));
+                const ok = await commitNodeAccessChange(() => actor.addAllowedUser(nodeId, friendPrincipal));
+                if (!ok) return;
+                added += 1;
+            }
+            if (added) {
+                await showNoticeDialog({
+                    title: 'Node',
+                    message: added === 1
+                        ? '1 friend can now visit this node.'
+                        : `${added} friends can now visit this node.`,
+                });
+            }
         });
     }
 }

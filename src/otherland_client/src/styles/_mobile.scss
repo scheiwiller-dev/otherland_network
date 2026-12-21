@@ -147,14 +147,19 @@
     }
   }
 
-  #chat {
-    width: 90%;
-    left: 5px;
-    bottom: 5px;
-    max-height: 25vh;
+  #guiLayer #guiBottom #chat {
+    width: calc(100% - 16px);
+    left: 8px;
+    right: 8px;
+    bottom: 180px;
+    max-height: none;
   }
 
-  #friends-list-hud, #chat, #map {
+  #guiLayer #guiBottom #chat #chat-messages {
+    height: 96px;
+  }
+
+  #friends-list-hud, #map {
     display: none;
     width: 45%;
   }

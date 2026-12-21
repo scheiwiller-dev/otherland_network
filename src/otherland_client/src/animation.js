@@ -55,12 +55,19 @@ async function queryPlayerPositions() {
         const actor = await getUserNodeActor();
         const allPositions = await actor.getAllPlayerPositions(); // Returns [principal, [x, y, z]] pairs
         const selfPrincipal = user.getUserPrincipal();
+        const present = [];
         allPositions.forEach(([principal, [x, y, z]]) => {
             const principalText = principal.toText();
             // Exclude yourself (compare IC principals, not PeerJS IDs)
             if (principalText !== selfPrincipal) {
+                present.push(principalText);
                 online.latestPositions.set(principalText, { position: { x, y, z }, quaternion: { x: 0, y: 0, z: 0, w: 1 } });
             }
+        });
+        import('./chat.js').then(({ chat }) => {
+            chat.notePlayersPresent(present);
+        }).catch((error) => {
+            log.warn('Could not update chat presence:', error);
         });
     }
 }

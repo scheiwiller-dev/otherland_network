@@ -16,7 +16,10 @@ function releasePointerLock(doc) {
 
 function ensureModal(doc) {
     let modal = doc.getElementById(MODAL_ID);
-    if (modal) return modal;
+    if (modal) {
+        ensureOptionsHost(doc, modal);
+        return modal;
+    }
     if (typeof doc.createElement !== 'function') return null;
 
     modal = doc.createElement('div');
@@ -36,6 +39,10 @@ function ensureModal(doc) {
     const message = doc.createElement('p');
     message.id = 'app-dialog-message';
 
+    const options = doc.createElement('div');
+    options.id = 'app-dialog-options';
+    options.className = 'hidden';
+
     const actions = doc.createElement('div');
     actions.id = 'app-dialog-actions';
 
@@ -51,6 +58,7 @@ function ensureModal(doc) {
     actions.appendChild(confirm);
     card.appendChild(title);
     card.appendChild(message);
+    card.appendChild(options);
     card.appendChild(actions);
     modal.appendChild(card);
 
@@ -58,6 +66,32 @@ function ensureModal(doc) {
         doc.body.appendChild(modal);
     }
     return modal;
+}
+
+function ensureOptionsHost(doc, modal) {
+    if (!modal || typeof doc.getElementById !== 'function') return doc.getElementById('app-dialog-options');
+    let options = doc.getElementById('app-dialog-options');
+    if (options) return options;
+    if (typeof doc.createElement !== 'function') return null;
+    options = doc.createElement('div');
+    options.id = 'app-dialog-options';
+    options.className = 'hidden';
+    const card = doc.getElementById('app-dialog-card') || modal;
+    const actions = doc.getElementById('app-dialog-actions');
+    if (card && typeof card.appendChild === 'function') {
+        if (actions && actions.parent === card && typeof card.insertBefore === 'function') {
+            card.insertBefore(options, actions);
+        } else {
+            card.appendChild(options);
+        }
+    }
+    return options;
+}
+
+function clearOptions(optionsEl) {
+    if (!optionsEl) return;
+    optionsEl.innerHTML = '';
+    optionsEl.classList.add('hidden');
 }
 
 function hideModal(doc) {
@@ -73,14 +107,31 @@ function restoreFocus(previous) {
 
 function finish(result) {
     if (!active) return;
-    const { doc, resolve, previousFocus, onKeyDown, onModalClick, onConfirm, onCancel } = active;
+    const {
+        doc,
+        resolve,
+        previousFocus,
+        onKeyDown,
+        onModalClick,
+        onConfirm,
+        onCancel,
+        choiceButtons,
+        optionsEl,
+    } = active;
     active = null;
     const confirmBtn = doc.getElementById('app-dialog-confirm');
     const cancelBtn = doc.getElementById('app-dialog-cancel');
     const modal = doc.getElementById(MODAL_ID);
-    if (confirmBtn) confirmBtn.removeEventListener('click', onConfirm);
+    if (confirmBtn) {
+        confirmBtn.removeEventListener('click', onConfirm);
+        confirmBtn.classList.remove('hidden');
+    }
     if (cancelBtn) cancelBtn.removeEventListener('click', onCancel);
     if (modal) modal.removeEventListener('click', onModalClick);
+    for (const entry of choiceButtons || []) {
+        entry.button.removeEventListener('click', entry.onChoice);
+    }
+    clearOptions(optionsEl);
     if (typeof doc.removeEventListener === 'function') {
         doc.removeEventListener('keydown', onKeyDown);
     }
@@ -94,10 +145,11 @@ function bindDocument(doc) {
     boundDocument = doc;
 }
 
-function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger }) {
+function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger, choices }) {
     const doc = currentDocument();
+    const emptyResult = mode === 'confirm' ? false : mode === 'pick' ? null : undefined;
     if (!doc || typeof doc.getElementById !== 'function') {
-        return Promise.resolve(mode === 'confirm' ? false : undefined);
+        return Promise.resolve(emptyResult);
     }
 
     const modal = ensureModal(doc);
@@ -105,8 +157,9 @@ function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger })
     const messageEl = doc.getElementById('app-dialog-message');
     const confirmBtn = doc.getElementById('app-dialog-confirm');
     const cancelBtn = doc.getElementById('app-dialog-cancel');
+    const optionsEl = ensureOptionsHost(doc, modal);
     if (!modal || !titleEl || !messageEl || !confirmBtn) {
-        return Promise.resolve(mode === 'confirm' ? false : undefined);
+        return Promise.resolve(emptyResult);
     }
 
     bindDocument(doc);
@@ -117,14 +170,17 @@ function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger })
     messageEl.textContent = message;
     confirmBtn.textContent = confirmLabel;
     confirmBtn.classList.toggle('danger', Boolean(danger) && mode === 'confirm');
+    confirmBtn.classList.toggle('hidden', mode === 'pick');
     if (cancelBtn) {
         cancelBtn.textContent = cancelLabel;
-        cancelBtn.classList.toggle('hidden', mode !== 'confirm');
+        cancelBtn.classList.toggle('hidden', mode === 'notice');
     }
+    clearOptions(optionsEl);
 
     return new Promise((resolve) => {
+        const choiceButtons = [];
         const onConfirm = () => finish(mode === 'confirm' ? true : undefined);
-        const onCancel = () => finish(mode === 'confirm' ? false : undefined);
+        const onCancel = () => finish(mode === 'confirm' ? false : mode === 'pick' ? null : undefined);
         const onModalClick = (event) => {
             if (event.target === modal) onCancel();
         };
@@ -135,7 +191,31 @@ function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger })
             }
         };
 
-        active = { doc, resolve, previousFocus, onKeyDown, onModalClick, onConfirm, onCancel };
+        if (mode === 'pick' && optionsEl && Array.isArray(choices)) {
+            optionsEl.classList.remove('hidden');
+            for (const choice of choices) {
+                const button = doc.createElement('button');
+                button.type = 'button';
+                button.className = 'app-dialog-choice';
+                button.textContent = choice.label;
+                const onChoice = () => finish(choice.id);
+                button.addEventListener('click', onChoice);
+                choiceButtons.push({ button, onChoice });
+                optionsEl.appendChild(button);
+            }
+        }
+
+        active = {
+            doc,
+            resolve,
+            previousFocus,
+            onKeyDown,
+            onModalClick,
+            onConfirm,
+            onCancel,
+            choiceButtons,
+            optionsEl,
+        };
         confirmBtn.addEventListener('click', onConfirm);
         if (cancelBtn) cancelBtn.addEventListener('click', onCancel);
         modal.addEventListener('click', onModalClick);
@@ -143,7 +223,10 @@ function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger })
             doc.addEventListener('keydown', onKeyDown);
         }
         modal.classList.remove('hidden');
-        if (typeof confirmBtn.focus === 'function') confirmBtn.focus();
+        const focusTarget = mode === 'pick' && choiceButtons[0]
+            ? choiceButtons[0].button
+            : confirmBtn;
+        if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus();
     });
 }
 
@@ -184,5 +267,26 @@ export function showConfirmDialog({
         confirmLabel,
         cancelLabel,
         danger,
+    }));
+}
+
+/**
+ * Pick one option. Resolves the chosen id, or null on cancel, Escape, or backdrop.
+ * `choices` is `[{ id, label }]`.
+ */
+export function showPickerDialog({
+    title = 'Choose',
+    message = '',
+    choices = [],
+    cancelLabel = 'Cancel',
+} = {}) {
+    return enqueue(() => openDialog({
+        mode: 'pick',
+        title,
+        message,
+        confirmLabel: 'OK',
+        cancelLabel,
+        danger: false,
+        choices,
     }));
 }

@@ -42,7 +42,7 @@
             <h1>Otherland</h1>
             <div id="side-bar-buttons">
                 <button id="otherland-btn">Nodes</button>
-                <button id="profile-btn">Profile</button>
+                <button id="profile-btn">Profile<span id="profile-pending-badge" class="nav-badge hidden" aria-hidden="true"></span></button>
                 <button id="library-btn">Library</button>
                 <button id="wallet-btn" class="future-update" type="button">Wallet</button>
                 <button id="settings-btn" class="future-update" type="button">Settings</button>
@@ -290,6 +290,8 @@
                     <h3>Add Friend to Allowed List</h3>
                     <select id="friends-dropdown"></select>
                     <button id="add-friend-access-btn">Add</button>
+                    <button id="allow-all-friends-btn" type="button">Allow all friends</button>
+                    <ul id="node-friends-access-list"></ul>
                 </div>
             </div>
 
@@ -420,6 +422,33 @@
                 <button id="create-node-admin-btn" type="button">Create my node</button>
                 <button id="upgrade-node-btn" type="button">Upgrade my node</button>
                 <p id="wasm-admin-status"></p>
+                <h2>Registered users</h2>
+                <button id="refresh-admin-users-btn" type="button">Refresh users</button>
+                <div id="admin-users-list"></div>
+                <h2>Node status</h2>
+                <div class="admin-action-row">
+                    <input type="text" id="admin-node-status-principal" placeholder="User principal" autocomplete="off" spellcheck="false">
+                    <button id="admin-node-status-btn" type="button">Look up</button>
+                </div>
+                <p id="admin-node-status-result"></p>
+                <h2>Top up node cycles</h2>
+                <div class="admin-action-row">
+                    <input type="text" id="admin-topup-principal" placeholder="User principal" autocomplete="off" spellcheck="false">
+                    <input type="text" id="admin-topup-amount" placeholder="Cycles" inputmode="numeric" autocomplete="off">
+                    <button id="admin-topup-btn" type="button">Top up</button>
+                </div>
+                <h2>Block user</h2>
+                <div class="admin-action-row">
+                    <input type="text" id="admin-block-principal" placeholder="User principal" autocomplete="off" spellcheck="false">
+                    <button id="admin-block-btn" type="button">Block</button>
+                    <button id="admin-unblock-btn" type="button">Unblock</button>
+                </div>
+                <h2>Set admin</h2>
+                <div class="admin-action-row">
+                    <input type="text" id="admin-set-principal" placeholder="New admin principal" autocomplete="off" spellcheck="false">
+                    <button id="admin-set-btn" type="button">Set admin</button>
+                </div>
+                <p id="admin-action-status" role="status"></p>
             </div>
         </div>
     </div>
@@ -547,6 +576,7 @@
         <div id="app-dialog-card">
             <h2 id="app-dialog-title">Notice</h2>
             <p id="app-dialog-message"></p>
+            <div id="app-dialog-options" class="hidden"></div>
             <div id="app-dialog-actions">
                 <button id="app-dialog-cancel" class="hidden" type="button">Cancel</button>
                 <button id="app-dialog-confirm" type="button">OK</button>
@@ -600,14 +630,26 @@
             <div id="crosshairs"></div>
         </div>
         <div id="guiTop">
-            <div id="friends-list-hud">Friends List</div>
+            <div id="friends-list-hud">
+                <h3>Friends</h3>
+                <div id="friends-list-hud-body">No friends yet</div>
+            </div>
         </div>
         <div id="guiBottom">
             <div id="chat">
-                <h3>Group Chat</h3>
-                <div id="chat-messages"></div>
-                <input type="text" id="chat-input" placeholder="Type a message...">
-                <button id="send-chat-btn">Send</button>
+                <div id="chat-header">
+                    <h3>Group Chat</h3>
+                    <button type="button" id="chat-toggle-btn" aria-expanded="true">Hide</button>
+                    <span id="chat-unread-badge" class="nav-badge hidden" aria-live="polite"></span>
+                </div>
+                <div id="chat-body">
+                    <div id="chat-messages"></div>
+                    <div id="chat-compose">
+                        <input type="text" id="chat-input" maxlength="500" placeholder="Press Enter to chat...">
+                        <button id="send-chat-btn">Send</button>
+                    </div>
+                    <p id="chat-input-error" class="hidden" role="status"></p>
+                </div>
             </div>
             <div id="interactionHint">No interaction detected</div>
             <div id="map">

@@ -4,7 +4,10 @@ vi.mock('../nodeManager.js', () => ({ refreshNodeList: vi.fn() }));
 vi.mock('../friends.js', () => ({ updateFriendsList: vi.fn() }));
 vi.mock('../user.js', () => ({ updateProfileDisplay: vi.fn() }));
 vi.mock('../library.js', () => ({ loadLibraryObjects: vi.fn() }));
-vi.mock('./adminPanel.js', () => ({ refreshCardinalCycles: vi.fn() }));
+vi.mock('./adminPanel.js', () => ({
+    refreshCardinalCycles: vi.fn(),
+    refreshAdminDirectory: vi.fn(),
+}));
 vi.mock('./adminWasm.js', () => ({ refreshAdminNodeStatus: vi.fn() }));
 
 vi.hoisted(() => {
@@ -18,11 +21,14 @@ vi.hoisted(() => {
 import { showTab } from './tabs.js';
 import { refreshNodeList } from '../nodeManager.js';
 import { updateFriendsList } from '../friends.js';
+import { refreshAdminDirectory, refreshCardinalCycles } from './adminPanel.js';
 
 describe('showTab network refresh', () => {
     beforeEach(() => {
         refreshNodeList.mockClear();
         updateFriendsList.mockClear();
+        refreshAdminDirectory.mockClear();
+        refreshCardinalCycles.mockClear();
     });
 
     it('loads nodes when the network tab is opened', () => {
@@ -35,5 +41,13 @@ describe('showTab network refresh', () => {
         showTab('otherland-tab', { refreshNetwork: false });
         expect(refreshNodeList).not.toHaveBeenCalled();
         expect(updateFriendsList).not.toHaveBeenCalled();
+    });
+
+    it('loads admin directory data only when the admin tab is opened', () => {
+        showTab('profile-tab');
+        expect(refreshAdminDirectory).not.toHaveBeenCalled();
+        showTab('admin-tab');
+        expect(refreshCardinalCycles).toHaveBeenCalledOnce();
+        expect(refreshAdminDirectory).toHaveBeenCalledOnce();
     });
 });

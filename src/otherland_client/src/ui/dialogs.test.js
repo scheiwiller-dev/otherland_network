@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { showConfirmDialog, showNoticeDialog } from './dialogs.js';
+import { showConfirmDialog, showNoticeDialog, showPickerDialog } from './dialogs.js';
 
 function createClassList(initial = []) {
     const classes = new Set(initial);
@@ -53,6 +53,10 @@ function createElement(tag) {
             String(value).split(/\s+/).filter(Boolean).forEach((name) => element.classList.add(name));
         },
     });
+    Object.defineProperty(element, 'innerHTML', {
+        get() { return ''; },
+        set() { element.children = []; },
+    });
     return element;
 }
 
@@ -63,11 +67,15 @@ function installDom() {
         'app-dialog-message',
         'app-dialog-cancel',
         'app-dialog-confirm',
+        'app-dialog-options',
+        'app-dialog-card',
     ];
     const nodes = Object.fromEntries(ids.map((id) => {
         const node = createElement(id.includes('modal') ? 'div' : id.includes('button') || id.includes('confirm') || id.includes('cancel') ? 'button' : 'div');
         node.id = id;
-        if (id === 'app-dialog-modal' || id === 'app-dialog-cancel') node.classList.add('hidden');
+        if (id === 'app-dialog-modal' || id === 'app-dialog-cancel' || id === 'app-dialog-options') {
+            node.classList.add('hidden');
+        }
         return [id, node];
     }));
     const docListeners = {};
@@ -159,5 +167,29 @@ describe('in-app dialogs', () => {
         await flushOpen();
         await env.doc.keydown({ key: 'Escape', preventDefault() {} });
         await expect(escaped).resolves.toBe(false);
+    });
+
+    it('resolves a picker choice or null on cancel', async () => {
+        const picked = showPickerDialog({
+            title: 'Invite to my node',
+            message: 'Choose a node',
+            choices: [
+                { id: 'aaaaa-aa', label: 'Dock' },
+                { id: 'bbbbb-bb', label: 'bbbbb-bb' },
+            ],
+        });
+        await flushOpen();
+        expect(env.nodes['app-dialog-options'].classList.contains('hidden')).toBe(false);
+        expect(env.nodes['app-dialog-confirm'].classList.contains('hidden')).toBe(true);
+        const first = env.nodes['app-dialog-options'].children[0];
+        await first.click();
+        await expect(picked).resolves.toBe('aaaaa-aa');
+
+        const cancelled = showPickerDialog({
+            choices: [{ id: 'aaaaa-aa', label: 'Dock' }],
+        });
+        await flushOpen();
+        await env.nodes['app-dialog-cancel'].click();
+        await expect(cancelled).resolves.toBeNull();
     });
 });

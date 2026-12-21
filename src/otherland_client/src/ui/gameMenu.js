@@ -8,6 +8,17 @@ import { hideWalkPrompt } from './guestEntry.js';
 import { exitSceneEditor, isSceneEditorActive, refreshWorldEditButton } from '../editor/sceneEditor.js';
 
 export let userIsInWorld = false;
+let keepHudOnUnlock = false;
+
+/** Release pointer lock so chat can be typed without opening the pause menu. */
+export function unlockPointerForChat() {
+    keepHudOnUnlock = true;
+    if (document.pointerLockElement && typeof document.exitPointerLock === 'function') {
+        document.exitPointerLock();
+    } else {
+        keepHudOnUnlock = false;
+    }
+}
 
 function syncWorldPresence(value) {
     userIsInWorld = value;
@@ -93,6 +104,10 @@ export function initGameMenu() {
     document.addEventListener('pointerlockchange', () => {
         if (!document.pointerLockElement) {
             if (isSceneEditorActive()) return;
+            if (keepHudOnUnlock) {
+                keepHudOnUnlock = false;
+                return;
+            }
             leaveViewer();
         } else {
             enterViewer();
@@ -166,8 +181,9 @@ export function initGameMenu() {
     const toggleMap = document.getElementById('toggle-map');
 
     if (toggleChat && chatArea) {
-        toggleChat.addEventListener('change', () => {
-            chatArea.style.display = toggleChat.checked ? 'block' : 'none';
+        toggleChat.addEventListener('change', async () => {
+            const { setChatPanelVisible } = await import('../chat.js');
+            setChatPanelVisible(toggleChat.checked);
         });
     }
 

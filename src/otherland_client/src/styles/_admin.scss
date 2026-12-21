@@ -93,6 +93,54 @@
   }
 }
 
+#main-menu #admin-tab {
+  .admin-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 0 0 12px;
+  }
+
+  input[type='text'] {
+    min-width: min(280px, 100%);
+    padding: 8px;
+    background: #222;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 5px;
+  }
+
+  #admin-users-list {
+    margin: 12px 0 20px;
+  }
+
+  #admin-action-status,
+  #admin-node-status-result {
+    min-height: 1.2em;
+  }
+}
+
+#main-menu #node-settings-tab {
+  #allow-all-friends-btn {
+    margin-left: 8px;
+  }
+
+  .access-badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border: 1px solid $accent-color;
+    border-radius: 999px;
+    color: $accent-color;
+    font-size: 12px;
+  }
+}
+
+#main-menu #profile-tab .friends-table button.is-unavailable {
+  color: #9aa3ad;
+}
+
 #main-menu #profile-tab #claim-admin-row {
   button {
     width: auto;
