@@ -1,0 +1,147 @@
+type Size = 
+ record {
+   float64;
+   float64;
+   float64;
+ };
+type SessionPlayer = 
+ record {
+   lastUpdate: int;
+   position: Position;
+   "principal": principal;
+ };
+type ScreenMetadata = 
+ record {
+   aspect: text;
+   autoplay: bool;
+   interactive: bool;
+   loopVideo: bool;
+   mode: text;
+   muted: bool;
+   position: Position;
+   rotation: Rotation;
+   scale: Scale;
+   screenId: text;
+   title: text;
+   url: text;
+ };
+type Scale = 
+ record {
+   float64;
+   float64;
+   float64;
+ };
+type Rotation = 
+ record {
+   float64;
+   float64;
+   float64;
+ };
+type Result = 
+ variant {
+   err: text;
+   ok;
+ };
+type Position = 
+ record {
+   float64;
+   float64;
+   float64;
+ };
+type Message = 
+ record {
+   sender: text;
+   "text": text;
+   timestamp: int;
+ };
+type KhetMetadata = 
+ record {
+   animations: opt vec text;
+   code: opt text;
+   gltfDataRef: opt record {
+                      principal;
+                      text;
+                      nat;
+                    };
+   gltfDataSize: nat;
+   hash: text;
+   khetId: text;
+   khetType: text;
+   originalSize: Size;
+   position: Position;
+   rotation: opt Rotation;
+   scale: Scale;
+   textures: opt vec record {
+                       text;
+                       blob;
+                     };
+ };
+service : {
+  abortKhetUpload: (khetId: text) -> ();
+  acceptCycles: () -> ();
+  addReader: (reader: principal) -> ();
+  addReaders: (readers: vec principal) -> ();
+  backupKhets: () -> (text) query;
+  banUser: (user: principal) -> (Result);
+  clearAllKhets: () -> ();
+  clearBlobs: () -> ();
+  deleteBlob: (blobId: text) -> ();
+  deleteKhet: (khetId: text) -> ();
+  finalizeBlob: (blobId: text, totalSize: nat, totalChunks: nat) ->
+   (opt text);
+  finalizeKhetUpload: (khetId: text, blobId: text, totalChunks: nat) ->
+   (opt text);
+  getAllKhets: () -> (vec KhetMetadata) query;
+  getAllPlayerPositions: () -> (vec record {
+                                      principal;
+                                      Position;
+                                    }) query;
+  getAllScreens: () -> (vec ScreenMetadata) query;
+  getBannedUsers: () -> (vec principal) query;
+  getBlobChunk: (blobId: text, chunkIndex: nat) -> (opt blob) query;
+  getBlobSize: (blobId: text) -> (opt nat) query;
+  getChatHistory: () -> (vec Message) query;
+  getCyclesBalance: () -> (nat) query;
+  getKhet: (khetId: text) -> (opt KhetMetadata) query;
+  getKhetsByType: (khetType: text, _includePrivate: bool) ->
+   (vec KhetMetadata) query;
+  getMutedUsers: () -> (vec principal) query;
+  getNearbyPlayers: (count: nat) -> (vec principal) query;
+  getSceneObjectKhets: () -> (vec KhetMetadata) query;
+  getSessionPlayers: () -> (vec SessionPlayer) query;
+  getSignalingMessages: () -> (vec record {
+                                     principal;
+                                     text;
+                                   }) query;
+  getStorageUsage: () -> (nat) query;
+  getUsername: () -> (opt text) query;
+  grantReadAccess: (user: principal) -> ();
+  grantWriteAccess: (user: principal) -> ();
+  init: (ownerPrincipal: principal) -> ();
+  initKhetUpload: (khetMetadata: KhetMetadata) ->
+   (variant {
+      existing: text;
+      new: text;
+    });
+  joinSession: () -> (principal);
+  kickUser: (user: principal) -> (Result);
+  leaveSession: () -> ();
+  muteUser: (user: principal) -> (Result);
+  removeKhet: (khetId: text) -> ();
+  removeReader: (reader: principal) -> ();
+  revokeReadAccess: (user: principal) -> ();
+  revokeWriteAccess: (user: principal) -> ();
+  sendChatMessage: (message: Message) -> ();
+  sendSignalingMessage: (to: principal, message: text) -> ();
+  setCardinalId: (newCardinal: principal) -> (Result);
+  setModerator: (user: principal, enabled: bool) -> ();
+  setScreens: (screens: vec ScreenMetadata) -> (Result);
+  setUsername: (newName: text) -> (Result);
+  storeBlobChunk: (blobId: text, chunkIndex: nat, chunkData: blob) -> ();
+  unbanUser: (user: principal) -> (Result);
+  unmuteUser: (user: principal) -> (Result);
+  updateKhetMetadata: (khetId: text, newMetadata: KhetMetadata) -> (Result);
+  updateKhetPermission: (khetId: text, allowedReadersList: vec principal,
+   allowedWritersList: vec principal) -> (Result);
+  updatePosition: (pos: Position) -> ();
+}

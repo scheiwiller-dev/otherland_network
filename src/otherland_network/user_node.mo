@@ -15,8 +15,9 @@ import Cycles "mo:core/Cycles";
 import Types "types";
 import Compare "compare";
 import Access "access";
+import Presence "presence";
 
-persistent actor UserNode {
+actor UserNode {
 
     // Set on init() to the factory canister that created this node.
     var cardinalId : Principal = Principal.fromText("aaaaa-aa");
@@ -26,6 +27,7 @@ persistent actor UserNode {
     type Size         = Types.Size;
     type Scale        = Types.Scale;
     type KhetMetadata = Types.KhetMetadata;
+    type ScreenMetadata = Types.ScreenMetadata;
     type PlayerData   = Types.PlayerData;
     type Message      = Types.Message;
 
@@ -45,50 +47,98 @@ persistent actor UserNode {
     var messages : [Message] = [];
     var playerStore : [(Principal, PlayerData)] = [];
     var username: ?Text = null;
+    // New stable fields default empty so existing canister state upgrades cleanly.
+    var bannedUsersEntries : [(Principal, ())] = [];
+    var mutedUsersEntries : [(Principal, ())] = [];
+    var moderatorEntries : [(Principal, ())] = [];
+    var screenStore : [ScreenMetadata] = [];
 
     // **In-Memory HashMaps**
-    transient var allowedReaders = Map.fromIter<Principal, ()>(allowedReadersEntries.vals(), principalCompare);
-    transient var allowedWriters = Map.fromIter<Principal, ()>(allowedWritersEntries.vals(), principalCompare);
-    transient var khets = Map.fromIter<Text, KhetMetadata>(khetStore.vals(), Text.compare);
-    transient var khetPermissions = Map.fromIter<Text, ([Principal], [Principal])>(khetPermissionsEntries.vals(), Text.compare);
-    transient var pendingKhets = Map.fromIter<Text, KhetMetadata>(pendingKhetStore.vals(), Text.compare);
-    transient var hashToBlobId = Map.fromIter<Text, (Text, Bool)>(hashToBlobIdStore.vals(), Text.compare);
+    transient var allowedReaders = Map.fromIter<Principal, ()>(allowedReadersEntries.values(), principalCompare);
+    transient var allowedWriters = Map.fromIter<Principal, ()>(allowedWritersEntries.values(), principalCompare);
+    transient var khets = Map.fromIter<Text, KhetMetadata>(khetStore.values(), Text.compare);
+    transient var khetPermissions = Map.fromIter<Text, ([Principal], [Principal])>(khetPermissionsEntries.values(), Text.compare);
+    transient var pendingKhets = Map.fromIter<Text, KhetMetadata>(pendingKhetStore.values(), Text.compare);
+    transient var hashToBlobId = Map.fromIter<Text, (Text, Bool)>(hashToBlobIdStore.values(), Text.compare);
     transient var blobStore = Map.empty<Text, [(Nat, Blob)]>();
     transient var blobMetaStore = Map.empty<Text, Nat>();
-    transient var players = Map.fromIter<Principal, PlayerData>(playerStore.vals(), principalCompare);
+    transient var players = Map.fromIter<Principal, PlayerData>(playerStore.values(), principalCompare);
+    transient var bannedUsers = Map.fromIter<Principal, ()>(bannedUsersEntries.values(), principalCompare);
+    transient var mutedUsers = Map.fromIter<Principal, ()>(mutedUsersEntries.values(), principalCompare);
+    transient var moderators = Map.fromIter<Principal, ()>(moderatorEntries.values(), principalCompare);
 
     transient let MAX_MESSAGES = 100;
 
     // **Upgrade Hooks**
     system func preupgrade() {
-        allowedReadersEntries := Iter.toArray(allowedReaders.entries());
-        allowedWritersEntries := Iter.toArray(allowedWriters.entries());
-        khetStore := Iter.toArray(khets.entries());
-        pendingKhetStore := Iter.toArray(pendingKhets.entries());
-        hashToBlobIdStore := Iter.toArray(hashToBlobId.entries());
-        blobStoreStable := Iter.toArray(blobStore.entries()); // Save blob chunks
-        blobMetaStoreStable := Iter.toArray(blobMetaStore.entries()); // Save blob metadata
-        khetPermissionsEntries := Iter.toArray(khetPermissions.entries());
-        playerStore := Iter.toArray(players.entries());
+        allowedReadersEntries := allowedReaders.entries().toArray();
+        allowedWritersEntries := allowedWriters.entries().toArray();
+        khetStore := khets.entries().toArray();
+        pendingKhetStore := pendingKhets.entries().toArray();
+        hashToBlobIdStore := hashToBlobId.entries().toArray();
+        blobStoreStable := blobStore.entries().toArray(); // Save blob chunks
+        blobMetaStoreStable := blobMetaStore.entries().toArray(); // Save blob metadata
+        khetPermissionsEntries := khetPermissions.entries().toArray();
+        playerStore := players.entries().toArray();
+        bannedUsersEntries := bannedUsers.entries().toArray();
+        mutedUsersEntries := mutedUsers.entries().toArray();
+        moderatorEntries := moderators.entries().toArray();
     };
 
     system func postupgrade() {
-        allowedReaders := Map.fromIter<Principal, ()>(allowedReadersEntries.vals(), principalCompare);
-        allowedWriters := Map.fromIter<Principal, ()>(allowedWritersEntries.vals(), principalCompare);
-        khets := Map.fromIter<Text, KhetMetadata>(khetStore.vals(), Text.compare);
-        pendingKhets := Map.fromIter<Text, KhetMetadata>(pendingKhetStore.vals(), Text.compare);
-        hashToBlobId := Map.fromIter<Text, (Text, Bool)>(hashToBlobIdStore.vals(), Text.compare);
-        blobStore := Map.fromIter<Text, [(Nat, Blob)]>(blobStoreStable.vals(), Text.compare); // Restore chunks
-        blobMetaStore := Map.fromIter<Text, Nat>(blobMetaStoreStable.vals(), Text.compare); // Restore metadata
-        khetPermissions := Map.fromIter<Text, ([Principal], [Principal])>(khetPermissionsEntries.vals(), Text.compare);
-        players := Map.fromIter<Principal, PlayerData>(playerStore.vals(), principalCompare);
+        allowedReaders := Map.fromIter<Principal, ()>(allowedReadersEntries.values(), principalCompare);
+        allowedWriters := Map.fromIter<Principal, ()>(allowedWritersEntries.values(), principalCompare);
+        khets := Map.fromIter<Text, KhetMetadata>(khetStore.values(), Text.compare);
+        pendingKhets := Map.fromIter<Text, KhetMetadata>(pendingKhetStore.values(), Text.compare);
+        hashToBlobId := Map.fromIter<Text, (Text, Bool)>(hashToBlobIdStore.values(), Text.compare);
+        blobStore := Map.fromIter<Text, [(Nat, Blob)]>(blobStoreStable.values(), Text.compare); // Restore chunks
+        blobMetaStore := Map.fromIter<Text, Nat>(blobMetaStoreStable.values(), Text.compare); // Restore metadata
+        khetPermissions := Map.fromIter<Text, ([Principal], [Principal])>(khetPermissionsEntries.values(), Text.compare);
+        players := Map.fromIter<Principal, PlayerData>(playerStore.values(), principalCompare);
+        bannedUsers := Map.fromIter<Principal, ()>(bannedUsersEntries.values(), principalCompare);
+        mutedUsers := Map.fromIter<Principal, ()>(mutedUsersEntries.values(), principalCompare);
+        moderators := Map.fromIter<Principal, ()>(moderatorEntries.values(), principalCompare);
+    };
+
+    func canReadWorld(caller : Principal) : Bool {
+        Presence.canReadWorld(owner, allowedReaders, players, bannedUsers, caller)
+    };
+
+    func canModerate(caller : Principal) : Bool {
+        Access.isModerator(owner, moderators, caller)
+    };
+
+    func dropPlayer(user : Principal) {
+        players.remove(principalCompare, user);
+    };
+
+    func pruneStaleSessions() {
+        let kept = Presence.pruneStalePlayers(players.entries().toArray(), Time.now());
+        players := Map.fromIter<Principal, PlayerData>(kept.values(), principalCompare);
+    };
+
+    func cardinalAllows(caller : Principal) : async Bool {
+        switch (owner) {
+            case null { false };
+            case (?own) {
+                if (cardinalId == Principal.fromText("aaaaa-aa")) { return false };
+                let cardinal = actor(cardinalId.toText()) : actor {
+                    canPrincipalAccessNode : (Principal, Principal) -> async Bool;
+                };
+                try {
+                    await cardinal.canPrincipalAccessNode(caller, own)
+                } catch (_) {
+                    false
+                }
+            };
+        }
     };
 
     // **Initialization by Cardinal**
     public shared ({ caller }) func init(ownerPrincipal : Principal) : async () {
         assert (Option.isNull(owner));  // Prevent re-initialization
         // First initializer is treated as the factory (Cardinal). Prefer canister callers.
-        assert (Principal.isCanister(caller));
+        assert (caller.isCanister());
         cardinalId := caller;
         owner := ?ownerPrincipal;
         allowedReaders.add(principalCompare, ownerPrincipal, ()); // Owner is always allowed
@@ -128,11 +178,45 @@ persistent actor UserNode {
     };
 
     public shared({ caller }) func grantWriteAccess(user: Principal) : async () {
-        switch (owner) { case (?own) { if (caller == own) allowedWriters.add(principalCompare, user, ()); }; case null {}; };
+        switch (owner) {
+            case (?own) {
+                if (caller == own or caller == cardinalId) {
+                    allowedWriters.add(principalCompare, user, ());
+                };
+            };
+            case null {};
+        };
     };
 
     public shared({ caller }) func revokeWriteAccess(user: Principal) : async () {
-        switch (owner) { case (?own) { if (caller == own) allowedWriters.remove(principalCompare, user); }; case null {}; };
+        switch (owner) {
+            case (?own) {
+                if ((caller == own or caller == cardinalId) and user != own) {
+                    allowedWriters.remove(principalCompare, user);
+                };
+            };
+            case null {};
+        };
+    };
+
+    // Cardinal or the owner records Moderator so kick/ban/mute can be enforced locally.
+    public shared({ caller }) func setModerator(user : Principal, enabled : Bool) : async () {
+        switch (owner) {
+            case (?own) {
+                if (caller != own and caller != cardinalId) { return };
+                if (user == own) { return };
+                if (enabled) {
+                    if (moderators.size() >= Presence.MAX_MODERATORS and Option.isNull(moderators.get(principalCompare, user))) {
+                        return;
+                    };
+                    moderators.add(principalCompare, user, ());
+                    allowedWriters.add(principalCompare, user, ());
+                } else {
+                    moderators.remove(principalCompare, user);
+                };
+            };
+            case null {};
+        };
     };
 
     // **Upload Functions**
@@ -182,7 +266,9 @@ persistent actor UserNode {
                                 return ?"gltfDataRef is unexpectedly null";
                             };
                             case (?ref) {
-                                let finalizeResult = await finalizeBlob(blobId, ref.2, totalChunks);
+                                // Direct call. Awaiting this actor's own method would
+                                // re-enter as the canister principal and fail the writer check.
+                                let finalizeResult = commitBlob(blobId, ref.2, totalChunks);
                                 switch (finalizeResult) {
                                     case (?error) { return ?error };
                                     case (null) {
@@ -221,8 +307,8 @@ persistent actor UserNode {
     // **Query Functions**
     public query ({ caller }) func getKhet(khetId : Text) : async ?KhetMetadata {
         switch (owner) {
-            case (?own) {
-                if (caller == own or Option.isSome(allowedReaders.get(principalCompare, caller))) {
+            case (?_own) {
+                if (canReadWorld(caller)) {
                     return khets.get(Text.compare, khetId);
                 };
                 return null;
@@ -235,9 +321,9 @@ persistent actor UserNode {
 
     public query ({ caller }) func getAllKhets() : async [KhetMetadata] {
         switch (owner) {
-            case (?own) {
-                if (caller == own or Option.isSome(allowedReaders.get(principalCompare, caller))) {
-                    return Iter.toArray(Iter.map(khets.entries(), func((k,v)) { v }));
+            case (?_own) {
+                if (canReadWorld(caller)) {
+                    return khets.entries().map(func((k,v)) { v }).toArray();
                 };
                 return [];
             };
@@ -249,16 +335,15 @@ persistent actor UserNode {
 
     public query ({ caller }) func getSceneObjectKhets() : async [KhetMetadata] {
         switch (owner) {
-            case (?own) {
-                if (caller == own or Option.isSome(allowedReaders.get(principalCompare, caller))) {
-                    let allKhets = Iter.toArray(khets.entries());
-                    let filtered = Array.filter<(Text, KhetMetadata)>(
-                        allKhets,
+            case (?_own) {
+                if (canReadWorld(caller)) {
+                    let allKhets = khets.entries().toArray();
+                    let filtered = allKhets.filter<(Text, KhetMetadata)>(
                         func((_, khet)) {
                             khet.khetType == "SceneObject";
                         },
                     );
-                    return Array.map<(Text, KhetMetadata), KhetMetadata>(filtered, func((_, khet)) { khet });
+                    return filtered.map<(Text, KhetMetadata), KhetMetadata>(func((_, khet)) { khet });
                 };
                 return [];
             };
@@ -280,6 +365,23 @@ persistent actor UserNode {
             };
             case null {
                 assert (false); // Owner not set
+            };
+        };
+    };
+
+    public shared({ caller }) func addReaders(readers: [Principal]) : async () {
+        switch (owner) {
+            case (?own) {
+                if (caller != own and caller != cardinalId) {
+                    assert (false);
+                };
+                if (readers.size() > 50) { return };
+                for (reader in readers.values()) {
+                    allowedReaders.add(principalCompare, reader, ());
+                };
+            };
+            case null {
+                assert (false);
             };
         };
     };
@@ -326,9 +428,36 @@ persistent actor UserNode {
     // Store a chunk of a blob's data (owner or writers only)
     public shared ({ caller }) func storeBlobChunk(blobId : Text, chunkIndex : Nat, chunkData : Blob) : async () {
         assert (Access.isWriter(owner, allowedWriters, caller));
-        let existingChunks = Option.get(blobStore.get(Text.compare, blobId), []); // Get existing chunks or empty array
+        assert (Presence.blobChunkAllowed(blobId, chunkIndex, chunkData.size()));
+        let existingChunks = blobStore.get(Text.compare, blobId).get([]); // Get existing chunks or empty array
+        if (Presence.hasChunkIndex(existingChunks, chunkIndex)) {
+            return; // Retry of an already stored chunk: skip a redundant write.
+        };
         let newChunks = Array.tabulate(existingChunks.size() + 1, func(i) : (Nat, Blob) = if (i < existingChunks.size()) existingChunks[i] else (chunkIndex, chunkData)); // Append new chunk
         blobStore.add(Text.compare, blobId, newChunks); // Update blob storage
+    };
+
+    // Verify chunk count and record total size. Caller is already authorized.
+    func commitBlob(blobId : Text, totalSize : Nat, totalChunks : Nat) : ?Text {
+        switch (blobStore.get(Text.compare, blobId)) {
+            case (null) {
+                ?("No chunks found for blobId: " # blobId)
+            };
+            case (?chunks) {
+                if (chunks.size() != totalChunks) {
+                    return ?("Missing chunks for blobId: " # blobId # ". Expected " # totalChunks.toText() # ", got " # chunks.size().toText());
+                };
+                var actualSize : Nat = 0;
+                for ((_, chunk) in chunks.values()) {
+                    actualSize += chunk.size();
+                };
+                if (actualSize != totalSize) {
+                    return ?("Size mismatch for blobId: " # blobId # ". Expected " # totalSize.toText() # ", got " # actualSize.toText());
+                };
+                blobMetaStore.add(Text.compare, blobId, totalSize);
+                null
+            };
+        };
     };
 
     // Finalize a blob by verifying chunk count and recording its total size
@@ -336,36 +465,18 @@ persistent actor UserNode {
         if (not Access.isWriter(owner, allowedWriters, caller)) {
             return ?"Unauthorized";
         };
-        switch (blobStore.get(Text.compare, blobId)) {
-            case (null) {
-                return ?("No chunks found for blobId: " # blobId); // Error if no chunks exist
-            };
-            case (?chunks) {
-                if (chunks.size() != totalChunks) {
-                    return ?("Missing chunks for blobId: " # blobId # ". Expected " # Nat.toText(totalChunks) # ", got " # Nat.toText(chunks.size()));
-                };
-                var actualSize : Nat = 0;
-                for ((_, chunk) in chunks.vals()) {
-                    actualSize += chunk.size();
-                };
-                if (actualSize != totalSize) {
-                    return ?("Size mismatch for blobId: " # blobId # ". Expected " # Nat.toText(totalSize) # ", got " # Nat.toText(actualSize));
-                };
-                blobMetaStore.add(Text.compare, blobId, totalSize); // Record total size
-                return null; // Success
-            };
-        };
+        commitBlob(blobId, totalSize, totalChunks)
     };
 
     // Query function to retrieve a specific chunk of a blob
     public query ({ caller }) func getBlobChunk(blobId : Text, chunkIndex : Nat) : async ?Blob {
-        if (not Access.isReader(owner, allowedReaders, caller)) {
+        if (not canReadWorld(caller)) {
             return null;
         };
         switch (blobStore.get(Text.compare, blobId)) {
             case (null) { null }; // No blob found
             case (?chunks) {
-                let chunkOpt = Array.find<(Nat, Blob)>(chunks, func(chunk) { chunk.0 == chunkIndex });
+                let chunkOpt = chunks.find<(Nat, Blob)>(func(chunk) { chunk.0 == chunkIndex });
                 switch (chunkOpt) {
                     case (null) { null }; // Chunk not found
                     case (?(_, chunkData)) { ?chunkData }; // Return chunk data
@@ -376,7 +487,7 @@ persistent actor UserNode {
 
     // Query function to get the total size of a blob
     public query ({ caller }) func getBlobSize(blobId : Text) : async ?Nat {
-        if (not Access.isReader(owner, allowedReaders, caller)) {
+        if (not canReadWorld(caller)) {
             return null;
         };
         blobMetaStore.get(Text.compare, blobId) // Return size if found, otherwise null
@@ -396,8 +507,13 @@ persistent actor UserNode {
         blobMetaStore := Map.empty<Text, Nat>(); // Reset metadata storage
     };
 
-    // Join Session: Register a player
+    // Join Session: Register a player after ban and access checks.
     public shared ({ caller }) func joinSession() : async Principal {
+        pruneStaleSessions();
+        // Local allow-list / owner checks avoid an inter-canister hop when the answer is already here.
+        let locallyAllowed = Access.isOwner(owner, caller) or Access.isReader(owner, allowedReaders, caller);
+        let allowedByCardinal = if (locallyAllowed) { false } else { await cardinalAllows(caller) };
+        assert (Presence.canJoinSession(owner, bannedUsers, allowedReaders, caller, allowedByCardinal or locallyAllowed));
         let playerData = {
             principal = caller;
             position = (0.0, 0.0, 0.0);
@@ -411,17 +527,101 @@ persistent actor UserNode {
     // Leave Session: Remove a player
     public shared ({ caller }) func leaveSession() : async () {
         players.remove(principalCompare, caller);
+        pruneStaleSessions();
+    };
+
+    public query ({ caller }) func getSessionPlayers() : async [Types.SessionPlayer] {
+        if (not canModerate(caller) and Option.isNull(players.get(principalCompare, caller))) {
+            return [];
+        };
+        Iter.toArray<Types.SessionPlayer>(
+            players.entries().map<(Principal, PlayerData), Types.SessionPlayer>(
+                func ((principal, data) : (Principal, PlayerData)) : Types.SessionPlayer {
+                    {
+                        principal;
+                        position = data.position;
+                        lastUpdate = data.lastUpdate;
+                    }
+                }
+            )
+        )
+    };
+
+    public query ({ caller }) func getBannedUsers() : async [Principal] {
+        if (not canModerate(caller)) { return [] };
+        bannedUsers.keys().toArray()
+    };
+
+    public query ({ caller }) func getMutedUsers() : async [Principal] {
+        if (not canModerate(caller) and Option.isNull(players.get(principalCompare, caller))) {
+            return [];
+        };
+        mutedUsers.keys().toArray()
+    };
+
+    public shared ({ caller }) func kickUser(user : Principal) : async Result.Result<(), Text> {
+        if (not canModerate(caller)) { return #err("Unauthorized") };
+        switch (owner) {
+            case (?own) { if (user == own) { return #err("Cannot kick the node owner") } };
+            case null { return #err("Owner not set") };
+        };
+        dropPlayer(user);
+        #ok(())
+    };
+
+    public shared ({ caller }) func banUser(user : Principal) : async Result.Result<(), Text> {
+        if (not canModerate(caller)) { return #err("Unauthorized") };
+        switch (owner) {
+            case (?own) { if (user == own) { return #err("Cannot ban the node owner") } };
+            case null { return #err("Owner not set") };
+        };
+        if (bannedUsers.size() >= Presence.MAX_BANNED_USERS and Option.isNull(bannedUsers.get(principalCompare, user))) {
+            return #err("Ban list is full");
+        };
+        bannedUsers.add(principalCompare, user, ());
+        dropPlayer(user);
+        #ok(())
+    };
+
+    public shared ({ caller }) func unbanUser(user : Principal) : async Result.Result<(), Text> {
+        if (not canModerate(caller)) { return #err("Unauthorized") };
+        bannedUsers.remove(principalCompare, user);
+        #ok(())
+    };
+
+    public shared ({ caller }) func muteUser(user : Principal) : async Result.Result<(), Text> {
+        if (not canModerate(caller)) { return #err("Unauthorized") };
+        switch (owner) {
+            case (?own) { if (user == own) { return #err("Cannot mute the node owner") } };
+            case null { return #err("Owner not set") };
+        };
+        if (mutedUsers.size() >= Presence.MAX_MUTED_USERS and Option.isNull(mutedUsers.get(principalCompare, user))) {
+            return #err("Mute list is full");
+        };
+        mutedUsers.add(principalCompare, user, ());
+        #ok(())
+    };
+
+    public shared ({ caller }) func unmuteUser(user : Principal) : async Result.Result<(), Text> {
+        if (not canModerate(caller)) { return #err("Unauthorized") };
+        mutedUsers.remove(principalCompare, user);
+        #ok(())
     };
 
     // Update Position: Receive player positions
     public shared ({ caller }) func updatePosition(pos: Position) : async () {
+        pruneStaleSessions();
         switch (players.get(principalCompare, caller)) {
             case (?player) {
+                let now = Time.now();
+                if (Presence.shouldSkipPositionWrite(player.position, pos, player.lastUpdate, now)) {
+                    return;
+                };
                 let updatedPlayer = {
                     principal = player.principal;
                     position = pos;
                     signalingMessages = player.signalingMessages;
-                    lastUpdate = Time.now();
+                    lastUpdate = now;
                 };
                 players.add(principalCompare, caller, updatedPlayer);
             };
@@ -431,10 +631,9 @@ persistent actor UserNode {
 
     // Get All Player Positions: Query positions
     public query ({ caller }) func getAllPlayerPositions() : async [(Principal, Position)] {
-        if (Option.isSome(allowedReaders.get(principalCompare, caller))) {
+        if (Presence.canReadPositions(owner, allowedReaders, players, caller) and not Presence.isBanned(bannedUsers, caller)) {
             Iter.toArray<(Principal, Position)>(
-                Iter.map<(Principal, PlayerData), (Principal, Position)>(
-                    players.entries(),
+                players.entries().map<(Principal, PlayerData), (Principal, Position)>(
                     func (entry: (Principal, PlayerData)) : (Principal, Position) {
                         let (p, d) = entry;
                         (p, d.position)
@@ -446,13 +645,15 @@ persistent actor UserNode {
 
     // Signaling Messages: Facilitate WebRTC P2P connections
     public shared ({ caller }) func sendSignalingMessage(to: Principal, message: Text) : async () {
+        if (not Presence.signalingTextAllowed(message)) { return };
+        if (Option.isNull(players.get(principalCompare, caller))) { return };
         switch (players.get(principalCompare, to)) {
             case (?recipient) {
-                let updatedMessages = Array.tabulate(recipient.signalingMessages.size() + 1, func(i) : (Principal, Text) = if (i < recipient.signalingMessages.size()) recipient.signalingMessages[i] else (caller, message));
+                let appended = Array.tabulate(recipient.signalingMessages.size() + 1, func(i) : (Principal, Text) = if (i < recipient.signalingMessages.size()) recipient.signalingMessages[i] else (caller, message));
                 let updatedPlayer = {
                     principal = recipient.principal;
                     position = recipient.position;
-                    signalingMessages = updatedMessages;
+                    signalingMessages = Presence.boundSignalingMessages(appended);
                     lastUpdate = recipient.lastUpdate;
                 };
                 players.add(principalCompare, to, updatedPlayer);
@@ -498,11 +699,10 @@ persistent actor UserNode {
 
     // Filtered khets query (same access rules as getAllKhets)
     public query({ caller }) func getKhetsByType(khetType: Text, _includePrivate: Bool) : async [KhetMetadata] {
-        if (not Access.isReader(owner, allowedReaders, caller)) {
+        if (not canReadWorld(caller)) {
             return [];
         };
-        Array.filter(
-            Iter.toArray(Iter.map(khets.entries(), func((_, v)) { v })),
+        khets.entries().map(func((_, v)) { v }).toArray().filter(
             func(k : KhetMetadata) : Bool { k.khetType == khetType }
         )
     };
@@ -520,11 +720,11 @@ persistent actor UserNode {
         };
     };
 
-    public shared({ caller }) func backupKhets() : async Text {
+    public query({ caller }) func backupKhets() : async Text {
         switch (owner) { 
             case (?own) { 
                 if (caller == own) { 
-                    return debug_show(Iter.toArray(khets.entries())); 
+                    return debug_show(khets.entries().toArray()); 
                 } else {
                     return "";   // or "Unauthorized" if you prefer
                 }; 
@@ -555,17 +755,26 @@ persistent actor UserNode {
         if (caller != own) return #err("Only owner can set username");
 
         // Call Cardinal to check uniqueness
-        let cardinal = actor(Principal.toText(cardinalId)) : actor {
+        let cardinal = actor(cardinalId.toText()) : actor {
             isUsernameTaken : (Text) -> async Bool;
             registerUsername : (Text, Principal) -> async Result.Result<(), Text>;
         };
-        if (await cardinal.isUsernameTaken(newName)) {
-            return #err("Username already taken");
+        let sameName = switch (username) {
+            case (?current) { current.toLower() == newName.toLower() };
+            case null { false };
+        };
+        if (not sameName) {
+            let taken = await cardinal.isUsernameTaken(newName);
+            if (taken) {
+                return #err("Username already taken");
+            };
         };
 
-        username := ?newName;
         switch (await cardinal.registerUsername(newName, own)) {
-            case (#ok(())) { #ok(()) };
+            case (#ok(())) {
+                username := ?newName;
+                #ok(())
+            };
             case (#err(msg)) { #err("Failed to register username: " # msg) };
         };
     };
@@ -583,11 +792,11 @@ persistent actor UserNode {
 
     // Get Nearby Players: Identify the 5 closest players
     public query ({ caller }) func getNearbyPlayers(count: Nat) : async [Principal] {
+        let limit = Presence.nearbyCount(count);
         switch (players.get(principalCompare, caller)) {
             case (?callerData) {
                 let distances = Iter.toArray<(Principal, Float)>(
-                    Iter.map<(Principal, PlayerData), (Principal, Float)>(
-                        players.entries(),
+                    players.entries().map<(Principal, PlayerData), (Principal, Float)>(
                         func (entry: (Principal, PlayerData)) : (Principal, Float) {
                             let (p, d) = entry;
                             if (p == caller) {
@@ -601,11 +810,11 @@ persistent actor UserNode {
                         }
                     )
                 );
-                let sorted = Array.sort(distances, func (a: (Principal, Float), b: (Principal, Float)) : Order.Order {
+                let sorted = distances.sort(func (a: (Principal, Float), b: (Principal, Float)) : Order.Order {
                     Float.compare(a.1, b.1)
                 });
-                let topN = Array.tabulate(Nat.min(count + 1, sorted.size()), func(i) = sorted[i]);
-                Array.filterMap(topN, func ((p, _): (Principal, Float)) : ?Principal {
+                let topN = Array.tabulate(Nat.min(limit + 1, sorted.size()), func(i) = sorted[i]);
+                topN.filterMap(func ((p, _): (Principal, Float)) : ?Principal {
                     if (p == caller) { null } else { ?p }
                 })
             };
@@ -615,9 +824,10 @@ persistent actor UserNode {
 
     // Store new Chat message into Array (session participants / readers only)
     public shared ({ caller }) func sendChatMessage(message: Message) : async () {
-        assert (Access.isReader(owner, allowedReaders, caller) or Option.isSome(players.get(principalCompare, caller)));
+        assert (Presence.canSendChat(owner, allowedReaders, players, bannedUsers, mutedUsers, caller));
+        assert (Presence.chatTextAllowed(message.text));
         let stamped : Message = {
-            sender = Principal.toText(caller);
+            sender = caller.toText();
             text = message.text;
             timestamp = Time.now();
         };
@@ -629,9 +839,54 @@ persistent actor UserNode {
 
     // Query function to get the last 100 chat messages
     public query ({ caller }) func getChatHistory() : async [Message] {
-        if (not Access.isReader(owner, allowedReaders, caller) and Option.isNull(players.get(principalCompare, caller))) {
+        if (not canReadWorld(caller)) {
             return [];
         };
         messages;
+    };
+
+    func screenUrlAllowed(url : Text) : Bool {
+        if (url.size() == 0 or url.size() > 2048) { return false };
+        if (url.startsWith(#text "https://")) { return true };
+        url.startsWith(#text "http://localhost")
+            or url.startsWith(#text "http://127.0.0.1")
+            or url.startsWith(#text "http://[::1]")
+    };
+
+    func screenModeAllowed(mode : Text) : Bool {
+        mode == "auto" or mode == "video" or mode == "webpage"
+    };
+
+    // Lightweight in-world screen metadata. Media itself never enters the canister.
+    public query ({ caller }) func getAllScreens() : async [ScreenMetadata] {
+        if (not canReadWorld(caller)) {
+            return [];
+        };
+        screenStore;
+    };
+
+    public shared ({ caller }) func setScreens(screens : [ScreenMetadata]) : async Result.Result<(), Text> {
+        if (not Access.isWriter(owner, allowedWriters, caller)) {
+            return #err("Unauthorized");
+        };
+        if (screens.size() > 32) {
+            return #err("Too many screens");
+        };
+        for (screen in screens.values()) {
+            if (screen.screenId.size() == 0 or screen.screenId.size() > 80) {
+                return #err("Invalid screen id");
+            };
+            if (not screenUrlAllowed(screen.url)) {
+                return #err("Invalid screen URL");
+            };
+            if (not screenModeAllowed(screen.mode)) {
+                return #err("Invalid screen mode");
+            };
+            if (screen.title.size() > 80) {
+                return #err("Screen title is too long");
+            };
+        };
+        screenStore := screens;
+        #ok(())
     };
 };

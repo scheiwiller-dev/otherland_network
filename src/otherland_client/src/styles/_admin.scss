@@ -1,0 +1,211 @@
+@use 'variables' as *;
+
+#admin-claim-modal {
+  @include flex-center;
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: $background-semi;
+
+  &.hidden {
+    display: none;
+  }
+
+  #admin-claim-card {
+    background: $background-dark;
+    color: $secondary-color;
+    width: min(480px, calc(100vw - 32px));
+    padding: 28px 24px;
+    border-radius: 12px;
+    border: 1px solid $primary-color;
+    box-shadow: 0 0 30px rgba($primary-color, 0.3);
+    text-align: center;
+    box-sizing: border-box;
+
+    h2 {
+      color: $primary-color;
+      font-size: 28px;
+      margin: 0 0 12px;
+    }
+
+    p {
+      margin: 0 0 16px;
+      line-height: 1.5;
+    }
+
+    #admin-claim-principal-label {
+      margin-bottom: 8px;
+      color: $primary-color;
+    }
+
+    #admin-claim-principal,
+    #admin-claim-token {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #admin-claim-principal {
+      overflow-wrap: anywhere;
+      text-align: left;
+      background: black;
+      border: 1px solid $primary-color;
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 16px;
+    }
+
+    #admin-claim-token {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 14px;
+      margin-bottom: 12px;
+      font-size: 16px;
+      background: black;
+      color: $secondary-color;
+      border: 1px solid $primary-color;
+      border-radius: 6px;
+      cursor: text;
+    }
+
+    #admin-claim-feedback {
+      min-height: 1.2em;
+
+      &[data-kind='ok'] {
+        color: $accent-color;
+      }
+
+      &[data-kind='err'] {
+        color: #ff6b6b;
+      }
+    }
+
+    #admin-claim-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      @include button-style;
+      margin: 0;
+    }
+  }
+}
+
+#main-menu #admin-tab {
+  .admin-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 0 0 12px;
+  }
+
+  input[type='text'] {
+    min-width: min(280px, 100%);
+    padding: 8px;
+    background: #222;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 5px;
+  }
+
+  #admin-users-list,
+  #admin-audit-log {
+    margin: 12px 0 20px;
+  }
+
+  #admin-action-status,
+  #admin-node-status-result {
+    min-height: 1.2em;
+  }
+}
+
+#main-menu #node-settings-tab {
+  #node-access-mode,
+  #allowlist-identifier-input,
+  #friends-dropdown {
+    min-width: min(280px, 100%);
+    padding: 8px;
+    background: #222;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 5px;
+  }
+
+  #allow-all-friends-btn,
+  #add-allowlist-btn {
+    margin-left: 8px;
+  }
+
+  .node-role-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0;
+  }
+
+  #node-session-players button,
+  #node-banned-users button {
+    margin-left: 8px;
+  }
+
+  .access-badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border: 1px solid $accent-color;
+    border-radius: 999px;
+    color: $accent-color;
+    font-size: 12px;
+  }
+}
+
+#main-menu #profile-tab .presence-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+#main-menu #profile-tab .presence-badge.is-online { background: #1f7a3a; color: #e8fff0; }
+#main-menu #profile-tab .presence-badge.is-away { background: #8a6a12; color: #fff6d8; }
+#main-menu #profile-tab .presence-badge.is-offline { background: #3a4148; color: #c5ced6; }
+
+#main-menu #profile-tab .friends-table button.is-unavailable {
+  color: #9aa3ad;
+}
+
+#main-menu #profile-tab #block-user-row,
+#main-menu #otherland-tab #request-node-access-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+#main-menu #profile-tab #block-user-input,
+#main-menu #otherland-tab #request-node-access-input {
+  min-width: min(280px, 100%);
+  padding: 8px;
+  background: #222;
+  color: $secondary-color;
+  border: 1px solid $primary-color;
+  border-radius: 5px;
+}
+
+#main-menu #profile-tab #claim-admin-row {
+  button {
+    width: auto;
+    height: 44px;
+    margin: 0;
+    padding: 8px 14px;
+  }
+
+  #claim-admin-status {
+    max-width: none;
+  }
+}

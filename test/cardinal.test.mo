@@ -1,7 +1,10 @@
 import Test "mo:test";
 import Principal "mo:core/Principal";
 import Text "mo:core/Text";
+import Int "mo:core/Int";
 import Types "../src/otherland_network/types";
+import Social "../src/otherland_network/social";
+import Presence "../src/otherland_network/presence";
 
 Test.suite("Cardinal Canister Tests", func() {
 
@@ -29,6 +32,7 @@ Test.suite("Cardinal Canister Tests", func() {
       position = (0.0, 0.0, 0.0);
       originalSize = (1.0, 1.0, 1.0);
       scale = (1.0, 1.0, 1.0);
+      rotation = null;
       textures = null;
       animations = null;
       code = null;
@@ -44,6 +48,104 @@ Test.suite("Cardinal Canister Tests", func() {
       cycles = 1000000;
     };
     assert (status.isPublic == true);
+  });
+
+  Test.test("Types - should create NodeAccessRequest and access modes", func() {
+    let request : Types.NodeAccessRequest = {
+      from = Principal.fromText("aaaaa-aa");
+      owner = Principal.fromText("2vxsx-fae");
+      timestamp = 1;
+    };
+    let publicMode : Types.NodeAccessMode = #public_;
+    let friendsMode : Types.NodeAccessMode = #friends;
+    let allowlistMode : Types.NodeAccessMode = #allowlist;
+    assert (request.owner == Principal.fromText("2vxsx-fae"));
+    assert (Social.isPublicMode(publicMode));
+    assert (not Social.isPublicMode(friendsMode));
+    assert (Social.accessModeLabel(allowlistMode) == "allowlist");
+  });
+
+  Test.test("Social - username matching is case-insensitive", func() {
+    assert (Social.usernamesMatch("Ada", "ada"));
+    assert (Social.normalizeUsername("OtherLand") == "otherland");
+    assert (not Social.usernamesMatch("Ada", "Bob"));
+  });
+
+  Test.test("Social - public visibility maps to access modes", func() {
+    assert (Social.isPublicMode(Social.accessModeFromPublic(true)));
+    assert (not Social.isPublicMode(Social.accessModeFromPublic(false)));
+    assert (Social.accessModeLabel(Social.accessModeFromPublic(false)) == "allowlist");
+  });
+
+  Test.test("Social - invite helpers keep legacy tokens and bound active links", func() {
+    assert (Social.MAX_ACTIVE_INVITES == 10);
+    assert (Social.looksLikeLegacyInviteToken("3-1730000000000000000"));
+    assert (not Social.looksLikeLegacyInviteToken("a1b2c3d4e5"));
+    assert (Social.INVITE_TTL_NS == 604_800_000_000_000);
+  });
+
+  Test.test("Social - access request collections stay bounded", func() {
+    assert (Social.MAX_ACCESS_REQUESTS_PER_OWNER == 50);
+    assert (Social.MAX_OUTGOING_ACCESS_REQUESTS == 20);
+  });
+
+  Test.test("Social - audit log pagination returns newest entries first", func() {
+    let user = Principal.fromText("aaaaa-aa");
+    let entries : [Types.AuditLogEntry] = [
+      { timestamp = 1; user; action = "one"; details = "first" },
+      { timestamp = 2; user; action = "two"; details = "second" },
+      { timestamp = 3; user; action = "three"; details = "third" },
+    ];
+    let page = Social.pageAuditLog(entries, 0, 2);
+    assert (page.size() == 2);
+    assert (page[0].action == "three");
+    assert (page[1].action == "two");
+    let next = Social.pageAuditLog(entries, 2, 2);
+    assert (next.size() == 1);
+    assert (next[0].action == "one");
+    assert (Social.pageAuditLog(entries, 9, 2).size() == 0);
+    assert (Social.clampAuditLimit(0) == Social.MAX_AUDIT_PAGE);
+  });
+
+  Test.test("Presence - heartbeat windows classify online, away, and offline", func() {
+    let now : Int = 1_000_000_000_000_000;
+    assert (Presence.presenceStatus(0, now) == #offline);
+    assert (Presence.presenceStatus(now - 60_000_000_000, now) == #online);
+    assert (Presence.presenceStatus(now - 300_000_000_000, now) == #away);
+    assert (Presence.presenceStatus(now - 1_000_000_000_000, now) == #offline);
+  });
+
+  Test.test("Presence - prune drops stale timestamps and stays bounded", func() {
+    let now : Int = Presence.PRESENCE_TTL_NS + 10;
+    let fresh = Principal.fromText("aaaaa-aa");
+    let stale = Principal.fromText("2vxsx-fae");
+    let pruned = Presence.prunePresence([(fresh, now - 5), (stale, 0)], now);
+    assert (pruned.size() == 1);
+    assert (pruned[0].0 == fresh);
+    assert (Presence.MAX_PRESENCE_ENTRIES == 4096);
+    assert (Presence.PRESENCE_PRUNE_WATERMARK == 256);
+  });
+
+  Test.test("Social - expired invites are pruned and allow batches stay bounded", func() {
+    let inviter = Principal.fromText("aaaaa-aa");
+    let now : Int = 100;
+    let kept = Social.pruneExpiredInvites([
+      ("fresh", { inviter; expiration = 150 }),
+      ("stale", { inviter; expiration = 50 }),
+    ], now);
+    assert (kept.size() == 1);
+    assert (kept[0].0 == "fresh");
+    assert (Social.MAX_ALLOW_BATCH == 50);
+    assert (Social.MAX_FRIEND_REQUESTS_PER_USER == 50);
+  });
+
+  Test.test("Presence - node roles map to builder and moderator rights", func() {
+    assert (Presence.roleLabel(#visitor) == "visitor");
+    assert (not Presence.roleCanBuild(#visitor));
+    assert (Presence.roleCanBuild(#builder));
+    assert (Presence.roleCanBuild(#moderator));
+    assert (Presence.roleCanModerate(#moderator));
+    assert (not Presence.roleCanModerate(#builder));
   });
 
   Test.test("Principal operations - should work with principals", func() {

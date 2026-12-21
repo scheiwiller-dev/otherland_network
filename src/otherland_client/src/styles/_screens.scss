@@ -1,0 +1,140 @@
+@use 'variables' as *;
+
+#node-title-error {
+  color: #ff6b6b;
+  margin: 8px 0 0;
+  min-height: 1.2em;
+}
+#main-menu #side-bar button.future-update,
+#main-menu #side-bar button.future-update:hover,
+#main-menu #tab-content button.future-update,
+#main-menu #tab-content button.future-update:hover {
+  color: #9aa3ad;
+  box-shadow: none;
+  transform: none;
+}
+
+#walk-prompt {
+  @include button-style;
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+  z-index: 900;
+
+  &.hidden {
+    display: none;
+  }
+
+  &:hover {
+    transform: translateX(-50%) scale(1.05);
+  }
+}
+body {
+  margin: 0;
+  background: #0a0a0a;
+  overflow: hidden;
+}
+
+canvas {
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+
+// Start Screen
+#start-screen {
+  @include flex-center;
+  flex-direction: column;
+
+  &.hidden {
+    display: none;
+  }
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: $background-semi;
+  z-index: 1000;
+
+  color: $secondary-color;
+
+  h1 {
+    font-size: 48px;
+    margin: 0 0 10px;
+  }
+
+  button {
+    @include button-style;
+    margin: 15px;
+  }
+}
+
+// Username Screen
+#username-screen {
+  display: none;
+  @include flex-center;
+  flex-direction: column;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: $background-semi;
+  z-index: 1001;   // higher than start-screen to ensure it overlays properly
+
+  .username-container {
+    background: $background-dark;
+    padding: 40px;
+    border-radius: 12px;
+    border: 1px solid $primary-color;
+    box-shadow: 0 0 30px rgba($primary-color, 0.3);
+    max-width: 420px;
+    text-align: center;
+    color: $secondary-color;
+    margin: 0 auto;
+
+    h2 {
+      color: $primary-color;
+      font-size: 32px;
+      margin: 0 0 15px;
+    }
+
+    p {
+      margin: 0 0 25px;
+      line-height: 1.5;
+      color: $secondary-color;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 14px;
+      margin-bottom: 20px;
+      font-size: 16px;
+      background: black;
+      color: $secondary-color;
+      border: 1px solid $primary-color;
+      border-radius: 6px;
+      box-sizing: border-box;
+    }
+
+    button {
+      @include button-style;
+      width: calc(50% - 12.5px);
+      margin: 10px 0;
+      padding: 14px;
+      font-size: 17px;
+    }
+
+    #cancel-username-btn {
+      margin-right: 20px;
+    }
+
+    .error-message {
+      color: #ff6b6b;
+      margin-top: 10px;
+      min-height: 20px;
+    }
+  }
+}

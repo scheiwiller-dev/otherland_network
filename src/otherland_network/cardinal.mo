@@ -10,15 +10,21 @@ import List "mo:core/List";
 import Array "mo:core/Array";
 import Text "mo:core/Text";
 import Nat "mo:core/Nat";
+import Nat8 "mo:core/Nat8";
+import Nat32 "mo:core/Nat32";
 import Int "mo:core/Int";
 import Time "mo:core/Time";
 import Debug "mo:core/Debug";
+import Random "mo:core/Random";
+import Timer "mo:core/Timer";
 
 import Types "types";
 import Compare "compare";
 import IcManagement "ic_management";
+import Social "social";
+import Presence "presence";
 
-persistent actor Cardinal {
+actor Cardinal {
 
   // Types
   type Position       = Types.Position;
@@ -32,12 +38,19 @@ persistent actor Cardinal {
   type FriendRequest   = Types.FriendRequest;
   type AuditLogEntry   = Types.AuditLogEntry;
   type CanisterDetails = Types.CanisterDetails;
+  type NodeAccessMode  = Types.NodeAccessMode;
+  type NodeAccessRequest = Types.NodeAccessRequest;
+  type NodeRole        = Types.NodeRole;
+  type FriendPresence  = Types.FriendPresence;
 
   transient let principalCompare = Compare.principalCompare;
 
 
   // Stable variables for raw data
-  var _adminPrincipal : Principal = Principal.fromText("fxhz4-w423j-q2chq-mcdn2-ihrcb-egwai-7eoh5-x4y76-3zzsk-4loyy-fqe");
+  // Placeholder until the first Internet Identity claims admin with the setup token.
+  var _adminPrincipal : Principal = Principal.fromText("2vxsx-fae");
+  var _adminIsSet : Bool = false;
+  var _setupToken : ?Text = null;
   var registryEntries : [(Principal, Principal)] = [];
   var wasmModule : ?Blob = null;
   var isWasmReady : Bool = false;
@@ -50,128 +63,531 @@ persistent actor Cardinal {
   var blockedUsersEntries : [(Principal, ())] = [];
   var auditLogEntries : [Types.AuditLogEntry] = [];
   var usernameEntries : [(Text, Principal)] = [];
+  var nodeTitleEntries : [(Principal, Text)] = [];
+  // New stable fields default empty so existing canister state upgrades cleanly.
+  var userBlocksEntries : [(Principal, [Principal])] = [];
+  var nodeAccessModeEntries : [(Principal, NodeAccessMode)] = [];
+  var nodeAccessRequestsEntries : [(Principal, [NodeAccessRequest])] = [];
+  var nodeRolesEntries : [(Principal, [(Principal, NodeRole)])] = [];
+  var lastSeenEntries : [(Principal, Int)] = [];
 
   // In-memory HashMaps reconstructed from stable data
   transient var registry = Map.fromIter<Principal, Principal>(
-    registryEntries.vals(),
+    registryEntries.values(),
     principalCompare
   );
   transient var accessControl = Map.fromIter<Principal, Map.Map<Principal, ()>>(
-    Iter.map<(Principal, [(Principal, ())]), (Principal, Map.Map<Principal, ()>)>(
-      accessControlEntries.vals(),
+    accessControlEntries.values().map<(Principal, [(Principal, ())]), (Principal, Map.Map<Principal, ()>)>(
       func((user, allowedList)) {
-        (user, Map.fromIter<Principal, ()>(allowedList.vals(), principalCompare))
+        (user, Map.fromIter<Principal, ()>(allowedList.values(), principalCompare))
       }
     ),
     principalCompare
   );
   transient var friendLists = Map.fromIter<Principal, [Principal]>(
-    friendListsEntries.vals(),
+    friendListsEntries.values(),
     principalCompare
   );
   transient var friendRequests = Map.fromIter<Principal, [FriendRequest]>(
-    friendRequestsEntries.vals(),
+    friendRequestsEntries.values(),
     principalCompare
   );
   transient var invitations = Map.fromIter<Text, Invitation>(
-      invitationsEntries.vals(),
+      invitationsEntries.values(),
       Text.compare
   );
   transient var nodeVisibility = Map.fromIter<Principal, Bool>(
-    nodeVisibilityEntries.vals(),
+    nodeVisibilityEntries.values(),
     principalCompare
   );
   transient var blockedUsers = Map.fromIter<Principal, ()>(
-    blockedUsersEntries.vals(), principalCompare
+    blockedUsersEntries.values(), principalCompare
   );
   transient var auditLog : [Types.AuditLogEntry] = [];
   transient var usernames = Map.fromIter<Text, Principal>(
-    usernameEntries.vals(), Text.compare
+    usernameEntries.values(), Text.compare
+  );
+  transient var nodeTitles = Map.fromIter<Principal, Text>(
+    nodeTitleEntries.values(), principalCompare
+  );
+  transient var userBlocks = Map.fromIter<Principal, [Principal]>(
+    userBlocksEntries.values(),
+    principalCompare
+  );
+  transient var nodeAccessModes = Map.fromIter<Principal, NodeAccessMode>(
+    nodeAccessModeEntries.values(),
+    principalCompare
+  );
+  transient var nodeAccessRequests = Map.fromIter<Principal, [NodeAccessRequest]>(
+    nodeAccessRequestsEntries.values(),
+    principalCompare
+  );
+  transient var nodeRoles = Map.fromIter<Principal, Map.Map<Principal, NodeRole>>(
+    nodeRolesEntries.values().map<(Principal, [(Principal, NodeRole)]), (Principal, Map.Map<Principal, NodeRole>)>(
+      func((owner, roles)) {
+        (owner, Map.fromIter<Principal, NodeRole>(roles.values(), principalCompare))
+      }
+    ),
+    principalCompare
+  );
+  transient var lastSeen = Map.fromIter<Principal, Int>(
+    lastSeenEntries.values(),
+    principalCompare
   );
   
   // Upgrade hooks to save and restore HashMap data
   system func preupgrade() {
-    registryEntries := Iter.toArray(registry.entries());
+    registryEntries := registry.entries().toArray();
     accessControlEntries := Iter.toArray(
-      Iter.map<(Principal, Map.Map<Principal, ()>), (Principal, [(Principal, ())])>(
-        accessControl.entries(),
+      accessControl.entries().map<(Principal, Map.Map<Principal, ()>), (Principal, [(Principal, ())])>(
         func((user, allowedMap)) {
-          (user, Iter.toArray(allowedMap.entries()))
+          (user, allowedMap.entries().toArray())
         }
       )
     );
-    friendListsEntries := Iter.toArray(friendLists.entries());
-    friendRequestsEntries := Iter.toArray(friendRequests.entries());
-    invitationsEntries := Iter.toArray(invitations.entries());
-    nodeVisibilityEntries := Iter.toArray(nodeVisibility.entries());
+    friendListsEntries := friendLists.entries().toArray();
+    friendRequestsEntries := friendRequests.entries().toArray();
+    invitationsEntries := invitations.entries().toArray();
+    nodeVisibilityEntries := nodeVisibility.entries().toArray();
     blockedUsersEntries := Iter.toArray(
-      Iter.map<Principal, (Principal, ())>(blockedUsers.keys(), func(p : Principal) : (Principal, ()) {
+      blockedUsers.keys().map<Principal, (Principal, ())>(func(p : Principal) : (Principal, ()) {
         (p, ())
       })
     );
     auditLogEntries := auditLog;
-    usernameEntries := Iter.toArray(usernames.entries());
+    usernameEntries := usernames.entries().toArray();
+    nodeTitleEntries := nodeTitles.entries().toArray();
+    userBlocksEntries := userBlocks.entries().toArray();
+    nodeAccessModeEntries := nodeAccessModes.entries().toArray();
+    nodeAccessRequestsEntries := nodeAccessRequests.entries().toArray();
+    nodeRolesEntries := Iter.toArray(
+      nodeRoles.entries().map<(Principal, Map.Map<Principal, NodeRole>), (Principal, [(Principal, NodeRole)])>(
+        func((owner, roleMap)) {
+          (owner, roleMap.entries().toArray())
+        }
+      )
+    );
+    lastSeenEntries := lastSeen.entries().toArray();
   };
 
   system func postupgrade() {
     registry := Map.fromIter<Principal, Principal>(
-      registryEntries.vals(),
+      registryEntries.values(),
       principalCompare
     );
     accessControl := Map.fromIter<Principal, Map.Map<Principal, ()>>(
-      Iter.map<(Principal, [(Principal, ())]), (Principal, Map.Map<Principal, ()>)>(
-        accessControlEntries.vals(),
+      accessControlEntries.values().map<(Principal, [(Principal, ())]), (Principal, Map.Map<Principal, ()>)>(
         func((user, allowedList)) {
-          (user, Map.fromIter<Principal, ()>(allowedList.vals(), principalCompare))
+          (user, Map.fromIter<Principal, ()>(allowedList.values(), principalCompare))
         }
       ),
       principalCompare
     );
     friendLists := Map.fromIter<Principal, [Principal]>(
-      friendListsEntries.vals(),
+      friendListsEntries.values(),
       principalCompare
     );
     friendRequests := Map.fromIter<Principal, [FriendRequest]>(
-      friendRequestsEntries.vals(),
+      friendRequestsEntries.values(),
       principalCompare
     );
     invitations := Map.fromIter<Text, Invitation>(
-        invitationsEntries.vals(),
+        invitationsEntries.values(),
         Text.compare
     );
     nodeVisibility := Map.fromIter<Principal, Bool>(
-      nodeVisibilityEntries.vals(),
+      nodeVisibilityEntries.values(),
       principalCompare
     );
     blockedUsers := Map.fromIter<Principal, ()>(
-      blockedUsersEntries.vals(),
+      blockedUsersEntries.values(),
       principalCompare
     );
     auditLog := auditLogEntries;
     usernames := Map.fromIter<Text, Principal>(
-      usernameEntries.vals(),
+      usernameEntries.values(),
       Text.compare
     );
+    nodeTitles := Map.fromIter<Principal, Text>(
+      nodeTitleEntries.values(),
+      principalCompare
+    );
+    userBlocks := Map.fromIter<Principal, [Principal]>(
+      userBlocksEntries.values(),
+      principalCompare
+    );
+    nodeAccessModes := Map.fromIter<Principal, NodeAccessMode>(
+      nodeAccessModeEntries.values(),
+      principalCompare
+    );
+    nodeAccessRequests := Map.fromIter<Principal, [NodeAccessRequest]>(
+      nodeAccessRequestsEntries.values(),
+      principalCompare
+    );
+    nodeRoles := Map.fromIter<Principal, Map.Map<Principal, NodeRole>>(
+      nodeRolesEntries.values().map<(Principal, [(Principal, NodeRole)]), (Principal, Map.Map<Principal, NodeRole>)>(
+        func((owner, roles)) {
+          (owner, Map.fromIter<Principal, NodeRole>(roles.values(), principalCompare))
+        }
+      ),
+      principalCompare
+    );
+    lastSeen := Map.fromIter<Principal, Int>(
+      lastSeenEntries.values(),
+      principalCompare
+    );
+  };
+
+  func isAdmin(caller : Principal) : Bool {
+    _adminIsSet and caller == _adminPrincipal
+  };
+
+  func signedIn(caller : Principal) : Bool {
+    not caller.isAnonymous()
+  };
+
+  func pruneExpiredInvitations() {
+    let kept = Social.pruneExpiredInvites(invitations.entries().toArray(), Time.now());
+    invitations := Map.fromIter<Text, Invitation>(kept.values(), Text.compare);
+  };
+
+  func blobToHex(bytes : Blob) : Text {
+    let alphabet : [Text] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"];
+    var hex = "";
+    for (byte in bytes.values()) {
+      let n = byte.toNat32().toNat();
+      hex #= alphabet[n / 16];
+      hex #= alphabet[n % 16];
+    };
+    hex
+  };
+
+  func lookupUsername(name : Text) : ?Principal {
+    let needle = Social.normalizeUsername(name);
+    for ((stored, principal) in usernames.entries()) {
+      if (Social.normalizeUsername(stored) == needle) {
+        return ?principal;
+      };
+    };
+    null
+  };
+
+  func usernameFor(user : Principal) : ?Text {
+    for ((name, owner) in usernames.entries()) {
+      if (owner == user) { return ?name };
+    };
+    null
+  };
+
+  func releaseUsernames(user : Principal) {
+    let stale = List.empty<Text>();
+    for ((name, owner) in usernames.entries()) {
+      if (owner == user) { stale.add(name) };
+    };
+    for (name in stale.values()) {
+      usernames.remove(Text.compare, name);
+    };
+  };
+
+  func isFriend(userA : Principal, userB : Principal) : Bool {
+    switch (friendLists.get(principalCompare, userA)) {
+      case (?friends) { friends.find(func(f : Principal) : Bool { f == userB }) != null };
+      case null { false };
+    }
+  };
+
+  func addFriendOneWay(owner : Principal, friend : Principal) {
+    switch (friendLists.get(principalCompare, owner)) {
+      case (?friends) {
+        if (friends.find<Principal>(func(f) { f == friend }) == null) {
+          friendLists.add(
+            principalCompare,
+            owner,
+            Array.tabulate(friends.size() + 1, func(i : Nat) : Principal {
+              if (i < friends.size()) friends[i] else friend
+            }),
+          );
+        };
+      };
+      case null {
+        friendLists.add(principalCompare, owner, [friend]);
+      };
+    };
+  };
+
+  func removeFriendOneWay(owner : Principal, friend : Principal) {
+    switch (friendLists.get(principalCompare, owner)) {
+      case (?friends) {
+        friendLists.add(
+          principalCompare,
+          owner,
+          friends.filter<Principal>(func(f : Principal) : Bool { f != friend }),
+        );
+      };
+      case null {};
+    };
+  };
+
+  func addMutualFriends(a : Principal, b : Principal) {
+    addFriendOneWay(a, b);
+    addFriendOneWay(b, a);
+  };
+
+  func removeMutualFriends(a : Principal, b : Principal) {
+    removeFriendOneWay(a, b);
+    removeFriendOneWay(b, a);
+  };
+
+  func pendingRequestsFor(target : Principal) : [FriendRequest] {
+    switch (friendRequests.get(principalCompare, target)) {
+      case (?requests) { requests };
+      case null { [] };
+    }
+  };
+
+  func hasPendingRequest(target : Principal, from : Principal) : Bool {
+    pendingRequestsFor(target).find(func(r : FriendRequest) : Bool { r.from == from }) != null
+  };
+
+  func addPendingRequest(target : Principal, from : Principal) {
+    let request : FriendRequest = {
+      from = from;
+      to = target;
+      timestamp = Time.now();
+    };
+    let requests = pendingRequestsFor(target);
+    friendRequests.add(
+      principalCompare,
+      target,
+      Array.tabulate(requests.size() + 1, func(i : Nat) : FriendRequest {
+        if (i < requests.size()) requests[i] else request
+      }),
+    );
+  };
+
+  func removePendingRequest(target : Principal, from : Principal) {
+    switch (friendRequests.get(principalCompare, target)) {
+      case (?requests) {
+        friendRequests.add(
+          principalCompare,
+          target,
+          requests.filter(func(r : FriendRequest) : Bool { r.from != from }),
+        );
+      };
+      case null {};
+    };
+  };
+
+  func removeRequestsBetween(a : Principal, b : Principal) {
+    removePendingRequest(a, b);
+    removePendingRequest(b, a);
+  };
+
+  func blockedList(blocker : Principal) : [Principal] {
+    switch (userBlocks.get(principalCompare, blocker)) {
+      case (?blocked) { blocked };
+      case null { [] };
+    }
+  };
+
+  func isPersonallyBlocked(blocker : Principal, other : Principal) : Bool {
+    blockedList(blocker).find(func(p : Principal) : Bool { p == other }) != null
+  };
+
+  func eitherBlocked(a : Principal, b : Principal) : Bool {
+    isPersonallyBlocked(a, b) or isPersonallyBlocked(b, a)
+  };
+
+  func accessModeFor(owner : Principal) : NodeAccessMode {
+    switch (nodeAccessModes.get(principalCompare, owner)) {
+      case (?mode) { mode };
+      case null {
+        Social.accessModeFromPublic(nodeVisibility.get(principalCompare, owner).get(false))
+      };
+    }
+  };
+
+  func setAccessMode(owner : Principal, mode : NodeAccessMode) {
+    nodeAccessModes.add(principalCompare, owner, mode);
+    nodeVisibility.add(principalCompare, owner, Social.isPublicMode(mode));
+  };
+
+  func isOnAllowlist(owner : Principal, user : Principal) : Bool {
+    switch (accessControl.get(principalCompare, owner)) {
+      case (?allowedMap) { Option.isSome(allowedMap.get(user)) };
+      case null { false };
+    }
+  };
+
+  func canAccessNode(caller : Principal, owner : Principal) : Bool {
+    if (caller == owner) { return true };
+    switch (accessModeFor(owner)) {
+      case (#public_) { true };
+      case (#friends) {
+        isFriend(owner, caller) or isOnAllowlist(owner, caller)
+      };
+      case (#allowlist) {
+        isOnAllowlist(owner, caller)
+      };
+    }
+  };
+
+  func rolesFor(owner : Principal) : Map.Map<Principal, NodeRole> {
+    switch (nodeRoles.get(principalCompare, owner)) {
+      case (?roleMap) { roleMap };
+      case null {
+        let created = Map.empty<Principal, NodeRole>();
+        nodeRoles.add(principalCompare, owner, created);
+        created
+      };
+    }
+  };
+
+  func roleFor(owner : Principal, user : Principal) : NodeRole {
+    if (user == owner) { return #moderator };
+    switch (nodeRoles.get(principalCompare, owner)) {
+      case (?roleMap) {
+        switch (roleMap.get(principalCompare, user)) {
+          case (?role) { role };
+          case null { #visitor };
+        }
+      };
+      case null { #visitor };
+    }
+  };
+
+  func persistLastSeen() {
+    lastSeenEntries := Presence.prunePresence(lastSeen.entries().toArray(), Time.now());
+    lastSeen := Map.fromIter<Principal, Int>(lastSeenEntries.values(), principalCompare);
+  };
+
+  func grantAllowlist(owner : Principal, user : Principal) {
+    switch (accessControl.get(principalCompare, owner)) {
+      case (?allowedMap) {
+        allowedMap.add(principalCompare, user, ());
+      };
+      case null {
+        let newMap = Map.empty<Principal, ()>();
+        newMap.add(principalCompare, user, ());
+        accessControl.add(principalCompare, owner, newMap);
+      };
+    };
+  };
+
+  func accessRequestsFor(owner : Principal) : [NodeAccessRequest] {
+    switch (nodeAccessRequests.get(principalCompare, owner)) {
+      case (?requests) { requests };
+      case null { [] };
+    }
+  };
+
+  func countOutgoingAccessRequests(from : Principal) : Nat {
+    var count : Nat = 0;
+    for ((_, requests) in nodeAccessRequests.entries()) {
+      for (request in requests.values()) {
+        if (request.from == from) { count += 1 };
+      };
+    };
+    count
+  };
+
+  func countActiveInvites(inviter : Principal) : Nat {
+    var count : Nat = 0;
+    let now = Time.now();
+    for ((_, invitation) in invitations.entries()) {
+      if (invitation.inviter == inviter and invitation.expiration >= now) {
+        count += 1;
+      };
+    };
+    count
+  };
+
+  func ownerForPrincipal(principal : Principal) : ?Principal {
+    if (Option.isSome(registry.get(principalCompare, principal))) {
+      return ?principal;
+    };
+    for ((owner, canisterId) in registry.entries()) {
+      if (canisterId == principal) { return ?owner };
+    };
+    null
+  };
+
+  func ownerForUsername(name : Text) : ?Principal {
+    switch (lookupUsername(name)) {
+      case (?owner) {
+        if (Option.isSome(registry.get(principalCompare, owner))) { ?owner } else { null }
+      };
+      case null { null };
+    }
+  };
+
+  // One token, printed to the controller-only canister log. Claiming it clears it.
+  func publishSetupToken() : async () {
+    if (_adminIsSet or Option.isSome(_setupToken)) return;
+    let entropy = await Random.blob();
+    if (_adminIsSet or Option.isSome(_setupToken)) return;
+    let token = blobToHex(entropy);
+    _setupToken := ?token;
+    Debug.print("Cardinal one-time admin setup token: " # token);
+  };
+
+  ignore Timer.setTimer<system>(#seconds 0, publishSetupToken);
+
+  public query func isAdminConfigured() : async Bool {
+    _adminIsSet
+  };
+
+  public query({ caller }) func callerIsAdmin() : async Bool {
+    isAdmin(caller)
+  };
+
+  public query({ caller }) func getCyclesBalance() : async ?Nat {
+    if (not isAdmin(caller)) return null;
+    ?Cycles.balance()
+  };
+
+  public shared({ caller }) func claimAdmin(token : Text) : async Result.Result<(), Text> {
+    if (caller == Principal.fromText("2vxsx-fae")) {
+      return #err("Log in with Internet Identity before claiming admin");
+    };
+    if (_adminIsSet) {
+      return #err("Admin has already been claimed");
+    };
+    switch (_setupToken) {
+      case null {
+        #err("Setup token is not ready yet. Read `icp canister logs cardinal` and try again.")
+      };
+      case (?expected) {
+        if (token != expected) {
+          return #err("Invalid setup token");
+        };
+        _adminPrincipal := caller;
+        _adminIsSet := true;
+        _setupToken := null;
+        _logAudit(caller, "claimAdmin", "Initial admin claimed");
+        #ok(())
+      };
+    };
   };
 
   // NEW: Admin functions
   public shared({ caller }) func setAdmin(newAdmin: Principal) : async () {
-    if (caller != _adminPrincipal) return;
+    if (not isAdmin(caller)) return;
     _adminPrincipal := newAdmin;
     _logAudit(caller, "setAdmin", "New admin set");
   };
 
-  public shared({ caller }) func getAllRegisteredUsers() : async [(Principal, Principal)] {  // user -> node canister
-    if (caller != _adminPrincipal) return [];
-    Iter.toArray(registry.entries());
+  public query({ caller }) func getAllRegisteredUsers() : async [(Principal, Principal)] {  // user -> node canister
+    if (not isAdmin(caller)) return [];
+    registry.entries().toArray();
   };
 
   public shared({ caller }) func getNodeStatus(user: Principal) : async ?Types.NodeStatus {
-    if (caller != _adminPrincipal and caller != user) return null;
+    if (not isAdmin(caller) and caller != user) return null;
     switch (registry.get(principalCompare, user)) {
       case (?canisterId) {
-        let isPublic = Option.get(nodeVisibility.get(principalCompare, user), false);
-        let nodeActor = actor(Principal.toText(canisterId)) : actor { getCyclesBalance : () -> async Nat };
+        let isPublic = Social.isPublicMode(accessModeFor(user));
+        let nodeActor = actor(canisterId.toText()) : actor { getCyclesBalance : () -> async Nat };
         let cycles = try { await nodeActor.getCyclesBalance() } catch (_) { 0 };
         ?{ canisterId; isPublic; cycles };
       };
@@ -180,65 +596,55 @@ persistent actor Cardinal {
   };
 
   public shared({ caller }) func topUpNodeCycles(user: Principal, amount: Nat) : async () {
-    if (caller != _adminPrincipal) return;
+    if (not isAdmin(caller)) return;
     switch (registry.get(principalCompare, user)) {
       case (?canisterId) {
-        await (with cycles = amount) (actor(Principal.toText(canisterId)) : actor { acceptCycles : () -> async () }).acceptCycles();
-        _logAudit(caller, "topUpNodeCycles", "Topped up " # Nat.toText(amount) # " for " # Principal.toText(user));
+        await (with cycles = amount) (actor(canisterId.toText()) : actor { acceptCycles : () -> async () }).acceptCycles();
+        _logAudit(caller, "topUpNodeCycles", "Topped up " # amount.toText() # " for " # user.toText());
       };
       case null {};
     };
   };
 
   public shared({ caller }) func blockUser(user: Principal, block: Bool) : async () {
-    if (caller != _adminPrincipal) return;
+    if (not isAdmin(caller)) return;
     if (block) {
       blockedUsers.add(principalCompare, user, ());
     } else {
       blockedUsers.remove(principalCompare, user);
     };
-    _logAudit(caller, "blockUser", Principal.toText(user) # " blocked=" # debug_show(block));
+    _logAudit(caller, "blockUser", user.toText() # " blocked=" # debug_show(block));
   };
 
   public query func isBlocked(user: Principal) : async Bool {
     Option.isSome(blockedUsers.get(principalCompare, user));
   };
 
-  // Friend helper (cross-cutting recommendation)
-  public query func isFriendWith(userA: Principal, userB: Principal) : async Bool {
-    switch (friendLists.get(principalCompare, userA)) {
-      case (?friends) { Array.find(friends, func(f: Principal) : Bool { f == userB }) != null };
-      case null { false };
-    };
+  public query({ caller }) func getAuditLog(offset : Nat, limit : Nat) : async [AuditLogEntry] {
+    if (not isAdmin(caller)) { return [] };
+    Social.pageAuditLog(auditLog, offset, limit)
   };
 
-  // Friend List Management
+  // Friend helper (cross-cutting recommendation)
+  public query func isFriendWith(userA: Principal, userB: Principal) : async Bool {
+    isFriend(userA, userB)
+  };
+
+  // Unconsented adds are ignored. A pending request from `friend` is accepted.
   public shared({ caller }) func addFriend(friend : Principal) : async () {
-    if (caller == friend) return; // Prevent adding self
-    switch (friendLists.get(principalCompare, caller)) {
-      case (?friends) {
-        let existing = Array.find<Principal>(friends, func(f) { f == friend });
-        if (existing == null) {
-          let newFriends = Array.tabulate(friends.size() + 1, func(i : Nat) : Principal { if (i < friends.size()) friends[i] else friend });
-          friendLists.add(principalCompare, caller, newFriends);
-        };
-      };
-      case null {
-        friendLists.add(principalCompare, caller, [friend]);
-      };
+    if (not signedIn(caller)) return;
+    if (caller == friend) return;
+    if (eitherBlocked(caller, friend)) return;
+    if (hasPendingRequest(caller, friend)) {
+      addMutualFriends(caller, friend);
+      removeRequestsBetween(caller, friend);
     };
   };
 
   public shared({ caller }) func removeFriend(friend : Principal) : async () {
-    switch (friendLists.get(principalCompare, caller)) {
-      case (?friends) {
-        let newFriends = Array.filter<Principal>(friends, func(f : Principal) : Bool { f != friend });
-        friendLists.add(principalCompare, caller, newFriends);
-      };
-      case null {
-        // No friends to remove
-      };
-    };
+    if (not signedIn(caller)) return;
+    removeMutualFriends(caller, friend);
+    removeRequestsBetween(caller, friend);
   };
 
   public query({ caller }) func getFriends() : async [Principal] {
@@ -250,121 +656,93 @@ persistent actor Cardinal {
 
   // Send friend request by username or principal
   public shared({ caller }) func sendFriendRequest(identifier: Text) : async Result.Result<(), Text> {
-    // Try to parse as principal first
-    let targetPrincipal = try {
-      Principal.fromText(identifier)
-    } catch (_) {
-      // If not a valid principal, treat as username
-      switch (usernames.get(Text.compare, identifier)) {
-        case (?p) { p };
-        case null { return #err("Username not found or invalid principal") };
-      };
+    if (not signedIn(caller)) {
+      return #err("Log in first");
     };
-
-    // Check if already friends
-    switch (friendLists.get(principalCompare, caller)) {
-      case (?friends) {
-        if (Option.isSome(Array.find(friends, func(f) { f == targetPrincipal }))) {
+    if (Text.size(identifier) == 0 or Text.size(identifier) > 128) {
+      return #err("Username not found or invalid principal");
+    };
+    let resolved : ?Principal = try {
+      ?Principal.fromText(identifier)
+    } catch (_) {
+      lookupUsername(identifier)
+    };
+    switch (resolved) {
+      case null { #err("Username not found or invalid principal") };
+      case (?targetPrincipal) {
+        if (caller == targetPrincipal) {
+          return #err("You cannot send a friend request to yourself");
+        };
+        if (eitherBlocked(caller, targetPrincipal)) {
+          return #err("Friend request blocked");
+        };
+        if (isFriend(caller, targetPrincipal) or isFriend(targetPrincipal, caller)) {
           return #err("Already friends");
         };
-      };
-      case null {};
-    };
-
-    // Check if request already exists
-    switch (friendRequests.get(principalCompare, targetPrincipal)) {
-      case (?requests) {
-        if (Option.isSome(Array.find(requests, func(r) { r.from == caller }))) {
+        if (hasPendingRequest(caller, targetPrincipal)) {
+          addMutualFriends(caller, targetPrincipal);
+          removeRequestsBetween(caller, targetPrincipal);
+          return #ok(());
+        };
+        if (hasPendingRequest(targetPrincipal, caller)) {
           return #err("Friend request already sent");
         };
+        if (pendingRequestsFor(targetPrincipal).size() >= Social.MAX_FRIEND_REQUESTS_PER_USER) {
+          return #err("That user has too many pending friend requests");
+        };
+        addPendingRequest(targetPrincipal, caller);
+        #ok(())
       };
-      case null {};
-    };
-
-    // Add request to target's pending requests
-    let request : FriendRequest = {
-      from = caller;
-      to = targetPrincipal;
-      timestamp = Time.now();
-    };
-
-    switch (friendRequests.get(principalCompare, targetPrincipal)) {
-      case (?requests) {
-        let newRequests = Array.tabulate(requests.size() + 1, func(i : Nat) : FriendRequest {
-          if (i < requests.size()) requests[i] else request
-        });
-        friendRequests.add(principalCompare, targetPrincipal, newRequests);
-      };
-      case null {
-        friendRequests.add(principalCompare, targetPrincipal, [request]);
-      };
-    };
-
-    #ok(())
+    }
   };
 
-  // Get pending friend requests
   public query({ caller }) func getPendingFriendRequests() : async [FriendRequest] {
-    switch (friendRequests.get(principalCompare, caller)) {
-      case (?requests) { requests };
-      case null { [] };
+    pendingRequestsFor(caller)
+  };
+
+  public query({ caller }) func getOutgoingFriendRequests() : async [FriendRequest] {
+    let buf = List.empty<FriendRequest>();
+    for ((_, requests) in friendRequests.entries()) {
+      for (request in requests.values()) {
+        if (request.from == caller) { buf.add(request) };
+      };
     };
+    buf.toArray()
+  };
+
+  public shared({ caller }) func cancelFriendRequest(to : Principal) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
+    if (not hasPendingRequest(to, caller)) {
+      return #err("No outgoing friend request");
+    };
+    removePendingRequest(to, caller);
+    #ok(())
   };
 
   // Accept friend request
   public shared({ caller }) func acceptFriendRequest(from: Principal) : async Result.Result<(), Text> {
-    switch (friendRequests.get(principalCompare, caller)) {
-      case (?requests) {
-        switch (Array.find(requests, func(r) { r.from == from })) {
-          case (?_) {
-            // Add to each other's friend lists
-            // Add to caller's friends
-            switch (friendLists.get(principalCompare, caller)) {
-              case (?friends) {
-                let existing = Array.find(friends, func(f) { f == from });
-                if (existing == null) {
-                  let newFriends = Array.tabulate(friends.size() + 1, func(i : Nat) : Principal {
-                    if (i < friends.size()) friends[i] else from
-                  });
-                  friendLists.add(principalCompare, caller, newFriends);
-                };
-              };
-              case null {
-                friendLists.add(principalCompare, caller, [from]);
-              };
-            };
-            // Add to sender's friends
-            switch (friendLists.get(principalCompare, from)) {
-              case (?friends) {
-                let existing = Array.find(friends, func(f) { f == caller });
-                if (existing == null) {
-                  let newFriends = Array.tabulate(friends.size() + 1, func(i : Nat) : Principal {
-                    if (i < friends.size()) friends[i] else caller
-                  });
-                  friendLists.add(principalCompare, from, newFriends);
-                };
-              };
-              case null {
-                friendLists.add(principalCompare, from, [caller]);
-              };
-            };
-            // Remove the request
-            let newRequests = Array.filter(requests, func(r) { r.from != from });
-            friendRequests.add(principalCompare, caller, newRequests);
-            #ok(())
-          };
-          case null { #err("No such friend request") };
-        };
-      };
-      case null { #err("No pending requests") };
+    if (not signedIn(caller)) { return #err("Log in first") };
+    if (eitherBlocked(caller, from)) {
+      return #err("Friend request blocked");
     };
+    if (not hasPendingRequest(caller, from)) {
+      switch (friendRequests.get(principalCompare, caller)) {
+        case null { #err("No pending requests") };
+        case (?_) { #err("No such friend request") };
+      }
+    } else {
+      addMutualFriends(caller, from);
+      removeRequestsBetween(caller, from);
+      #ok(())
+    }
   };
 
   // Decline friend request
   public shared({ caller }) func declineFriendRequest(from: Principal) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
     switch (friendRequests.get(principalCompare, caller)) {
       case (?requests) {
-        let newRequests = Array.filter(requests, func(r) { r.from != from });
+        let newRequests = requests.filter(func(r) { r.from != from });
         friendRequests.add(principalCompare, caller, newRequests);
         #ok(())
       };
@@ -372,17 +750,68 @@ persistent actor Cardinal {
     };
   };
 
+  public shared({ caller }) func blockPersonalUser(user : Principal) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
+    if (caller == user) {
+      return #err("You cannot block yourself");
+    };
+    if (isPersonallyBlocked(caller, user)) {
+      return #ok(());
+    };
+    let current = blockedList(caller);
+    userBlocks.add(
+      principalCompare,
+      caller,
+      Array.tabulate(current.size() + 1, func(i : Nat) : Principal {
+        if (i < current.size()) current[i] else user
+      }),
+    );
+    removeMutualFriends(caller, user);
+    removeRequestsBetween(caller, user);
+    #ok(())
+  };
+
+  public shared({ caller }) func unblockPersonalUser(user : Principal) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
+    userBlocks.add(
+      principalCompare,
+      caller,
+      blockedList(caller).filter(func(p : Principal) : Bool { p != user }),
+    );
+    #ok(())
+  };
+
+  public query({ caller }) func getBlockedUsers() : async [Principal] {
+    blockedList(caller)
+  };
+
   // Generate a friend invitation
   public shared({ caller }) func generateFriendInvitation() : async Text {
-      let token = Nat.toText(invitationCounter) # "-" # Int.toText(Time.now());
-      invitationCounter += 1;
-      let expiration = Time.now() + 7 * 24 * 3600 * 1_000_000_000; // 7 days in nanoseconds
+      if (not signedIn(caller)) { return "" };
+      pruneExpiredInvitations();
+      if (countActiveInvites(caller) >= Social.MAX_ACTIVE_INVITES) {
+        return "";
+      };
+      let entropy = await Random.blob();
+      var token = blobToHex(entropy);
+      var attempts : Nat = 0;
+      while (Option.isSome(invitations.get(Text.compare, token)) and attempts < 4) {
+        token := blobToHex(await Random.blob());
+        attempts += 1;
+      };
+      if (token == "" or Option.isSome(invitations.get(Text.compare, token))) {
+        return "";
+      };
+      let expiration = Time.now() + Social.INVITE_TTL_NS;
       invitations.add(Text.compare, token, { inviter = caller; expiration });
+      invitationCounter += 1;
       return token;
   };
 
   // Accept a friend invitation
   public shared({ caller }) func acceptFriendInvitation(token: Text) : async Result.Result<(), Text> {
+      if (not signedIn(caller)) { return #err("Log in first") };
+      pruneExpiredInvitations();
       switch (invitations.get(Text.compare, token)) {
           case (null) { return #err("Invalid token") };
           case (?invitation) {
@@ -390,29 +819,14 @@ persistent actor Cardinal {
                   invitations.remove(Text.compare, token);
                   return #err("Invitation expired");
               };
-              // Add to each other's friend lists
-              switch (friendLists.get(principalCompare, invitation.inviter)) {
-                  case (?friends) {
-                      let existing = Array.find<Principal>(friends, func(f) { f == caller });
-                      if (existing == null) {
-                          friendLists.add(principalCompare, invitation.inviter, Array.tabulate(friends.size() + 1, func(i : Nat) : Principal { if (i < friends.size()) friends[i] else caller }));
-                      };
-                  };
-                  case null {
-                      friendLists.add(principalCompare, invitation.inviter, [caller]);
-                  };
+              if (caller == invitation.inviter) {
+                return #err("You cannot accept your own invitation");
               };
-              switch (friendLists.get(principalCompare, caller)) {
-                  case (?friends) {
-                      let existing = Array.find<Principal>(friends, func(f) { f == invitation.inviter });
-                      if (existing == null) {
-                          friendLists.add(principalCompare, caller, Array.tabulate(friends.size() + 1, func(i : Nat) : Principal { if (i < friends.size()) friends[i] else invitation.inviter }));
-                      };
-                  };
-                  case null {
-                      friendLists.add(principalCompare, caller, [invitation.inviter]);
-                  };
+              if (eitherBlocked(caller, invitation.inviter)) {
+                return #err("Friend request blocked");
               };
+              addMutualFriends(caller, invitation.inviter);
+              removeRequestsBetween(caller, invitation.inviter);
               invitations.remove(Text.compare, token);
               return #ok(());
           };
@@ -421,6 +835,7 @@ persistent actor Cardinal {
 
   // NEW: cancelInvitation and getPendingInvitations
   public shared({ caller }) func cancelInvitation(token: Text) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
     switch (invitations.get(Text.compare, token)) {
       case (?inv) {
         if (inv.inviter == caller) {
@@ -433,8 +848,9 @@ persistent actor Cardinal {
   };
 
   public query({ caller }) func getPendingInvitations() : async [(Text, Invitation)] {
-    Iter.toArray(Iter.filter(invitations.entries(), func((_, inv): (Text, Invitation)) : Bool {
-      inv.inviter == caller
+    let now = Time.now();
+    Iter.toArray(invitations.entries().filter(func((_, inv): (Text, Invitation)) : Bool {
+      inv.inviter == caller and inv.expiration >= now
     }));
   };
 
@@ -442,10 +858,10 @@ persistent actor Cardinal {
   private func _logAudit(user: Principal, action: Text, details: Text) {
     let oldLog = auditLog;
     auditLog := Array.tabulate(oldLog.size() + 1, func(i) = if (i < oldLog.size()) oldLog[i] else ({ timestamp = Time.now(); user; action; details }));
-    if (auditLog.size() > 50) {
+    if (auditLog.size() > Social.MAX_AUDIT_LOG) {
       let oldLog2 = auditLog;
-      let excess = Nat.sub(oldLog2.size(), 50);
-      auditLog := Iter.toArray(Iter.take(Iter.drop(oldLog2.values(), excess), 50));
+      let excess = Nat.sub(oldLog2.size(), Social.MAX_AUDIT_LOG);
+      auditLog := oldLog2.values().drop(excess).take(Social.MAX_AUDIT_LOG).toArray();
     };
   };
 
@@ -453,7 +869,7 @@ persistent actor Cardinal {
   public shared({ caller }) func setNodeVisibility(isPublic : Bool) : async () {
     switch (registry.get(principalCompare, caller)) {
       case (?_canisterId) {
-        nodeVisibility.add(principalCompare, caller, isPublic);
+        setAccessMode(caller, Social.accessModeFromPublic(isPublic));
       };
       case null {
         // No canister for this user
@@ -462,14 +878,133 @@ persistent actor Cardinal {
   };
 
   public query({ caller }) func getNodeVisibility() : async ?Bool {
-    nodeVisibility.get(principalCompare, caller);
+    switch (registry.get(principalCompare, caller)) {
+      case (?_) { ?Social.isPublicMode(accessModeFor(caller)) };
+      case null { nodeVisibility.get(principalCompare, caller) };
+    }
+  };
+
+  public shared({ caller }) func setNodeAccessMode(mode : NodeAccessMode) : async Result.Result<(), Text> {
+    switch (registry.get(principalCompare, caller)) {
+      case null { #err("No node for this account") };
+      case (?_) {
+        setAccessMode(caller, mode);
+        #ok(())
+      };
+    }
+  };
+
+  public query({ caller }) func getNodeAccessMode() : async ?NodeAccessMode {
+    switch (registry.get(principalCompare, caller)) {
+      case (?_) { ?accessModeFor(caller) };
+      case null { null };
+    }
+  };
+
+  public shared({ caller }) func requestNodeAccess(identifier : Text) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) {
+      return #err("Log in first");
+    };
+    if (Text.size(identifier) == 0 or Text.size(identifier) > 128) {
+      return #err("Node not found");
+    };
+    let resolved : ?Principal = try {
+      ownerForPrincipal(Principal.fromText(identifier))
+    } catch (_) {
+      ownerForUsername(identifier)
+    };
+    switch (resolved) {
+      case null { #err("Node not found") };
+      case (?owner) {
+        if (caller == owner) {
+          return #err("You already own this node");
+        };
+        if (canAccessNode(caller, owner)) {
+          return #err("You already have access to this node");
+        };
+        let existing = accessRequestsFor(owner);
+        if (existing.find(func(r : NodeAccessRequest) : Bool { r.from == caller }) != null) {
+          return #err("Access request already sent");
+        };
+        if (existing.size() >= Social.MAX_ACCESS_REQUESTS_PER_OWNER) {
+          return #err("This node has too many pending access requests");
+        };
+        if (countOutgoingAccessRequests(caller) >= Social.MAX_OUTGOING_ACCESS_REQUESTS) {
+          return #err("You have too many pending access requests");
+        };
+        let request : NodeAccessRequest = {
+          from = caller;
+          owner;
+          timestamp = Time.now();
+        };
+        nodeAccessRequests.add(
+          principalCompare,
+          owner,
+          Array.tabulate(existing.size() + 1, func(i : Nat) : NodeAccessRequest {
+            if (i < existing.size()) existing[i] else request
+          }),
+        );
+        #ok(())
+      };
+    }
+  };
+
+  public query({ caller }) func getNodeAccessRequests() : async [NodeAccessRequest] {
+    accessRequestsFor(caller)
+  };
+
+  public shared({ caller }) func respondToNodeAccessRequest(from : Principal, approve : Bool) : async Result.Result<(), Text> {
+    switch (registry.get(principalCompare, caller)) {
+      case null { #err("No node for this account") };
+      case (?nodeId) {
+        let existing = accessRequestsFor(caller);
+        if (existing.find(func(r : NodeAccessRequest) : Bool { r.from == from }) == null) {
+          return #err("No such access request");
+        };
+        nodeAccessRequests.add(
+          principalCompare,
+          caller,
+          existing.filter(func(r : NodeAccessRequest) : Bool { r.from != from }),
+        );
+        if (approve) {
+          grantAllowlist(caller, from);
+          let userNodeActor = actor(nodeId.toText()) : actor {
+            addReader : (Principal) -> async ();
+          };
+          await userNodeActor.addReader(from);
+        };
+        #ok(())
+      };
+    }
+  };
+
+  // Owner-chosen label for the caller's node. Empty text clears it.
+  public shared({ caller }) func setNodeTitle(title : Text) : async Result.Result<(), Text> {
+    switch (registry.get(principalCompare, caller)) {
+      case null { #err("No node for this account") };
+      case (?_canisterId) {
+        if (title == "") {
+          nodeTitles.remove(principalCompare, caller);
+          #ok(())
+        } else if (Text.size(title) > 48) {
+          #err("Title must be 48 characters or fewer")
+        } else {
+          nodeTitles.add(principalCompare, caller, title);
+          #ok(())
+        }
+      };
+    }
+  };
+
+  public query({ caller }) func getNodeTitle() : async ?Text {
+    nodeTitles.get(principalCompare, caller);
   };
 
   // Get Allowed Users
   public query({ caller }) func getAllowedUsers() : async [Principal] {
     switch (accessControl.get(principalCompare, caller)) {
       case (?allowedMap) {
-        Iter.toArray(allowedMap.keys())
+        allowedMap.keys().toArray()
       };
       case null { [] };
     };
@@ -479,63 +1014,26 @@ persistent actor Cardinal {
   public query({ caller }) func getAccessibleCanisters() : async [(Principal, Principal, Bool)] {
     let buf = List.empty<(Principal, Principal, Bool)>();
     for ((owner, canisterId) in registry.entries()) {
-      let isPublic = switch (nodeVisibility.get(principalCompare, owner)) {
-        case (?val) { val };
-        case null { false };
-      };
-      if (isPublic or caller == owner) {
+      let isPublic = Social.isPublicMode(accessModeFor(owner));
+      if (canAccessNode(caller, owner)) {
         buf.add((canisterId, owner, isPublic));
-      } else {
-        switch (accessControl.get(principalCompare, owner)) {
-          case (?allowedMap) {
-            if (Option.isSome(allowedMap.get(caller))) {
-              buf.add((canisterId, owner, isPublic));
-            }
-          };
-          case null {
-            // No access control entry
-          };
-        }
       }
     };
-    return List.toArray(buf);
+    return buf.toArray();
   };
 
   // Get List of all Canisters with Details (username, cycles only for owner)
   public shared({ caller }) func getAccessibleCanistersWithDetails() : async [CanisterDetails] {
     let buf = List.empty<CanisterDetails>();
     for ((owner, canisterId) in registry.entries()) {
-      let isPublic = switch (nodeVisibility.get(principalCompare, owner)) {
-        case (?val) { val };
-        case null { false };
-      };
-      let hasAccess = if (isPublic or caller == owner) {
-        true
-      } else {
-        switch (accessControl.get(principalCompare, owner)) {
-          case (?allowedMap) {
-            Option.isSome(allowedMap.get(caller))
-          };
-          case null { false };
-        }
-      };
-      if (hasAccess) {
-        // Get username
-        let username = do {
-          var found : ?Text = null;
-          for ((name, u) in usernames.entries()) {
-            if (u == owner) {
-              found := ?name;
-            };
-          };
-          switch (found) {
-            case (?name) { name };
-            case null { Principal.toText(owner) };
-          }
+      let isPublic = Social.isPublicMode(accessModeFor(owner));
+      if (canAccessNode(caller, owner)) {
+        let username = switch (usernameFor(owner)) {
+          case (?name) { name };
+          case null { owner.toText() };
         };
-        // Get cycles only if caller is owner
         let cycles = if (caller == owner) {
-          let nodeActor = actor(Principal.toText(canisterId)) : actor { getCyclesBalance : () -> async Nat };
+          let nodeActor = actor(canisterId.toText()) : actor { getCyclesBalance : () -> async Nat };
           ?(try { await nodeActor.getCyclesBalance() } catch (_) { 0 })
         } else {
           null
@@ -546,15 +1044,16 @@ persistent actor Cardinal {
           username;
           isPublic;
           cycles;
+          title = nodeTitles.get(principalCompare, owner);
         });
       }
     };
-    return List.toArray(buf);
+    return buf.toArray();
   };
 
   // Request a new canister
   public shared({ caller }) func requestCanister() : async Result.Result<Principal, Text> {
-    if (Principal.isAnonymous(caller)) {
+    if (caller.isAnonymous()) {
       return #err("Anonymous principals cannot request a canister.");
     };
     if (Option.isSome(blockedUsers.get(principalCompare, caller))) {
@@ -573,17 +1072,17 @@ persistent actor Cardinal {
 
         // Guard against cardinal running out of cycles
         if (Cycles.balance() < 2_500_000_000_000) {
-          return #err("Cardinal canister has insufficient cycles. Top it up with: dfx ledger fabricate-cycles --all");
+          return #err("Cardinal canister has insufficient cycles. Top it up with: icp canister top-up cardinal --amount 20T");
         };
 
-        Debug.print("=== requestCanister start - balance: " # Nat.toText(Cycles.balance()));
+        Debug.print("=== requestCanister start - balance: " # Cycles.balance().toText());
 
         let ic = IcManagement.management();
 
         // 2.5x margin applied to measured usage
         let { canister_id } = await (with cycles = 1_200_000_000_000) ic.create_canister();
 
-        Debug.print("create_canister done - balance now: " # Nat.toText(Cycles.balance()));
+        Debug.print("create_canister done - balance now: " # Cycles.balance().toText());
 
         // Install the WASM module
         switch (wasmModule) {
@@ -595,7 +1094,7 @@ persistent actor Cardinal {
               arg = Array.toBlob([]); // Empty args
               mode = #install;
             });
-            Debug.print("install_code done - balance now: " # Nat.toText(Cycles.balance()));
+            Debug.print("install_code done - balance now: " # Cycles.balance().toText());
           };
           case null {
             return #err("WASM module not available.");
@@ -603,16 +1102,16 @@ persistent actor Cardinal {
         };
 
         // Initialize the user canister with the owner
-        let userCanister = actor(Principal.toText(canister_id)) : actor {
+        let userCanister = actor(canister_id.toText()) : actor {
           init : (Principal) -> async ();
         };
         // Extra cycles for the init call (small but safe)
         await (with cycles = 100_000_000) userCanister.init(caller);
-        Debug.print("init done - balance now: " # Nat.toText(Cycles.balance()));
+        Debug.print("init done - balance now: " # Cycles.balance().toText());
 
         // Register the canister and set up access control
         registry.add(principalCompare, caller, canister_id);
-        nodeVisibility.add(principalCompare, caller, false); // Default to private
+        setAccessMode(caller, #allowlist); // Default to private allowlist
         let allowedMap = Map.empty<Principal, ()>();
         allowedMap.add(principalCompare, caller, ()); // Owner is always allowed
         accessControl.add(principalCompare, caller, allowedMap);
@@ -624,39 +1123,26 @@ persistent actor Cardinal {
 
   // Get canister ID if the caller is authorized
   public query({ caller }) func getCanisterId(user : Principal) : async ?Principal {
-    switch (accessControl.get(principalCompare, user)) {
-      case (?allowedMap) {
-        if (Option.isSome(allowedMap.get(caller))) {
-          return registry.get(principalCompare, user);
-        } else {
-          return null;
-        };
-      };
-      case null {
-        return null;
-      };
-    };
+    if (canAccessNode(caller, user)) {
+      registry.get(principalCompare, user)
+    } else {
+      null
+    }
   };
 
   // Add user to allowed list for a node
   public shared({ caller }) func addAllowedUser(nodeId: Principal, user: Principal) : async Result.Result<(), Text> {
+      if (not signedIn(caller)) {
+          return #err("Log in first");
+      };
       switch (registry.get(principalCompare, caller)) {
           case (?ownedNodeId) {
               if (ownedNodeId != nodeId) {
                   return #err("Not the owner of this node");
               };
-              switch (accessControl.get(principalCompare, caller)) {
-                  case (?allowedMap) {
-                      allowedMap.add(principalCompare, user, ());
-                  };
-                  case null {
-                      let newMap = Map.empty<Principal, ()>();
-                      newMap.add(principalCompare, user, ());
-                      accessControl.add(principalCompare, caller, newMap);
-                  };
-              };
+              grantAllowlist(caller, user);
               // Update the user node canister
-              let userNodeActor = actor(Principal.toText(nodeId)) : actor {
+              let userNodeActor = actor(nodeId.toText()) : actor {
                   addReader : (Principal) -> async ();
               };
               await userNodeActor.addReader(user);
@@ -668,8 +1154,51 @@ persistent actor Cardinal {
       };
   };
 
+  // Batch allow-list grant: one Cardinal update and one user_node hop.
+  public shared({ caller }) func addAllowedUsers(nodeId: Principal, users: [Principal]) : async Result.Result<Nat, Text> {
+      if (not signedIn(caller)) {
+          return #err("Log in first");
+      };
+      if (users.size() == 0) {
+          return #ok(0);
+      };
+      if (users.size() > Social.MAX_ALLOW_BATCH) {
+          return #err("Too many users in one allow-list batch");
+      };
+      switch (registry.get(principalCompare, caller)) {
+          case (?ownedNodeId) {
+              if (ownedNodeId != nodeId) {
+                  return #err("Not the owner of this node");
+              };
+              var added : Nat = 0;
+              for (user in users.values()) {
+                  if (user != caller and not isOnAllowlist(caller, user)) {
+                      grantAllowlist(caller, user);
+                      added += 1;
+                  };
+              };
+              let userNodeActor = actor(nodeId.toText()) : actor {
+                  addReaders : ([Principal]) -> async ();
+                  addReader : (Principal) -> async ();
+              };
+              try {
+                  await userNodeActor.addReaders(users);
+              } catch (_) {
+                  for (user in users.values()) {
+                      await userNodeActor.addReader(user);
+                  };
+              };
+              return #ok(added);
+          };
+          case null {
+              return #err("No node found for this user");
+          };
+      };
+  };
+
   // Remove an allowed principal (only callable by the owner)
   public shared({ caller }) func removeAllowed(allowed : Principal) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
     switch (registry.get(principalCompare, caller)) {
       case (?nodeId) {
         switch (accessControl.get(principalCompare, caller)) {
@@ -680,7 +1209,7 @@ persistent actor Cardinal {
             return #err("No access control entry for this user.");
           };
         };
-        let userNodeActor = actor (Principal.toText(nodeId)) : actor {
+        let userNodeActor = actor (nodeId.toText()) : actor {
           removeReader : (Principal) -> async ();
         };
         await userNodeActor.removeReader(allowed);
@@ -694,7 +1223,7 @@ persistent actor Cardinal {
 
   // Upload WASM module (admin only)
   public shared({ caller }) func uploadWasmModule(wasmModuleBlob : Blob) : async Result.Result<(), Text> {
-    if (caller != _adminPrincipal) {
+    if (not isAdmin(caller)) {
       return #err("Unauthorized");
     };
     if (wasmModuleBlob.size() == 0) {
@@ -703,12 +1232,15 @@ persistent actor Cardinal {
     isWasmReady := false; // Mark as not ready during upload
     wasmModule := ?wasmModuleBlob;
     isWasmReady := true; // Mark as ready after upload completes
-    _logAudit(caller, "uploadWasmModule", "WASM module updated (" # Nat.toText(wasmModuleBlob.size()) # " bytes)");
+    _logAudit(caller, "uploadWasmModule", "WASM module updated (" # wasmModuleBlob.size().toText() # " bytes)");
     #ok(())
   };
 
-  // Upgrade the user's canister with the current WASM module
+  // Upgrade the admin's own node with the uploaded WASM module.
   public shared({ caller }) func upgradeCanister() : async Result.Result<(), Text> {
+    if (not isAdmin(caller)) {
+      return #err("Unauthorized");
+    };
     switch (registry.get(principalCompare, caller)) {
       case (?canisterId) {
         switch (wasmModule) {
@@ -717,8 +1249,11 @@ persistent actor Cardinal {
             await ic.install_code({
               canister_id = canisterId;
               wasm_module = wasmModuleBlob;
-              arg = Array.toBlob([]); // Empty args
-              mode = #upgrade;
+              arg = Array.toBlob([]);
+              mode = #upgrade(?{
+                skip_pre_upgrade = null;
+                wasm_memory_persistence = ?#keep;
+              });
             });
             return #ok(());
           };
@@ -735,7 +1270,11 @@ persistent actor Cardinal {
 
   // Username management
   public query func isUsernameTaken(name: Text) : async Bool {
-    Option.isSome(usernames.get(Text.compare, name))
+    Option.isSome(lookupUsername(name))
+  };
+
+  public query func resolveUsername(name : Text) : async ?Principal {
+    lookupUsername(name)
   };
 
   public shared({ caller }) func registerUsername(name: Text, user: Principal) : async Result.Result<(), Text> {
@@ -744,24 +1283,103 @@ persistent actor Cardinal {
       case (?nodeId) { caller == nodeId };
       case null { false };
     };
-    if (caller != user and caller != _adminPrincipal and not callerIsUserNode) {
+    if (caller != user and not isAdmin(caller) and not callerIsUserNode) {
       return #err("Unauthorized");
     };
     if (Text.size(name) < 3 or Text.size(name) > 32) {
       return #err("Username must be 3-32 characters");
     };
-    if (Option.isSome(usernames.get(Text.compare, name))) {
-      return #err("Username already taken");
+    switch (lookupUsername(name)) {
+      case (?owner) {
+        if (owner != user) {
+          return #err("Username already taken");
+        };
+      };
+      case null {};
     };
+    releaseUsernames(user);
     usernames.add(Text.compare, name, user);
     _logAudit(user, "registerUsername", "Registered username: " # name);
     #ok(())
   };
 
   public query func getUsername(user: Principal) : async ?Text {
-    for ((name, u) in usernames.entries()) {
-      if (u == user) return ?name;
+    usernameFor(user)
+  };
+
+  // Used by user_node.joinSession so public/friends visitors can enter without a permanent allowlist row.
+  public query({ caller }) func callerCanAccessNode(owner : Principal) : async Bool {
+    canAccessNode(caller, owner)
+  };
+
+  public query func canPrincipalAccessNode(visitor : Principal, owner : Principal) : async Bool {
+    canAccessNode(visitor, owner)
+  };
+
+  public query({ caller }) func getNodeRoles() : async [(Principal, NodeRole)] {
+    switch (nodeRoles.get(principalCompare, caller)) {
+      case (?roleMap) { roleMap.entries().toArray() };
+      case null { [] };
+    }
+  };
+
+  public query({ caller }) func getMyNodeRole(owner : Principal) : async NodeRole {
+    roleFor(owner, caller)
+  };
+
+  public shared({ caller }) func setNodeRole(user : Principal, role : NodeRole) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
+    switch (registry.get(principalCompare, caller)) {
+      case null { #err("No node for this account") };
+      case (?nodeId) {
+        if (user == caller) { return #err("The node owner already has full control") };
+        let roleMap = rolesFor(caller);
+        if (roleMap.size() >= Presence.MAX_NODE_ROLES and Option.isNull(roleMap.get(principalCompare, user))) {
+          return #err("This node has too many role assignments");
+        };
+        switch (role) {
+          case (#visitor) { roleMap.remove(principalCompare, user) };
+          case (_) { roleMap.add(principalCompare, user, role) };
+        };
+        let userNodeActor = actor(nodeId.toText()) : actor {
+          grantWriteAccess : (Principal) -> async ();
+          revokeWriteAccess : (Principal) -> async ();
+          setModerator : (Principal, Bool) -> async ();
+        };
+        if (Presence.roleCanBuild(role)) {
+          await userNodeActor.grantWriteAccess(user);
+        } else {
+          await userNodeActor.revokeWriteAccess(user);
+        };
+        await userNodeActor.setModerator(user, Presence.roleCanModerate(role));
+        #ok(())
+      };
+    }
+  };
+
+  // Motoko reserves `heartbeat` as a system timer hook, so the client-facing
+  // presence pulse is `recordHeartbeat`. It stores one timestamp per principal.
+  public shared({ caller }) func recordHeartbeat() : async () {
+    if (caller.isAnonymous()) { return };
+    lastSeen.add(principalCompare, caller, Time.now());
+    if (lastSeen.size() > Presence.PRESENCE_PRUNE_WATERMARK) {
+      persistLastSeen();
     };
-    null
+  };
+
+  public query({ caller }) func getFriendPresence() : async [FriendPresence] {
+    let now = Time.now();
+    let friends = switch (friendLists.get(principalCompare, caller)) {
+      case (?list) { list };
+      case null { [] };
+    };
+    friends.map<Principal, FriendPresence>(func(friend) {
+      let seen = lastSeen.get(principalCompare, friend).get(0);
+      {
+        friend;
+        lastSeen = seen;
+        status = Presence.presenceStatus(seen, now);
+      }
+    })
   };
 };

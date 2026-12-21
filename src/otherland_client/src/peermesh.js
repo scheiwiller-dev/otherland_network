@@ -1,12 +1,60 @@
 import Peer from 'peerjs';
-import { nodeSettings, getUserNodeActor } from './nodeManager.js';
+import { nodeSettings } from './runtime/nodeState.js';
+import { getUserNodeActor } from './nodeManager.js';
 import { Principal } from '@icp-sdk/core/principal';
-import { viewerState } from './index.js';
+import { sceneObjects, viewerState } from './runtime/sceneContext.js';
 import { avatarState } from './avatar.js';
-import { userIsInWorld } from './menu.js';
-import { user } from './user.js';
-import { chat } from './chat.js';
-import { khetController, loadKhetMeshOnly, saveToCache, getFromCache } from './khet.js';
+import { userIsInWorld } from './ui/menuEvents.js';
+import { user } from './runtime/userState.js';
+import { khetController } from './khet/controller.js';
+import { loadKhetMeshOnly } from './khet/load.js';
+import { saveToCache, getFromCache } from './storage/idbCache.js';
+import { loadTreehouseScreens } from './storage/treehouseStore.js';
+import { createLogger } from './utils/logger.js';
+import {
+    PEER_ID_UNAVAILABLE,
+    PEER_ID_WAITING,
+    setPeerIdDisplay,
+} from './peerDisplay.js';
+import { shouldAnnouncePeer, tabIsVisible } from './cycleGuards.js';
+import { restoreTexturesFromPeer, serializeTexturesForPeer, restoreTexturesFromCache } from './materials/materialConfig.js';
+import { applyKhetMaterials } from './materials/applyMaterial.js';
+
+const log = createLogger('peermesh');
+
+let chatHandler = () => {};
+let dmHandler = () => {};
+let peerPresenceHandler = () => {};
+const announcedPeers = new Set();
+const mutedPeerIds = new Set();
+const mutedPrincipals = new Set();
+
+/** Receive inbound peer chat without importing chat.js. */
+export function setChatHandler(handler) {
+    chatHandler = typeof handler === 'function' ? handler : () => {};
+}
+
+/** Join/leave notices for chat, without importing chat.js. */
+export function setPeerPresenceHandler(handler) {
+    peerPresenceHandler = typeof handler === 'function' ? handler : () => {};
+}
+
+export function setDmHandler(handler) {
+    dmHandler = typeof handler === 'function' ? handler : () => {};
+}
+
+export function setMutedPeers({ peerIds = [], principals = [] } = {}) {
+    mutedPeerIds.clear();
+    mutedPrincipals.clear();
+    peerIds.forEach((id) => mutedPeerIds.add(id));
+    principals.forEach((id) => mutedPrincipals.add(id));
+}
+
+export function isPeerMuted(peerId) {
+    if (mutedPeerIds.has(peerId)) return true;
+    const principal = online.peerPrincipals.get(peerId);
+    return Boolean(principal && mutedPrincipals.has(principal));
+}
 
 function prepareForSending(khet) {
     const prepared = { ...khet };
@@ -17,6 +65,9 @@ function prepareForSending(khet) {
         Array.isArray(prepared.gltfDataRef[0]) && prepared.gltfDataRef[0].length === 3) {
         const [principal, blobId, size] = prepared.gltfDataRef[0];
         prepared.gltfDataRef = [[principal.toText(), blobId, size.toString()]];
+    }
+    if (prepared.textures) {
+        prepared.textures = serializeTexturesForPeer(prepared.textures);
     }
     return prepared;
 }
@@ -32,6 +83,9 @@ function restoreAfterReceiving(khet) {
     }
     if (khet.gltfData instanceof ArrayBuffer) {
         khet.gltfData = new Uint8Array(khet.gltfData);
+    }
+    if (khet.textures) {
+        khet.textures = restoreTexturesFromPeer(khet.textures);
     }
     return khet;
 }
@@ -73,6 +127,7 @@ export const online = {
     ownID: "",
     remoteID: "",
     khets: {},
+    screens: [],
     khetLoadingProgress: 0,
     khetLoadingGoal: 0,
     khetsAreLoaded: false,
@@ -88,10 +143,16 @@ export const online = {
     gltfDataResolvers: new Map(), // Added to store resolve/reject functions
     remoteAvatarQueue: new Map(),
     latestPositions: new Map(), // peerId => { position, quaternion }
+    peerPrincipals: new Map(),
+    peerLabels: new Map(),
+    friendPrincipals: new Set(),
     khetQueue: [],
     currentKhetId: null,
     networkMode: false,
+    peerOpenTimer: null,
     nearbyPeers: new Set(),
+    lastPeerAnnounceAt: new Map(),
+    pendingHostId: "",
     
     async openPeerForNetwork() {
         this.networkMode = true;
@@ -101,6 +162,7 @@ export const online = {
     async connectToNearbyPeers() {
         // Nearby players are IC principals, not PeerJS IDs. Announce our PeerJS ID
         // via canister signaling so peers can dial the broker ID correctly.
+        if (!tabIsVisible()) return;
         const actor = await getUserNodeActor();
         if (!actor || !this.ownID) return;
 
@@ -110,18 +172,32 @@ export const online = {
         for (const principal of nearby) {
             const principalText = principal.toText();
             if (principalText === user.getUserPrincipal()) continue;
+            const peerId = this.peerIdForPrincipal(principalText);
+            const connected = Boolean(peerId && this.connectedPeers.has(peerId));
+            if (!shouldAnnouncePeer({
+                connected,
+                lastAnnouncedAt: this.lastPeerAnnounceAt.get(principalText) || 0,
+            })) {
+                continue;
+            }
             try {
                 await actor.sendSignalingMessage(
                     principal,
-                    JSON.stringify({ type: 'peer-announce', peerId: this.ownID })
+                    JSON.stringify({
+                        type: 'peer-announce',
+                        peerId: this.ownID,
+                        principal: user.getUserPrincipal() || '',
+                    })
                 );
+                this.lastPeerAnnounceAt.set(principalText, Date.now());
             } catch (err) {
-                console.warn('Failed to announce peer ID to', principalText, err);
+                log.warn('Failed to announce peer ID to', principalText, err);
             }
         }
     },
 
     async handleSignaling() {
+        if (!tabIsVisible()) return;
         const actor = await getUserNodeActor();
         if (!actor || !this.peer) return;
 
@@ -136,6 +212,10 @@ export const online = {
             // Accept PeerJS IDs advertised over the canister signaling channel.
             if (parsed.type === 'peer-announce' && typeof parsed.peerId === 'string') {
                 const peerId = parsed.peerId;
+                if (typeof parsed.principal === 'string' && parsed.principal) {
+                    this.peerPrincipals.set(peerId, parsed.principal);
+                    this.peerLabels.set(peerId, parsed.principal);
+                }
                 if (peerId === this.ownID || this.connectedPeers.has(peerId)) continue;
                 const conn = this.peer.connect(peerId);
                 conn.on('open', () => this.addConnection(conn));
@@ -143,53 +223,166 @@ export const online = {
         }
     },
 
-    openPeer: function () {
-        if (this.ownID === "") {
-            document.getElementById("peerid-display").innerHTML = "Waiting for Peer ID...";
-
-            // Check for existing peer ID in localStorage, create new if not present
-            /* let peerId = localStorage.getItem('peerId');
-            if (!peerId) {
-                this.peer = new Peer();
-                localStorage.setItem('peerId', this.peer.id);
-            } else {
-                this.peer = new Peer(peerId);
-            } */
-            this.peer = new Peer();
-
-            if (nodeSettings.nodeType === 0) {
-                this.isHosting = true;
-                this.isJoined = false;
-            } else if (nodeSettings.nodeType === 1) {
-                this.isHosting = false;
-                this.isJoined = true;
-            } else {
-                this.isHosting = false;
-                this.isJoined = false;
-                // Set up for network node mode
-                return;
-            }
-            this.peer.on('connection', (conn) => this.addConnection(conn));
-            this.peer.on('open', (id) => {
-                this.ownID = id;
-                console.log("ownID: " + this.ownID);
-                document.getElementById("peerid-display").innerHTML = this.ownID;
-                if (this.quickConnect) this.connectToHost(this.remoteID);
-            });
-            this.peer.on('error', (err) => console.error('PeerJS error:', err));
+    markPeerUnavailable: function (reason) {
+        if (this.peerOpenTimer) {
+            clearTimeout(this.peerOpenTimer);
+            this.peerOpenTimer = null;
         }
+        if (this.ownID) return;
+        if (this.peer && !this.peer.destroyed) {
+            try { this.peer.destroy(); } catch { /* already closed */ }
+        }
+        this.peer = null;
+        setPeerIdDisplay(PEER_ID_UNAVAILABLE);
+        if (reason) log.error('PeerJS unavailable:', reason);
+    },
+
+    /** Keep host/guest flags aligned with the current node type. */
+    applyNodePeerRole: function () {
+        if (nodeSettings.nodeType === 0) {
+            this.isHosting = true;
+            this.isJoined = false;
+        } else if (nodeSettings.nodeType === 1) {
+            this.isHosting = false;
+            this.isJoined = true;
+        } else if (nodeSettings.nodeType === 2) {
+            this.isHosting = true;
+            this.isJoined = false;
+            this.networkMode = true;
+        } else if (nodeSettings.nodeType === 3) {
+            this.isHosting = false;
+            this.isJoined = true;
+            this.networkMode = true;
+        } else {
+            this.isHosting = false;
+            this.isJoined = false;
+        }
+    },
+
+    hostScreenList: function () {
+        if (typeof this.getHostScreens === 'function') {
+            const live = this.getHostScreens();
+            if (Array.isArray(live)) return live;
+        }
+        if (nodeSettings.nodeType === 0) return loadTreehouseScreens();
+        return Array.isArray(this.screens) ? this.screens : [];
+    },
+
+    resetInviteDownloadState: function () {
+        this.khets = {};
+        this.screens = [];
+        this.khetsAreLoaded = false;
+        this.khetLoadingProgress = 0;
+        this.khetLoadingGoal = 0;
+        this.khetQueue = [];
+        this.currentKhetId = null;
+        this.expectedChunk = null;
+        this.requestedKhets.clear();
+        this.pendingGltfData.clear();
+        this.khetGltfDataLoaded.clear();
+        this.gltfDataPromises.clear();
+        this.gltfDataResolvers.clear();
+        this.remoteAvatarQueue.clear();
+    },
+
+    /**
+     * Dial the invite host only after this client is a joined guest.
+     * Home still opens PeerJS as a local TreeHouse host, so connecting earlier
+     * would drop the host's init/khet handshake.
+     */
+    maybeConnectInviteHost: function () {
+        if (!this.quickConnect || !this.remoteID || !this.isJoined) return;
+        if (!this.peer || this.peer.destroyed || !this.ownID) return;
+
+        if (this.pendingHostId === this.remoteID) return;
+
+        const existing = this.connectedPeers.get(this.remoteID);
+        if (existing) {
+            const handshakeMissing = !nodeSettings.nodeOwner;
+            if (!handshakeMissing) return;
+            try { existing.close(); } catch { /* already closed */ }
+            if (this.connectedPeers.get(this.remoteID) === existing) {
+                this.removeConnection(this.remoteID, existing);
+            }
+            this.resetInviteDownloadState();
+        }
+
+        this.connectToHost(this.remoteID);
+    },
+
+    /** Switch an already-open Home peer into guest mode and start the invite handshake. */
+    joinRemoteTreehouse: function () {
+        this.applyNodePeerRole();
+        this.openPeer();
+    },
+
+    openPeer: function () {
+        this.applyNodePeerRole();
+
+        if (this.ownID) {
+            setPeerIdDisplay(this.ownID);
+            this.maybeConnectInviteHost();
+            return;
+        }
+        if (this.peer && !this.peer.destroyed) {
+            setPeerIdDisplay(PEER_ID_WAITING);
+            return;
+        }
+
+        setPeerIdDisplay(PEER_ID_WAITING);
+
+        try {
+            this.peer = new Peer({
+                host: '0.peerjs.com',
+                port: 443,
+                secure: true,
+                path: '/',
+            });
+        } catch (error) {
+            this.peer = null;
+            this.markPeerUnavailable(error);
+            return;
+        }
+
+        this.peer.on('connection', (conn) => this.addConnection(conn));
+        this.peer.on('open', (id) => {
+            if (this.peerOpenTimer) {
+                clearTimeout(this.peerOpenTimer);
+                this.peerOpenTimer = null;
+            }
+            this.ownID = id;
+            log.debug("ownID: " + this.ownID);
+            setPeerIdDisplay(this.ownID);
+            this.maybeConnectInviteHost();
+        });
+        this.peer.on('error', (err) => {
+            log.error('PeerJS error:', err);
+            if (!this.ownID) this.markPeerUnavailable(err);
+        });
+        this.peer.on('disconnected', () => {
+            if (!this.ownID) this.markPeerUnavailable('disconnected');
+        });
+
+        if (this.peerOpenTimer) clearTimeout(this.peerOpenTimer);
+        this.peerOpenTimer = setTimeout(() => {
+            if (!this.ownID) this.markPeerUnavailable('Timed out waiting for PeerJS');
+        }, 12000);
     },
 
     addConnection: function (conn) {
         const peerId = conn.peer;
         this.connectedPeers.set(peerId, conn);
         this.connected = true;
-        conn.on('open', () => {
-            console.log(`Connected to ${peerId}`);
+        conn.on('open', async () => {
+            log.debug(`Connected to ${peerId}`);
+            if (!announcedPeers.has(peerId)) {
+                announcedPeers.add(peerId);
+                peerPresenceHandler('joined', peerId);
+            }
             if (this.isHosting) {
                 const otherPeers = [...this.connectedPeers.keys()].filter(id => id !== peerId);
                 conn.send({ type: "peerList", value: otherPeers });
-                const nodeConfig = nodeSettings.exportNodeConfig();
+                const nodeConfig = await nodeSettings.exportNodeConfig();
                 conn.send({ type: "init", value: nodeConfig });
 
                 // Send avatar IDs of all connected peers, including self
@@ -201,6 +394,7 @@ export const online = {
                     avatarData[this.ownID] = avatarState.selectedAvatarId;
                 }
                 conn.send({ type: "avatars", value: avatarData });
+                conn.send({ type: "screenlist", value: this.hostScreenList() });
             } else {
                 // Guest: send own avatar ID to host
                 if (avatarState.selectedAvatarId) {
@@ -209,27 +403,41 @@ export const online = {
             }
         });
         conn.on('data', (data) => this.incomingData(peerId, data));
-        conn.on('close', () => this.removeConnection(peerId));
+        conn.on('close', () => this.removeConnection(peerId, conn));
     },
 
-    removeConnection: function (peerId) {
+    removeConnection: function (peerId, conn = null) {
+        if (conn && this.connectedPeers.get(peerId) !== conn) return;
         this.connectedPeers.delete(peerId);
         const remote = this.remoteAvatars.get(peerId);
         if (remote && remote.mesh) viewerState.scene.remove(remote.mesh);
         this.remoteAvatars.delete(peerId);
         this.remoteAvatarQueue.delete(peerId);
-        console.log(`Disconnected from ${peerId}`);
+        log.debug(`Disconnected from ${peerId}`);
+        if (announcedPeers.has(peerId)) {
+            announcedPeers.delete(peerId);
+            peerPresenceHandler('left', peerId);
+        }
         if (this.connectedPeers.size === 0) {
             this.connected = false;
-            this.isHosting = false;
-            this.isJoined = false;
+            this.applyNodePeerRole();
         }
     },
 
     connectToHost: function (hostId) {
+        if (!hostId || !this.peer || this.connectedPeers.has(hostId) || this.pendingHostId === hostId) return;
+        this.pendingHostId = hostId;
         const conn = this.peer.connect(hostId);
-        conn.on('open', () => this.addConnection(conn));
-        document.getElementById('enter-treehouse-btn').disabled = true;
+        conn.on('open', () => {
+            if (this.pendingHostId === hostId) this.pendingHostId = "";
+            this.addConnection(conn);
+        });
+        conn.on('close', () => {
+            if (this.pendingHostId === hostId) this.pendingHostId = "";
+            this.removeConnection(hostId, conn);
+        });
+        const enterBtn = typeof document !== 'undefined' ? document.getElementById('enter-treehouse-btn') : null;
+        if (enterBtn) enterBtn.disabled = true;
     },
 
     requestGltfData(khetId) {
@@ -247,17 +455,17 @@ export const online = {
                         hash: null 
                     });
                     hostConn.send({ type: "request-gltfdata", value: khetId });
-                    console.log(`Sent request-gltfdata for ${khetId} to host ${hostConn.peer}`);
+                    log.debug(`Sent request-gltfdata for ${khetId} to host ${hostConn.peer}`);
                     this.currentKhetId = khetId;
                 } else {
-                    console.error("No host connection available");
+                    log.error("No host connection available");
                     reject("No host connection");
                     this.gltfDataResolvers.delete(khetId);
                     this.currentKhetId = null;
                     this.processNextKhet();
                 }
             } else {
-                console.error("Not joined or no peers connected");
+                log.error("Not joined or no peers connected");
                 reject("Not joined or no peers connected");
                 this.gltfDataResolvers.delete(khetId);
                 this.currentKhetId = null;
@@ -271,43 +479,77 @@ export const online = {
     processNextKhet: function () {
         if (this.khetQueue.length > 0 && !this.currentKhetId) {
             const nextKhetId = this.khetQueue.shift();
-            console.log(`Processing next khet: ${nextKhetId}`);
+            log.debug(`Processing next khet: ${nextKhetId}`);
             this.requestGltfData(nextKhetId);
         } else if (this.khetQueue.length === 0) {
-            console.log("Khet queue is empty");
+            log.debug("Khet queue is empty");
         }
     },
 
     incomingData: async function (peerId, data) {
-        console.log(`Received from ${peerId}:`, data instanceof Uint8Array ? `Uint8Array(${data.length})` : data);
+        log.debug(`Received from ${peerId}:`, data instanceof Uint8Array ? `Uint8Array(${data.length})` : data);
         if (typeof data === 'object' && data.type) {
             switch (data.type) {
                 case "init":
                     if (this.isJoined) {
-                        console.log("Node Configuration received, asking for khetlist");
+                        log.debug("Node Configuration received, asking for khetlist");
                         this.khetLoadingProgress = 0;
                         this.khetLoadingGoal = data.value.totalSize;
                         nodeSettings.importNodeConfig(data.value);
                         document.getElementById('download-container').style.display = 'block';
                         this.send("request-khetlist", "", peerId);
+                        this.send("request-screenlist", "", peerId);
+                    }
+                    break;
+
+                case "request-screenlist":
+                    if (this.isHosting) {
+                        this.send("screenlist", this.hostScreenList(), peerId);
+                    }
+                    break;
+
+                case "screenlist":
+                    if (this.isJoined) {
+                        this.screens = Array.isArray(data.value) ? data.value : [];
+                        if (typeof this.onScreenList === 'function') {
+                            this.onScreenList(this.screens);
+                        }
                     }
                     break;
 
                 case "request-khetlist":
                     if (this.isHosting) {
-                        console.log("Khetlist Request received, sending khets");
+                        log.debug("Khetlist Request received, sending khets");
                         const preparedKhets = {};
                         for (const [khetId, khet] of Object.entries(nodeSettings.localKhets)) {
                             const { gltfData, ...metadata } = khet;
+                            const cachedKhet = await getFromCache(khetId);
+                            metadata.textures = restoreTexturesFromCache(metadata.textures, cachedKhet?.textures);
                             preparedKhets[khetId] = prepareForSending(metadata);
                         }
                         this.send("khetlist", preparedKhets, peerId);
                     }
                     break;
 
+                case "khet-material":
+                    if (this.isJoined && data.value?.khetId) {
+                        const khetId = data.value.khetId;
+                        const textures = restoreTexturesFromPeer(data.value.textures);
+                        if (this.khets[khetId]) this.khets[khetId].textures = textures;
+                        const live = khetController.getKhet(khetId);
+                        if (live) live.textures = textures;
+                        const mesh = sceneObjects.find((obj) => obj?.userData?.khetId === khetId);
+                        if (mesh && live) {
+                            applyKhetMaterials(mesh, live).catch((error) => {
+                                log.error(`Failed to apply live material for ${khetId}:`, error);
+                            });
+                        }
+                    }
+                    break;
+
                 case "khetlist":
                     if (this.isJoined) {
-                        console.log("Khetlist received");
+                        log.debug("Khetlist received");
                         const khetsReceived = data.value;
                         for (const [khetId, khet] of Object.entries(khetsReceived)) {
                             const restoredKhet = restoreAfterReceiving(khet);
@@ -321,6 +563,7 @@ export const online = {
                         }
                         this.khetsAreLoaded = true;
                         this.processNextKhet();
+                        this.checkAllKhetsLoaded();
                     }
                     break;
 
@@ -334,7 +577,7 @@ export const online = {
                         if (cachedKhet && cachedKhet.gltfData) {
                             khet.gltfData = cachedKhet.gltfData;
                         } else {
-                            console.warn(`Khet ${khetId} in localKhets missing gltfData in cache`);
+                            log.warn(`Khet ${khetId} in localKhets missing gltfData in cache`);
                         }
 
                         // Send 3D data in chunks if available
@@ -348,18 +591,18 @@ export const online = {
                                     type: "gltfdata-meta",
                                     value: { khetId, totalChunks, totalSize: khet.gltfData.byteLength, hash }
                                 });
-                                console.log(`Sent gltfdata-meta for ${khetId}: ${totalChunks} chunks, size: ${khet.gltfData.byteLength}, hash: ${hash}`);
+                                log.debug(`Sent gltfdata-meta for ${khetId}: ${totalChunks} chunks, size: ${khet.gltfData.byteLength}, hash: ${hash}`);
                                 for (let index = 0; index < totalChunks; index++) {
                                     conn.send({ 
                                         type: "gltfdata-chunk", 
                                         value: { khetId, index, totalChunks } 
                                     });
                                     conn.send(chunks[index]);
-                                    console.log(`Sent chunk ${index + 1}/${totalChunks} for ${khetId}, size: ${chunks[index].length} bytes`);
+                                    log.debug(`Sent chunk ${index + 1}/${totalChunks} for ${khetId}, size: ${chunks[index].length} bytes`);
                                     await new Promise(resolve => setTimeout(resolve, 10));
                                 }
                                 conn.send({ type: "gltfdata-chunk-end", value: { khetId } });
-                                console.log(`Sent gltfdata-chunk-end for ${khetId}`);
+                                log.debug(`Sent gltfdata-chunk-end for ${khetId}`);
                             }
                         }
                     }
@@ -377,7 +620,7 @@ export const online = {
                         });
                         this.khetLoadingGoal = totalSize;
                         this.khetLoadingProgress = 0;
-                        console.log(`Received gltfdata-meta for ${khetId}: ${totalChunks} chunks, size: ${totalSize}, hash: ${hash}`);
+                        log.debug(`Received gltfdata-meta for ${khetId}: ${totalChunks} chunks, size: ${totalSize}, hash: ${hash}`);
                     }
                     break;
 
@@ -385,7 +628,7 @@ export const online = {
                     if (this.isJoined && data.value.khetId === this.currentKhetId) {
                         const { khetId, index, totalChunks } = data.value;
                         this.expectedChunk = { khetId, index, totalChunks };
-                        console.log(`Expecting chunk ${index + 1}/${totalChunks} for ${khetId}`);
+                        log.debug(`Expecting chunk ${index + 1}/${totalChunks} for ${khetId}`);
                     }
                     break;
 
@@ -394,10 +637,10 @@ export const online = {
                         const khetId = data.value.khetId;
                         const pending = this.pendingGltfData.get(khetId);
                         if (pending && pending.receivedChunks === pending.totalChunks) {
-                            console.log(`Received gltfdata-chunk-end for ${khetId}, all chunks confirmed`);
+                            log.debug(`Received gltfdata-chunk-end for ${khetId}, all chunks confirmed`);
                             this.finalizeGltfData(khetId);
                         } else {
-                            console.log(`Received gltfdata-chunk-end for ${khetId}, but chunks incomplete: ${pending?.receivedChunks}/${pending?.totalChunks}`);
+                            log.debug(`Received gltfdata-chunk-end for ${khetId}, but chunks incomplete: ${pending?.receivedChunks}/${pending?.totalChunks}`);
                         }
                     }
                     break;
@@ -429,7 +672,7 @@ export const online = {
                                             value: { khetId, index, totalChunks: chunks.length } 
                                         });
                                         conn.send(chunks[index]);
-                                        console.log(`Resent chunk ${index + 1}/${chunks.length} for ${khetId}, size: ${chunks[index].length} bytes`);
+                                        log.debug(`Resent chunk ${index + 1}/${chunks.length} for ${khetId}, size: ${chunks[index].length} bytes`);
                                     }
                                 }
                             }
@@ -442,11 +685,11 @@ export const online = {
                         const avatars = data.value;
                         for (const [peerId, avatarId] of Object.entries(avatars)) {
                             this.remoteAvatarQueue.set(peerId, avatarId);
-                            console.log(`Received avatar ID ${avatarId} for peer ${peerId}, queued for loading`);
+                            log.debug(`Received avatar ID ${avatarId} for peer ${peerId}, queued for loading`);
                             if (this.khets[avatarId] && this.khets[avatarId].gltfData) {
-                                console.log(`Avatar khet ${avatarId} already available`);
+                                log.debug(`Avatar khet ${avatarId} already available`);
                             } else {
-                                console.log(`Requesting gltfData for avatar khet ${avatarId}`);
+                                log.debug(`Requesting gltfData for avatar khet ${avatarId}`);
                                 this.khetQueue.push(avatarId);
                                 if (!this.currentKhetId) this.processNextKhet();
                             }
@@ -457,18 +700,18 @@ export const online = {
                 case "avatar":
                     const avatarId = data.value;
                     this.remoteAvatarQueue.set(peerId, avatarId);
-                    console.log(`Received avatar ID ${avatarId} from ${peerId}`);
+                    log.debug(`Received avatar ID ${avatarId} from ${peerId}`);
 
                     if (userIsInWorld) {
                         if (khetController.khets[avatarId] && khetController.khets[avatarId].gltfData) {
                             await this.loadRemoteAvatars(); // Load immediately from local data
                         } else {
-                            console.error(`Khet ${avatarId} not found locally for peer ${peerId}`);
+                            log.error(`Khet ${avatarId} not found locally for peer ${peerId}`);
                         }
                     } else {
                         const avatarId = data.value;
                         this.remoteAvatarQueue.set(peerId, avatarId);
-                        console.log(`Received avatar ID ${avatarId} from ${peerId}, queued for loading`);
+                        log.debug(`Received avatar ID ${avatarId} from ${peerId}, queued for loading`);
                     }
                     break;
 
@@ -488,45 +731,65 @@ export const online = {
                     break;
 
                 case "chat":
+                    if (isPeerMuted(peerId)) break;
                     if (this.isHosting) {
                         for (const conn of this.connectedPeers.values()) {
                             if (conn.peer !== peerId) conn.send({ type: "chat", value: data.value });
                         }
                     }
-                    chat.receiveMessage(data.value);
+                    chatHandler(data.value);
+                    break;
+
+                case "dm":
+                    dmHandler({
+                        ...(data.value || {}),
+                        channel: 'dm',
+                        fromPeerId: peerId,
+                    });
+                    break;
+
+                case "moderation":
+                    if (data.value?.action === 'kick') {
+                        import('./ui/dialogs.js').then(({ showNoticeDialog }) => {
+                            showNoticeDialog({
+                                title: 'Removed from node',
+                                message: 'A moderator removed you from this session.',
+                            });
+                        }).catch(() => {});
+                    }
                     break;
 
                 default:
-                    console.log(`Unknown data type from ${peerId}:`, data);
+                    log.debug(`Unknown data type from ${peerId}:`, data);
             }
         } else if (data instanceof Uint8Array) {
             if (this.isJoined && this.expectedChunk && this.expectedChunk.khetId === this.currentKhetId) {
                 const { khetId, index, totalChunks } = this.expectedChunk;
                 const pending = this.pendingGltfData.get(khetId);
                 if (!pending) {
-                    console.error(`No pending data for ${khetId}`);
+                    log.error(`No pending data for ${khetId}`);
                     this.expectedChunk = null;
                     return;
                 }
                 if (!pending.chunks.has(index)) {
                     pending.chunks.set(index, data);
                     pending.receivedChunks++;
-                    console.log(`Stored chunk ${index + 1}/${totalChunks} for ${khetId}, receivedChunks: ${pending.receivedChunks}`);
+                    log.debug(`Stored chunk ${index + 1}/${totalChunks} for ${khetId}, receivedChunks: ${pending.receivedChunks}`);
                     this.khetLoadingProgress += data.length;
                     const percentage = (this.khetLoadingProgress / this.khetLoadingGoal) * 100;
                     updateDownloadBar(percentage);
                 } else {
-                    console.log(`Chunk ${index + 1} for ${khetId} already received`);
+                    log.debug(`Chunk ${index + 1} for ${khetId} already received`);
                 }
                 this.expectedChunk = null;
                 if (pending.receivedChunks === pending.totalChunks) {
-                    console.log(`All chunks received for ${khetId}, finalizing`);
+                    log.debug(`All chunks received for ${khetId}, finalizing`);
                     this.finalizeGltfData(khetId);
                     this.currentKhetId = null;
                     this.processNextKhet();
                 }
             } else {
-                console.warn("Received Uint8Array but no expectedChunk or not joined", {
+                log.warn("Received Uint8Array but no expectedChunk or not joined", {
                     isJoined: this.isJoined,
                     expectedChunk: this.expectedChunk,
                     currentKhetId: this.currentKhetId
@@ -538,7 +801,7 @@ export const online = {
     finalizeGltfData: async function(khetId) {
         const pending = this.pendingGltfData.get(khetId);
         if (!pending || pending.receivedChunks !== pending.totalChunks) {
-            console.error(`Cannot finalize ${khetId}: incomplete data`);
+            log.error(`Cannot finalize ${khetId}: incomplete data`);
             const resolvers = this.gltfDataResolvers.get(khetId);
             if (resolvers) {
                 resolvers.reject(new Error(`Incomplete data for ${khetId}`));
@@ -558,7 +821,7 @@ export const online = {
         try {
             const hash = await computeSHA256(gltfData);
             if (hash === pending.hash) {
-                console.log(`GLTF data for ${khetId} finalized successfully, size: ${pending.totalSize} bytes, hash: ${hash}`);
+                log.debug(`GLTF data for ${khetId} finalized successfully, size: ${pending.totalSize} bytes, hash: ${hash}`);
                 this.khets[khetId].gltfData = gltfData;
                 await saveToCache(khetId, this.khets[khetId]); // Assuming saveToCache is async
                 this.pendingGltfData.delete(khetId);
@@ -570,7 +833,7 @@ export const online = {
                 }
                 this.checkAllKhetsLoaded();
             } else {
-                console.error(`Hash mismatch for ${khetId}: expected ${pending.hash}, got ${hash}`);
+                log.error(`Hash mismatch for ${khetId}: expected ${pending.hash}, got ${hash}`);
                 const resolvers = this.gltfDataResolvers.get(khetId);
                 if (resolvers) {
                     resolvers.reject(new Error(`Hash mismatch for ${khetId}`));
@@ -578,7 +841,7 @@ export const online = {
                 }
             }
         } catch (error) {
-            console.error(`Error finalizing ${khetId}:`, error);
+            log.error(`Error finalizing ${khetId}:`, error);
             const resolvers = this.gltfDataResolvers.get(khetId);
             if (resolvers) {
                 resolvers.reject(error);
@@ -600,7 +863,7 @@ export const online = {
     checkAllKhetsLoaded: function () {
         const allLoaded = [...this.khetGltfDataLoaded.values()].every(loaded => loaded);
         if (allLoaded && this.khetsAreLoaded) {
-            console.log("All khets including gltfData are loaded");
+            log.debug("All khets including gltfData are loaded");
             updateDownloadBar(100);
             document.getElementById('enter-treehouse-btn').disabled = false;
             setTimeout(() => {
@@ -609,10 +872,32 @@ export const online = {
         }
     },
 
+    peerIdForPrincipal(principalText) {
+        const needle = String(principalText || '');
+        if (!needle) return null;
+        for (const [peerId, principal] of this.peerPrincipals.entries()) {
+            if (principal === needle) return peerId;
+        }
+        return this.connectedPeers.has(needle) ? needle : null;
+    },
+
+    sendDm(targetPeerId, value) {
+        this.send('dm', value, targetPeerId);
+    },
+
+    kickPeer(peerId) {
+        const conn = this.connectedPeers.get(peerId);
+        if (conn) {
+            try { conn.send({ type: 'moderation', value: { action: 'kick' } }); } catch { /* ignore */ }
+            conn.close();
+        }
+        this.removeConnection(peerId);
+    },
+
     send: function (type, value, targetPeerId = null) {
         const message = { type, value };
-        console.log("Sending this message:");
-        console.log(message);
+        log.debug("Sending this message:");
+        log.debug(message);
         
         if (targetPeerId) {
             const conn = this.connectedPeers.get(targetPeerId);
@@ -631,11 +916,17 @@ export const online = {
         this.connectedPeers.clear();
         this.remoteAvatars.clear();
         this.remoteAvatarQueue.clear();
-        this.peer.destroy();
+        if (this.peerOpenTimer) {
+            clearTimeout(this.peerOpenTimer);
+            this.peerOpenTimer = null;
+        }
+        if (this.peer) this.peer.destroy();
+        this.peer = null;
         this.ownID = "";            // Function to reset peer.id in localstorage to get a new one?
         this.connected = false;
         this.isHosting = false;
         this.isJoined = false;
+        this.pendingHostId = "";
         this.requestedKhets.clear();
         this.pendingGltfData.clear();
         this.khetGltfDataLoaded.clear();
@@ -653,16 +944,16 @@ export const online = {
                 const mesh = await loadKhetMeshOnly(avatarId, viewerState.scene);
                 if (mesh) {
                     this.remoteAvatars.set(peerId, { avatarId, mesh });
-                    console.log(`Loaded remote avatar ${avatarId} for peer ${peerId}`);
+                    log.debug(`Loaded remote avatar ${avatarId} for peer ${peerId}`);
                     const latest = this.latestPositions.get(peerId);
                     if (latest) {
                         mesh.position.set(latest.position.x, latest.position.y, latest.position.z);
                         mesh.quaternion.set(latest.quaternion.x, latest.quaternion.y, latest.quaternion.z, latest.quaternion.w);
-                        console.log(`Applied stored position for peer ${peerId}`);
+                        log.debug(`Applied stored position for peer ${peerId}`);
                     }
                 }
             } else {
-                console.error(`Khet ${avatarId} not found or no gltfData for peer ${peerId}`);
+                log.error(`Khet ${avatarId} not found or no gltfData for peer ${peerId}`);
             }
         }
         this.remoteAvatarQueue.clear();

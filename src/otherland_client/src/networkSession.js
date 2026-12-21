@@ -1,0 +1,106 @@
+import { nodeSettings } from './runtime/nodeState.js';
+import { isCanisterId } from './canisterId.js';
+import { createLogger } from './utils/logger.js';
+
+const log = createLogger('networkSession');
+
+let joinedNodeId = null;
+let unloadBound = false;
+
+export function isNetworkNodeType(nodeType = nodeSettings.nodeType) {
+    return nodeType === 2 || nodeType === 3;
+}
+
+export function currentJoinedNodeId() {
+    return joinedNodeId;
+}
+
+export async function joinNetworkSession() {
+    if (!isNetworkNodeType() || !isCanisterId(nodeSettings.nodeId)) {
+        return null;
+    }
+    const { getUserNodeActor, joinNetworkSession: join } = await import('./nodeManager.js');
+    const actor = await getUserNodeActor();
+    if (!actor) return null;
+    const principal = await join();
+    joinedNodeId = nodeSettings.nodeId;
+    try {
+        const { online } = await import('./peermesh.js');
+        await online.openPeerForNetwork();
+    } catch (error) {
+        log.warn('Could not open PeerJS for the node session:', error);
+    }
+    bindUnloadCleanup();
+    return principal;
+}
+
+export async function leaveNetworkSession() {
+    if (!joinedNodeId) return;
+    const leavingId = joinedNodeId;
+    joinedNodeId = null;
+    try {
+        const { leaveNetworkSession: leave } = await import('./nodeManager.js');
+        await leave();
+        log.info('Left network session', leavingId);
+    } catch (error) {
+        log.warn('Could not leave network session:', error);
+    }
+}
+
+export async function refreshNodeRole() {
+    nodeSettings.canBuild = nodeSettings.nodeType === 0 || nodeSettings.nodeType === 2;
+    nodeSettings.canModerate = nodeSettings.nodeType === 2;
+    if (!isNetworkNodeType()) return nodeSettings;
+    try {
+        const { getCardinalActor } = await import('./nodeManager.js');
+        const actor = await getCardinalActor();
+        const owner = nodeSettings.nodeOwnerPrincipal
+            || (nodeSettings.availableNodes || []).find((node) => node.canisterId === nodeSettings.nodeId)?.owner;
+        if (!owner || !actor.getMyNodeRole) {
+            return nodeSettings;
+        }
+        const { Principal } = await import('@icp-sdk/core/principal');
+        const role = await actor.getMyNodeRole(Principal.fromText(owner));
+        const key = role && typeof role === 'object' ? Object.keys(role)[0] : 'visitor';
+        nodeSettings.nodeRole = key;
+        nodeSettings.canBuild = nodeSettings.nodeType === 2 || key === 'builder' || key === 'moderator';
+        nodeSettings.canModerate = nodeSettings.nodeType === 2 || key === 'moderator';
+    } catch (error) {
+        log.warn('Could not refresh node role:', error);
+    }
+    return nodeSettings;
+}
+
+function bindUnloadCleanup() {
+    if (unloadBound || typeof window === 'undefined') return;
+    unloadBound = true;
+    const cleanup = () => {
+        if (!joinedNodeId) return;
+        leaveNetworkSession();
+    };
+    window.addEventListener('pagehide', cleanup);
+    window.addEventListener('beforeunload', cleanup);
+}
+
+export async function ensureNetworkSession() {
+    if (!isNetworkNodeType()) {
+        await leaveNetworkSession();
+        return null;
+    }
+    if (joinedNodeId && joinedNodeId !== nodeSettings.nodeId) {
+        await leaveNetworkSession();
+    }
+    try {
+        const principal = await joinNetworkSession();
+        await refreshNodeRole();
+        return principal;
+    } catch (error) {
+        log.error('Failed to join network session:', error);
+        const { showNoticeDialog } = await import('./ui/dialogs.js');
+        await showNoticeDialog({
+            title: 'Node session',
+            message: 'Could not join this node. You may be banned or no longer have access.',
+        });
+        return null;
+    }
+}

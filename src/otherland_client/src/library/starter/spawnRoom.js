@@ -1,0 +1,170 @@
+/**
+ * Spawn a starter room template through the existing Starter Kit placement
+ * pipeline. Repeated walls/floors reuse deterministic GLB bytes so canister
+ * hash deduplication avoids re-uploading the same mesh.
+ */
+import { nodeSettings } from '../../runtime/nodeState.js';
+import { khetController } from '../../khet/controller.js';
+import { serializeMaterialToTextures } from '../../materials/materialConfig.js';
+import { placementUnavailableMessage } from '../placement.js';
+import { getStarterGlb } from './export.js';
+import {
+    getRoomTemplate,
+    materialConfigForPiece,
+    offsetTemplatePieces,
+} from './roomTemplates.js';
+import { showPickerDialog } from '../../ui/dialogs.js';
+import { createLogger } from '../../utils/logger.js';
+
+const log = createLogger('library/starter/spawnRoom');
+
+export function countPlacedSceneObjects(khets = khetController.khets) {
+    return Object.values(khets || {}).filter((khet) => khet && khet.khetType !== 'Avatar').length;
+}
+
+export async function confirmRoomSpawnIfOccupied({
+    occupiedCount = countPlacedSceneObjects(),
+    templateName = 'this room',
+} = {}) {
+    if (!occupiedCount) return 'add';
+    const choice = await showPickerDialog({
+        title: 'Spawn room template',
+        message: `This space already has ${occupiedCount} placed object${occupiedCount === 1 ? '' : 's'}. Spawn ${templateName} alongside them? Existing work stays in place.`,
+        choices: [
+            { id: 'add', label: 'Add alongside existing' },
+        ],
+        cancelLabel: 'Cancel',
+    });
+    return choice === 'add' ? 'add' : 'cancel';
+}
+
+function report(onProgress, text, current, total) {
+    if (typeof onProgress === 'function') onProgress({ text, current, total });
+}
+
+export async function spawnRoomTemplate(templateId, {
+    origin = [0, 0, 0],
+    onProgress,
+    skipConfirm = false,
+} = {}) {
+    const unavailable = placementUnavailableMessage(nodeSettings.nodeType, { canBuild: nodeSettings.canBuild });
+    if (unavailable) {
+        report(onProgress, unavailable, 0, 0);
+        return { ok: false, cancelled: false, khets: [], message: unavailable };
+    }
+
+    const template = getRoomTemplate(templateId);
+    if (!template) {
+        const message = 'Choose a room template to spawn.';
+        report(onProgress, message, 0, 0);
+        return { ok: false, cancelled: false, khets: [], message };
+    }
+
+    try {
+        await khetController.loadAllKhets();
+    } catch (error) {
+        log.debug('Could not refresh khets before room spawn:', error);
+    }
+
+    if (!skipConfirm) {
+        const decision = await confirmRoomSpawnIfOccupied({
+            occupiedCount: countPlacedSceneObjects(),
+            templateName: template.name,
+        });
+        if (decision !== 'add') {
+            report(onProgress, 'Room spawn cancelled.', 0, 0);
+            return { ok: false, cancelled: true, khets: [], message: 'Room spawn cancelled.' };
+        }
+    }
+
+    const pieces = offsetTemplatePieces(template.pieces, origin);
+    const placed = [];
+    const { placeStarterResource } = await import('../../ui/libraryPlace.js');
+
+    for (let index = 0; index < pieces.length; index += 1) {
+        const item = pieces[index];
+        report(
+            onProgress,
+            `Spawning ${template.name}: ${index + 1} / ${pieces.length}`,
+            index + 1,
+            pieces.length,
+        );
+        const config = materialConfigForPiece(item);
+        const textures = config ? serializeMaterialToTextures(config, null) : [];
+        let record;
+        try {
+            record = await getStarterGlb(item.starterId);
+        } catch (error) {
+            log.error('Room template GLB failed:', error);
+            const message = error?.message || `Could not prepare ${item.starterId}.`;
+            report(onProgress, message, index, pieces.length);
+            return { ok: false, cancelled: false, khets: placed, message };
+        }
+        const khet = await placeStarterResource(item.starterId, {
+            pose: {
+                position: item.position,
+                rotation: item.rotation,
+                scale: item.scale,
+            },
+            textures,
+            onMessage: () => {},
+        });
+        if (!khet) {
+            const message = `Could not place ${record.name} while spawning ${template.name}.`;
+            report(onProgress, message, index, pieces.length);
+            return { ok: false, cancelled: false, khets: placed, message };
+        }
+        placed.push(khet);
+    }
+
+    const message = `Spawned ${template.name} (${placed.length} pieces).`;
+    report(onProgress, message, pieces.length, pieces.length);
+    return { ok: true, cancelled: false, khets: placed, message, template };
+}
+
+export async function restoreSpawnedKhets(snapshots = []) {
+    const restored = [];
+    for (const snapshot of snapshots) {
+        if (!snapshot?.khetId || !snapshot.gltfData) continue;
+        const khet = { ...snapshot };
+        if (nodeSettings.nodeType === 0) {
+            const { saveToCache } = await import('../../storage/idbCache.js');
+            const { saveTreehouseKhet } = await import('../../khet/placeLocal.js');
+            await saveTreehouseKhet(khet, { saveToCache, nodeSettings, khetController });
+        } else if (nodeSettings.nodeType === 2 || (nodeSettings.nodeType === 3 && nodeSettings.canBuild)) {
+            const { uploadKhet } = await import('../../khet/upload.js');
+            await uploadKhet(khet);
+            khetController.khets[khet.khetId] = khet;
+        }
+        restored.push(khet);
+    }
+    return restored;
+}
+
+export async function removeSpawnedKhets(khetIds = []) {
+    for (const khetId of khetIds) {
+        if (!khetId) continue;
+        await khetController.removeEntry(khetId);
+    }
+}
+
+export function snapshotSpawnedKhets(khets = []) {
+    return (khets || []).map((khet) => ({
+        khetId: khet.khetId,
+        khetType: khet.khetType,
+        gltfData: khet.gltfData,
+        hash: khet.hash,
+        position: [...(khet.position || [0, 0, 0])],
+        rotation: [...(khet.rotation || [0, 0, 0])],
+        scale: [...(khet.scale || [1, 1, 1])],
+        originalSize: [...(khet.originalSize || [0, 0, 0])],
+        textures: khet.textures,
+        colliderMode: khet.colliderMode,
+        gltfDataSize: khet.gltfDataSize,
+        gltfDataRef: khet.gltfDataRef,
+        animations: khet.animations,
+        code: khet.code,
+        supportedInteractions: khet.supportedInteractions,
+        interactionPoints: khet.interactionPoints,
+    }));
+}

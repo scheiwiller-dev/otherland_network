@@ -1,25 +1,53 @@
-import { viewerState, sceneObjects, worldController, animationMixers, khetState } from '../index.js';
+import { viewerState, sceneObjects, animationMixers, khetState } from '../runtime/sceneContext.js';
+import { worldController } from '../runtime/worldLoader.js';
 import { nodeSettings, requestNewCanister, refreshNodeList, getAccessibleCanisters } from '../nodeManager.js';
 import { online } from '../peermesh.js';
 import { animator } from '../animation.js';
 import { isTouchDevice } from '../movement.js';
 import { CANISTER_IDS } from '../canisterIds.js';
 import { enterViewer } from './gameMenu.js';
+import { refreshWorldEditButton } from '../editor/sceneEditor.js';
+import { getIdentity } from '../user.js';
+import { showNoticeDialog } from './dialogs.js';
+import { createLogger } from '../utils/logger.js';
 
-/** Load the current node scene and enter the 3D viewer. */
-export async function enterWorld() {
+const log = createLogger('ui/treehouseControls');
+
+/**
+ * Load the current node scene and enter the 3D viewer.
+ * `lockPointer: false` is for the automatic guest entry, which has no click yet.
+ * Returns false when the viewer failed to start.
+ */
+export async function enterWorld({ lockPointer = true } = {}) {
     animator.stop();
+
+    if (viewerState.ready) {
+        await viewerState.ready;
+    }
+    if (!viewerState.scene || !viewerState.controls) {
+        log.error('3D viewer is not ready');
+        return false;
+    }
+
+    const { ensureNetworkSession, isNetworkNodeType } = await import('../networkSession.js');
+    if (isNetworkNodeType()) {
+        const joined = await ensureNetworkSession();
+        if (!joined) return false;
+    }
 
     const params = { scene: viewerState.scene, world: viewerState.world, sceneObjects, animationMixers, khetState };
     await worldController.loadScene(params, nodeSettings);
 
     document.getElementById('main-menu').style.display = 'none';
-    if (!isTouchDevice) {
-        viewerState.controls.lock();
-    } else {
+    if (isTouchDevice) {
         enterViewer();
+    } else if (lockPointer) {
+        viewerState.controls.lock();
     }
+    animator.start();
     viewerState.canvas.focus();
+    refreshWorldEditButton();
+    return true;
 }
 
 function buildShareTreehouseUrl() {
@@ -58,6 +86,14 @@ export function initTreehouseControls() {
     const requestCanisterBtn = document.getElementById('request-new-canister');
     if (requestCanisterBtn) {
         requestCanisterBtn.addEventListener('click', async () => {
+            const identity = getIdentity();
+            if (!identity || identity.getPrincipal().isAnonymous()) {
+                await showNoticeDialog({
+                    title: 'Create new Node',
+                    message: 'Sign in with Internet Identity before creating a node. Your TreeHouse does not need a node.',
+                });
+                return;
+            }
             await requestNewCanister();
             nodeSettings.availableNodes = await getAccessibleCanisters();
             await refreshNodeList();
@@ -78,7 +114,7 @@ export function initTreehouseControls() {
     if (joinQuickConnectBtn) {
         joinQuickConnectBtn.addEventListener('click', async () => {
             await nodeSettings.changeNode({ type: 1, id: 'TreeHouse' });
-            online.openPeer();
+            online.joinRemoteTreehouse();
         });
     }
 

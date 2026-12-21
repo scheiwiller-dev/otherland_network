@@ -1,0 +1,225 @@
+@use 'variables' as *;
+
+#main-menu {
+  #tab-content {
+    #otherland-tab {
+
+      #node-list {
+        display: none;
+
+        table tr th {
+          text-align: left;
+        }
+        table tr td:nth-child(2) {
+          width: 320px;
+        }
+        table tr td {
+          padding-right: 20px;
+          padding-bottom: 20px;
+        }
+        table tr td:last-child {
+          padding-right: 0;
+        }
+
+        table tr td button {
+          margin: 0;
+          width: 125px;
+        }
+      }
+      #treehouse-lead {
+        margin: 0 0 8px;
+        line-height: 1.4;
+      }
+
+      #network-status {
+        color: #c5ced6;
+        margin: 0 0 12px;
+        min-height: 1.2em;
+        line-height: 1.4;
+      }
+
+      #node-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        #enter-node-btn {
+          display: none;
+        }
+        #edit-node-btn {
+          display: none;
+        }
+        #node-settings-btn {
+          display: none;
+        }
+      }
+      #node-request-error {
+        color: #ff6b6b;
+        margin: 0;
+        min-height: 0;
+      }
+      #treehouse-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        #peer-info {
+          display: none;
+        }
+        #share-th-link-btn {
+          display: none;
+        }
+      }
+      
+      #quickconnect-buttons {
+        display: flex;
+        
+        #enter-friends-treehouse {
+          display: none;
+        }
+      }
+    }
+
+    #quick-connect-invitation {
+      display: none;
+    }
+
+    #profile-tab {
+      #user-profile {
+        .profile-row {
+          display: flex;
+          align-items: center;
+
+          &.hidden {
+            display: none;
+          }
+
+          label {
+            min-width: 100px;
+            margin-right: 40px;
+            color: $secondary-color;
+          }
+
+          span {
+            flex: 1;
+            color: $secondary-color;
+            margin-right: 40px;
+            max-width: 370px;
+          }
+
+          #peerid-display {
+            max-width: 250px;
+          }
+
+          button[id^="copy-"] {
+            @include button-style;
+            width: 85px;
+            height: 44px;
+          }
+        }
+        
+        #edit-username-row {
+          margin-bottom: 0px;
+        }
+
+        #edit-username-row {
+          margin-left: 125px;
+          margin-bottom: 15px;
+
+          input {
+            width: 360px;
+            padding: 14px;
+            margin-right: 40px;
+            margin-bottom: 20px;
+            font-size: 16px;
+            background: black;
+            color: $secondary-color;
+            border: 1px solid $primary-color;
+            border-radius: 6px;
+          }
+
+          button {
+            margin-right: 40px;
+            width: 110px;
+          }
+          
+          #save-edit-username-btn {
+            width: 85px;
+          }
+        }
+      }
+
+      #add-friend-row {
+        margin-bottom: 10px;
+
+        input {
+          margin-right: 10px;
+          padding: 8px;
+          background: #222;
+          color: $secondary-color;
+          border: 1px solid $primary-color;
+          border-radius: 5px;
+        }
+      }
+
+      .friends-table {
+        border: 1px solid $primary-color;
+        border-collapse: collapse;
+        width: 100%;
+        margin-top: 10px;
+
+        th, td {
+          border: 1px solid $primary-color;
+          padding: 8px;
+          text-align: left;
+        }
+
+        th {
+          background: $background-dark;
+          color: $primary-color;
+        }
+
+        td {
+          color: $secondary-color;
+        }
+
+        button {
+          margin: 2px;
+        }
+      }
+    }
+
+    #assets-tab {
+      box-sizing: border-box;
+      height: calc(100vh - 100px);
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding-bottom: 28px;
+    }
+
+    #khet-list {
+
+      max-height: max(120px, calc(100vh - 640px));
+      width: 100%;
+      height: auto;
+      overflow-y: auto;
+      padding-right: 17px;
+      box-sizing: border-box;
+
+      table tr th {
+        text-align: left;
+      }
+      table tr td:first-child {
+        width: 220px;
+      }
+      table tr td {
+        padding-right: 20px;
+        padding-bottom: 20px;
+      }
+      table tr td:last-child {
+        padding-right: 0;
+      }
+
+      table tr td button {
+        margin: 0;
+        width: 125px;
+      }
+    }
+  }
+}

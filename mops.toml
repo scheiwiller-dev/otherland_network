@@ -1,8 +1,22 @@
 [dependencies]
-core = "2.6.1"
+core = "2.7.2"
 
 [dev-dependencies]
 test = "2.1.2"
 
 [toolchain]
-moc = "1.14.0"
+moc = "2.3.1"
+
+[moc]
+# M0270: preupgrade/postupgrade stay so the existing stable array layout
+# can upgrade repeatedly. A one-shot migration function upgrades once, then
+# the next upgrade traps with a memory-incompatible program upgrade.
+args = ["-A", "M0270"]
+
+[canisters.cardinal]
+main = "src/otherland_network/cardinal.mo"
+candid = "src/otherland_network/cardinal.did"
+
+[canisters.user_node]
+main = "src/otherland_network/user_node.mo"
+candid = "src/otherland_network/user_node.did"

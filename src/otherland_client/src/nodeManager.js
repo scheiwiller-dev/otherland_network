@@ -1,29 +1,74 @@
 import { Actor, HttpAgent } from '@icp-sdk/core/agent';
-import { idlFactory as cardinalIdlFactory } from '../../declarations/cardinal';
-import { idlFactory as userNodeIdlFactory } from '../../declarations/user_node';
-import { user, authReady, getIdentity, logout } from './user.js';
-import { khetController, updateKhetTable } from './khet.js';
-import { online } from './peermesh.js'
+import { idlFactory as cardinalIdlFactory } from './bindings/cardinal/cardinal.did.js';
+import { idlFactory as userNodeIdlFactory } from './bindings/user_node/user_node.did.js';
+import { isCanisterId } from './canisterId.js';
+import { user, authState, getIdentity } from './runtime/userState.js';
+import { nodeSettings } from './runtime/nodeState.js';
+import { syncPendingUsername } from './usernameSync.js';
 import { CANISTER_IDS } from './canisterIds.js';
+import { CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE, httpAgentOptions, withTimeout } from './network.js';
+import { clearNetworkStatus, reportCardinalUnavailable } from './networkStatus.js';
+import { nodeHeading, ownerLine } from './nodeListLabel.js';
+import { showNoticeDialog } from './ui/dialogs.js';
+import { createLogger } from './utils/logger.js';
+import { CANISTER_CACHE_TTL_MS, createTtlCache } from './cycleGuards.js';
+
+const log = createLogger('nodeManager');
+const accessibleCanistersCache = createTtlCache(CANISTER_CACHE_TTL_MS);
+
+export function invalidateAccessibleCanistersCache() {
+    accessibleCanistersCache.invalidate();
+}
+
+export { nodeSettings };
+
+async function refreshKhetTable() {
+    const { updateKhetTable } = await import('./khet/uiTable.js');
+    await updateKhetTable();
+}
 
 let cardinalAgentInstance = null;
 let cardinalActor = null;
 let cardinalAgentPrincipal = null;
+let cardinalAgentReady = null;
 
 let userNodeAgentInstance = null;
 let userNodeActor = null;
 let userNodeAgentPrincipal = null;
 let userNodeActorCanisterId = null;
+let userNodeAgentReady = null;
+
+let ownNodeActor = null;
+let ownNodeActorId = null;
+let ownNodeActorPrincipal = null;
 
 /** Drop cached agents/actors so the next get*Actor() rebuilds with current identity/node. */
 export function invalidateActors() {
     cardinalAgentInstance = null;
     cardinalActor = null;
     cardinalAgentPrincipal = null;
+    cardinalAgentReady = null;
     userNodeAgentInstance = null;
     userNodeActor = null;
     userNodeAgentPrincipal = null;
     userNodeActorCanisterId = null;
+    userNodeAgentReady = null;
+    ownNodeActor = null;
+    ownNodeActorId = null;
+    ownNodeActorPrincipal = null;
+    accessibleCanistersCache.invalidate();
+}
+
+async function createAgent(identity) {
+    const options = httpAgentOptions(identity);
+    // HttpAgent.create waits for a local root-key fetch when the cookie has none.
+    const agent = options.shouldFetchRootKey
+        ? await withTimeout(HttpAgent.create(options), CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE)
+        : await HttpAgent.create(options);
+    if (options.shouldFetchRootKey) {
+        log.info('Root key fetched successfully');
+    }
+    return agent;
 }
 
 function currentPrincipalText() {
@@ -33,30 +78,32 @@ function currentPrincipalText() {
 
 // Initialize cardinal agent actor with user identity
 export async function getCardinalActor() {
-    await authReady;
+    await authState.ready;
+
+    if (!CANISTER_IDS.CARDINAL) {
+        throw new Error(CARDINAL_UNREACHABLE);
+    }
 
     const principalText = currentPrincipalText();
     if (cardinalAgentInstance && cardinalAgentPrincipal !== principalText) {
         invalidateActors();
     }
 
-    // Create HTTP Agent with Internet Identity
-    if (!cardinalAgentInstance) {
-        cardinalAgentInstance = new HttpAgent({
-            host: process.env.DFX_NETWORK === 'local' ? 'http://localhost:4943' : window.location.origin,
-            identity: getIdentity()
-        });
+    // Create the agent once, and make concurrent callers wait until its root key is ready.
+    if (!cardinalAgentReady) {
+        const identity = getIdentity();
         cardinalAgentPrincipal = principalText;
-
-        if (process.env.DFX_NETWORK === 'local') {
-            try {
-                await cardinalAgentInstance.fetchRootKey();
-                console.log('Root key fetched successfully');
-            } catch (err) {
-                console.error('Unable to fetch root key:', err);
-                throw err;
-            }
-        }
+        cardinalAgentReady = createAgent(identity).then(agent => {
+            cardinalAgentInstance = agent;
+            return agent;
+        }).catch(err => {
+            cardinalAgentReady = null;
+            cardinalAgentPrincipal = null;
+            throw err;
+        });
+    }
+    if (!cardinalAgentInstance) {
+        await cardinalAgentReady;
     }
 
     // Create actor for the cardinal canister
@@ -70,44 +117,54 @@ export async function getCardinalActor() {
     return cardinalActor;
 }
 
-// Get user node actor for the current user's node
+async function createUserNodeActor(canisterId) {
+    await authState.ready;
+    const identity = getIdentity();
+    const agent = await createAgent(identity);
+    return Actor.createActor(userNodeIdlFactory, {
+        agent,
+        canisterId,
+    });
+}
+
+// Get user node actor for the currently connected node.
 export async function getUserNodeActor() {
-    // Guard for new users who don't have a node yet (prevents canister ID error during first II login)
-    if (!nodeSettings.nodeId || typeof nodeSettings.nodeId !== 'string') {
-        console.warn('No user node ID available yet - returning null (normal for new users)');
+    // TreeHouse is a local label, not a canister id. New users also have no node yet.
+    if (!isCanisterId(nodeSettings.nodeId)) {
+        log.warn('No user node ID available yet - returning null (normal for TreeHouse or new users)');
         return null;
     }
 
-    await authReady;
+    await authState.ready;
 
     const principalText = currentPrincipalText();
     if (
-        userNodeAgentInstance &&
+        userNodeAgentReady &&
         (userNodeAgentPrincipal !== principalText || userNodeActorCanisterId !== nodeSettings.nodeId)
     ) {
         userNodeAgentInstance = null;
         userNodeActor = null;
         userNodeAgentPrincipal = null;
         userNodeActorCanisterId = null;
+        userNodeAgentReady = null;
     }
 
-    if (!userNodeAgentInstance) {
-        userNodeAgentInstance = new HttpAgent({
-            host: process.env.DFX_NETWORK === 'local' ? 'http://localhost:4943' : window.location.origin,
-            identity: getIdentity()
-        });
+    if (!userNodeAgentReady) {
+        const identity = getIdentity();
+        const nodeId = nodeSettings.nodeId;
         userNodeAgentPrincipal = principalText;
-
-        if (process.env.DFX_NETWORK === 'local') {
-            try {
-                await userNodeAgentInstance.fetchRootKey();
-                console.log('Root key fetched successfully');
-            } catch (err) {
-                console.error('Unable to fetch root key:', err);
-                throw err;
-            }
-        }
+        userNodeActorCanisterId = nodeId;
+        userNodeAgentReady = createAgent(identity).then(agent => {
+            userNodeAgentInstance = agent;
+            return agent;
+        }).catch(err => {
+            userNodeAgentReady = null;
+            userNodeAgentPrincipal = null;
+            userNodeActorCanisterId = null;
+            throw err;
+        });
     }
+    await userNodeAgentReady;
 
     if (!userNodeActor || userNodeActorCanisterId !== nodeSettings.nodeId) {
         userNodeActor = Actor.createActor(userNodeIdlFactory, {
@@ -120,53 +177,65 @@ export async function getUserNodeActor() {
     return userNodeActor;
 }
 
+/**
+ * Actor for the signed-in user's own node, even while TreeHouse or another
+ * node is the active world. Returns null when this account has no node yet.
+ */
+export async function getOwnUserNodeActor() {
+    if (!nodeSettings.userOwnedNodes?.length) {
+        try {
+            await getAccessibleCanisters();
+        } catch (error) {
+            log.warn('Could not look up the user node canister', error);
+        }
+    }
+
+    const ownId = nodeSettings.userOwnedNodes && nodeSettings.userOwnedNodes[0];
+    if (!isCanisterId(ownId)) return null;
+
+    if (nodeSettings.nodeId === ownId) {
+        return getUserNodeActor();
+    }
+
+    const principalText = currentPrincipalText();
+    if (ownNodeActor && ownNodeActorId === ownId && ownNodeActorPrincipal === principalText) {
+        return ownNodeActor;
+    }
+
+    ownNodeActor = await createUserNodeActor(ownId);
+    ownNodeActorId = ownId;
+    ownNodeActorPrincipal = principalText;
+    return ownNodeActor;
+}
+
 // Get List of all Canisters with Access
 export async function getAccessibleCanisters() {
     try {
+        const accessibleList = await accessibleCanistersCache.load(async () => {
+            const actor = await getCardinalActor();
+            const accessibleCanisters = await withTimeout(
+                actor.getAccessibleCanistersWithDetails(),
+                CARDINAL_CALL_TIMEOUT_MS,
+                CARDINAL_UNREACHABLE,
+            );
+            return accessibleCanisters.map(details => ({
+                canisterId: details.canisterId.toText(),
+                owner: details.owner.toText(),
+                isPublic: details.isPublic,
+                username: details.username,
+                cycles: details.cycles,
+                title: Array.isArray(details.title) && details.title.length ? String(details.title[0]) : '',
+            }));
+        });
 
-        // Get Cardinal Actor
-        const actor = await getCardinalActor();
+        nodeSettings.userOwnedNodes = accessibleList
+            .filter(details => details.cycles !== null)
+            .map(details => details.canisterId);
 
-        // Call the new function that returns detailed info
-        const accessibleCanisters = await actor.getAccessibleCanistersWithDetails();
-
-        // Get the user's principal as a string
-        const userPrincipal = user.getUserPrincipal();
-
-        // Find the user's own canister by checking if cycles is provided (only for owner)
-        const ownCanister = accessibleCanisters.find(details => details.cycles !== null);
-        if (ownCanister) {
-            nodeSettings.userOwnedNodes = [ownCanister.canisterId.toText()];
-        } else {
-            nodeSettings.userOwnedNodes = [];
-        }
-
-        // Convert to the old format for compatibility
-        const accessibleList = accessibleCanisters.map(details => ({
-            canisterId: details.canisterId.toText(),
-            owner: details.owner.toText(),
-            isPublic: details.isPublic,
-            username: details.username,
-            cycles: details.cycles
-        }));
-
-        // Update UI: Show/hide the "request-new-canister" button
-        if (!ownCanister) {
-            document.getElementById("request-new-canister").style.display = "block";
-        } else {
-            document.getElementById("request-new-canister").style.display = "none";
-        }
-
+        clearNetworkStatus();
         return accessibleList;
     } catch (error) {
-        console.error('Error getting accessible canisters:', error);
-        // Check if it's a certificate verification error, which can happen if the local replica root key changed
-        if (error.message && (error.message.includes('TrustError') || error.message.includes('Certificate verification'))) {
-            console.warn('Certificate verification failed, likely due to changed root key. Logging out to force re-authentication.');
-            await logout();
-            // Optionally, reload the page or show a message
-            window.location.reload();
-        }
+        reportCardinalUnavailable(error);
         return [];
     }
 }
@@ -176,7 +245,7 @@ export async function refreshNodeList() {
 
     // Get updated list of accessible canisters and update nodeSettings
     nodeSettings.availableNodes = await getAccessibleCanisters()
-    console.log(nodeSettings.availableNodes);
+    log.info(nodeSettings.availableNodes);
 
     // Select the table
     const table = document.querySelector('#node-table');
@@ -202,14 +271,14 @@ export async function refreshNodeList() {
                 tr.style.color = "#00d4ff";
             }
 
-            // NodeID column
             const tdId = document.createElement('td');
-            tdId.textContent = node.canisterId;
+            const heading = nodeHeading(node);
+            tdId.textContent = heading;
+            if (heading === node.canisterId) tdId.className = 'principal-id';
             tr.appendChild(tdId);
 
-            // Owner column
             const tdOwner = document.createElement('td');
-            tdOwner.textContent = node.username + (node.isPublic ? " (Public)" : " (Private)");
+            tdOwner.textContent = ownerLine(node);
             tr.appendChild(tdOwner);
 
             // Cycles column
@@ -228,7 +297,7 @@ export async function refreshNodeList() {
             connectNodeBtn.textContent = "Connect";
             connectNodeBtn.addEventListener('click', async () => {
                 document.getElementById("enter-node-btn").style.display = "block";
-                await nodeSettings.changeNode({type: node.owner === userPrincipal ? 2 : 3, id: node.canisterId})
+                await nodeSettings.changeNode({type: node.owner === userPrincipal ? 2 : 3, id: node.canisterId, owner: node.owner})
             });
             tdConnect.appendChild(connectNodeBtn);
             tr.appendChild(tdConnect);
@@ -243,7 +312,34 @@ export async function refreshNodeList() {
     return;
 }
 
+// Send a locally chosen username once this canister id is the connected node.
+async function syncUsernameForNode(canisterId) {
+    if (!isCanisterId(canisterId)) return;
+    const previousId = nodeSettings.nodeId;
+    const switched = previousId !== canisterId;
+    if (switched) nodeSettings.nodeId = canisterId;
+    try {
+        const actor = await getUserNodeActor();
+        await syncPendingUsername({
+            actor,
+            storage: localStorage,
+            notify: (message) => showNoticeDialog({ title: 'Username', message: 'Error: ' + message }),
+        });
+    } catch (error) {
+        log.error('Failed to sync username:', error);
+        const message = error && error.message ? error.message : String(error);
+        await showNoticeDialog({ title: 'Username', message: 'Error: ' + message });
+    } finally {
+        if (switched && previousId) nodeSettings.nodeId = previousId;
+    }
+}
+
 // Request new canister creation by Cardinal
+function showNodeRequestError(message) {
+    const el = document.getElementById('node-request-error');
+    if (el) el.textContent = message || '';
+}
+
 export async function requestNewCanister() {
     try {
         // Get Cardinal Actor
@@ -255,14 +351,19 @@ export async function requestNewCanister() {
         // Assuming the response contains the canister ID
         if ('ok' in result) {
             const userCanisterId = result.ok; // Result.ok is the Principal
-            localStorage.setItem('userCanisterId', userCanisterId.toText());
-            console.log(`User Canister ID: ${userCanisterId}`);
+            const createdId = userCanisterId.toText();
+            localStorage.setItem('userCanisterId', createdId);
+            log.info(`User Canister ID: ${userCanisterId}`);
+            showNodeRequestError('');
+            await syncUsernameForNode(createdId);
             return userCanisterId;
         } else {
             throw new Error(result.err);
         }
     } catch (error) {
-        console.error('Error requesting canister:', error);
+        log.error('Error requesting canister:', error);
+        const message = error && error.message ? error.message : String(error);
+        showNodeRequestError(message);
     }
 }
 
@@ -270,7 +371,7 @@ export async function requestNewCanister() {
 export async function getUserCanisterId() {
     const canisterId = nodeSettings.userOwnedNodes[0] || null;
     if (!canisterId) {
-        console.error('No canister assigned. Please request a canister first.');
+        log.error('No canister assigned. Please request a canister first.');
         return null;
     } else {
         return canisterId;
@@ -280,171 +381,82 @@ export async function getUserCanisterId() {
 // Join Node
 export async function joinNetworkSession() {
     const actor = await getUserNodeActor();
+    if (!actor) {
+        throw new Error('No user node is connected');
+    }
     const principal = await actor.joinSession();
-    console.log(`Joined Network session with principal: ${principal}`);
+    log.info(`Joined Network session with principal: ${principal}`);
     return principal;
 }
 
 // Leave Node
 export async function leaveNetworkSession() {
     const actor = await getUserNodeActor();
+    if (!actor) return;
     await actor.leaveSession();
-    console.log("Left Network session");
+    log.info("Left Network session");
 }
 
-// Create the nodeSettings object
-export const nodeSettings = {
+nodeSettings.changeNode = async function changeNode(newNode) {
+    const previousType = this.nodeType;
+    const previousId = this.nodeId;
+    if ((previousType === 2 || previousType === 3) && (newNode.type !== previousType || newNode.id !== previousId)) {
+        const { leaveNetworkSession: leaveSession } = await import('./networkSession.js');
+        await leaveSession();
+    }
+    this.nodeType = newNode.type;
+    this.nodeId = newNode.id;
+    this.nodeOwnerPrincipal = newNode.owner || this.nodeOwnerPrincipal || null;
 
-    // Own TreeHouse Config
-    groundPlane: true,          // Enable the fallback ground plane
-    groundPlaneSize: 50,       // Set the ground plane size to 200 units
-    groundPlaneColor: 0x555555,  // Set the ground plane color to green
+    this.displayNodeConfig();
 
-    localKhets: {}, // Object to store treehouse Khet metadata { khetId: khetMetadata }
+    document.getElementById("edit-node-btn").style.display = "none";
+    document.getElementById("node-settings-btn").style.display = "none";
+    document.getElementById("enter-friends-treehouse").style.display = "none";
 
-    // Load localKhets from local storage on initialization
-    init() {
-        const savedKhets = localStorage.getItem('localKhets');
-        if (savedKhets) {
-            this.localKhets = JSON.parse(savedKhets);
-        }
-    },
-
-    // Save localKhets to local storage
-    saveLocalKhets() {
-        localStorage.setItem('localKhets', JSON.stringify(this.localKhets));
-    },
-    
-    // Get a specific Khet by ID
-    getLocalKhet(khetId) {
-        return this.localKhets[khetId] || null;
-    },
-
-    userOwnedNodes: [],
-    availableNodes: null,
-
-    // Connected Node Config
-    nodeId: null,
-    nodeType: 0, // 0 = Own TreeHouse | 1 = Friend's TreeHouse | 2 = Own Node | 3 = Otherland Node
-    nodeOwnerPrincipal: null,
-    peerNetworkAllowed: false,
-    freeAvatarChoice: true,
-    standardAccessMode: "standard",
-
-    // Change Node
-    async changeNode (newNode) {
-        this.nodeType = newNode.type;
-        this.nodeId = newNode.id;
-
+    switch (this.nodeType) {
+    case 0: // My TreeHouse
+        await refreshKhetTable();
+        break;
+    case 1: // Friend's TreeHouse
+        this.nodeOwner = null;
         this.displayNodeConfig();
-
-        document.getElementById("edit-node-btn").style.display = "none";
-        document.getElementById("node-settings-btn").style.display = "none";
-        document.getElementById("enter-friends-treehouse").style.display = "none";
-
-        switch (this.nodeType) {
-        case 0: // My TreeHouse
-            await updateKhetTable();
-            break;
-        case 1: // Friend's TreeHouse
-            document.getElementById("enter-friends-treehouse").style.display = "block";
-            break;
-        case 2: // Own Otherland Node
-            await updateKhetTable();
-            document.getElementById("edit-node-btn").style.display = "block";
-            document.getElementById("node-settings-btn").style.display = "block";
-            break;
-        case 3: // Otherland Node
-            break;
-        case 4:
-            break;
-        default:
-            break;
-        }
-    },
-
-    // Export Node Configuration
-    exportNodeConfig () {
-
-        // Calculate total size of all khets (metadata-only entries may omit gltfData)
-        let totalSize = 0;
-        for (const khet of Object.values(khetController.khets)) {
-            if (khet?.gltfData?.byteLength) {
-                totalSize += khet.gltfData.byteLength;
-            } else if (typeof khet?.gltfDataSize === 'number') {
-                totalSize += khet.gltfDataSize;
-            }
-        }
-
-        // Export own TreeHouse
-        return {
-            type: 1,
-            owner: online.ownID,
-            totalSize: totalSize,
-            peerNetworkAllowed: this.peerNetworkAllowed,
-            freeAvatarChoice: this.freeAvatarChoice,
-            standardAccessMode: this.standardAccessMode
-        }
-    },
-
-    // Import Node Configuration
-    importNodeConfig (data) {
-        this.type = data.type
-        this.nodeOwner = data.owner;
-        this.peerNetworkAllowed = data.peerNetworkAllowed;
-        this.freeAvatarChoice = data.freeAvatarChoice;
-        this.standardAccessMode = data.standardAccessMode;
-
-        this.displayNodeConfig();
-    },
-
-    // Turn P2P on / off    
-
-    togglePeerNetworkAllowed () {
-        if (this.peerNetworkAllowed) {
-            this.peerNetworkAllowed = false;
-            document.getElementById("toggle-p2p-btn").innerHTML = "Open TreeHouse";
-            document.getElementById("share-th-link-btn").style.display = "none";
-        } else {
-            this.peerNetworkAllowed = true;
-            document.getElementById("toggle-p2p-btn").innerHTML = "Close TreeHouse";
-            document.getElementById("share-th-link-btn").style.display = "block";
-        }
-        this.displayNodeConfig();
-    },
-
-    // Update Info Box with new Node Configuration
-    displayNodeConfig () {
-        switch (this.nodeType) {
-        case 0:
-            document.getElementById("node-info").innerHTML = "Node: My TreeHouse";
-            if (this.peerNetworkAllowed) {
-                document.getElementById("node-info").innerHTML = "Node: My TreeHouse\n(open)";
-            } else {
-                document.getElementById("node-info").innerHTML = "Node: My TreeHouse";
-            }
-            break;
-        case 1:
-            if (this.nodeOwner) {
-                document.getElementById("node-info").innerHTML = "Node: TreeHouse of \n\n" + this.nodeOwner;
-            } else {
-                document.getElementById("node-info").innerHTML = "Node: Connecting ...";
-            }
-            break;
-        case 2:
-            document.getElementById("node-info").innerHTML = "Node: My Node";
-            break;
-        case 3:
-            document.getElementById("node-info").innerHTML = "Node: Node of" + this.nodeOwner;
-            break;
-        case 4:
-            document.getElementById("node-info").innerHTML = "Node: Otherland Node";
-            break;
-        default:
-        }
-        document.getElementById("conn-info").innerHTML = this.nodeId;
+        document.getElementById("enter-friends-treehouse").style.display = "block";
+        break;
+    case 2: // Own Otherland Node
+        await syncUsernameForNode(this.nodeId);
+        await refreshKhetTable();
+        document.getElementById("edit-node-btn").style.display = "block";
+        document.getElementById("node-settings-btn").style.display = "block";
+        break;
+    case 3: // Otherland Node
+        break;
+    case 4:
+        break;
+    default:
+        break;
     }
 };
-// Initialize localKhets when the app starts
-nodeSettings.init();
-nodeSettings.displayNodeConfig();
+
+nodeSettings.exportNodeConfig = async function exportNodeConfig() {
+    const { khetController } = await import('./khet/controller.js');
+    const { online } = await import('./peermesh.js');
+
+    let totalSize = 0;
+    for (const khet of Object.values(khetController.khets)) {
+        if (khet?.gltfData?.byteLength) {
+            totalSize += khet.gltfData.byteLength;
+        } else if (typeof khet?.gltfDataSize === 'number') {
+            totalSize += khet.gltfDataSize;
+        }
+    }
+
+    return {
+        type: 1,
+        owner: online.ownID,
+        totalSize: totalSize,
+        peerNetworkAllowed: this.peerNetworkAllowed,
+        freeAvatarChoice: this.freeAvatarChoice,
+        standardAccessMode: this.standardAccessMode
+    };
+};

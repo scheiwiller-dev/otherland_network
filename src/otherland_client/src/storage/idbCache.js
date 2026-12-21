@@ -1,3 +1,7 @@
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('storage/idbCache');
+
 // IndexedDB Cache Setup
 const DB_NAME = 'KhetCache';
 const STORE_NAME = 'assets';
@@ -34,7 +38,7 @@ export async function getFromCache(id) {
             resolve(data);
         };
         request.onerror = () => {
-            console.error(`Error retrieving from cache for ID ${id}:`, request.error);
+            log.error(`Error retrieving from cache for ID ${id}:`, request.error);
             reject(request.error);
         };
         transaction.oncomplete = () => db.close();
@@ -54,7 +58,7 @@ export async function saveToCache(id, data) {
             resolve();
         };
         request.onerror = () => {
-            console.error(`Error saving to cache for ID ${id}:`, request.error);
+            log.error(`Error saving to cache for ID ${id}:`, request.error);
             reject(request.error);
         };
         transaction.oncomplete = () => db.close();

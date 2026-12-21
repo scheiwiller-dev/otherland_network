@@ -5,8 +5,32 @@ import Text "mo:core/Text";
 import Nat "mo:core/Nat";
 import Array "mo:core/Array";
 import Types "../src/otherland_network/types";
+import Map "mo:core/Map";
+import Access "../src/otherland_network/access";
+import Presence "../src/otherland_network/presence";
+import Compare "../src/otherland_network/compare";
 
 Test.suite("User Node Canister Tests", func() {
+
+  Test.test("Types - should create valid ScreenMetadata", func() {
+    let screen : Types.ScreenMetadata = {
+      screenId = "screen-1";
+      url = "https://example.com/clip.mp4";
+      mode = "video";
+      title = "Lobby";
+      aspect = "16:9";
+      position = (0.0, 1.4, -2.0);
+      rotation = (0.0, 0.0, 0.0);
+      scale = (1.0, 1.0, 1.0);
+      muted = true;
+      loopVideo = true;
+      autoplay = true;
+      interactive = false;
+    };
+    assert (screen.mode == "video");
+    assert (screen.muted);
+    assert (Text.startsWith(screen.url, #text "https://"));
+  });
 
   Test.test("Types - should create valid KhetMetadata", func() {
     let khet : Types.KhetMetadata = {
@@ -17,6 +41,7 @@ Test.suite("User Node Canister Tests", func() {
       position = (10.5, 20.3, 5.7);
       originalSize = (2.0, 2.0, 2.0);
       scale = (0.8, 0.8, 0.8);
+      rotation = null;
       textures = ?[("diffuse", Blob.fromArray([1, 2, 3, 4]))];
       animations = ?["walk", "run"];
       code = ?"console.log('Hello from khet!');";
@@ -24,6 +49,59 @@ Test.suite("User Node Canister Tests", func() {
     };
     assert (khet.khetType == "avatar");
     assert (khet.gltfDataSize == 2048);
+    assert (Types.rotationOrZero(khet.rotation) == (0.0, 0.0, 0.0));
+  });
+
+  Test.test("updateKhetMetadata pose - rotation absent stays backwards compatible", func() {
+    let stored : Types.KhetMetadata = {
+      khetId = "legacy-khet";
+      khetType = "SceneObject";
+      gltfDataSize = 16;
+      gltfDataRef = null;
+      position = (1.0, 2.0, 3.0);
+      originalSize = (1.0, 1.0, 1.0);
+      scale = (1.0, 1.0, 1.0);
+      rotation = null;
+      textures = null;
+      animations = null;
+      code = null;
+      hash = "legacy-hash";
+    };
+    // Same shape updateKhetMetadata writes: pose fields replaced, rotation omitted.
+    let updated : Types.KhetMetadata = {
+      stored with
+      position = (4.0, 5.0, 6.0);
+      scale = (2.0, 2.0, 2.0);
+      rotation = null;
+    };
+    assert (updated.position == (4.0, 5.0, 6.0));
+    assert (updated.scale == (2.0, 2.0, 2.0));
+    assert (Types.rotationOrZero(updated.rotation) == (0.0, 0.0, 0.0));
+  });
+
+  Test.test("updateKhetMetadata pose - rotation is stored as Euler radians", func() {
+    let stored : Types.KhetMetadata = {
+      khetId = "rotated-khet";
+      khetType = "SceneObject";
+      gltfDataSize = 16;
+      gltfDataRef = null;
+      position = (0.0, 0.0, 0.0);
+      originalSize = (1.0, 1.0, 1.0);
+      scale = (1.0, 1.0, 1.0);
+      rotation = null;
+      textures = null;
+      animations = null;
+      code = null;
+      hash = "rotated-hash";
+    };
+    let updated : Types.KhetMetadata = {
+      stored with
+      position = (0.5, 0.0, -1.0);
+      scale = (1.0, 1.5, 1.0);
+      rotation = ?(0.0, 1.57079632679, 0.0);
+    };
+    assert (updated.rotation == ?(0.0, 1.57079632679, 0.0));
+    assert (Types.rotationOrZero(updated.rotation) == (0.0, 1.57079632679, 0.0));
   });
 
   Test.test("Blob operations - should handle blob creation", func() {
@@ -52,6 +130,96 @@ Test.suite("User Node Canister Tests", func() {
   Test.test("Nat operations - should handle sizes", func() {
     let size : Nat = 1024 * 1024; // 1MB
     assert (size > 1000000);
+  });
+
+  Test.test("joinSession rejects banned and unauthorized visitors", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let anonymous = Principal.fromText("2vxsx-fae");
+    let banned = Map.empty<Principal, ()>();
+    let readers = Map.empty<Principal, ()>();
+    banned.add(Compare.principalCompare, visitor, ());
+    assert (not Presence.canJoinSession(?owner, banned, readers, visitor, true));
+    banned.remove(Compare.principalCompare, visitor);
+    assert (Presence.canJoinSession(?owner, banned, readers, owner, false));
+    assert (not Presence.canJoinSession(?owner, banned, readers, visitor, false));
+    assert (Presence.canJoinSession(?owner, banned, readers, visitor, true));
+    readers.add(Compare.principalCompare, visitor, ());
+    assert (Presence.canJoinSession(?owner, banned, readers, visitor, false));
+    assert (not Presence.canJoinSession(?owner, banned, readers, anonymous, true));
+  });
+
+  Test.test("session players can read positions and muted users cannot chat", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let readers = Map.empty<Principal, ()>();
+    let players = Map.empty<Principal, Types.PlayerData>();
+    let banned = Map.empty<Principal, ()>();
+    let muted = Map.empty<Principal, ()>();
+    players.add(Compare.principalCompare, visitor, {
+      principal = visitor;
+      position = (1.0, 2.0, 3.0);
+      signalingMessages = [];
+      lastUpdate = 1;
+    });
+    assert (Presence.canReadPositions(?owner, readers, players, visitor));
+    assert (Presence.canSendChat(?owner, readers, players, banned, muted, visitor));
+    muted.add(Compare.principalCompare, visitor, ());
+    assert (not Presence.canSendChat(?owner, readers, players, banned, muted, visitor));
+    assert (Access.isModerator(?owner, Map.empty<Principal, ()>(), owner));
+  });
+
+  Test.test("ban and mute lists stay bounded", func() {
+    assert (Presence.MAX_BANNED_USERS == 200);
+    assert (Presence.MAX_MUTED_USERS == 200);
+    assert (Presence.MAX_MODERATORS == 50);
+  });
+
+  Test.test("position writes skip identical coordinates until keepalive", func() {
+    let previous : Types.Position = (1.0, 2.0, 3.0);
+    assert (Presence.shouldSkipPositionWrite(previous, (1.0, 2.0, 3.0), 10, 20));
+    assert (not Presence.shouldSkipPositionWrite(previous, (1.5, 2.0, 3.0), 10, 20));
+    assert (not Presence.shouldSkipPositionWrite(previous, previous, 10, 10 + Presence.POSITION_KEEPALIVE_NS));
+  });
+
+  Test.test("stale session players, signaling, chat, and blob chunks stay bounded", func() {
+    let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let now : Int = Presence.SESSION_TTL_NS + 50;
+    let fresh : Types.PlayerData = {
+      principal = visitor;
+      position = (0.0, 0.0, 0.0);
+      signalingMessages = [];
+      lastUpdate = now - 10;
+    };
+    let stale : Types.PlayerData = {
+      principal = visitor;
+      position = (1.0, 0.0, 0.0);
+      signalingMessages = [];
+      lastUpdate = 0;
+    };
+    let kept = Presence.pruneStalePlayers([(visitor, fresh), (visitor, stale)], now);
+    assert (kept.size() == 1);
+    assert (Presence.chatTextAllowed("hello"));
+    assert (not Presence.chatTextAllowed(""));
+    assert (Presence.signalingTextAllowed("peer"));
+    assert (Presence.blobChunkAllowed("blob", 0, 16));
+    assert (not Presence.blobChunkAllowed("blob", 0, Presence.MAX_BLOB_CHUNK_BYTES + 1));
+    assert (Presence.nearbyCount(0) == Presence.MAX_NEARBY_PLAYERS);
+    assert (Presence.nearbyCount(5) == 5);
+    let messages = Array.tabulate<(Principal, Text)>(Presence.MAX_SIGNALING_MESSAGES + 3, func(_i) {
+      (visitor, "m")
+    });
+    assert (Presence.boundSignalingMessages(messages).size() == Presence.MAX_SIGNALING_MESSAGES);
+  });
+
+  Test.test("joinSession can skip the Cardinal hop when the caller is already a reader", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let banned = Map.empty<Principal, ()>();
+    let readers = Map.empty<Principal, ()>();
+    readers.add(Compare.principalCompare, visitor, ());
+    assert (Access.isReader(?owner, readers, visitor));
+    assert (Presence.canJoinSession(?owner, banned, readers, visitor, false));
   });
 
 });

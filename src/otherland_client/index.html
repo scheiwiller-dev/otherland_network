@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Otherland Network</title>
     <link rel="manifest" href="/manifest.json">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon-192.png">
+    <meta name="theme-color" content="#041014">
     <link rel="stylesheet" href="/src/index.scss">
 </head>
 
@@ -39,21 +42,34 @@
             <h1>Otherland</h1>
             <div id="side-bar-buttons">
                 <button id="otherland-btn">Nodes</button>
-                <button id="profile-btn">Profile</button>
+                <button id="profile-btn">Profile<span id="profile-pending-badge" class="nav-badge hidden" aria-hidden="true"></span></button>
                 <button id="library-btn">Library</button>
-                <button id="wallet-btn">Wallet</button>
-                <button id="settings-btn">Settings</button>
+                <button id="wallet-btn" class="future-update" type="button">Wallet</button>
+                <button id="settings-btn" class="future-update" type="button">Settings</button>
+                <button id="admin-btn" class="hidden">Admin</button>
             </div>
         </div>
         <div id="tab-content">
 
-            <!-- Network -->
-            <div id="otherland-tab" class="tab future-update">
+            <!-- TreeHouse first, network second -->
+            <div id="otherland-tab" class="tab">
+                <h1>TreeHouse</h1>
+                <p id="treehouse-lead">Free on this device. Walk and compose without Cardinal or a sign-in.</p>
+
+                <div id="treehouse-buttons">
+                    <button id="enter-treehouse-btn" class="highlighted">Enter TreeHouse</button>
+                    <button id="toggle-p2p-btn">Open TreeHouse</button>
+                    <button id="share-th-link-btn">Invite Player</button>
+                    <button id="edit-treehouse-btn">Edit Environment</button>
+                    <button id="node-config-btn" type="button">Settings</button>
+                </div>
+
                 <h1>Network</h1>
+                <p id="network-status"></p>
                 <div id="node-list">
                     <table id="node-table">
                         <tr>
-                            <th><p>Node ID</p></th>
+                            <th><p>Node</p></th>
                             <th><p>Owner</p></th>
                             <th><p>Cycles</p></th>
                         </tr>
@@ -61,20 +77,16 @@
                 </div>
                 <div id="node-buttons">
                     <button id="refresh-node-list-btn">Refresh Node List</button>
-                    <button id="request-new-canister">Create new Node</button>
+                    <button id="request-new-canister" type="button">Create new Node</button>
                     <button id="enter-node-btn" class="highlighted">Enter Node</button>
                     <button id="edit-node-btn">Node Editor</button>
                     <button id="node-settings-btn">Settings</button>
                 </div>
 
-                <h1>TreeHouse</h1>
-
-                <div id="treehouse-buttons">
-                    <button id="enter-treehouse-btn" class="highlighted">Enter TreeHouse</button>
-                    <button id="toggle-p2p-btn">Open TreeHouse</button>
-                    <button id="share-th-link-btn">Invite Player</button>
-                    <button id="edit-treehouse-btn">Edit Environment</button>
-                    <button id="node-config-btn">Settings</button>
+                <p id="node-request-error"></p>
+                <div id="request-node-access-row">
+                    <input type="text" id="request-node-access-input" placeholder="Username, principal, or node id" autocomplete="off" spellcheck="false">
+                    <button id="request-node-access-btn" type="button">Request node access</button>
                 </div>
                 
                 <div id="quick-connect-invitation">
@@ -111,6 +123,11 @@
                         <span id="principal-display"></span>
                         <button id="copy-principal-btn">Copy</button>
                     </div>
+                    <div id="claim-admin-row" class="profile-row hidden">
+                        <label>Admin:</label>
+                        <span id="claim-admin-status">No Cardinal admin yet</span>
+                        <button id="claim-admin-btn" type="button">Claim admin</button>
+                    </div>
                     <div class="profile-row">
                         <label>Peer ID:</label>
                         <span><p id="peerid-display">Generating Peer ID ...</p></span>
@@ -124,7 +141,6 @@
                     <h2>Friend List</h2>
                     <button id="add-friend-btn">Add Friend</button>
                     <button id="invitationLinkBtn">Generate Invite Link</button>
-                    <button id="generateInviteBtn">Invite Link</button>
                 </div>
                 <div id="add-friend-row" class="hidden">
                     <input type="text" id="friend-identifier-input" placeholder="Enter username or principal">
@@ -133,8 +149,16 @@
                 </div>
                 <div id="friends-info">
                     <div id="pending-requests"></div>
+                    <div id="outgoing-requests"></div>
+                    <div id="outgoing-invites"></div>
                     <div id="friends-list"></div>
+                    <div id="block-user-row">
+                        <input type="text" id="block-user-input" placeholder="Username or principal to block" autocomplete="off" spellcheck="false">
+                        <button id="block-user-btn" type="button">Block</button>
+                    </div>
+                    <div id="blocked-users"></div>
                     <p id="invitation-link"></p>
+                    <button id="copy-invitation-btn" class="hidden" type="button">Copy link</button>
                 </div>
 
                 <!-- Peer to Peer -->
@@ -149,7 +173,7 @@
                 <h3>List of Avatars</h3>
 
                 <!-- List of all Khets in Node -->
-                <h3>List of Objects in Node</h3>
+                <h3>Already placed here</h3>
                 <div id="khet-list">
                     <table id="khet-table">
                         <tr>
@@ -157,19 +181,24 @@
                             <th><p>Type</p></th>
                             <th><p>Position</p></th>
                             <th><p>Scale</p></th>
+                            <th><p>Rotation°</p></th>
                             <th><p>Code</p></th>
                         </tr>
                     </table>
                 </div>
                 <button id="clear-khets-btn">Delete All Objects</button>
+                <button id="edit-in-3d-btn" type="button">Edit in 3D</button>
         
                 <!-- Khet Editor -->
                 <div id="khet-editor">
-                    <div id="draw-up-btn"><button>🡩</button></div>
-                    <div id="draw-close-btn"><button>🗙</button></div>
                     <div id="upload-group">
-                        <h3>Upload Object</h3>
-                        <input type="file" id="upload-khet" accept=".glb" multiple>
+                        <h3>Place from Library</h3>
+                        <p class="library-hint">Models live in your Library. Place one into this TreeHouse or node. This list is what is already in the world.</p>
+                        <p id="library-place-empty">No Library resources yet. Add a 3D file below, or open the Library tab.</p>
+                        <div id="library-place-list" class="hidden">
+                            <label for="library-place-select">Library resource</label>
+                            <select id="library-place-select"></select>
+                        </div>
                         <div class="flex-row">
                             <select id="khet-type">
                                 <option value="SceneObject">Scene Object</option>
@@ -178,9 +207,14 @@
                                 <option value="Entity">Entity</option>
                                 <option value="Avatar">Avatar</option>
                             </select>
-                            <button id="upload-btn">Upload to Node</button>
-                            <button id="cache-btn">Store to Cache</button>
+                            <button id="library-place-btn" type="button">Place in TreeHouse</button>
                         </div>
+                        <h3>Add a 3D file to your Library</h3>
+                        <p class="library-hint">GLB, glTF, OBJ, FBX, STL, PLY, DAE, and USDZ files up to 100MB. Files are automatically converted to standard .glb and stored locally in IndexedDB. Select companion .bin, .mtl, and texture files together when needed. The GLB is saved in your Library, then placed here.</p>
+                        <input type="file" id="library-place-file" accept=".glb,.gltf,.bin,.obj,.mtl,.fbx,.stl,.ply,.dae,.usdz,.png,.jpg,.jpeg,.webp,.tga,model/gltf-binary,model/gltf+json" multiple>
+                        <input type="text" id="library-place-name" maxlength="80" placeholder="Name (optional)" autocomplete="off">
+                        <button id="library-place-add-btn" type="button">Add and place</button>
+                        <p id="library-place-message" class="library-message" role="status"></p>
                     </div>
                     <div id="edit-group">
                         <h3>Edit Object</h3>
@@ -199,6 +233,15 @@
                     </div>
                     
                     <div class="input-group">
+                        <label>Rotation (x, y, z) °:</label>
+                        <div>
+                            <input type="number" id="rot-x" placeholder="X" step="1" value="0">
+                            <input type="number" id="rot-y" placeholder="Y" step="1" value="0">
+                            <input type="number" id="rot-z" placeholder="Z" step="1" value="0">
+                        </div>
+                    </div>
+
+                    <div class="input-group">
                         <label>Scale (x, y, z):</label>
                         <div>
                             <input type="number" id="scale-x" placeholder="X" step="0.1" value="1">
@@ -209,12 +252,52 @@
                 </div>
             </div>
 
+            <!-- TreeHouse Settings -->
+            <div id="node-config-tab" class="tab">
+                <h1>TreeHouse settings</h1>
+                <p>These settings are for your TreeHouse.</p>
+                <div id="treehouse-environment" class="environment-panel">
+                    <h2>Environment</h2>
+                    <label for="treehouse-sky-preset">Sky</label>
+                    <select id="treehouse-sky-preset">
+                        <option value="day">Day</option>
+                        <option value="sunset">Sunset</option>
+                        <option value="night">Night</option>
+                        <option value="nebula">Nebula</option>
+                    </select>
+                    <label for="treehouse-ambient">Ambient intensity</label>
+                    <input type="range" id="treehouse-ambient" min="0" max="2" step="0.05" value="1">
+                    <label for="treehouse-sun">Sun intensity</label>
+                    <input type="range" id="treehouse-sun" min="0" max="2" step="0.05" value="1">
+                    <label><input type="checkbox" id="treehouse-fog-enabled"> Fog</label>
+                    <label for="treehouse-fog-density">Fog density</label>
+                    <input type="number" id="treehouse-fog-density" min="0" max="0.2" step="0.001" value="0.018">
+                    <label for="treehouse-fog-near">Fog near</label>
+                    <input type="number" id="treehouse-fog-near" min="0" step="1" value="8">
+                    <label for="treehouse-fog-far">Fog far</label>
+                    <input type="number" id="treehouse-fog-far" min="1" step="1" value="42">
+                    <button type="button" id="treehouse-environment-save">Save environment</button>
+                    <p id="treehouse-environment-status" role="status"></p>
+                </div>
+            </div>
+
             <!-- Node Settings Tab -->
             <div id="node-settings-tab" class="tab">
                 <h1>Node Settings</h1>
+                <div id="node-title-control">
+                    <label for="node-title-input">Node title</label>
+                    <input type="text" id="node-title-input" maxlength="48" placeholder="Name this node">
+                    <button id="save-node-title-btn" type="button">Save title</button>
+                    <p id="node-title-error"></p>
+                </div>
                 <div id="visibility-control">
-                    <label>Node Visibility:</label>
-                    <input type="checkbox" id="public-toggle"> Public
+                    <label for="node-access-mode">Node Visibility:</label>
+                    <select id="node-access-mode">
+                        <option value="public">Public</option>
+                        <option value="friends">Friends only</option>
+                        <option value="allowlist">Allowlist only</option>
+                    </select>
+                    <label class="hidden"><input type="checkbox" id="public-toggle"> Public</label>
                 </div>
                 <div id="access-control">
                     <h3>Allowed Users</h3>
@@ -222,37 +305,186 @@
                     <h3>Add Friend to Allowed List</h3>
                     <select id="friends-dropdown"></select>
                     <button id="add-friend-access-btn">Add</button>
+                    <button id="allow-all-friends-btn" type="button">Allow all friends</button>
+                    <ul id="node-friends-access-list"></ul>
+                    <h3>Add anyone by username or principal</h3>
+                    <input type="text" id="allowlist-identifier-input" placeholder="Username or principal" autocomplete="off" spellcheck="false">
+                    <button id="add-allowlist-btn" type="button">Add to allowlist</button>
+                    <h3>Access requests</h3>
+                    <div id="node-access-requests"></div>
+                    <h3>Node roles</h3>
+                    <p>Visitor can walk the node. Builder can edit and place objects. Moderator can also kick, ban, and mute visitors.</p>
+                    <div id="node-roles-list"></div>
+                    <h3>Users on my node</h3>
+                    <div id="node-session-players"></div>
+                    <h3>Banned users</h3>
+                    <div id="node-banned-users"></div>
                 </div>
             </div>
 
             <!-- Library -->
             <div id="library-tab" class="tab">
                 <h1>Library</h1>
-                
-                <!-- Object Table -->
-                <div id="library-object-list">
-                    <table id="library-object-table">
-                        <thead>
-                            <tr>
-                                <th>Object ID</th>
-                                <th>Description</th>
-                            </tr>
-                        </thead>
-                        <tbody id="library-object-tbody">
-                            <!-- Objects will be populated here -->
-                        </tbody>
-                    </table>
+                <p id="library-lead">Your 3D resources stay in this browser. Guests and TreeHouse can use them without a network node. Drop files anywhere on this tab to convert and store them.</p>
+                <div id="library-section-tabs" role="tablist" aria-label="Library sections">
+                    <button type="button" data-section="mine" class="is-active">My Library</button>
+                    <button type="button" data-section="starter">Starter Kit</button>
+                    <button type="button" data-section="templates">Room Templates</button>
+                    <button type="button" data-section="sources">Online Sources</button>
+                </div>
+                <div id="library-toolbar">
+                    <p id="library-storage-usage">0 items · 0.0 MB stored locally</p>
+                    <div class="library-toolbar-actions">
+                        <button id="library-export-btn" type="button">Export</button>
+                        <button id="library-import-btn" type="button">Import</button>
+                        <input type="file" id="library-import-input" accept=".json,application/json" hidden>
+                    </div>
                 </div>
 
-                <!-- Upload Section -->
-                <div id="library-upload-section">
-                    <h3>Add Object</h3>
-                    <div class="upload-controls">
-                        <input type="file" id="library-upload-input" accept=".glb,.gltf,.obj,.fbx">
-                        <input type="text" id="library-description-input" placeholder="Description">
-                        <button id="library-upload-btn">Upload Object</button>
+                <div id="library-mine-section">
+                <div id="library-layout">
+                    <div id="library-catalogue">
+                        <h2>Your resources</h2>
+                        <div id="library-filter-bar">
+                            <input type="search" id="library-search-input" placeholder="Search name or tags" autocomplete="off">
+                            <select id="library-folder-filter">
+                                <option value="__all__">All folders</option>
+                                <option value="">Unfiled</option>
+                            </select>
+                        </div>
+                        <p id="library-empty">No resources yet. Upload a 3D file or paste a URL.</p>
+                        <div id="library-object-list" class="hidden">
+                            <table id="library-object-table">
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Folder</th>
+                                        <th>Source</th>
+                                        <th>Size</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="library-object-tbody"></tbody>
+                            </table>
+                        </div>
                     </div>
-                    <p id="library-upload-message"></p>
+
+                    <div id="library-detail">
+                        <h2>Preview</h2>
+                        <div id="library-preview-frame">
+                            <canvas id="library-preview-canvas"></canvas>
+                        </div>
+                        <p id="library-preview-message" class="library-message" role="status">Select a resource to preview it.</p>
+                        <div id="library-detail-actions" class="hidden">
+                            <input type="text" id="library-rename-input" maxlength="80" placeholder="Name" autocomplete="off">
+                            <input type="text" id="library-folder-input" maxlength="80" placeholder="Folder" autocomplete="off">
+                            <input type="text" id="library-tags-input" maxlength="200" placeholder="Tags, comma separated" autocomplete="off">
+                            <div class="library-action-row">
+                                <button id="library-rename-btn" type="button">Rename</button>
+                                <button id="library-meta-btn" type="button">Save folder & tags</button>
+                                <button id="library-place-here-btn" type="button">Place in current space</button>
+                                <button id="library-delete-btn" type="button">Remove</button>
+                            </div>
+                            <p id="library-detail-source"></p>
+                            <p id="library-detail-message" class="library-message" role="status"></p>
+                        </div>
+                    </div>
+                </div>
+                </div>
+
+                <div id="library-starter-section" class="hidden">
+                    <div id="library-starter-layout">
+                        <div id="library-starter-catalogue">
+                            <h2>Starter Kit</h2>
+                            <p class="library-hint">Grid-aligned blocks generated in this browser. Nothing is uploaded until you place an item.</p>
+                            <div id="library-starter-categories" class="library-starter-pills"></div>
+                            <div id="library-filter-bar">
+                                <input type="search" id="library-starter-search" placeholder="Search starter blocks" autocomplete="off">
+                            </div>
+                            <p id="library-starter-empty" class="hidden">No Starter Kit items match this search.</p>
+                            <div id="library-starter-list">
+                                <table id="library-starter-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Name</th>
+                                            <th>Category</th>
+                                            <th>Size</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="library-starter-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div id="library-starter-detail">
+                            <h2>Preview</h2>
+                            <div id="library-starter-preview-frame">
+                                <canvas id="library-starter-preview-canvas"></canvas>
+                            </div>
+                            <p id="library-starter-preview-message" class="library-message" role="status">Select a Starter Kit item to preview it.</p>
+                            <div id="library-starter-actions" class="hidden">
+                                <p id="library-starter-meta"></p>
+                                <div class="library-action-row">
+                                    <button id="library-starter-place-btn" type="button">Place in current space</button>
+                                    <button id="library-starter-save-btn" type="button">Save to My Library</button>
+                                </div>
+                                <p id="library-starter-message" class="library-message" role="status"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="library-templates-section" class="hidden">
+                    <h2>Room Templates</h2>
+                    <p class="library-hint">One-click furnished spaces built from Starter Kit blocks and procedural materials. Repeated walls and floors reuse the same GLB bytes.</p>
+                    <div id="library-templates-list" class="library-template-grid"></div>
+                    <div id="library-templates-detail" class="hidden">
+                        <p id="library-templates-summary"></p>
+                        <p id="library-templates-meta"></p>
+                        <button id="library-templates-spawn-btn" type="button">Spawn Room</button>
+                    </div>
+                    <div id="library-templates-progress" class="hidden">
+                        <p id="library-templates-progress-label" role="status"></p>
+                        <progress id="library-templates-progress-bar" max="1" value="0"></progress>
+                    </div>
+                    <p id="library-templates-message" class="library-message" role="status"></p>
+                </div>
+
+                <div id="library-sources-section" class="hidden">
+                    <h3>Online Sources</h3>
+                    <p id="library-sources-description" class="library-hint">Browse free online models and import a local GLB copy.</p>
+                    <div id="library-sources-toolbar">
+                        <select id="library-sources-select"></select>
+                        <input type="search" id="library-sources-query" placeholder="Search models" autocomplete="off">
+                        <button id="library-sources-search-btn" type="button">Search</button>
+                    </div>
+                    <div id="library-sources-key-row" class="hidden">
+                        <input type="password" id="library-sources-key" placeholder="Poly Pizza API key" autocomplete="off">
+                        <button id="library-sources-key-btn" type="button">Connect key</button>
+                    </div>
+                    <p id="library-sources-empty" class="library-hint">Search a source to browse models.</p>
+                    <div id="library-sources-results"></div>
+                    <p id="library-sources-message" class="library-message" role="status"></p>
+                </div>
+
+                <div id="library-upload-section">
+                    <div class="library-add-block">
+                        <h3>Upload 3D file</h3>
+                        <p class="library-hint">GLB, glTF, OBJ, FBX, STL, PLY, DAE, and USDZ files up to 100MB. Files are automatically converted to standard .glb and stored locally in IndexedDB. Select companion .bin, .mtl, and texture files together when needed.</p>
+                        <div class="upload-controls">
+                            <input type="file" id="library-upload-input" accept=".glb,.gltf,.bin,.obj,.mtl,.fbx,.stl,.ply,.dae,.usdz,.png,.jpg,.jpeg,.webp,.tga,model/gltf-binary,model/gltf+json" multiple>
+                            <input type="text" id="library-description-input" maxlength="80" placeholder="Name (optional)" autocomplete="off">
+                            <button id="library-upload-btn" type="button">Add file</button>
+                        </div>
+                    </div>
+                    <div class="library-add-block">
+                        <h3>Paste URL</h3>
+                        <p class="library-hint">The link is saved even when the host blocks preview.</p>
+                        <div class="upload-controls">
+                            <input type="url" id="library-url-input" placeholder="https://example.com/model.glb" spellcheck="false" autocomplete="off">
+                            <input type="text" id="library-url-name-input" maxlength="80" placeholder="Name (optional)" autocomplete="off">
+                            <button id="library-url-btn" type="button">Add URL</button>
+                        </div>
+                    </div>
+                    <p id="library-upload-message" class="library-message" role="status"></p>
                 </div>
             </div>
 
@@ -267,9 +499,214 @@
             <!-- Settings -->
             <div id="settings-tab" class="tab future-update">
                 <h1>Settings</h1>
+            </div>
+
+            <!-- Admin -->
+            <div id="admin-tab" class="tab">
+                <h1>Admin</h1>
+                <p>Cardinal cycles</p>
+                <p id="cardinal-cycles-balance">—</p>
+                <button id="refresh-cardinal-cycles-btn" type="button">Refresh</button>
+                <h2>User node module</h2>
+                <p id="admin-node-status">Checking whether this account has a node canister…</p>
+                <p>1. Upload <code>user_node.wasm</code> to Cardinal. 2. Create your node if this account does not have one yet. 3. Upgrade an existing node to install the uploaded module.</p>
                 <input type="file" id="wasm-file-input" accept=".wasm" />
+                <button id="create-node-admin-btn" type="button">Create my node</button>
+                <button id="upgrade-node-btn" type="button">Upgrade my node</button>
+                <p id="wasm-admin-status"></p>
+                <h2>Registered users</h2>
+                <button id="refresh-admin-users-btn" type="button">Refresh users</button>
+                <div id="admin-users-list"></div>
+                <h2>Node status</h2>
+                <div class="admin-action-row">
+                    <input type="text" id="admin-node-status-principal" placeholder="User principal" autocomplete="off" spellcheck="false">
+                    <button id="admin-node-status-btn" type="button">Look up</button>
+                </div>
+                <p id="admin-node-status-result"></p>
+                <h2>Top up node cycles</h2>
+                <div class="admin-action-row">
+                    <input type="text" id="admin-topup-principal" placeholder="User principal" autocomplete="off" spellcheck="false">
+                    <input type="text" id="admin-topup-amount" placeholder="Cycles" inputmode="numeric" autocomplete="off">
+                    <button id="admin-topup-btn" type="button">Top up</button>
+                </div>
+                <h2>Block user</h2>
+                <div class="admin-action-row">
+                    <input type="text" id="admin-block-principal" placeholder="User principal" autocomplete="off" spellcheck="false">
+                    <button id="admin-block-btn" type="button">Block</button>
+                    <button id="admin-unblock-btn" type="button">Unblock</button>
+                </div>
+                <h2>Set admin</h2>
+                <div class="admin-action-row">
+                    <input type="text" id="admin-set-principal" placeholder="New admin principal" autocomplete="off" spellcheck="false">
+                    <button id="admin-set-btn" type="button">Set admin</button>
+                </div>
+                <h2>Audit log</h2>
+                <button id="refresh-admin-audit-btn" type="button">Refresh audit log</button>
+                <button id="admin-audit-more-btn" type="button">Load more</button>
+                <div id="admin-audit-log"></div>
+                <p id="admin-action-status" role="status"></p>
             </div>
         </div>
+    </div>
+
+    <button id="walk-prompt" type="button" class="hidden">Click to look around your TreeHouse</button>
+    <button id="world-edit-in-3d-btn" type="button" class="hidden">Edit in 3D</button>
+
+    <div id="scene-editor-hud" class="hidden">
+        <div id="scene-editor-title">3D Edit</div>
+        <p id="scene-editor-selection">Click a placed object to select it</p>
+        <div id="scene-editor-modes">
+            <button type="button" id="scene-editor-move">Move (W)</button>
+            <button type="button" id="scene-editor-rotate">Rotate (E)</button>
+            <button type="button" id="scene-editor-scale">Scale (R)</button>
+            <button type="button" id="scene-editor-snap">Snap (G)</button>
+            <button type="button" id="scene-editor-grid">Grid</button>
+            <button type="button" id="scene-editor-undo">Undo</button>
+            <button type="button" id="scene-editor-redo">Redo</button>
+            <button type="button" id="scene-editor-add-portal">Add Portal</button>
+            <button type="button" id="scene-editor-add-replicant">Add Replicant</button>
+            <button type="button" id="scene-editor-add-screen">Add Screen</button>
+        </div>
+        <div class="scene-editor-fields">
+            <label>Position</label>
+            <input type="number" id="scene-editor-pos-x" step="0.1">
+            <input type="number" id="scene-editor-pos-y" step="0.1">
+            <input type="number" id="scene-editor-pos-z" step="0.1">
+            <label>Rotation °</label>
+            <input type="number" id="scene-editor-rot-x" step="1">
+            <input type="number" id="scene-editor-rot-y" step="1">
+            <input type="number" id="scene-editor-rot-z" step="1">
+            <label>Scale</label>
+            <input type="number" id="scene-editor-scale-x" step="0.1" value="1">
+            <input type="number" id="scene-editor-scale-y" step="0.1" value="1">
+            <input type="number" id="scene-editor-scale-z" step="0.1" value="1">
+            <label>Align</label>
+            <div class="scene-editor-align-row">
+                <button type="button" id="scene-editor-drop-floor" title="Drop to floor or surface below (F)">Drop to Floor</button>
+                <button type="button" id="scene-editor-snap-edge" title="Snap to nearest neighbouring edge">Snap Edge</button>
+                <button type="button" id="scene-editor-reset-rotation" title="Reset rotation to 0°">Reset Rotation</button>
+            </div>
+            <label>Collider</label>
+            <select id="scene-editor-collider">
+                <option value="auto">Auto</option>
+                <option value="trimesh">Trimesh</option>
+                <option value="box">Box</option>
+                <option value="sphere">Sphere</option>
+                <option value="none">None</option>
+            </select>
+        </div>
+        <div id="scene-editor-screen" class="environment-panel hidden">
+            <div class="scene-panel-title">Screen</div>
+            <label>URL <input type="url" id="scene-editor-screen-url" placeholder="https://" autocomplete="off" spellcheck="false"></label>
+            <label>Title <input type="text" id="scene-editor-screen-title" maxlength="80" placeholder="Optional label"></label>
+            <label>Mode
+                <select id="scene-editor-screen-mode">
+                    <option value="auto">Auto</option>
+                    <option value="video">Video</option>
+                    <option value="webpage">Webpage</option>
+                </select>
+            </label>
+            <label>Aspect
+                <select id="scene-editor-screen-aspect">
+                    <option value="16:9">16:9</option>
+                    <option value="4:3">4:3</option>
+                    <option value="1:1">1:1</option>
+                    <option value="9:16">9:16</option>
+                </select>
+            </label>
+            <label><input type="checkbox" id="scene-editor-screen-muted" checked> Muted by default</label>
+            <label><input type="checkbox" id="scene-editor-screen-loop" checked> Loop video</label>
+            <label><input type="checkbox" id="scene-editor-screen-interactive"> Interactive webpage</label>
+            <button type="button" id="scene-editor-screen-apply">Apply Screen</button>
+        </div>
+        <details id="scene-editor-material" class="scene-editor-material hidden">
+            <summary>Material &amp; Texture</summary>
+            <label>Preset
+                <select id="scene-editor-material-preset">
+                    <option value="original">Original / None</option>
+                </select>
+            </label>
+            <div class="scene-editor-material-image">
+                <label class="scene-editor-file-label">Map an Image
+                    <input type="file" id="scene-editor-material-file" accept="image/png,image/jpeg,image/webp,image/gif">
+                </label>
+                <button type="button" id="scene-editor-material-clear">Clear</button>
+            </div>
+            <div class="scene-editor-material-clipboard">
+                <button type="button" id="scene-editor-material-copy">Copy Material</button>
+                <button type="button" id="scene-editor-material-paste">Paste Material</button>
+                <button type="button" id="scene-editor-material-apply-similar">Apply to Similar</button>
+            </div>
+            <p id="scene-editor-material-filename">No image mapped</p>
+            <img id="scene-editor-material-preview" class="hidden" alt="Mapped image preview">
+            <div id="scene-editor-texture-library">
+                <div class="scene-panel-title">Saved Textures</div>
+                <p id="scene-editor-texture-empty">Upload an image to reuse it on other objects.</p>
+                <div id="scene-editor-texture-grid"></div>
+            </div>
+            <label>Tint <input type="color" id="scene-editor-material-tint" value="#ffffff"></label>
+            <label>Roughness <input type="range" id="scene-editor-material-roughness" min="0" max="1" step="0.01" value="0.72"></label>
+            <label>Metalness <input type="range" id="scene-editor-material-metalness" min="0" max="1" step="0.01" value="0.04"></label>
+            <label>Opacity <input type="range" id="scene-editor-material-opacity" min="0.1" max="1" step="0.01" value="1"></label>
+            <label>Emissive <input type="color" id="scene-editor-material-emissive" value="#000000"></label>
+            <label>Glow <input type="range" id="scene-editor-material-emissive-intensity" min="0" max="2" step="0.05" value="0"></label>
+            <div class="scene-editor-uv-grid">
+                <label>Repeat X <input type="number" id="scene-editor-uv-repeat-x" min="0.01" step="0.1" value="1"></label>
+                <label>Repeat Y <input type="number" id="scene-editor-uv-repeat-y" min="0.01" step="0.1" value="1"></label>
+                <label>Offset X <input type="number" id="scene-editor-uv-offset-x" step="0.05" value="0"></label>
+                <label>Offset Y <input type="number" id="scene-editor-uv-offset-y" step="0.05" value="0"></label>
+                <label>Rotation ° <input type="number" id="scene-editor-uv-rotation" step="1" value="0"></label>
+            </div>
+            <label><input type="checkbox" id="scene-editor-uv-autotile"> Auto-tile by world scale</label>
+            <button type="button" id="scene-editor-material-reset">Reset Material</button>
+        </details>
+        <div id="scene-editor-environment" class="environment-panel">
+            <div class="scene-panel-title">Environment</div>
+            <select id="scene-editor-sky-preset">
+                <option value="day">Day</option>
+                <option value="sunset">Sunset</option>
+                <option value="night">Night</option>
+                <option value="nebula">Nebula</option>
+            </select>
+            <label>Ambient <input type="range" id="scene-editor-ambient" min="0" max="2" step="0.05" value="1"></label>
+            <label>Sun <input type="range" id="scene-editor-sun" min="0" max="2" step="0.05" value="1"></label>
+            <label><input type="checkbox" id="scene-editor-fog-enabled"> Fog</label>
+            <label>Density <input type="number" id="scene-editor-fog-density" min="0" max="0.2" step="0.001" value="0.018"></label>
+            <label>Near <input type="number" id="scene-editor-fog-near" min="0" step="1" value="8"></label>
+            <label>Far <input type="number" id="scene-editor-fog-far" min="1" step="1" value="42"></label>
+        </div>
+        <div id="scene-editor-actions">
+            <button type="button" id="scene-editor-save">Save</button>
+            <button type="button" id="scene-editor-duplicate">Duplicate</button>
+            <button type="button" id="scene-editor-delete">Delete</button>
+            <button type="button" id="scene-editor-exit">Exit 3D Edit</button>
+        </div>
+        <p id="scene-editor-status" role="status"></p>
+        <p id="scene-editor-hint">W move · E rotate · R scale · G snap · F drop · Ctrl+Z undo · Esc exit</p>
+    </div>
+
+    <div id="scene-outliner" class="hidden">
+        <div class="scene-panel-title">Scene Outliner</div>
+        <div id="scene-outliner-folders"></div>
+    </div>
+
+    <div id="scene-quick-library" class="hidden">
+        <div class="scene-panel-title">
+            Quick Library
+            <button type="button" id="scene-quick-library-toggle">Hide</button>
+        </div>
+        <div id="scene-quick-library-tabs">
+            <button type="button" data-source="mine" class="is-active">My Library</button>
+            <button type="button" data-source="starter">Starter Kit</button>
+            <button type="button" data-source="templates">Rooms</button>
+        </div>
+        <input type="search" id="scene-quick-library-search" placeholder="Search" autocomplete="off">
+        <div id="scene-quick-library-filters" class="hidden">
+            <div id="scene-quick-library-categories"></div>
+        </div>
+        <p id="scene-quick-library-empty">No Library resources yet.</p>
+        <div id="scene-quick-library-list"></div>
+        <p id="scene-quick-library-status" role="status"></p>
     </div>
 
     <!-- Game Menu -->
@@ -290,6 +727,8 @@
             <label><input type="checkbox" id="toggle-chat" checked> Show Chat</label><br>
             <label><input type="checkbox" id="toggle-friends" checked> Friends List</label><br>
             <label><input type="checkbox" id="toggle-map" checked> Show Map</label><br>
+            <label><input type="checkbox" id="toggle-radar" checked> Show presence overlay</label><br>
+            <label><input type="checkbox" id="toggle-voice"> Enable Voice</label><br>
             <button id="vr-btn">Enter VR</button><br>
             <button id="back-settings-btn">Back</button>
         </div>
@@ -299,6 +738,42 @@
             <h2>Select Avatar</h2>
             <div id="avatar-container"></div>
             <button id="back-avatar-btn">Back</button>
+        </div>
+    </div>
+
+    <div id="locked-feature-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="locked-feature-title">
+        <div id="locked-feature-card">
+            <h2 id="locked-feature-title">Locked</h2>
+            <p id="locked-feature-message"></p>
+            <button id="locked-feature-close" type="button">Close</button>
+        </div>
+    </div>
+
+    <div id="app-dialog-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title" aria-describedby="app-dialog-message">
+        <div id="app-dialog-card">
+            <h2 id="app-dialog-title">Notice</h2>
+            <p id="app-dialog-message"></p>
+            <div id="app-dialog-options" class="hidden"></div>
+            <div id="app-dialog-actions">
+                <button id="app-dialog-cancel" class="hidden" type="button">Cancel</button>
+                <button id="app-dialog-confirm" type="button">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="admin-claim-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="admin-claim-title" aria-describedby="admin-claim-message">
+        <div id="admin-claim-card">
+            <h2 id="admin-claim-title">Claim Cardinal admin</h2>
+            <p id="admin-claim-message"></p>
+            <p id="admin-claim-principal-label">Your principal</p>
+            <p id="admin-claim-principal"></p>
+            <input type="text" id="admin-claim-token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Setup token">
+            <p id="admin-claim-feedback" role="status"></p>
+            <div id="admin-claim-actions">
+                <button id="admin-claim-submit" type="button">Claim admin</button>
+                <button id="admin-claim-retry" class="hidden" type="button">Try again</button>
+                <button id="admin-claim-dismiss" type="button">Not now</button>
+            </div>
         </div>
     </div>
 
@@ -318,24 +793,56 @@
         </div>
     </div>
 
+    <div id="presence-radar" class="hidden">
+        <div id="presence-radar-chrome">
+            <button type="button" id="presence-radar-toggle">Radar</button>
+            <button type="button" id="presence-voice-pill" class="hidden">Enable mic</button>
+        </div>
+    </div>
+
     <!-- GUI Areas -->
     <div id="guiLayer">
         <div id="guiCenter">
             <div id="crosshairs"></div>
         </div>
         <div id="guiTop">
-            <div id="friends-list-hud">Friends List</div>
+            <div id="friends-list-hud">
+                <h3>Friends</h3>
+                <div id="friends-list-hud-body">No friends yet</div>
+            </div>
         </div>
         <div id="guiBottom">
             <div id="chat">
-                <h3>Group Chat</h3>
-                <div id="chat-messages"></div>
-                <input type="text" id="chat-input" placeholder="Type a message...">
-                <button id="send-chat-btn">Send</button>
+                <div id="chat-header">
+                    <h3>Group Chat</h3>
+                    <button type="button" id="chat-toggle-btn" aria-expanded="true">Hide</button>
+                    <span id="chat-unread-badge" class="nav-badge hidden" aria-live="polite"></span>
+                </div>
+                <div id="chat-dm-bar" class="hidden">
+                    <button type="button" id="chat-room-tab" class="is-active">Room</button>
+                    <button type="button" id="chat-dm-tab">DM</button>
+                </div>
+                <div id="whos-here">Nobody else is here</div>
+                <div id="chat-moderation" class="hidden"></div>
+                <div id="chat-body">
+                    <div id="chat-messages"></div>
+                    <div id="chat-compose">
+                        <input type="text" id="chat-input" maxlength="500" placeholder="Press Enter to chat...">
+                        <button id="send-chat-btn">Send</button>
+                    </div>
+                    <p id="chat-input-error" class="hidden" role="status"></p>
+                </div>
             </div>
             <div id="interactionHint">No interaction detected</div>
             <div id="map">
+                <div id="map-legend">
+                    <span class="legend-friend">Friend</span>
+                    <span class="legend-user">Player</span>
+                    <span class="legend-portal">Portal</span>
+                    <span class="legend-replicant">Replicant</span>
+                </div>
                 <canvas id="mini-map-canvas"></canvas>
+                <canvas id="presence-radar-canvas" width="160" height="160"></canvas>
             </div>
         </div>
         <div id="guiTags">
@@ -344,6 +851,15 @@
     </div>
 
     <!-- Viewer -->
+    <div id="screen-visitor-hud" class="hidden">
+        <span data-screen-title>Screen</span>
+        <button type="button" data-screen-mute>Unmute</button>
+        <button type="button" data-screen-pause>Pause</button>
+        <button type="button" data-screen-interact>Interact</button>
+        <button type="button" data-screen-release>Release mouse</button>
+        <button type="button" data-screen-open>Open link</button>
+    </div>
+
     <canvas id="canvas"></canvas>
 
     <!-- Controls for Mobile Devices -->

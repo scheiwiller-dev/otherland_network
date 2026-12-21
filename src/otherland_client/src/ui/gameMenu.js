@@ -1,14 +1,34 @@
-import { viewerState } from '../index.js';
+import { viewerState } from '../runtime/sceneContext.js';
+import { setUserIsInWorld } from './menuEvents.js';
 import { animator } from '../animation.js';
 import { avatarState, populateAvatarButtons } from '../avatar.js';
 import { isTouchDevice } from '../movement.js';
 import { keys } from '../input/keys.js';
+import { hideWalkPrompt } from './guestEntry.js';
+import { exitSceneEditor, isSceneEditorActive, refreshWorldEditButton } from '../editor/sceneEditor.js';
 
 export let userIsInWorld = false;
+let keepHudOnUnlock = false;
+
+/** Release pointer lock so chat can be typed without opening the pause menu. */
+export function unlockPointerForChat() {
+    keepHudOnUnlock = true;
+    if (document.pointerLockElement && typeof document.exitPointerLock === 'function') {
+        document.exitPointerLock();
+    } else {
+        keepHudOnUnlock = false;
+    }
+}
+
+function syncWorldPresence(value) {
+    userIsInWorld = value;
+    setUserIsInWorld(value);
+}
 
 /** Enter 3D world HUD / mobile controls after pointer lock (or touch). */
 export function enterViewer() {
-    userIsInWorld = true;
+    hideWalkPrompt();
+    syncWorldPresence(true);
     document.getElementById('guiLayer').style.display = 'block';
     if (isTouchDevice) {
         document.getElementById('mobile-controls').style.display = 'block';
@@ -24,16 +44,23 @@ export function enterViewer() {
         document.getElementById('interact-btn').style.display = 'none';
     }
     animator.start();
+    refreshWorldEditButton();
 }
 
 /** Leave 3D world and show the in-game pause menu. */
 export function leaveViewer() {
+    hideWalkPrompt();
     const gameMenu = document.getElementById('game-menu');
     gameMenu.style.display = 'flex';
     keys.clear();
     const closeBtn = document.getElementById('close-btn');
     closeBtn.disabled = true;
     document.getElementById('guiLayer').style.display = 'none';
+    const radar = document.getElementById('presence-radar');
+    if (radar) {
+        radar.classList.add('hidden');
+        radar.style.display = 'none';
+    }
     if (isTouchDevice) {
         document.getElementById('mobile-controls').style.display = 'none';
     }
@@ -44,6 +71,10 @@ export function leaveViewer() {
 
 /** Escape key: show game menu / unlock pointer when not on main menu. */
 export function escButtonPress() {
+    if (isSceneEditorActive()) {
+        exitSceneEditor();
+        return;
+    }
     const mainMenu = document.getElementById('main-menu');
     const gameMenu = document.getElementById('game-menu');
     const isMainMenuVisible = mainMenu.style.display === 'flex';
@@ -51,6 +82,7 @@ export function escButtonPress() {
 
     if (!isMainMenuVisible) {
         if (!isGameMenuVisible) {
+            hideWalkPrompt();
             gameMenu.style.display = 'flex';
             if (!isTouchDevice) {
                 viewerState.controls.unlock();
@@ -71,6 +103,11 @@ function showPage(page, pages) {
 export function initGameMenu() {
     document.addEventListener('pointerlockchange', () => {
         if (!document.pointerLockElement) {
+            if (isSceneEditorActive()) return;
+            if (keepHudOnUnlock) {
+                keepHudOnUnlock = false;
+                return;
+            }
             leaveViewer();
         } else {
             enterViewer();
@@ -88,13 +125,15 @@ export function initGameMenu() {
             document.getElementById('game-menu').style.display = 'none';
             document.getElementById('main-menu').style.display = 'flex';
 
-            userIsInWorld = false;
+            syncWorldPresence(false);
             animator.stop();
+            import('../networkSession.js').then(({ leaveNetworkSession }) => leaveNetworkSession()).catch(() => {});
 
             if (!isTouchDevice) {
                 viewerState.controls.unlock();
             }
             keys.clear();
+            refreshWorldEditButton();
         });
     }
 
@@ -143,8 +182,9 @@ export function initGameMenu() {
     const toggleMap = document.getElementById('toggle-map');
 
     if (toggleChat && chatArea) {
-        toggleChat.addEventListener('change', () => {
-            chatArea.style.display = toggleChat.checked ? 'block' : 'none';
+        toggleChat.addEventListener('change', async () => {
+            const { setChatPanelVisible } = await import('../chat.js');
+            setChatPanelVisible(toggleChat.checked);
         });
     }
 
@@ -157,6 +197,15 @@ export function initGameMenu() {
     if (toggleMap && mapArea) {
         toggleMap.addEventListener('change', () => {
             mapArea.style.display = toggleMap.checked ? 'block' : 'none';
+        });
+    }
+
+    const toggleRadar = document.getElementById('toggle-radar');
+    if (toggleRadar && toggleRadar.dataset.menuBound !== '1') {
+        toggleRadar.dataset.menuBound = '1';
+        toggleRadar.addEventListener('change', async () => {
+            const { setRadarVisible } = await import('./presenceRadar.js');
+            setRadarVisible(toggleRadar.checked);
         });
     }
 }

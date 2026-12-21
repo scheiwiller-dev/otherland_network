@@ -3,54 +3,121 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 
 // Import Internal Modules
-import { viewerState, sceneObjects, khetState } from './index.js';
+import { viewerState, sceneObjects, khetState } from './runtime/sceneContext.js';
 import { avatarState } from './avatar.js';
-import { nodeSettings } from './nodeManager.js';
+import { nodeSettings } from './runtime/nodeState.js';
 import { getUserNodeActor } from './nodeManager.js';
 import { online } from './peermesh.js';
 import { applyPlayerMovement } from './movement.js';
+import { worldStreaming } from './runtime/largeWorld.js';
+import { portalRuntime } from './runtime/portals.js';
+import { screenRuntime } from './runtime/screens.js';
+import { peerSync } from './runtime/peerSync.js';
+import { updatePresenceRadar } from './ui/presenceRadar.js';
+import { replicantRuntime } from './entities/replicantApi.js';
 import { user } from './user.js';
+import { isNetworkNodeType } from './networkSession.js';
+import { updateNameTags } from './nameTags.js';
+import { createLogger } from './utils/logger.js';
+import {
+    shouldRunBackgroundCanisterWork,
+    shouldSendPositionUpdate,
+    tabIsVisible,
+} from './cycleGuards.js';
+
+const log = createLogger('animation');
+
+function refreshChatModerationSafe() {
+    import('./chat.js').then(({ refreshChatModeration }) => refreshChatModeration()).catch(() => {});
+}
 
 // Sync Variables
 let lastPositionUpdate = 0;
 const POSITION_UPDATE_INTERVAL = 1000; // 1 second
 let lastPlayerQuery = 0;
 const PLAYER_QUERY_INTERVAL = 5000; // 5 seconds
+let lastSentPosition = null;
+let lastSentPositionAt = 0;
+let othersPresent = false;
+let visibilityBound = false;
+
+function backgroundWorkAllowed() {
+    return shouldRunBackgroundCanisterWork({
+        signedIn: Boolean(user.getUserPrincipal()),
+        inNetworkNode: isNetworkNodeType(),
+        visible: tabIsVisible(),
+    });
+}
+
+function currentAvatarPosition() {
+    const isVR = !!(viewerState.renderer && viewerState.renderer.xr && viewerState.renderer.xr.isPresenting);
+    return isVR && avatarState.avatarBody
+        ? avatarState.avatarBody.translation()
+        : (viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position);
+}
 
 const animationMixers = [];
 const timer = new THREE.Timer();
 
 // Send position to canister every 1s
 async function sendPositionUpdate() {
-    if (nodeSettings.nodeType === 2 && (avatarState.avatarMesh || viewerState.playerRig)) { // Adjust conditions as needed
-        try {
-            const actor = await getUserNodeActor();
-            const pos = viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
-            await actor.updatePosition([pos.x, pos.y, pos.z]);
-        } catch (error) {
-            console.error("Failed to update position:", error);
+    if (!backgroundWorkAllowed()) return;
+    if (!(avatarState.avatarMesh || viewerState.playerRig)) return;
+    try {
+        const pos = currentAvatarPosition();
+        const next = { x: pos.x, y: pos.y, z: pos.z };
+        if (!shouldSendPositionUpdate({
+            visible: tabIsVisible(),
+            inNetworkNode: true,
+            othersPresent,
+            lastSent: lastSentPosition,
+            next,
+            lastSentAt: lastSentPositionAt,
+        })) {
+            return;
         }
+        const actor = await getUserNodeActor();
+        if (!actor) return;
+        await actor.updatePosition([pos.x, pos.y, pos.z]);
+        lastSentPosition = next;
+        lastSentPositionAt = Date.now();
+    } catch (error) {
+        log.error("Failed to update position:", error);
     }
 }
 
 // Check nearby players every 5s
 async function queryPlayerPositions() {
-    if (nodeSettings.nodeType === 2) {
-
-        await online.connectToNearbyPeers();
-    
-        online.handleSignaling();
+    if (!backgroundWorkAllowed()) return;
+    if (isNetworkNodeType()) {
 
         const actor = await getUserNodeActor();
+        if (!actor) return;
         const allPositions = await actor.getAllPlayerPositions(); // Returns [principal, [x, y, z]] pairs
         const selfPrincipal = user.getUserPrincipal();
+        const present = [];
         allPositions.forEach(([principal, [x, y, z]]) => {
             const principalText = principal.toText();
             // Exclude yourself (compare IC principals, not PeerJS IDs)
             if (principalText !== selfPrincipal) {
-                online.latestPositions.set(principalText, { position: { x, y, z }, quaternion: { x: 0, y: 0, z: 0, w: 1 } });
+                present.push(principalText);
+                const peerId = online.peerIdForPrincipal(principalText) || principalText;
+                online.latestPositions.set(peerId, { position: { x, y, z }, quaternion: { x: 0, y: 0, z: 0, w: 1 } });
+                online.peerLabels.set(peerId, principalText);
             }
         });
+        othersPresent = present.length > 0;
+        if (othersPresent) {
+            await online.connectToNearbyPeers();
+            await online.handleSignaling();
+        }
+        import('./chat.js').then(({ chat }) => {
+            chat.notePlayersPresent(present);
+            chat.refreshModeration?.();
+        }).catch((error) => {
+            log.warn('Could not update chat presence:', error);
+        });
+        refreshChatModerationSafe();
     }
 }
 
@@ -64,7 +131,7 @@ export const animator = {
     // Start animation Loop
     start() {
         if (!RAPIER) {
-            console.error('RAPIER not fully initialized. Delaying animation start.');
+            log.error('RAPIER not fully initialized. Delaying animation start.');
             setTimeout(animator.start, 100); // Retry after 100ms
             return;
         }
@@ -88,6 +155,14 @@ export const animator = {
             }, 5000);
 
             viewerState.renderer.setAnimationLoop(() => animator.renderFrame());
+            if (typeof document !== 'undefined' && !visibilityBound) {
+                visibilityBound = true;
+                document.addEventListener('visibilitychange', () => {
+                    if (!animator.isAnimating || !tabIsVisible()) return;
+                    queryPlayerPositions();
+                    sendPositionUpdate();
+                });
+            }
         }
     },
 
@@ -102,6 +177,9 @@ export const animator = {
             clearInterval(this.queryInterval);
             this.queryInterval = null;
         }
+        lastSentPosition = null;
+        lastSentPositionAt = 0;
+        othersPresent = false;
     },
 
     // Fallback Animation Loop
@@ -131,16 +209,23 @@ export const animator = {
         khetState.executors.forEach(executor => executor());
 
         // Handle player input and movement
-        applyPlayerMovement(delta);
+        if (!viewerState.sceneEditorActive) {
+            applyPlayerMovement(delta);
+        }
+
+        const isVRRender = !!(viewerState.renderer && viewerState.renderer.xr && viewerState.renderer.xr.isPresenting);
 
         // Sync all scene objects with their physics bodies, skipping picked-up objects
         sceneObjects.forEach(obj => {
+            if (viewerState.sceneEditorActive) return;
             if (obj.userData && obj.userData.body && !obj.userData.isAvatar) {
                 
                 if (obj.userData.isPickedUp) {
                     
                 // Calculate the offset in world space based on avatar's position and orientation
-                const avatarPos = viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
+                const avatarPos = isVRRender && avatarState.avatarBody
+                    ? avatarState.avatarBody.translation()
+                    : (viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position);
                 const offset = new THREE.Vector3(0, 1, 1); // y=1 (above), z=-0.3 (in front)
                 offset.applyQuaternion(avatarState.avatarMesh.quaternion); // Align with avatar's rotation
                 obj.position.copy(avatarPos).add(offset); // Set position in world space
@@ -168,14 +253,35 @@ export const animator = {
         animationMixers.forEach(mixer => mixer.update(delta));
         
         // Hide player indicator (red sphere) in VR to fix left-eye only artifact
-        const isVRRender = !!(viewerState.renderer && viewerState.renderer.xr && viewerState.renderer.xr.isPresenting);
         if (viewerState.playerIndicator) {
             viewerState.playerIndicator.visible = !isVRRender;
         }
 
+        if (typeof viewerState.editorFrameHook === 'function') {
+            viewerState.editorFrameHook();
+        }
+
+        worldStreaming.forceVisible = Boolean(viewerState.sceneEditorActive);
+        if (viewerState.camera) {
+            worldStreaming.update(viewerState.camera.position);
+        }
+
+        portalRuntime.updateFromViewer(delta);
+        screenRuntime.updateFromViewer(delta);
+        replicantRuntime.updateFromViewer(delta);
+        peerSync.tick();
+        updatePresenceRadar();
+        updateNameTags();
+
         // Render main scene - use XR camera in VR for correct viewpoint
         const renderCamera = isVRRender ? viewerState.renderer.xr.getCamera() : viewerState.camera;
+        if (!isVRRender) {
+            portalRuntime.renderBeforeMainPass();
+        }
         viewerState.renderer.render(viewerState.scene, renderCamera);
+        if (!isVRRender) {
+            screenRuntime.renderAfterMainPass();
+        }
 
         // Render mini-map (skip in XR mode to avoid framebuffer conflicts)
         if (!isVRRender) {

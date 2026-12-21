@@ -1,4 +1,3 @@
-import { Principal } from '@icp-sdk/core/principal';
 import {
     khetController,
     clearAllKhets,
@@ -6,31 +5,72 @@ import {
     changekhetEditorDrawer,
     saveToCache,
     currentEditingKhetId,
+    editFormSnapshot,
     clearCurrentEditingKhetId,
 } from '../khet.js';
-import { nodeSettings, getCardinalActor } from '../nodeManager.js';
-import { user } from '../user.js';
+import { nodeSettings, getUserNodeActor } from '../nodeManager.js';
 import { showTab } from './tabs.js';
+import { refreshLibraryPlace } from './libraryPlace.js';
+import { showNoticeDialog } from './dialogs.js';
+import {
+    degreesToRadians,
+    khetMetadataForCanister,
+    normalizeRotation,
+    radiansToDegrees,
+} from '../khet/pose.js';
+import { createLogger } from '../utils/logger.js';
 
-async function updateNodeSettings() {
-    const nodeSettingsBtn = document.getElementById('node-settings-btn');
-    if (nodeSettingsBtn) {
-        nodeSettingsBtn.click();
-    }
+const log = createLogger('ui/nodeAssets');
+
+function readPoseFromForm() {
+    const rotX = document.getElementById('rot-x');
+    const rotY = document.getElementById('rot-y');
+    const rotZ = document.getElementById('rot-z');
+    return {
+        position: [
+            parseFloat(document.getElementById('pos-x').value) || 0,
+            parseFloat(document.getElementById('pos-y').value) || 0,
+            parseFloat(document.getElementById('pos-z').value) || 0,
+        ],
+        rotation: degreesToRadians([
+            parseFloat(rotX?.value) || 0,
+            parseFloat(rotY?.value) || 0,
+            parseFloat(rotZ?.value) || 0,
+        ]),
+        scale: [
+            parseFloat(document.getElementById('scale-x').value) || 1,
+            parseFloat(document.getElementById('scale-y').value) || 1,
+            parseFloat(document.getElementById('scale-z').value) || 1,
+        ],
+    };
 }
 
-/** Edit node/treehouse assets, khet editor save/discard, and node settings. */
+function writePoseToForm(position, scale, rotation = [0, 0, 0]) {
+    document.getElementById('pos-x').value = position[0];
+    document.getElementById('pos-y').value = position[1];
+    document.getElementById('pos-z').value = position[2];
+    document.getElementById('scale-x').value = scale[0];
+    document.getElementById('scale-y').value = scale[1];
+    document.getElementById('scale-z').value = scale[2];
+    const degrees = radiansToDegrees(normalizeRotation(rotation));
+    const rotX = document.getElementById('rot-x');
+    const rotY = document.getElementById('rot-y');
+    const rotZ = document.getElementById('rot-z');
+    if (rotX) rotX.value = degrees[0];
+    if (rotY) rotY.value = degrees[1];
+    if (rotZ) rotZ.value = degrees[2];
+}
+
+/** Edit node/TreeHouse assets and the khet editor save/discard flow. */
 export function initNodeAssets() {
     const editNodeBtn = document.getElementById('edit-node-btn');
     if (editNodeBtn) {
         editNodeBtn.addEventListener('click', async () => {
             if (nodeSettings.nodeType == 2) {
                 await updateKhetTable();
-
-                document.getElementById('upload-btn').disabled = false;
-                document.getElementById('cache-btn').disabled = true;
                 document.getElementById('assets-title').innerHTML = 'My Node > Assets';
                 showTab('assets-tab');
+                await refreshLibraryPlace();
             }
         });
     }
@@ -40,10 +80,10 @@ export function initNodeAssets() {
         clearBtn.addEventListener('click', async () => {
             if (nodeSettings.nodeType == 0) {
                 await khetController.clearKhet();
-                console.log('Khets cleared from treehouse');
+                log.info('Khets cleared from treehouse');
             } else if (nodeSettings.nodeType == 2) {
                 await clearAllKhets();
-                console.log('Khets cleared from node');
+                log.info('Khets cleared from node');
             }
             await updateKhetTable();
         });
@@ -58,11 +98,9 @@ export function initNodeAssets() {
 
             if (nodeSettings.nodeType == 0) {
                 await updateKhetTable();
-
-                document.getElementById('upload-btn').disabled = true;
-                document.getElementById('cache-btn').disabled = false;
                 document.getElementById('assets-title').innerHTML = 'My TreeHouse > Assets';
                 showTab('assets-tab');
+                await refreshLibraryPlace();
             }
         });
     }
@@ -70,12 +108,10 @@ export function initNodeAssets() {
     const discardEditButton = document.getElementById('discard-edit-btn');
     if (discardEditButton) {
         discardEditButton.addEventListener('click', async () => {
-            document.getElementById('pos-x').value = 0;
-            document.getElementById('pos-y').value = 0;
-            document.getElementById('pos-z').value = 0;
-            document.getElementById('scale-x').value = 1;
-            document.getElementById('scale-y').value = 1;
-            document.getElementById('scale-z').value = 1;
+            const position = editFormSnapshot?.position ?? [0, 0, 0];
+            const scale = editFormSnapshot?.scale ?? [1, 1, 1];
+            const rotation = editFormSnapshot?.rotation ?? [0, 0, 0];
+            writePoseToForm(position, scale, rotation);
 
             changekhetEditorDrawer('close');
             document.getElementById('edit-group').style.display = 'none';
@@ -90,35 +126,44 @@ export function initNodeAssets() {
     if (saveEditButton) {
         saveEditButton.addEventListener('click', async () => {
             if (!currentEditingKhetId) {
-                console.error('No Khet selected for editing');
+                log.error('No Khet selected for editing');
                 return;
             }
             const khet = khetController.getKhet(currentEditingKhetId);
             if (!khet) {
-                console.error(`Khet ${currentEditingKhetId} not found`);
+                log.error(`Khet ${currentEditingKhetId} not found`);
                 return;
             }
 
-            khet.position = [
-                parseFloat(document.getElementById('pos-x').value) || 0,
-                parseFloat(document.getElementById('pos-y').value) || 0,
-                parseFloat(document.getElementById('pos-z').value) || 0
-            ];
-            khet.scale = [
-                parseFloat(document.getElementById('scale-x').value) || 1,
-                parseFloat(document.getElementById('scale-y').value) || 1,
-                parseFloat(document.getElementById('scale-z').value) || 1
-            ];
+            const pose = readPoseFromForm();
+
+            if (nodeSettings.nodeType == 2) {
+                const actor = await getUserNodeActor();
+                if (!actor) {
+                    await showNoticeDialog({ title: 'Node', message: 'Error: Not connected to a node' });
+                    return;
+                }
+                const result = await actor.updateKhetMetadata(
+                    khet.khetId,
+                    khetMetadataForCanister(khet, pose),
+                );
+                if (result && typeof result === 'object' && 'err' in result) {
+                    await showNoticeDialog({ title: 'Node', message: 'Error: ' + result.err });
+                    return;
+                }
+            }
+
+            khet.position = pose.position;
+            khet.rotation = pose.rotation;
+            khet.scale = pose.scale;
 
             if (nodeSettings.nodeType == 0) {
-                const khetMetadata = { ...khet };
-                delete khetMetadata.gltfData;
+                const { treehouseMetadataFromKhet } = await import('../materials/materialConfig.js');
+                const khetMetadata = treehouseMetadataFromKhet(khet);
                 nodeSettings.localKhets[khet.khetId] = khetMetadata;
                 nodeSettings.saveLocalKhets();
 
                 await saveToCache(khet.khetId, khet);
-            } else if (nodeSettings.nodeType == 2) {
-                // Existing logic for Own Node (unchanged)
             }
 
             khetController.khets[khet.khetId] = khet;
@@ -128,80 +173,6 @@ export function initNodeAssets() {
             document.getElementById('upload-group').style.display = 'block';
             await updateKhetTable();
             clearCurrentEditingKhetId();
-        });
-    }
-
-    const drawUpButton = document.getElementById('draw-up-btn');
-    if (drawUpButton) {
-        drawUpButton.addEventListener('click', async () => {
-            changekhetEditorDrawer('open');
-        });
-    }
-
-    const drawCloseButton = document.getElementById('draw-close-btn');
-    if (drawCloseButton) {
-        drawCloseButton.addEventListener('click', async () => {
-            changekhetEditorDrawer('close');
-        });
-    }
-
-    const nodeSettingsBtn = document.getElementById('node-settings-btn');
-    if (nodeSettingsBtn) {
-        nodeSettingsBtn.addEventListener('click', async () => {
-            if (nodeSettings.nodeType == 2) {
-                showTab('node-settings-tab');
-                const actor = await getCardinalActor();
-                const visibility = await actor.getNodeVisibility();
-                const isPublic = visibility.length > 0 ? visibility[0] : false;
-                document.getElementById('public-toggle').checked = isPublic;
-                const allowedUsers = await actor.getAllowedUsers();
-                const allowedList = document.getElementById('allowed-users-list');
-                allowedList.innerHTML = '';
-                allowedUsers.forEach(principal => {
-                    if (principal.toText() !== user.getUserPrincipal()) {
-                        const li = document.createElement('li');
-                        li.textContent = principal.toText();
-                        const removeBtn = document.createElement('button');
-                        removeBtn.textContent = 'Remove';
-                        removeBtn.addEventListener('click', async () => {
-                            await actor.removeAllowed(principal);
-                            updateNodeSettings();
-                        });
-                        li.appendChild(removeBtn);
-                        allowedList.appendChild(li);
-                    }
-                });
-                const friends = await actor.getFriends();
-                const friendsDropdown = document.getElementById('friends-dropdown');
-                friendsDropdown.innerHTML = '<option value="">Select a friend</option>';
-                friends.forEach(friend => {
-                    const option = document.createElement('option');
-                    option.value = friend.toText();
-                    option.textContent = friend.toText();
-                    friendsDropdown.appendChild(option);
-                });
-            }
-        });
-    }
-
-    const publicToggle = document.getElementById('public-toggle');
-    if (publicToggle) {
-        publicToggle.addEventListener('change', async (e) => {
-            const actor = await getCardinalActor();
-            await actor.setNodeVisibility(e.target.checked);
-        });
-    }
-
-    const addFriendAccessBtn = document.getElementById('add-friend-access-btn');
-    if (addFriendAccessBtn) {
-        addFriendAccessBtn.addEventListener('click', async () => {
-            const friendPrincipalText = document.getElementById('friends-dropdown').value;
-            if (friendPrincipalText) {
-                const actor = await getCardinalActor();
-                const friendPrincipal = Principal.fromText(friendPrincipalText);
-                await actor.addAllowed(friendPrincipal);
-                updateNodeSettings();
-            }
         });
     }
 }

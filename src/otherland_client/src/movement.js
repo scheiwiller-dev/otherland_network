@@ -2,12 +2,22 @@ import * as THREE from 'three';
 import nipplejs from 'nipplejs';
 import RAPIER from '@dimforge/rapier3d-compat';
 
-import { keys, escButtonPress } from './menu.js';
-import { viewerState, sceneObjects } from './index.js';
+import { keys, escButtonPress } from './ui/menuEvents.js';
+import { viewerState, sceneObjects } from './runtime/sceneContext.js';
 import { avatarState } from './avatar.js';
 import { triggerInteraction, preApprovedFunctions } from './interaction.js';
 import { online } from './peermesh.js';
 import { vrManager } from './vrui.js';
+import { createLogger } from './utils/logger.js';
+import {
+    applyGroundedLocomotion,
+    createStepSmoother,
+    probeGrounded,
+    smoothStepHeight,
+    visualAvatarY,
+} from './avatarStep.js';
+
+const log = createLogger('movement');
 
 // Constants for movement and jumping
 const BASE_SPEED = 4.0;
@@ -142,18 +152,8 @@ export function applyPlayerMovement(delta) {
             
             const collider = avatarState.avatarBody.collider(0);
 
-            // Ground detection using character controller
-            const smallDownwardMovement = new RAPIER.Vector3(0, -0.01, 0);
-            viewerState.characterController.computeColliderMovement(collider, smallDownwardMovement);
-            let isGrounded = false;
-            for (let i = 0; i < viewerState.characterController.numComputedCollisions(); i++) {
-                const collision = viewerState.characterController.computedCollision(i);
-                if (collision) { // Normal mostly upward indicates ground
-                    isGrounded = true;
-                    break;
-                }
-            }
-            avatarState.isGrounded = isGrounded;
+            // Ground detection using the character controller
+            avatarState.isGrounded = probeGrounded(viewerState.characterController, collider);
 
             // Movement logic
             const camDirection = new THREE.Vector3();
@@ -197,25 +197,19 @@ export function applyPlayerMovement(delta) {
             // Avatar  Movement
             if (avatarState.isGrounded) {
 
-                // Grounded movement: use character controller for proper wall sliding
+                // Grounded movement: character controller handles walls, stairs, and slopes
                 const walkSpeed = BASE_SPEED * speedMultiplier;
                 const targetSpeed = walkSpeed * (isTouchDevice ? inputMagnitude : 1);
                 const desiredMovement = movementDirection.clone().multiplyScalar(targetSpeed * delta);
 
-                // Use character controller to compute movement with collision handling
-                const collider = avatarState.avatarBody.collider(0);
-                viewerState.characterController.computeColliderMovement(
-                    collider,
-                    new RAPIER.Vector3(desiredMovement.x, 0, desiredMovement.z)
-                );
-
-                // Apply the computed movement
-                const correctedMovement = viewerState.characterController.computedMovement();
-                const newPosition = avatarState.avatarBody.translation();
-                newPosition.x += correctedMovement.x;
-                newPosition.z += correctedMovement.z;
-                avatarState.avatarBody.setTranslation(newPosition, true);
-                avatarState.avatarBody.wakeUp();
+                const groundedMove = applyGroundedLocomotion({
+                    world: viewerState.world,
+                    controller: viewerState.characterController,
+                    body: avatarState.avatarBody,
+                    dx: desiredMovement.x,
+                    dz: desiredMovement.z,
+                });
+                avatarState.isGrounded = groundedMove.grounded || avatarState.isGrounded;
 
             } else { // In-Air Movement
                 if (inputMagnitude > 0) {
@@ -278,29 +272,46 @@ export function applyPlayerMovement(delta) {
                 viewerState.cameraController.update();
             }
 
-            // Sync mesh/rig with body and keep upright
-            const pos = avatarState.avatarBody.translation();
-            if (viewerState.playerRig) {
-                // Move the rig (parents avatar mesh) to body position; keep mesh local at origin
-                viewerState.playerRig.position.set(pos.x, pos.y, pos.z);
-                if (avatarState.avatarMesh.parent === viewerState.playerRig) {
-                    avatarState.avatarMesh.position.set(0, 0, 0);
-                }
-            } else {
-                avatarState.avatarMesh.position.set(pos.x, pos.y, pos.z);
+            // Apply stick locomotion, snap/smooth turn, and room-scale before rig sync
+            if (isVR) {
+                vrManager.updateVRControllers(delta);
             }
 
-            // Update VR controllers and teleportation
-            if (isVR) {
-                vrManager.updateVRControllers();
+            // Sync mesh/rig with body and keep upright. Smooth visual Y on steps
+            // so stairs and curbs do not pop; physics stays on the Rapier body.
+            const pos = avatarState.avatarBody.translation();
+            if (!avatarState.stepSmoother) {
+                avatarState.stepSmoother = createStepSmoother(pos.y);
+            }
+            smoothStepHeight(avatarState.stepSmoother, {
+                physicsY: pos.y,
+                dt: delta,
+                grounded: avatarState.isGrounded,
+                airborne: !avatarState.isGrounded,
+            });
+            const visualY = visualAvatarY(avatarState.stepSmoother, pos.y);
+            if (viewerState.playerRig) {
+                if (isVR) {
+                    vrManager.syncPlayspaceToAvatar();
+                } else {
+                    // Move the rig (parents avatar mesh) to body XZ and smoothed Y
+                    viewerState.playerRig.position.set(pos.x, visualY, pos.z);
+                    if (avatarState.avatarMesh.parent === viewerState.playerRig) {
+                        avatarState.avatarMesh.position.set(0, 0, 0);
+                    }
+                }
+            } else {
+                avatarState.avatarMesh.position.set(pos.x, visualY, pos.z);
             }
 
             // Rotate the avatar's quaternion to match the camera direction
-            const targetQuaternion = new THREE.Quaternion().setFromUnitVectors(
-                new THREE.Vector3(0, 0, 1),
-                camDirection
-            );
-            avatarState.avatarMesh.quaternion.slerp(targetQuaternion, 0.1);
+            if (!isVR) {
+                const targetQuaternion = new THREE.Quaternion().setFromUnitVectors(
+                    new THREE.Vector3(0, 0, 1),
+                    camDirection
+                );
+                avatarState.avatarMesh.quaternion.slerp(targetQuaternion, 0.1);
+            }
 
             // Keep physics body upright (important!)
             const currentRotation = avatarState.avatarBody.rotation();
@@ -311,9 +322,17 @@ export function applyPlayerMovement(delta) {
                 w: currentRotation.w
             }, true);
 
+            const avatarWorld = (() => {
+                if (isVR && avatarState.avatarBody) {
+                    const body = avatarState.avatarBody.translation();
+                    return new THREE.Vector3(body.x, body.y, body.z);
+                }
+                return viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
+            })();
+
             // Update mini-map camera and player indicator
             if (avatarState.avatarMesh) {
-                const playerPos = viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
+                const playerPos = avatarWorld;
                 if (avatarState.isGrounded) {
                     avatarState.lastGroundedY = playerPos.y;
                 }
@@ -340,11 +359,11 @@ export function applyPlayerMovement(delta) {
                             point.position[0], point.position[1], point.position[2]
                         ).applyMatrix4(obj.matrixWorld);
 
-                        const avatarPos = viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
+                        const avatarPos = avatarWorld;
                         const distance = avatarPos.distanceTo(pointWorldPosition);
                         if (distance < 1.0 && distance < minDistance) {
                             if (point.action == "pickupObject" && avatarState.hasObjectPickedUp) {
-                                console.log("Can't pick up more than 1 Objects");
+                                log.debug("Can't pick up more than 1 Objects");
                             } else {
                                 document.getElementById("interactionHint").style.display = "block";
                                 document.getElementById("interactionHint").textContent = point.action;
@@ -375,7 +394,7 @@ export function applyPlayerMovement(delta) {
             if (avatarState.hasObjectPickedUp && preApprovedFunctions.pickedUpObject) {
 
                 const object = preApprovedFunctions.pickedUpObject;
-                const avatarPos = viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
+                const avatarPos = avatarWorld;
                 const offset = new THREE.Vector3(0, 1, 1);
                 offset.applyQuaternion(avatarState.avatarMesh.quaternion);
                 object.position.copy(avatarPos).add(offset);
@@ -386,8 +405,16 @@ export function applyPlayerMovement(delta) {
 
             // Send avatar position to other players
             if (online.connectedPeers.size > 0 && currentTime - online.lastSendTime > 50) {
-                const position = viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position;
-                const quaternion = avatarState.avatarMesh.quaternion;
+                const vrPose = isVR ? vrManager.getAvatarNetworkPose() : null;
+                const rawPosition = vrPose
+                    ? vrPose.position
+                    : (viewerState.playerRig ? viewerState.playerRig.position : avatarState.avatarMesh.position);
+                const position = {
+                    x: rawPosition.x,
+                    y: visualAvatarY(avatarState.stepSmoother, rawPosition.y),
+                    z: rawPosition.z,
+                };
+                const quaternion = vrPose ? vrPose.quaternion : avatarState.avatarMesh.quaternion;
 
                 online.send("position", {
                     position: {
