@@ -13,6 +13,16 @@ import {
 } from '../materials/materialConfig.js';
 import { compressImageFile } from '../materials/imageCompress.js';
 import { showNoticeDialog } from '../ui/dialogs.js';
+import {
+    copyMaterialToClipboard,
+    hasMaterialClipboard,
+    peekMaterialClipboard,
+} from '../materials/materialClipboard.js';
+import {
+    listTextureEntries,
+    saveTextureEntry,
+    touchTextureEntry,
+} from '../library/textureLibrary.js';
 
 const FIELD_IDS = {
     preset: 'scene-editor-material-preset',
@@ -152,6 +162,48 @@ export function showMaterialInspector(khet) {
     fillPresetOptions();
     const parsed = parseMaterialFromTextures(khet?.textures);
     writeMaterialHud(parsed.config || defaultMaterialConfig(), parsed.albedo);
+    updateClipboardButtons();
+    refreshTextureLibrary();
+}
+
+async function refreshTextureLibrary(onPick) {
+    const grid = el('scene-editor-texture-grid');
+    const empty = el('scene-editor-texture-empty');
+    if (!grid) return;
+    let entries = [];
+    try {
+        entries = await listTextureEntries();
+    } catch {
+        entries = [];
+    }
+    grid.replaceChildren();
+    if (empty) empty.classList.toggle('hidden', entries.length > 0);
+    for (const entry of entries) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'scene-editor-texture-thumb';
+        button.title = entry.name;
+        if (entry.bytes && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
+            const img = document.createElement('img');
+            img.alt = entry.name;
+            img.src = URL.createObjectURL(new Blob([entry.bytes], { type: entry.mime || 'image/webp' }));
+            button.appendChild(img);
+        } else {
+            button.textContent = entry.name;
+        }
+        button.addEventListener('click', async () => {
+            if (typeof onPick === 'function') await onPick(entry);
+        });
+        grid.appendChild(button);
+    }
+}
+
+function updateClipboardButtons() {
+    const paste = el('scene-editor-material-paste');
+    const similar = el('scene-editor-material-apply-similar');
+    const ready = hasMaterialClipboard();
+    if (paste) paste.disabled = !ready;
+    if (similar) similar.disabled = !ready;
 }
 
 export function bindMaterialInspector({
@@ -159,10 +211,13 @@ export function bindMaterialInspector({
     onPreview,
     onCommit,
     onStatus,
+    onApplySimilar,
 } = {}) {
     if (bound || typeof document === 'undefined') return;
     bound = true;
     fillPresetOptions();
+    updateClipboardButtons();
+    refreshTextureLibrary();
 
     const current = () => (typeof getState === 'function' ? getState() : null);
 
@@ -245,6 +300,16 @@ export function bindMaterialInspector({
                 writeMaterialHud(config, compressed.bytes);
                 if (typeof onPreview === 'function') await onPreview(config, compressed.bytes);
                 await commit(config, compressed.bytes, before);
+                try {
+                    await saveTextureEntry({
+                        name: compressed.filename,
+                        mime: compressed.mime,
+                        bytes: compressed.bytes,
+                    });
+                    await refreshTextureLibrary(pickTexture);
+                } catch {
+                    // Mapping still succeeded if the reusable library could not store the image.
+                }
                 if (typeof onStatus === 'function') onStatus(`Mapped ${compressed.filename}`);
             } catch (error) {
                 await showNoticeDialog({
@@ -252,6 +317,62 @@ export function bindMaterialInspector({
                     message: error?.message || 'Could not map that image.',
                 });
             }
+        });
+    }
+
+    const pickTexture = async (entry) => {
+        const state = current();
+        if (!state || !entry?.bytes) return;
+        const before = { config: state.config, albedo: state.albedo };
+        const config = normalizeMaterialConfig({
+            ...readMaterialHud(state.config),
+            preset: CUSTOM_PRESET,
+            tint: '#ffffff',
+            customImage: { filename: entry.name, mime: entry.mime || 'image/webp' },
+            roughness: 0.7,
+            metalness: 0.02,
+            opacity: 1,
+            emissive: '#000000',
+            emissiveIntensity: 0,
+            uv: { repeatX: 1, repeatY: 1, offsetX: 0, offsetY: 0, rotation: 0, autoTile: false },
+        });
+        writeMaterialHud(config, entry.bytes);
+        if (typeof onPreview === 'function') await onPreview(config, entry.bytes);
+        await commit(config, entry.bytes, before);
+        await touchTextureEntry(entry.hash);
+        if (typeof onStatus === 'function') onStatus(`Mapped ${entry.name}`);
+    };
+    refreshTextureLibrary(pickTexture);
+
+    const copyBtn = el('scene-editor-material-copy');
+    if (copyBtn) {
+        copyBtn.addEventListener('click', () => {
+            const state = current();
+            if (!state) return;
+            copyMaterialToClipboard(state.config, state.albedo);
+            updateClipboardButtons();
+            if (typeof onStatus === 'function') onStatus('Copied material');
+        });
+    }
+
+    const pasteBtn = el('scene-editor-material-paste');
+    if (pasteBtn) {
+        pasteBtn.addEventListener('click', async () => {
+            const state = current();
+            const copied = peekMaterialClipboard();
+            if (!state || !copied) return;
+            const before = { config: state.config, albedo: state.albedo };
+            writeMaterialHud(copied.config, copied.albedo);
+            if (typeof onPreview === 'function') await onPreview(copied.config, copied.albedo);
+            await commit(copied.config, copied.albedo, before);
+            if (typeof onStatus === 'function') onStatus('Pasted material');
+        });
+    }
+
+    const similarBtn = el('scene-editor-material-apply-similar');
+    if (similarBtn) {
+        similarBtn.addEventListener('click', async () => {
+            if (typeof onApplySimilar === 'function') await onApplySimilar();
         });
     }
 

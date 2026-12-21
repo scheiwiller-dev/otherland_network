@@ -39,6 +39,7 @@ import {
     setStarterLibraryTabActive,
     setStarterSectionActive,
 } from './libraryStarter.js';
+import { initLibraryRooms, renderRoomTemplateList } from './libraryRooms.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/libraryPanel');
@@ -550,17 +551,19 @@ export function refreshLibrary() {
 }
 
 function applyLibrarySection(section) {
-    librarySection = section === 'starter' || section === 'sources' ? section : 'mine';
+    librarySection = section === 'starter' || section === 'sources' || section === 'templates' ? section : 'mine';
     const buttons = document.querySelectorAll('#library-section-tabs [data-section]');
     buttons.forEach((button) => {
         button.classList.toggle('is-active', button.dataset.section === librarySection);
     });
     const mine = document.getElementById('library-mine-section');
     const starter = document.getElementById('library-starter-section');
+    const templates = document.getElementById('library-templates-section');
     const sources = document.getElementById('library-sources-section');
     const upload = document.getElementById('library-upload-section');
     if (mine) mine.classList.toggle('hidden', librarySection !== 'mine');
     if (starter) starter.classList.toggle('hidden', librarySection !== 'starter');
+    if (templates) templates.classList.toggle('hidden', librarySection !== 'templates');
     if (sources) sources.classList.toggle('hidden', librarySection !== 'sources');
     if (upload) upload.classList.toggle('hidden', librarySection !== 'mine');
     if (librarySection === 'mine') {
@@ -572,6 +575,7 @@ function applyLibrarySection(section) {
     } else {
         preview?.stop();
         setStarterSectionActive(false);
+        if (librarySection === 'templates') renderRoomTemplateList();
     }
 }
 
@@ -676,6 +680,7 @@ export function initLibraryPanel() {
 
     initLibrarySources();
     initLibraryStarter();
+    initLibraryRooms();
     const sectionTabs = document.getElementById('library-section-tabs');
     if (sectionTabs) {
         sectionTabs.addEventListener('click', (event) => {

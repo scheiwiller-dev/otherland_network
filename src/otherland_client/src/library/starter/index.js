@@ -16,3 +16,10 @@ export {
     peekStarterGlbBytes,
 } from './export.js';
 export { measureStarterObject } from './mesh.js';
+export {
+    ROOM_TEMPLATE_IDS,
+    getRoomTemplate,
+    listRoomTemplates,
+    offsetTemplatePieces,
+    validateRoomTemplate,
+} from './roomTemplates.js';
