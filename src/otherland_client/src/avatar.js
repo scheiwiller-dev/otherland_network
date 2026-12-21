@@ -18,10 +18,12 @@ export const avatarState = {
     lastGroundedY: 0,
     canJump: true,
     lastLandingTime: 0, // Initialize landing time
+    stepSmoother: null,
 
 
     setAvatarBody (newBody) {
         this.avatarBody = newBody;
+        this.stepSmoother = null;
         return;
     },
     setAvatarMesh (newMesh) {

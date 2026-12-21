@@ -28,6 +28,7 @@ import { createVrGrab } from './vr/vrGrab.js';
 import { createPreviewPlinth } from './vr/previewPlinth.js';
 import { createWristHud } from './vr/wristHud.js';
 import { nodeSettings } from './runtime/nodeState.js';
+import { applyGroundedLocomotion, visualAvatarY } from './avatarStep.js';
 
 const log = createLogger('vrui');
 
@@ -399,6 +400,18 @@ export const vrManager = {
         if (!avatarState.avatarBody || !viewerState.characterController) return { x: 0, z: 0 };
         if (dx === 0 && dz === 0) return { x: 0, z: 0 };
 
+        if (avatarState.isGrounded) {
+            const moved = applyGroundedLocomotion({
+                world: viewerState.world,
+                controller: viewerState.characterController,
+                body: avatarState.avatarBody,
+                dx,
+                dz,
+            });
+            avatarState.isGrounded = moved.grounded || avatarState.isGrounded;
+            return { x: moved.x, z: moved.z };
+        }
+
         const collider = avatarState.avatarBody.collider(0);
         viewerState.characterController.computeColliderMovement(
             collider,
@@ -476,15 +489,16 @@ export const vrManager = {
         if (!avatarState.avatarBody || !viewerState.playerRig) return;
 
         const body = avatarState.avatarBody.translation();
+        const visualY = visualAvatarY(avatarState.stepSmoother, body.y);
         const local = headsetLocalPose();
         const yaw = viewerState.playerRig.rotation.y || 0;
         const origin = playspaceOriginFromAvatar(
-            { x: body.x, y: body.y, z: body.z },
+            { x: body.x, y: visualY, z: body.z },
             local,
             yaw,
         );
 
-        viewerState.playerRig.position.set(origin.x, body.y, origin.z);
+        viewerState.playerRig.position.set(origin.x, visualY, origin.z);
 
         if (avatarState.avatarMesh && avatarState.avatarMesh.parent === viewerState.playerRig) {
             avatarState.avatarMesh.position.set(local.x, 0, local.z);
@@ -504,7 +518,7 @@ export const vrManager = {
             const yaw = headsetWorldPose().yaw;
             const quaternion = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
             return {
-                position: { x: body.x, y: body.y, z: body.z },
+                position: { x: body.x, y: visualAvatarY(avatarState.stepSmoother, body.y), z: body.z },
                 quaternion: { x: quaternion.x, y: quaternion.y, z: quaternion.z, w: quaternion.w },
             };
         }

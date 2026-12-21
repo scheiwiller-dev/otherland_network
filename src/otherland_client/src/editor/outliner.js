@@ -4,7 +4,13 @@
  */
 import { khetController } from '../khet/controller.js';
 import { listLibraryEntries } from '../library/store.js';
-import { sourceLabel } from '../library/model.js';
+import { STARTER_ALL_CATEGORIES, STARTER_CATEGORIES } from '../library/starter/catalog.js';
+import {
+    QUICK_LIBRARY_MINE,
+    QUICK_LIBRARY_STARTER,
+    QUICK_LIBRARY_TEMPLATES,
+    listQuickLibraryRows,
+} from '../library/starter/quickLibrary.js';
 
 export const OUTLINER_FOLDERS = [
     { id: 'Scene', label: 'Scene', types: ['SceneObject'] },
@@ -171,10 +177,97 @@ export function renderOutliner({
     root.appendChild(screenSection);
 }
 
-export async function renderQuickLibrary({ onPlace } = {}) {
+let quickLibrarySource = QUICK_LIBRARY_MINE;
+let quickLibraryQuery = '';
+let quickLibraryCategory = STARTER_ALL_CATEGORIES;
+let quickLibraryPlace = null;
+let quickLibraryStarterPlace = null;
+let quickLibraryTemplatePlace = null;
+
+function renderQuickLibraryChrome() {
+    const tabs = document.getElementById('scene-quick-library-tabs');
+    if (tabs) {
+        tabs.querySelectorAll('[data-source]').forEach((button) => {
+            button.classList.toggle('is-active', button.dataset.source === quickLibrarySource);
+        });
+    }
+    const filters = document.getElementById('scene-quick-library-filters');
+    if (filters) filters.classList.toggle('hidden', quickLibrarySource !== QUICK_LIBRARY_STARTER);
+    const search = document.getElementById('scene-quick-library-search');
+    if (search) {
+        search.placeholder = quickLibrarySource === QUICK_LIBRARY_TEMPLATES
+            ? 'Search room templates'
+            : 'Search';
+    }
+    const pills = document.getElementById('scene-quick-library-categories');
+    if (pills && pills.dataset.ready !== '1') {
+        pills.replaceChildren();
+        for (const category of STARTER_CATEGORIES) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.category = category.id;
+            button.textContent = category.label;
+            button.addEventListener('click', () => {
+                quickLibraryCategory = category.id;
+                renderQuickLibrary({
+                    onPlace: quickLibraryPlace,
+                    onPlaceStarter: quickLibraryStarterPlace,
+                    onSpawnTemplate: quickLibraryTemplatePlace,
+                });
+            });
+            pills.appendChild(button);
+        }
+        pills.dataset.ready = '1';
+    }
+    if (pills) {
+        pills.querySelectorAll('[data-category]').forEach((button) => {
+            button.classList.toggle('is-active', button.dataset.category === quickLibraryCategory);
+        });
+    }
+}
+
+export function bindQuickLibraryChrome({ onPlace, onPlaceStarter, onSpawnTemplate } = {}) {
+    quickLibraryPlace = onPlace || quickLibraryPlace;
+    quickLibraryStarterPlace = onPlaceStarter || quickLibraryStarterPlace;
+    quickLibraryTemplatePlace = onSpawnTemplate || quickLibraryTemplatePlace;
+    const tabs = document.getElementById('scene-quick-library-tabs');
+    if (tabs && tabs.dataset.bound !== '1') {
+        tabs.dataset.bound = '1';
+        tabs.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-source]');
+            if (!button) return;
+            if (button.dataset.source === QUICK_LIBRARY_STARTER) quickLibrarySource = QUICK_LIBRARY_STARTER;
+            else if (button.dataset.source === QUICK_LIBRARY_TEMPLATES) quickLibrarySource = QUICK_LIBRARY_TEMPLATES;
+            else quickLibrarySource = QUICK_LIBRARY_MINE;
+            renderQuickLibrary({
+                onPlace: quickLibraryPlace,
+                onPlaceStarter: quickLibraryStarterPlace,
+                onSpawnTemplate: quickLibraryTemplatePlace,
+            });
+        });
+    }
+    const search = document.getElementById('scene-quick-library-search');
+    if (search && search.dataset.bound !== '1') {
+        search.dataset.bound = '1';
+        search.addEventListener('input', () => {
+            quickLibraryQuery = search.value;
+            renderQuickLibrary({
+                onPlace: quickLibraryPlace,
+                onPlaceStarter: quickLibraryStarterPlace,
+                onSpawnTemplate: quickLibraryTemplatePlace,
+            });
+        });
+    }
+}
+
+export async function renderQuickLibrary({ onPlace, onPlaceStarter, onSpawnTemplate } = {}) {
     const list = document.getElementById('scene-quick-library-list');
     const empty = document.getElementById('scene-quick-library-empty');
     if (!list) return;
+    if (onPlace) quickLibraryPlace = onPlace;
+    if (onPlaceStarter) quickLibraryStarterPlace = onPlaceStarter;
+    if (onSpawnTemplate) quickLibraryTemplatePlace = onSpawnTemplate;
+    renderQuickLibraryChrome();
     list.replaceChildren();
     let entries = [];
     try {
@@ -182,13 +275,32 @@ export async function renderQuickLibrary({ onPlace } = {}) {
     } catch {
         entries = [];
     }
-    if (empty) empty.classList.toggle('hidden', entries.length > 0);
-    for (const entry of entries) {
+    const rows = listQuickLibraryRows({
+        source: quickLibrarySource,
+        libraryEntries: entries,
+        query: quickLibraryQuery,
+        category: quickLibraryCategory,
+    });
+    if (empty) {
+        empty.classList.toggle('hidden', rows.length > 0);
+        empty.textContent = quickLibrarySource === QUICK_LIBRARY_STARTER
+            ? 'No Starter Kit items match this filter.'
+            : quickLibrarySource === QUICK_LIBRARY_TEMPLATES
+                ? 'No room templates match this search.'
+                : 'No Library resources yet.';
+    }
+    for (const row of rows) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = `${entry.name} (${sourceLabel(entry)})`;
+        button.textContent = row.detail ? `${row.label} · ${row.detail}` : row.label;
         button.addEventListener('click', () => {
-            if (typeof onPlace === 'function') onPlace(entry.id);
+            if (row.kind === QUICK_LIBRARY_STARTER) {
+                if (typeof quickLibraryStarterPlace === 'function') quickLibraryStarterPlace(row.id);
+            } else if (row.kind === QUICK_LIBRARY_TEMPLATES) {
+                if (typeof quickLibraryTemplatePlace === 'function') quickLibraryTemplatePlace(row.id);
+            } else if (typeof quickLibraryPlace === 'function') {
+                quickLibraryPlace(row.id);
+            }
         });
         list.appendChild(button);
     }

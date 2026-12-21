@@ -1,4 +1,5 @@
 /** Pose helpers for khet position, Euler rotation, and scale. */
+import { normalizeTexturesForCanister } from '../materials/materialConfig.js';
 
 export const DEFAULT_POSITION = [0, 0, 0];
 export const DEFAULT_ROTATION = [0, 0, 0];
@@ -107,7 +108,7 @@ export function khetMetadataForCanister(khet, pose = {}) {
         originalSize: khet.originalSize ?? [0, 0, 0],
         scale,
         rotation: [rotation],
-        textures: candidOpt(khet.textures),
+        textures: candidOpt(normalizeTexturesForCanister(khet.textures)),
         animations: candidOpt(khet.animations),
         code: candidOpt(khet.code),
         hash: khet.hash ?? '',

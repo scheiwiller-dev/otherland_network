@@ -72,7 +72,7 @@ function reportPlace(text, kind, onMessage) {
     else setPlaceMessage(text, kind);
 }
 
-async function placeBytes(bytes, entryName, onMessage, poseOverride = null) {
+async function placeBytes(bytes, entryName, onMessage, poseOverride = null, colliderMode = 'auto', textures = []) {
     const target = placementTarget(nodeSettings.nodeType, { canBuild: nodeSettings.canBuild });
     const unavailable = placementUnavailableMessage(nodeSettings.nodeType, { canBuild: nodeSettings.canBuild });
     if (!target) {
@@ -82,7 +82,11 @@ async function placeBytes(bytes, entryName, onMessage, poseOverride = null) {
     const { createKhetFromBytes } = await import('../khet/create.js');
     let khet;
     try {
-        khet = await createKhetFromBytes(bytes, readKhetType(), poseOverride || readPose());
+        khet = await createKhetFromBytes(bytes, readKhetType(), {
+            ...(poseOverride || readPose()),
+            colliderMode,
+            textures: Array.isArray(textures) ? textures : [],
+        });
     } catch (error) {
         log.error('Library place parse failed:', error);
         reportPlace(LIBRARY_MESSAGES.notGlbPayload, 'error', onMessage);
@@ -95,7 +99,7 @@ async function placeBytes(bytes, entryName, onMessage, poseOverride = null) {
             await saveTreehouseKhet(khet, { saveToCache, nodeSettings, khetController });
             await updateKhetTable();
             reportPlace(`Placed ${entryName} in your TreeHouse.`, 'ok', onMessage);
-            return true;
+            return khet;
         } catch (error) {
             log.error('Library TreeHouse place failed:', error);
             const detail = error && error.message ? error.message : 'Could not place this resource in your TreeHouse.';
@@ -110,7 +114,7 @@ async function placeBytes(bytes, entryName, onMessage, poseOverride = null) {
         const { updateKhetTable } = await import('../khet.js');
         await updateKhetTable();
         reportPlace(`Uploading ${entryName} to this node.`, 'ok', onMessage);
-        return true;
+        return khet;
     } catch (error) {
         log.error('Library node place failed:', error);
         const detail = error && error.message ? error.message : 'Could not upload this resource to the node.';
@@ -134,6 +138,51 @@ async function placeEntry(entry, onMessage, poseOverride = null) {
         log.error('Library size update failed:', error);
     }
     return placeBytes(resolved.bytes, entry.name, onMessage, poseOverride);
+}
+
+/**
+ * Place already-exported GLB bytes through the same TreeHouse/node pipeline.
+ * Starter Kit items use this after lazy in-browser generation.
+ */
+export async function placeGeneratedGlb(bytes, name, { onMessage, pose, colliderMode, textures } = {}) {
+    const unavailable = placementUnavailableMessage(nodeSettings.nodeType, { canBuild: nodeSettings.canBuild });
+    if (unavailable) {
+        reportPlace(unavailable, 'error', onMessage);
+        return false;
+    }
+    if (!bytes) {
+        reportPlace('Choose a Library resource to place.', 'error', onMessage);
+        return false;
+    }
+    return placeBytes(bytes, name || 'resource', onMessage, pose || null, colliderMode || 'auto', textures || []);
+}
+
+/** Place a built-in Starter Kit block without writing it to IndexedDB first. */
+export async function placeStarterResource(id, { onMessage, pose, textures } = {}) {
+    const unavailable = placementUnavailableMessage(nodeSettings.nodeType, { canBuild: nodeSettings.canBuild });
+    if (unavailable) {
+        reportPlace(unavailable, 'error', onMessage);
+        return false;
+    }
+    if (!id) {
+        reportPlace('Choose a Starter Kit item to place.', 'error', onMessage);
+        return false;
+    }
+    try {
+        const { getStarterGlb } = await import('../library/starter/export.js');
+        const record = await getStarterGlb(id);
+        return placeGeneratedGlb(record.bytes, record.name, {
+            onMessage,
+            pose,
+            colliderMode: record.colliderMode,
+            textures,
+        });
+    } catch (error) {
+        log.error('Starter Kit place failed:', error);
+        const detail = error && error.message ? error.message : 'Could not prepare this Starter Kit item.';
+        reportPlace(detail, 'error', onMessage);
+        return false;
+    }
 }
 
 /** Place an existing Library resource through the same TreeHouse/node pipeline. */

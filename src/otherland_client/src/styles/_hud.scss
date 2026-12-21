@@ -68,8 +68,8 @@
 #world-edit-in-3d-btn {
   position: fixed;
   top: 16px;
-  right: 16px;
-  z-index: 40;
+  right: 220px;
+  z-index: 1002;
   padding: 10px 14px;
   background: $background-dark;
   color: $secondary-color;
@@ -245,6 +245,118 @@
     display: none;
   }
 
+  .scene-editor-material {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 8px 0;
+    font-size: 12px;
+
+    summary {
+      cursor: pointer;
+      color: $primary-color;
+      margin-bottom: 4px;
+    }
+
+    label {
+      display: grid;
+      gap: 2px;
+    }
+
+    select,
+    input[type='number'],
+    input[type='color'] {
+      width: 100%;
+      box-sizing: border-box;
+      background: #222;
+      color: $secondary-color;
+      border: 1px solid $primary-color;
+      border-radius: 4px;
+      padding: 4px;
+    }
+
+    input[type='range'] {
+      width: 100%;
+    }
+
+    #scene-editor-material-filename {
+      display: block;
+      margin: 0;
+      opacity: 0.85;
+    }
+
+    #scene-editor-material-preview {
+      display: block;
+      width: 100%;
+      height: 72px;
+      max-height: 72px;
+      object-fit: contain;
+      background: #111;
+      border: 1px solid $primary-color;
+      border-radius: 4px;
+    }
+
+    #scene-editor-material-preview.hidden {
+      display: none;
+    }
+  }
+
+  .scene-editor-material-image {
+    display: flex;
+    gap: 6px;
+    align-items: end;
+  }
+
+  .scene-editor-file-label {
+    flex: 1;
+  }
+
+  .scene-editor-uv-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .scene-editor-align-row,
+  .scene-editor-material-clipboard {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    grid-column: 2 / 5;
+  }
+
+  #scene-editor-texture-library {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+  }
+
+  #scene-editor-texture-empty {
+    margin: 0;
+    opacity: 0.8;
+  }
+
+  #scene-editor-texture-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .scene-editor-texture-thumb {
+    padding: 0;
+    min-height: 56px;
+    overflow: hidden;
+    border: 1px solid $primary-color;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 56px;
+      object-fit: cover;
+    }
+  }
+
   .scene-editor-fields {
     display: grid;
     grid-template-columns: 72px 1fr 1fr 1fr;
@@ -342,13 +454,49 @@
 }
 
 #scene-quick-library {
-  right: 280px;
+  right: 316px;
   bottom: 16px;
+  width: 240px;
+  box-sizing: border-box;
 
   #scene-quick-library-empty,
   #scene-quick-library-status {
     margin: 0 0 8px;
     font-size: 12px;
+  }
+
+  #scene-quick-library-status {
+    min-height: 1.2em;
+  }
+
+  #scene-quick-library-tabs,
+  #scene-quick-library-categories {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 8px;
+  }
+
+  #scene-quick-library-tabs button,
+  #scene-quick-library-categories button {
+    width: auto;
+    text-align: center;
+  }
+
+  #scene-quick-library-search {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 8px;
+    padding: 6px 8px;
+    background: #111;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+
+  #scene-quick-library-filters.hidden {
+    display: none;
   }
 
   #scene-quick-library-list {

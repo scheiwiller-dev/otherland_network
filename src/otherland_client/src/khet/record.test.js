@@ -24,6 +24,7 @@ describe('assembleKhet', () => {
             hash: 'abc',
             code: [],
             supportedInteractions: ['editProperty'],
+            colliderMode: 'auto',
         });
         expect(khet.gltfData).toBe(gltfData);
     });

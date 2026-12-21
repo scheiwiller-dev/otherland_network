@@ -17,8 +17,9 @@ describe('Rapier physics', () => {
 
         const controller = world.createCharacterController(0.01);
         controller.setMaxSlopeClimbAngle((45 * Math.PI) / 180);
-        controller.setMinSlopeSlideAngle((30 * Math.PI) / 180);
-        controller.enableAutostep(0.5, 0.2, true);
+        controller.setMinSlopeSlideAngle((45 * Math.PI) / 180);
+        controller.enableAutostep(0.38, 0.15, true);
+        controller.enableSnapToGround(0.35);
         controller.computeColliderMovement(
             body.collider(0),
             new RAPIER.Vector3(0, -0.01, 0),

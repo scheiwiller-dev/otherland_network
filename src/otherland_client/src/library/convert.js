@@ -406,6 +406,23 @@ async function exportGlb(scene, animations) {
     throw new ConvertError(CONVERT_MESSAGES.convertFailed);
 }
 
+/**
+ * Export a Three.js object to canonical GLB bytes.
+ * Used by the Starter Kit so generated blocks share the Library converter.
+ */
+export async function exportObjectToGlb(object, animations = []) {
+    const scene = asScene(object);
+    normalizeMaterials(scene);
+    const stats = computeSceneStats(scene);
+    if (!stats.meshCount || !stats.triangleCount) {
+        throw new ConvertError(CONVERT_MESSAGES.noMesh);
+    }
+    const bytes = await exportGlb(scene, animations);
+    if (!looksLikeGlb(bytes)) throw new ConvertError(CONVERT_MESSAGES.convertFailed);
+    if (bytes.byteLength > LIBRARY_MAX_BYTES) throw new ConvertError(LIBRARY_MESSAGES.tooLarge);
+    return { bytes, stats };
+}
+
 async function statsFromGlb(bytes) {
     try {
         const gltf = await parseGltf(toArrayBuffer(bytes), '');

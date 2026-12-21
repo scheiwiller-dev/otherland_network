@@ -21,6 +21,77 @@
         outline-offset: -8px;
       }
 
+      #library-section-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0 0 16px;
+
+        button {
+          margin: 0;
+        }
+
+        button.is-active {
+          background: $primary-color;
+          color: $high-contrast-color;
+        }
+      }
+
+      #library-mine-section.hidden,
+      #library-starter-section.hidden,
+      #library-templates-section.hidden,
+      #library-sources-section.hidden,
+      #library-upload-section.hidden,
+      #library-starter-empty.hidden,
+      #library-starter-list.hidden,
+      #library-starter-actions.hidden,
+      #library-templates-detail.hidden,
+      #library-templates-progress.hidden {
+        display: none;
+      }
+
+      .library-template-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+        margin: 0 0 16px;
+      }
+
+      .library-template-card {
+        padding: 12px;
+        border: 1px solid $primary-color;
+        border-radius: 8px;
+        background: rgba(0, 0, 0, 0.28);
+        cursor: pointer;
+
+        h3 {
+          margin: 0 0 6px;
+          color: $primary-color;
+        }
+
+        p {
+          margin: 0 0 8px;
+          color: #c9d4dc;
+          line-height: 1.4;
+        }
+
+        button {
+          margin: 0;
+        }
+      }
+
+      .library-template-card.is-selected {
+        outline: 2px solid $primary-color;
+      }
+
+      #library-templates-progress {
+        margin: 12px 0;
+
+        progress {
+          width: min(420px, 100%);
+        }
+      }
+
       #library-toolbar {
         display: flex;
         align-items: center;
@@ -183,6 +254,100 @@
         &.is-ok {
           color: $primary-color;
         }
+      }
+
+      #library-starter-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
+        gap: 28px;
+        align-items: start;
+        margin-bottom: 12px;
+      }
+
+      .library-starter-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0 0 12px;
+      }
+
+      .library-starter-pill {
+        margin: 0;
+        padding: 6px 10px;
+        font-size: 13px;
+      }
+
+      .library-starter-pill.is-active {
+        background: $primary-color;
+        color: $high-contrast-color;
+      }
+
+      #library-starter-search {
+        width: min(240px, 100%);
+        box-sizing: border-box;
+        padding: 10px 12px;
+        font-size: 16px;
+        background: black;
+        color: $secondary-color;
+        border: 1px solid $primary-color;
+        border-radius: 6px;
+      }
+
+      #library-starter-list {
+        max-height: 360px;
+        width: 100%;
+        overflow-y: auto;
+        box-sizing: border-box;
+
+        table {
+          width: 100%;
+          border-collapse: collapse;
+
+          tr th {
+            text-align: left;
+            padding-bottom: 12px;
+          }
+
+          tbody tr {
+            cursor: pointer;
+          }
+
+          tbody tr:hover td,
+          tbody tr.is-selected td {
+            color: $primary-color;
+          }
+
+          tr td {
+            padding: 0 16px 14px 0;
+            overflow-wrap: anywhere;
+            vertical-align: top;
+          }
+
+          tr td:last-child {
+            padding-right: 0;
+          }
+        }
+      }
+
+      #library-starter-preview-frame {
+        width: 100%;
+        height: 280px;
+        border: 1px solid $primary-color;
+        border-radius: 8px;
+        box-shadow: 0 0 20px rgba($primary-color, 0.2);
+        overflow: hidden;
+        background: #05080c;
+      }
+
+      #library-starter-preview-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      #library-starter-meta {
+        margin: 8px 0;
+        color: #c9d4dc;
       }
 
       #library-sources-section {

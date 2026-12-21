@@ -28,6 +28,7 @@ import { animator } from '../animation.js';
 import { editorHistory } from './history.js';
 import {
     bindOutlinerChrome,
+    bindQuickLibraryChrome,
     renderOutliner,
     renderQuickLibrary,
     setOutlinerVisible,
@@ -42,6 +43,33 @@ import { replicantRuntime } from '../entities/replicantApi.js';
 import { showAddScreenDialog } from '../ui/screenDialog.js';
 import { validateScreenUrl } from '../screens/url.js';
 import { createLogger } from '../utils/logger.js';
+import {
+    applyMaterialConfig,
+    refreshMaterialUv,
+} from '../materials/applyMaterial.js';
+import {
+    cloneMaterialSnapshot,
+    defaultMaterialConfig,
+    materialSnapshotsEqual,
+    treehouseMetadataFromKhet,
+} from '../materials/materialConfig.js';
+import { assignMaterialToKhet, persistTreehouseMaterial, peerMaterialPayload } from '../materials/persistMaterial.js';
+import {
+    bindMaterialInspector,
+    hideMaterialInspector,
+    materialHudStateFromKhet,
+    showMaterialInspector,
+    writeMaterialHud,
+} from './materialInspector.js';
+import {
+    boundsFromBox3,
+    dropOriginFromBounds,
+    dropPoseToSurface,
+    findSurfaceYBelow,
+    resetRotationPose,
+    snapPoseToNearestEdge,
+} from './alignment.js';
+import { peekMaterialClipboard, similarKhetIds } from '../materials/materialClipboard.js';
 
 export {
     degreesToRadians,
@@ -290,6 +318,7 @@ function refreshHud() {
         }
         if (portal) writeHudPose(portalPose(portal));
         writeScreenInspector(null);
+        hideMaterialInspector();
         updateModeButtons();
         return;
     }
@@ -300,12 +329,14 @@ function refreshHud() {
         }
         if (screen) writeHudPose(screenPose(screen));
         writeScreenInspector(screen);
+        hideMaterialInspector();
         updateModeButtons();
         return;
     }
     if (!editor.selectedMesh || !editor.selectedKhetId) {
         if (label) label.textContent = 'Click a placed object to select it';
         writeScreenInspector(null);
+        hideMaterialInspector();
         return;
     }
     writeScreenInspector(null);
@@ -319,6 +350,7 @@ function refreshHud() {
     if (colliderSelect) {
         colliderSelect.value = normalizeColliderMode(khet?.colliderMode || editor.selectedMesh.userData.colliderMode);
     }
+    showMaterialInspector(khet);
     updateModeButtons();
 }
 
@@ -481,6 +513,7 @@ function applyPoseToKhet(khetId, pose) {
         const loaded = worldController.loadedKhets.get(khetId);
         if (loaded) loaded.body = mesh.userData.body;
     }
+    refreshMaterialUv(mesh, khet);
     if (editor.selectedKhetId === khetId) {
         editor.selectedMesh = mesh;
         if (editor.transform) editor.transform.attach(mesh);
@@ -507,66 +540,104 @@ function updateHistoryButtons() {
     if (redoBtn) redoBtn.disabled = !editorHistory.canRedo();
 }
 
-function undoEdit() {
+async function applyMaterialCommand(khetId, snapshot) {
+    const mesh = findMeshByKhetId(khetId);
+    const khet = khetController.getKhet(khetId);
+    if (!mesh || !khet || !snapshot) return;
+    assignMaterialToKhet(khet, snapshot.config, snapshot.albedo);
+    await applyMaterialConfig(mesh, snapshot.config || defaultMaterialConfig(), {
+        albedoBytes: snapshot.albedo,
+        originalSize: khet.originalSize,
+        scale: [mesh.scale.x, mesh.scale.y, mesh.scale.z],
+    });
+    if (editor.selectedKhetId === khetId) writeMaterialHud(snapshot.config, snapshot.albedo);
+    await persistMaterialEdit(khet);
+}
+
+async function applyHistoryCommand(command, direction) {
+    if (!command) return;
+    if (command.type === 'group') {
+        const steps = direction === 'undo' ? [...command.commands].reverse() : command.commands;
+        for (const step of steps) await applyHistoryCommand(step, direction);
+        return;
+    }
+    if (command.type === 'transform') {
+        applyPoseToKhet(command.khetId, direction === 'undo' ? command.before : command.after);
+        return;
+    }
+    if (command.type === 'material') {
+        await applyMaterialCommand(command.khetId, direction === 'undo' ? command.before : command.after);
+        return;
+    }
+    if (command.type === 'spawn') {
+        const { removeSpawnedKhets, restoreSpawnedKhets } = await import('../library/starter/spawnRoom.js');
+        if (direction === 'undo') {
+            await removeSpawnedKhets(command.khetIds || []);
+            for (const khetId of command.khetIds || []) {
+                worldController.unloadKhet(khetId, viewerState.scene, viewerState.world);
+            }
+        } else {
+            await restoreSpawnedKhets(command.snapshots || []);
+        }
+        await refreshLoadedWorld();
+        return;
+    }
+    const side = direction === 'undo' ? 'before' : 'after';
+    if (command.type === 'screen-transform' || command.type === 'screen-props') {
+        const pose = command[side];
+        screenRuntime.manager?.updateScreen(command.screenId, pose);
+        const screen = screenRuntime.manager?.getScreen(command.screenId);
+        if (screen) selectScreen(screen.group);
+        await screenRuntime.persist();
+        return;
+    }
+    if (command.type === 'screen-add') {
+        if (direction === 'undo') {
+            screenRuntime.manager?.removeScreen(command.screen.id);
+            clearSelection();
+        } else {
+            const screen = screenRuntime.manager?.addScreen(command.screen);
+            if (screen) selectScreen(screen.group);
+        }
+        await screenRuntime.persist();
+        refreshEditorChrome();
+        return;
+    }
+    if (command.type === 'screen-delete') {
+        if (direction === 'undo') {
+            const screen = screenRuntime.manager?.addScreen(command.screen);
+            if (screen) selectScreen(screen.group);
+        } else {
+            screenRuntime.manager?.removeScreen(command.screen.id);
+            clearSelection();
+        }
+        await screenRuntime.persist();
+        refreshEditorChrome();
+    }
+}
+
+async function undoEdit() {
     const command = editorHistory.undo();
     if (!command) {
         updateHistoryButtons();
         return;
     }
     editor.applyingHistory = true;
-    applyHistoryCommand(command, 'before');
+    await applyHistoryCommand(command, 'undo');
     editor.applyingHistory = false;
     updateHistoryButtons();
 }
 
-function redoEdit() {
+async function redoEdit() {
     const command = editorHistory.redo();
     if (!command) {
         updateHistoryButtons();
         return;
     }
     editor.applyingHistory = true;
-    applyHistoryCommand(command, 'after');
+    await applyHistoryCommand(command, 'redo');
     editor.applyingHistory = false;
     updateHistoryButtons();
-}
-
-function applyHistoryCommand(command, side) {
-    if (command.type === 'transform') {
-        applyPoseToKhet(command.khetId, command[side]);
-        return;
-    }
-    if (command.type === 'screen-transform' || command.type === 'screen-props') {
-        const pose = command[side];
-        screenRuntime.manager?.updateScreen(command.screenId, pose);
-        const screen = screenRuntime.manager?.getScreen(command.screenId);
-        if (screen) selectScreen(screen.group);
-        screenRuntime.persist();
-        return;
-    }
-    if (command.type === 'screen-add') {
-        if (side === 'before') {
-            screenRuntime.manager?.removeScreen(command.screen.id);
-            clearSelection();
-        } else {
-            const screen = screenRuntime.manager?.addScreen(command.screen);
-            if (screen) selectScreen(screen.group);
-        }
-        screenRuntime.persist();
-        refreshEditorChrome();
-        return;
-    }
-    if (command.type === 'screen-delete') {
-        if (side === 'before') {
-            const screen = screenRuntime.manager?.addScreen(command.screen);
-            if (screen) selectScreen(screen.group);
-        } else {
-            screenRuntime.manager?.removeScreen(command.screen.id);
-            clearSelection();
-        }
-        screenRuntime.persist();
-        refreshEditorChrome();
-    }
 }
 
 function refreshEditorChrome() {
@@ -691,6 +762,7 @@ function onDraggingChanged(event) {
             return;
         }
         syncSelectedCollider();
+        refreshMaterialUv(editor.selectedMesh, khetController.getKhet(editor.selectedKhetId));
         editor.dirty = true;
         if (editor.selectedMesh && editor.dragBefore) {
             recordTransform(editor.selectedKhetId, editor.dragBefore, meshToKhetPose(editor.selectedMesh));
@@ -722,7 +794,10 @@ function onObjectChange() {
         writeHudPose(screenPose({ group: editor.selectedMesh }));
         return;
     }
-    if (editor.selectedMesh) writeHudPose(meshToKhetPose(editor.selectedMesh));
+    if (editor.selectedMesh) {
+        writeHudPose(meshToKhetPose(editor.selectedMesh));
+        refreshMaterialUv(editor.selectedMesh, khetController.getKhet(editor.selectedKhetId));
+    }
 }
 
 function ensureControls() {
@@ -834,7 +909,11 @@ function onKeyDown(event) {
     if (key === 'w') setMode('translate');
     if (key === 'e') setMode('rotate');
     if (key === 'r') setMode('scale');
-    if (key === 'g') toggleSnap();
+    if (key === 'g' && !event.shiftKey) toggleSnap();
+    if (key === 'f') {
+        event.preventDefault();
+        dropSelectedToFloor();
+    }
 }
 
 function applyColliderMode() {
@@ -845,11 +924,73 @@ function applyColliderMode() {
     if (khet) khet.colliderMode = mode;
     syncSelectedCollider();
     if (nodeSettings.nodeType === 0 && khet) {
-        const metadata = { ...khet };
-        delete metadata.gltfData;
-        nodeSettings.localKhets[khet.khetId] = metadata;
+        nodeSettings.localKhets[khet.khetId] = treehouseMetadataFromKhet(khet);
         nodeSettings.saveLocalKhets();
     }
+}
+
+function currentMaterialState() {
+    if (!editor.selectedKhetId) return null;
+    const khet = khetController.getKhet(editor.selectedKhetId);
+    if (!khet) return null;
+    return materialHudStateFromKhet(khet);
+}
+
+async function previewSelectedMaterial(config, albedo) {
+    if (!editor.selectedMesh || !editor.selectedKhetId) return;
+    const khet = khetController.getKhet(editor.selectedKhetId);
+    await applyMaterialConfig(editor.selectedMesh, config, {
+        albedoBytes: albedo,
+        originalSize: khet?.originalSize,
+        scale: [editor.selectedMesh.scale.x, editor.selectedMesh.scale.y, editor.selectedMesh.scale.z],
+    });
+}
+
+async function persistMaterialEdit(khet) {
+    if (!khet) return;
+    khetController.khets[khet.khetId] = khet;
+    if (nodeSettings.nodeType === 0) {
+        await persistTreehouseMaterial(khet, { nodeSettings, saveToCache });
+    } else if (nodeSettings.nodeType === 2) {
+        try {
+            const actor = await getUserNodeActor();
+            if (actor) {
+                await actor.updateKhetMetadata(khet.khetId, khetMetadataForCanister(khet));
+            }
+        } catch (error) {
+            log.error('Failed to persist material metadata:', error);
+        }
+    }
+    try {
+        const { online } = await import('../peermesh.js');
+        if (online.isHosting) online.send('khet-material', peerMaterialPayload(khet));
+    } catch (error) {
+        log.debug('Peer material broadcast skipped:', error);
+    }
+}
+
+async function commitSelectedMaterial(config, albedo, before) {
+    if (editor.applyingHistory || !editor.selectedKhetId || !editor.selectedMesh) return;
+    const khet = khetController.getKhet(editor.selectedKhetId);
+    if (!khet) return;
+    const next = cloneMaterialSnapshot(config, albedo);
+    const previous = before
+        ? cloneMaterialSnapshot(before.config, before.albedo)
+        : (() => {
+            const state = materialHudStateFromKhet(khet);
+            return cloneMaterialSnapshot(state.config, state.albedo);
+        })();
+    if (materialSnapshotsEqual(previous, next)) return;
+    assignMaterialToKhet(khet, next.config, next.albedo);
+    editorHistory.push({
+        type: 'material',
+        khetId: khet.khetId,
+        before: previous,
+        after: next,
+    });
+    updateHistoryButtons();
+    editor.dirty = true;
+    await persistMaterialEdit(khet);
 }
 
 function onHudInput() {
@@ -894,9 +1035,102 @@ function onHudInput() {
     }
     applyPoseToMesh(editor.selectedMesh, pose);
     syncSelectedCollider();
+    refreshMaterialUv(editor.selectedMesh, khetController.getKhet(editor.selectedKhetId));
     editor.dirty = true;
     recordTransform(editor.selectedKhetId, before, meshToKhetPose(editor.selectedMesh));
     if (editor.boxHelper) editor.boxHelper.update();
+}
+
+function selectedWorldBounds() {
+    if (!editor.selectedMesh) return null;
+    editor.selectedMesh.updateMatrixWorld(true);
+    return boundsFromBox3(new THREE.Box3().setFromObject(editor.selectedMesh));
+}
+
+function otherEditableMeshes() {
+    return getEditableKhetMeshes().filter((mesh) => mesh !== editor.selectedMesh);
+}
+
+function otherWorldBounds() {
+    return otherEditableMeshes().map((mesh) => {
+        mesh.updateMatrixWorld(true);
+        return boundsFromBox3(new THREE.Box3().setFromObject(mesh));
+    });
+}
+
+async function commitAlignedPose(nextPose, statusText) {
+    if (!editor.selectedMesh || !editor.selectedKhetId || !nextPose) return false;
+    const before = clonePose(meshToKhetPose(editor.selectedMesh));
+    applyPoseToKhet(editor.selectedKhetId, nextPose);
+    recordTransform(editor.selectedKhetId, before, meshToKhetPose(editor.selectedMesh));
+    editor.dirty = true;
+    await persistSelected();
+    const status = document.getElementById('scene-editor-status');
+    if (status && statusText) status.textContent = statusText;
+    return true;
+}
+
+async function dropSelectedToFloor() {
+    if (!editor.selectedMesh || editor.selectedPortalId || editor.selectedScreenId) return false;
+    const bounds = selectedWorldBounds();
+    if (!bounds) return false;
+    const surfaceY = findSurfaceYBelow({
+        origin: dropOriginFromBounds(bounds),
+        meshes: otherEditableMeshes(),
+        ignoreRoot: editor.selectedMesh,
+        fallbackY: 0,
+        raycaster: editor.raycaster,
+    });
+    const pose = dropPoseToSurface(meshToKhetPose(editor.selectedMesh), bounds, surfaceY);
+    return commitAlignedPose(pose, 'Dropped to floor');
+}
+
+async function snapSelectedToEdge() {
+    if (!editor.selectedMesh || editor.selectedPortalId || editor.selectedScreenId) return false;
+    const bounds = selectedWorldBounds();
+    const result = snapPoseToNearestEdge(meshToKhetPose(editor.selectedMesh), bounds, otherWorldBounds());
+    if (!result.snapped) {
+        const status = document.getElementById('scene-editor-status');
+        if (status) status.textContent = 'No nearby edge to snap to';
+        return false;
+    }
+    return commitAlignedPose(result.pose, 'Snapped to nearest edge');
+}
+
+async function resetSelectedRotation() {
+    if (!editor.selectedMesh || editor.selectedPortalId || editor.selectedScreenId) return false;
+    const pose = resetRotationPose(meshToKhetPose(editor.selectedMesh));
+    return commitAlignedPose(pose, 'Reset rotation');
+}
+
+async function applyCopiedMaterialToSimilar() {
+    const copied = peekMaterialClipboard();
+    const source = editor.selectedKhetId ? khetController.getKhet(editor.selectedKhetId) : null;
+    if (!copied || !source) return;
+    const ids = similarKhetIds(khetController.khets, source);
+    if (!ids.length) {
+        const status = document.getElementById('scene-editor-status');
+        if (status) status.textContent = 'No similar objects to paint';
+        return;
+    }
+    const commands = [];
+    for (const khetId of ids) {
+        const khet = khetController.getKhet(khetId);
+        if (!khet) continue;
+        const beforeState = materialHudStateFromKhet(khet);
+        const before = cloneMaterialSnapshot(beforeState.config, beforeState.albedo);
+        const after = cloneMaterialSnapshot(copied.config, copied.albedo);
+        if (materialSnapshotsEqual(before, after)) continue;
+        await applyMaterialCommand(khetId, after);
+        commands.push({ type: 'material', khetId, before, after });
+    }
+    if (commands.length) {
+        editorHistory.push({ type: 'group', label: 'Apply material to similar', commands });
+        updateHistoryButtons();
+        editor.dirty = true;
+    }
+    const status = document.getElementById('scene-editor-status');
+    if (status) status.textContent = `Applied material to ${commands.length} similar object${commands.length === 1 ? '' : 's'}`;
 }
 
 async function persistSelected() {
@@ -949,9 +1183,7 @@ async function persistSelected() {
     khetController.khets[khet.khetId] = khet;
 
     if (nodeSettings.nodeType === 0) {
-        const metadata = { ...khet };
-        delete metadata.gltfData;
-        nodeSettings.localKhets[khet.khetId] = metadata;
+        nodeSettings.localKhets[khet.khetId] = treehouseMetadataFromKhet(khet);
         nodeSettings.saveLocalKhets();
         await saveToCache(khet.khetId, khet);
     }
@@ -1152,6 +1384,43 @@ async function deleteSelected() {
     await refreshLoadedWorld();
 }
 
+async function afterQuickPlace(placed) {
+    if (!placed) return;
+    await khetController.loadAllKhets();
+    await refreshLoadedWorld();
+    await renderQuickLibrary({
+        onPlace: placeLibraryInFront,
+        onPlaceStarter: placeStarterInFront,
+        onSpawnTemplate: spawnTemplateInEditor,
+    });
+}
+
+async function spawnTemplateInEditor(templateId) {
+    const status = document.getElementById('scene-quick-library-status')
+        || document.getElementById('scene-editor-status');
+    const originPose = cameraFrontPose();
+    const { spawnRoomTemplate, snapshotSpawnedKhets } = await import('../library/starter/spawnRoom.js');
+    const result = await spawnRoomTemplate(templateId, {
+        origin: [originPose.position[0], 0, originPose.position[2]],
+        onProgress: ({ text }) => {
+            if (status) status.textContent = text || '';
+        },
+    });
+    if (!result.ok) return;
+    if (editor.active && result.khets.length) {
+        editorHistory.push({
+            type: 'spawn',
+            label: result.template?.name || templateId,
+            khetIds: result.khets.map((khet) => khet.khetId),
+            snapshots: snapshotSpawnedKhets(result.khets),
+        });
+        updateHistoryButtons();
+    }
+    await afterQuickPlace(true);
+    const editorStatus = document.getElementById('scene-editor-status');
+    if (editorStatus) editorStatus.textContent = result.message;
+}
+
 async function placeLibraryInFront(entryId) {
     const { placeLibraryResource } = await import('../ui/libraryPlace.js');
     const status = document.getElementById('scene-quick-library-status');
@@ -1161,10 +1430,19 @@ async function placeLibraryInFront(entryId) {
             if (status) status.textContent = text || '';
         },
     });
-    if (!placed) return;
-    await khetController.loadAllKhets();
-    await refreshLoadedWorld();
-    await renderQuickLibrary({ onPlace: placeLibraryInFront });
+    await afterQuickPlace(placed);
+}
+
+async function placeStarterInFront(itemId) {
+    const { placeStarterResource } = await import('../ui/libraryPlace.js');
+    const status = document.getElementById('scene-quick-library-status');
+    const placed = await placeStarterResource(itemId, {
+        pose: cameraFrontPose(),
+        onMessage: (text) => {
+            if (status) status.textContent = text || '';
+        },
+    });
+    await afterQuickPlace(placed);
 }
 
 function toggleLibraryDrawer() {
@@ -1206,7 +1484,16 @@ export async function enterSceneEditor() {
         refreshHud();
         refreshEditorChrome();
         writeEnvironmentForm(EDITOR_ENV_IDS);
-        await renderQuickLibrary({ onPlace: placeLibraryInFront });
+        bindQuickLibraryChrome({
+            onPlace: placeLibraryInFront,
+            onPlaceStarter: placeStarterInFront,
+            onSpawnTemplate: spawnTemplateInEditor,
+        });
+        await renderQuickLibrary({
+            onPlace: placeLibraryInFront,
+            onPlaceStarter: placeStarterInFront,
+            onSpawnTemplate: spawnTemplateInEditor,
+        });
         viewerState.canvas?.focus();
         return true;
     } catch (error) {
@@ -1316,6 +1603,7 @@ export function exitSceneEditor() {
     setHudVisible(false);
     setOutlinerVisible(false);
     hideEditGrid();
+    hideMaterialInspector();
     editorHistory.clear();
     const friendsHud = document.getElementById('friends-list-hud');
     if (friendsHud) friendsHud.style.display = '';
@@ -1349,7 +1637,20 @@ function bindHud() {
     bindClick('scene-editor-add-replicant', () => { addDemoReplicant(); });
     bindClick('scene-editor-add-screen', () => { addScreenFromDialog(); });
     bindClick('scene-editor-screen-apply', () => { applyScreenInspector(); });
+    bindClick('scene-editor-drop-floor', () => { dropSelectedToFloor(); });
+    bindClick('scene-editor-snap-edge', () => { snapSelectedToEdge(); });
+    bindClick('scene-editor-reset-rotation', () => { resetSelectedRotation(); });
     bindEnvironmentForm(EDITOR_ENV_IDS, { live: true });
+    bindMaterialInspector({
+        getState: currentMaterialState,
+        onPreview: previewSelectedMaterial,
+        onCommit: commitSelectedMaterial,
+        onApplySimilar: applyCopiedMaterialToSimilar,
+        onStatus: (text) => {
+            const status = document.getElementById('scene-editor-status');
+            if (status) status.textContent = text || '';
+        },
+    });
     for (const id of [
         'scene-editor-screen-url',
         'scene-editor-screen-title',

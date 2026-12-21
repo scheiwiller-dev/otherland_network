@@ -2,7 +2,7 @@ import Peer from 'peerjs';
 import { nodeSettings } from './runtime/nodeState.js';
 import { getUserNodeActor } from './nodeManager.js';
 import { Principal } from '@icp-sdk/core/principal';
-import { viewerState } from './runtime/sceneContext.js';
+import { sceneObjects, viewerState } from './runtime/sceneContext.js';
 import { avatarState } from './avatar.js';
 import { userIsInWorld } from './ui/menuEvents.js';
 import { user } from './runtime/userState.js';
@@ -17,6 +17,8 @@ import {
     setPeerIdDisplay,
 } from './peerDisplay.js';
 import { shouldAnnouncePeer, tabIsVisible } from './cycleGuards.js';
+import { restoreTexturesFromPeer, serializeTexturesForPeer, restoreTexturesFromCache } from './materials/materialConfig.js';
+import { applyKhetMaterials } from './materials/applyMaterial.js';
 
 const log = createLogger('peermesh');
 
@@ -64,6 +66,9 @@ function prepareForSending(khet) {
         const [principal, blobId, size] = prepared.gltfDataRef[0];
         prepared.gltfDataRef = [[principal.toText(), blobId, size.toString()]];
     }
+    if (prepared.textures) {
+        prepared.textures = serializeTexturesForPeer(prepared.textures);
+    }
     return prepared;
 }
 
@@ -78,6 +83,9 @@ function restoreAfterReceiving(khet) {
     }
     if (khet.gltfData instanceof ArrayBuffer) {
         khet.gltfData = new Uint8Array(khet.gltfData);
+    }
+    if (khet.textures) {
+        khet.textures = restoreTexturesFromPeer(khet.textures);
     }
     return khet;
 }
@@ -515,9 +523,27 @@ export const online = {
                         const preparedKhets = {};
                         for (const [khetId, khet] of Object.entries(nodeSettings.localKhets)) {
                             const { gltfData, ...metadata } = khet;
+                            const cachedKhet = await getFromCache(khetId);
+                            metadata.textures = restoreTexturesFromCache(metadata.textures, cachedKhet?.textures);
                             preparedKhets[khetId] = prepareForSending(metadata);
                         }
                         this.send("khetlist", preparedKhets, peerId);
+                    }
+                    break;
+
+                case "khet-material":
+                    if (this.isJoined && data.value?.khetId) {
+                        const khetId = data.value.khetId;
+                        const textures = restoreTexturesFromPeer(data.value.textures);
+                        if (this.khets[khetId]) this.khets[khetId].textures = textures;
+                        const live = khetController.getKhet(khetId);
+                        if (live) live.textures = textures;
+                        const mesh = sceneObjects.find((obj) => obj?.userData?.khetId === khetId);
+                        if (mesh && live) {
+                            applyKhetMaterials(mesh, live).catch((error) => {
+                                log.error(`Failed to apply live material for ${khetId}:`, error);
+                            });
+                        }
                     }
                     break;
 

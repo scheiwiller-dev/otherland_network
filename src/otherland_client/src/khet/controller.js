@@ -2,6 +2,7 @@ import { nodeSettings } from '../runtime/nodeState.js';
 import { getUserNodeActor } from '../nodeManager.js';
 import { getFromCache, saveToCache } from '../storage/idbCache.js';
 import { applyKhetPoseDefaults } from './pose.js';
+import { mergeCachedKhetAssets } from '../materials/persistMaterial.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('khet/controller');
@@ -22,7 +23,7 @@ export const khetController = {
                 // Get 3D data from cache
                 const cachedKhet = await getFromCache(khetId);
                 if (cachedKhet && cachedKhet.gltfData) {
-                    const khet = applyKhetPoseDefaults({ ...khetMetadata, gltfData: cachedKhet.gltfData });
+                    const khet = applyKhetPoseDefaults(mergeCachedKhetAssets(khetMetadata, cachedKhet));
                     this.khets[khetId] = khet;
                     allKhets.push(khet);
                 } else {
@@ -91,6 +92,9 @@ export const khetController = {
                     const cachedKhet = await getFromCache(khet.khetId);
                     if (cachedKhet && cachedKhet.gltfData) {
                         khet.gltfData = cachedKhet.gltfData;
+                        if (cachedKhet.textures) {
+                            khet.textures = mergeCachedKhetAssets(khet, cachedKhet).textures;
+                        }
                         log.debug(`Loaded gltfData for Khet ${khet.khetId} from cache`);
 
                     } else { // Get 3D data from user_node
@@ -154,6 +158,7 @@ export const khetController = {
         const cachedKhet = await getFromCache(khetId);
         if (cachedKhet && cachedKhet.gltfData) {
             khet.gltfData = cachedKhet.gltfData;
+            khet.textures = mergeCachedKhetAssets(khet, cachedKhet).textures;
             log.debug(`Loaded gltfData for Khet ${khetId} from cache`);
             return true;
         }

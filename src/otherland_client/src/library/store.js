@@ -16,9 +16,10 @@ import {
 } from './model.js';
 
 const DB_NAME = 'OtherlandLibrary';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const ENTRIES = 'entries';
 const BLOBS = 'blobs';
+const TEXTURES = 'textures';
 
 function openDb() {
     return new Promise((resolve, reject) => {
@@ -32,6 +33,9 @@ function openDb() {
             }
             if (!db.objectStoreNames.contains(BLOBS)) {
                 db.createObjectStore(BLOBS, { keyPath: 'id' });
+            }
+            if (!db.objectStoreNames.contains(TEXTURES)) {
+                db.createObjectStore(TEXTURES, { keyPath: 'hash' });
             }
         };
     });

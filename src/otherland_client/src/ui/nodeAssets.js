@@ -158,8 +158,8 @@ export function initNodeAssets() {
             khet.scale = pose.scale;
 
             if (nodeSettings.nodeType == 0) {
-                const khetMetadata = { ...khet };
-                delete khetMetadata.gltfData;
+                const { treehouseMetadataFromKhet } = await import('../materials/materialConfig.js');
+                const khetMetadata = treehouseMetadataFromKhet(khet);
                 nodeSettings.localKhets[khet.khetId] = khetMetadata;
                 nodeSettings.saveLocalKhets();
 

@@ -34,6 +34,12 @@ import {
 } from '../library/model.js';
 import { showConfirmDialog, showNoticeDialog } from './dialogs.js';
 import { initLibrarySources } from './librarySources.js';
+import {
+    initLibraryStarter,
+    setStarterLibraryTabActive,
+    setStarterSectionActive,
+} from './libraryStarter.js';
+import { initLibraryRooms, renderRoomTemplateList } from './libraryRooms.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/libraryPanel');
@@ -49,6 +55,7 @@ let previewToken = 0;
 let ready = Promise.resolve();
 let searchQuery = '';
 let folderFilter = LIBRARY_ALL_FOLDERS;
+let librarySection = 'mine';
 
 function nowIso() {
     return new Date().toISOString();
@@ -543,18 +550,50 @@ export function refreshLibrary() {
     });
 }
 
+function applyLibrarySection(section) {
+    librarySection = section === 'starter' || section === 'sources' || section === 'templates' ? section : 'mine';
+    const buttons = document.querySelectorAll('#library-section-tabs [data-section]');
+    buttons.forEach((button) => {
+        button.classList.toggle('is-active', button.dataset.section === librarySection);
+    });
+    const mine = document.getElementById('library-mine-section');
+    const starter = document.getElementById('library-starter-section');
+    const templates = document.getElementById('library-templates-section');
+    const sources = document.getElementById('library-sources-section');
+    const upload = document.getElementById('library-upload-section');
+    if (mine) mine.classList.toggle('hidden', librarySection !== 'mine');
+    if (starter) starter.classList.toggle('hidden', librarySection !== 'starter');
+    if (templates) templates.classList.toggle('hidden', librarySection !== 'templates');
+    if (sources) sources.classList.toggle('hidden', librarySection !== 'sources');
+    if (upload) upload.classList.toggle('hidden', librarySection !== 'mine');
+    if (librarySection === 'mine') {
+        preview?.start();
+        setStarterSectionActive(false);
+    } else if (librarySection === 'starter') {
+        preview?.stop();
+        setStarterSectionActive(true);
+    } else {
+        preview?.stop();
+        setStarterSectionActive(false);
+        if (librarySection === 'templates') renderRoomTemplateList();
+    }
+}
+
 export function setLibraryActive(isActive) {
     active = isActive;
+    setStarterLibraryTabActive(isActive);
     if (!isActive) {
         preview?.stop();
         return;
     }
-    ensurePreview().then((view) => {
-        if (active) view.start();
-    }).catch((error) => {
-        log.error(error);
-        setMessage('library-preview-message', error.message || LIBRARY_MESSAGES.previewUnavailable, 'error');
-    });
+    if (librarySection === 'mine') {
+        ensurePreview().then((view) => {
+            if (active && librarySection === 'mine') view.start();
+        }).catch((error) => {
+            log.error(error);
+            setMessage('library-preview-message', error.message || LIBRARY_MESSAGES.previewUnavailable, 'error');
+        });
+    }
     refreshLibrary();
 }
 
@@ -640,6 +679,17 @@ export function initLibraryPanel() {
     }
 
     initLibrarySources();
+    initLibraryStarter();
+    initLibraryRooms();
+    const sectionTabs = document.getElementById('library-section-tabs');
+    if (sectionTabs) {
+        sectionTabs.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-section]');
+            if (!button) return;
+            applyLibrarySection(button.dataset.section);
+        });
+    }
+    applyLibrarySection('mine');
     window.addEventListener('otherland-library-imported', () => {
         refreshLibrary();
     });
