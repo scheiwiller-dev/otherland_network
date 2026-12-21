@@ -8,6 +8,10 @@ import { createLogger } from '../utils/logger.js';
 import { CameraController, lookState } from './cameraController.js';
 import { viewerState } from './sceneContext.js';
 import { applySkyDome, loadAndApplyTreehouseEnvironment } from './environment.js';
+import {
+    CHARACTER_CONTROLLER_OFFSET,
+    configureAvatarCharacterController,
+} from '../avatarStep.js';
 
 const log = createLogger('runtime/viewerInit');
 
@@ -44,10 +48,8 @@ export async function initViewer() {
 
     viewerState.eventQueue = new RAPIER.EventQueue(true);
 
-    viewerState.characterController = viewerState.world.createCharacterController(0.01);
-    viewerState.characterController.setMaxSlopeClimbAngle(45 * Math.PI / 180);
-    viewerState.characterController.setMinSlopeSlideAngle(30 * Math.PI / 180);
-    viewerState.characterController.enableAutostep(0.5, 0.2, true);
+    viewerState.characterController = viewerState.world.createCharacterController(CHARACTER_CONTROLLER_OFFSET);
+    configureAvatarCharacterController(viewerState.characterController);
 
     viewerState.controls = await new PointerLockControls(viewerState.camera, viewerState.renderer.domElement);
 
