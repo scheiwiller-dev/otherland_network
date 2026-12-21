@@ -222,6 +222,10 @@ export const chat = {
     },
 
     async sendMessage(text) {
+        if (nodeSettings.canInteract === false) {
+            setChatError('Guests can look around, but chat is unavailable.');
+            return false;
+        }
         const checked = validateChatText(text, CHAT_MAX_LENGTH);
         if (!checked.ok) {
             setChatError(checked.error);

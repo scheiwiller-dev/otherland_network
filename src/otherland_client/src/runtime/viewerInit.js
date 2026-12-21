@@ -77,6 +77,10 @@ export async function initViewer() {
     viewerState.cameraController = new CameraController(viewerState.camera, null);
 
     window.addEventListener('resize', () => {
+        if (viewerState.sceneEditorActive) {
+            import('../editor/chrome.js').then(({ syncEditorViewport }) => syncEditorViewport()).catch(() => {});
+            return;
+        }
         viewerState.camera.aspect = window.innerWidth / window.innerHeight;
         viewerState.camera.updateProjectionMatrix();
         viewerState.renderer.setSize(window.innerWidth, window.innerHeight);

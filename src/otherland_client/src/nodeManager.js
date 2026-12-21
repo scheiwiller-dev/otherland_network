@@ -430,6 +430,16 @@ nodeSettings.changeNode = async function changeNode(newNode) {
         document.getElementById("node-settings-btn").style.display = "block";
         break;
     case 3: // Otherland Node
+        {
+            const { refreshNodeRole } = await import('./networkSession.js');
+            await refreshNodeRole();
+            if (this.canBuild) {
+                document.getElementById("edit-node-btn").style.display = "block";
+            }
+            if (this.canManageWorld) {
+                document.getElementById("node-settings-btn").style.display = "block";
+            }
+        }
         break;
     case 4:
         break;

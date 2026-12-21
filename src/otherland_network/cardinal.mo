@@ -41,10 +41,23 @@ actor Cardinal {
   type NodeAccessMode  = Types.NodeAccessMode;
   type NodeAccessRequest = Types.NodeAccessRequest;
   type NodeRole        = Types.NodeRole;
+  type StoredNodeRole  = Types.StoredNodeRole;
   type FriendPresence  = Types.FriendPresence;
 
   transient let principalCompare = Compare.principalCompare;
 
+  func migratedRoleMap(roles : [(Principal, StoredNodeRole)]) : Map.Map<Principal, NodeRole> {
+    let mapped = Map.empty<Principal, NodeRole>();
+    for ((user, stored) in roles.values()) {
+      let role = Types.migrateNodeRole(stored);
+      switch (role) {
+        case (#user) {};
+        case (#owner) {};
+        case (_) { mapped.add(principalCompare, user, role) };
+      };
+    };
+    mapped
+  };
 
   // Stable variables for raw data
   // Placeholder until the first Internet Identity claims admin with the setup token.
@@ -68,7 +81,7 @@ actor Cardinal {
   var userBlocksEntries : [(Principal, [Principal])] = [];
   var nodeAccessModeEntries : [(Principal, NodeAccessMode)] = [];
   var nodeAccessRequestsEntries : [(Principal, [NodeAccessRequest])] = [];
-  var nodeRolesEntries : [(Principal, [(Principal, NodeRole)])] = [];
+  var nodeRolesEntries : [(Principal, [(Principal, StoredNodeRole)])] = [];
   var lastSeenEntries : [(Principal, Int)] = [];
 
   // In-memory HashMaps reconstructed from stable data
@@ -123,9 +136,9 @@ actor Cardinal {
     principalCompare
   );
   transient var nodeRoles = Map.fromIter<Principal, Map.Map<Principal, NodeRole>>(
-    nodeRolesEntries.values().map<(Principal, [(Principal, NodeRole)]), (Principal, Map.Map<Principal, NodeRole>)>(
+    nodeRolesEntries.values().map<(Principal, [(Principal, StoredNodeRole)]), (Principal, Map.Map<Principal, NodeRole>)>(
       func((owner, roles)) {
-        (owner, Map.fromIter<Principal, NodeRole>(roles.values(), principalCompare))
+        (owner, migratedRoleMap(roles))
       }
     ),
     principalCompare
@@ -161,9 +174,13 @@ actor Cardinal {
     nodeAccessModeEntries := nodeAccessModes.entries().toArray();
     nodeAccessRequestsEntries := nodeAccessRequests.entries().toArray();
     nodeRolesEntries := Iter.toArray(
-      nodeRoles.entries().map<(Principal, Map.Map<Principal, NodeRole>), (Principal, [(Principal, NodeRole)])>(
+      nodeRoles.entries().map<(Principal, Map.Map<Principal, NodeRole>), (Principal, [(Principal, StoredNodeRole)])>(
         func((owner, roleMap)) {
-          (owner, roleMap.entries().toArray())
+          (owner, Iter.toArray(
+            roleMap.entries().map<(Principal, NodeRole), (Principal, StoredNodeRole)>(
+              func((user, role)) { (user, Types.storeNodeRole(role)) }
+            )
+          ))
         }
       )
     );
@@ -225,9 +242,9 @@ actor Cardinal {
       principalCompare
     );
     nodeRoles := Map.fromIter<Principal, Map.Map<Principal, NodeRole>>(
-      nodeRolesEntries.values().map<(Principal, [(Principal, NodeRole)]), (Principal, Map.Map<Principal, NodeRole>)>(
+      nodeRolesEntries.values().map<(Principal, [(Principal, StoredNodeRole)]), (Principal, Map.Map<Principal, NodeRole>)>(
         func((owner, roles)) {
-          (owner, Map.fromIter<Principal, NodeRole>(roles.values(), principalCompare))
+          (owner, migratedRoleMap(roles))
         }
       ),
       principalCompare
@@ -444,16 +461,28 @@ actor Cardinal {
   };
 
   func roleFor(owner : Principal, user : Principal) : NodeRole {
-    if (user == owner) { return #moderator };
+    if (user == owner) { return #owner };
     switch (nodeRoles.get(principalCompare, owner)) {
       case (?roleMap) {
         switch (roleMap.get(principalCompare, user)) {
-          case (?role) { role };
-          case null { #visitor };
+          case (?role) { Types.migrateNodeRole(Types.storeNodeRole(role)) };
+          case null { #user };
         }
       };
-      case null { #visitor };
+      case null { #user };
     }
+  };
+
+  func callerRoleOn(owner : Principal, caller : Principal) : NodeRole {
+    roleFor(owner, caller)
+  };
+
+  func nodeIdFor(owner : Principal) : ?Principal {
+    registry.get(principalCompare, owner)
+  };
+
+  func canManageNode(owner : Principal, caller : Principal) : Bool {
+    Presence.roleCanManageWorld(callerRoleOn(owner, caller))
   };
 
   func persistLastSeen() {
@@ -1317,7 +1346,16 @@ actor Cardinal {
   };
 
   public query({ caller }) func getNodeRoles() : async [(Principal, NodeRole)] {
-    switch (nodeRoles.get(principalCompare, caller)) {
+    nodeRolesForOwner(caller)
+  };
+
+  public query({ caller }) func getNodeRolesFor(owner : Principal) : async [(Principal, NodeRole)] {
+    if (not canManageNode(owner, caller) and caller != owner) { return [] };
+    nodeRolesForOwner(owner)
+  };
+
+  func nodeRolesForOwner(owner : Principal) : [(Principal, NodeRole)] {
+    switch (nodeRoles.get(principalCompare, owner)) {
       case (?roleMap) { roleMap.entries().toArray() };
       case null { [] };
     }
@@ -1327,24 +1365,82 @@ actor Cardinal {
     roleFor(owner, caller)
   };
 
-  public shared({ caller }) func setNodeRole(user : Principal, role : NodeRole) : async Result.Result<(), Text> {
+  public query({ caller }) func getAllowedUsersFor(owner : Principal) : async [Principal] {
+    if (not canManageNode(owner, caller)) { return [] };
+    switch (accessControl.get(principalCompare, owner)) {
+      case (?allowedMap) { allowedMap.keys().toArray() };
+      case null { [] };
+    }
+  };
+
+  public query({ caller }) func getNodeAccessModeFor(owner : Principal) : async ?NodeAccessMode {
+    if (not canManageNode(owner, caller)) { return null };
+    ?accessModeFor(owner)
+  };
+
+  public query({ caller }) func getNodeTitleFor(owner : Principal) : async ?Text {
+    if (not canManageNode(owner, caller)) { return null };
+    nodeTitles.get(principalCompare, owner)
+  };
+
+  public shared({ caller }) func setNodeAccessModeFor(owner : Principal, mode : NodeAccessMode) : async Result.Result<(), Text> {
     if (not signedIn(caller)) { return #err("Log in first") };
-    switch (registry.get(principalCompare, caller)) {
+    if (not canManageNode(owner, caller)) { return #err("Unauthorized") };
+    switch (nodeIdFor(owner)) {
+      case null { #err("No node for this account") };
+      case (?_) {
+        setAccessMode(owner, mode);
+        #ok(())
+      };
+    }
+  };
+
+  public shared({ caller }) func setNodeTitleFor(owner : Principal, title : Text) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
+    if (not canManageNode(owner, caller)) { return #err("Unauthorized") };
+    if (title == "") {
+      nodeTitles.remove(principalCompare, owner);
+      #ok(())
+    } else if (Text.size(title) > 48) {
+      #err("Title must be 48 characters or fewer")
+    } else {
+      nodeTitles.add(principalCompare, owner, title);
+      #ok(())
+    }
+  };
+
+  func assignNodeRole(owner : Principal, caller : Principal, user : Principal, role : NodeRole) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
+    let callerRole = callerRoleOn(owner, caller);
+    if (not Presence.roleCanAssignRoles(callerRole)) { return #err("Unauthorized") };
+    if (user == owner) { return #err("The node owner already has full control") };
+    switch (role) {
+      case (#owner) { return #err("Owner cannot be assigned") };
+      case (_) {};
+    };
+    let current = roleFor(owner, user);
+    let roleIsAdmin = switch (role) { case (#admin) { true }; case (_) { false } };
+    let currentIsAdmin = switch (current) { case (#admin) { true }; case (_) { false } };
+    let touchesAdmin = roleIsAdmin or currentIsAdmin;
+    if (touchesAdmin and not Presence.roleCanAssignAdmin(callerRole)) {
+      return #err("Only the owner can set or remove Administrators");
+    };
+    switch (nodeIdFor(owner)) {
       case null { #err("No node for this account") };
       case (?nodeId) {
-        if (user == caller) { return #err("The node owner already has full control") };
-        let roleMap = rolesFor(caller);
+        let roleMap = rolesFor(owner);
         if (roleMap.size() >= Presence.MAX_NODE_ROLES and Option.isNull(roleMap.get(principalCompare, user))) {
           return #err("This node has too many role assignments");
         };
         switch (role) {
-          case (#visitor) { roleMap.remove(principalCompare, user) };
+          case (#user) { roleMap.remove(principalCompare, user) };
           case (_) { roleMap.add(principalCompare, user, role) };
         };
         let userNodeActor = actor(nodeId.toText()) : actor {
           grantWriteAccess : (Principal) -> async ();
           revokeWriteAccess : (Principal) -> async ();
           setModerator : (Principal, Bool) -> async ();
+          setGuest : (Principal, Bool) -> async ();
         };
         if (Presence.roleCanBuild(role)) {
           await userNodeActor.grantWriteAccess(user);
@@ -1352,9 +1448,18 @@ actor Cardinal {
           await userNodeActor.revokeWriteAccess(user);
         };
         await userNodeActor.setModerator(user, Presence.roleCanModerate(role));
+        await userNodeActor.setGuest(user, switch (role) { case (#guest) { true }; case (_) { false } });
         #ok(())
       };
     }
+  };
+
+  public shared({ caller }) func setNodeRole(user : Principal, role : NodeRole) : async Result.Result<(), Text> {
+    await assignNodeRole(caller, caller, user, role)
+  };
+
+  public shared({ caller }) func setNodeRoleFor(owner : Principal, user : Principal, role : NodeRole) : async Result.Result<(), Text> {
+    await assignNodeRole(owner, caller, user, role)
   };
 
   // Motoko reserves `heartbeat` as a system timer hook, so the client-facing

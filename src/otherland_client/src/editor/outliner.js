@@ -43,10 +43,20 @@ function libraryDrawer() {
 }
 
 export function setOutlinerVisible(visible) {
-    for (const el of [panel(), libraryDrawer()]) {
-        if (!el) continue;
-        el.classList.toggle('hidden', !visible);
-        el.style.display = visible ? 'block' : 'none';
+    const left = document.getElementById('scene-editor-left');
+    if (left) {
+        left.classList.toggle('hidden', !visible);
+        left.style.display = visible ? 'flex' : 'none';
+    }
+    const outliner = panel();
+    if (outliner && visible) {
+        outliner.classList.remove('hidden');
+        outliner.style.display = 'block';
+    }
+    const library = libraryDrawer();
+    if (library && !visible) {
+        library.classList.add('hidden');
+        library.style.display = 'none';
     }
 }
 

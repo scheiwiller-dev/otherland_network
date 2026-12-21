@@ -6,7 +6,7 @@ import { lookupPersonLabel, renderPerson } from '../principalLabel.js';
 import { showConfirmDialog, showNoticeDialog } from './dialogs.js';
 import { friendHasAccess, friendsMissingAccess, principalKey } from '../friendNodes.js';
 import { accessModeKey, accessModeLabel, accessModeVariant } from '../nodeAccess.js';
-import { roleKey, roleLabel, roleVariant } from '../nodeRoles.js';
+import { assignableRolesFor, roleCanAssignAdmin, roleKey, roleLabel, roleVariant } from '../nodeRoles.js';
 
 async function updateNodeSettings() {
     const nodeSettingsBtn = document.getElementById('node-settings-btn');
@@ -73,39 +73,59 @@ async function renderNodeRoles(cardinal, allowedUsers) {
     const host = document.getElementById('node-roles-list');
     if (!host) return;
     host.innerHTML = '';
-    const roles = typeof cardinal.getNodeRoles === 'function' ? await cardinal.getNodeRoles() : [];
+    const ownerPrincipal = user.getUserPrincipal();
+    const actorRole = nodeSettings.nodeType === 2 ? 'owner' : (nodeSettings.nodeRole || 'user');
+    const roles = nodeSettings.nodeType === 3 && typeof cardinal.getNodeRolesFor === 'function' && nodeSettings.nodeOwnerPrincipal
+        ? await cardinal.getNodeRolesFor((await import('@icp-sdk/core/principal')).Principal.fromText(nodeSettings.nodeOwnerPrincipal))
+        : (typeof cardinal.getNodeRoles === 'function' ? await cardinal.getNodeRoles() : []);
     const roleByUser = new Map((roles || []).map(([principal, role]) => [principal.toText(), roleKey(role)]));
-    const users = (allowedUsers || []).filter((principal) => principal.toText() !== user.getUserPrincipal());
+    const users = (allowedUsers || []).filter((principal) => principal.toText() !== ownerPrincipal);
+    const assignable = assignableRolesFor(actorRole);
     if (!users.length) {
-        host.textContent = 'Allow someone first, then assign Visitor, Builder, or Moderator.';
+        host.textContent = 'Allow someone first, then assign Administrator, Builder, User, or Guest.';
         return;
     }
     for (const principal of users) {
         const row = document.createElement('div');
         row.className = 'node-role-row';
         renderPerson(row, await lookupPersonLabel(cardinal, principal));
+        const current = roleByUser.get(principal.toText()) || 'user';
         const select = document.createElement('select');
         select.setAttribute('aria-label', `Role for ${principal.toText()}`);
-        for (const role of ['visitor', 'builder', 'moderator']) {
+        const options = assignable.includes(current) || current === 'admin'
+            ? [...new Set([current, ...assignable])]
+            : assignable;
+        for (const role of options) {
             const option = document.createElement('option');
             option.value = role;
             option.textContent = roleLabel(role);
+            if (role === 'admin' && !roleCanAssignAdmin(actorRole) && current !== 'admin') {
+                option.disabled = true;
+            }
             select.appendChild(option);
         }
-        select.value = roleByUser.get(principal.toText()) || 'visitor';
+        select.value = current;
+        select.disabled = current === 'admin' && !roleCanAssignAdmin(actorRole);
         select.addEventListener('change', async () => {
             const next = select.value;
             const confirmed = await showConfirmDialog({
                 title: 'Change node role',
-                message: `Set this user to ${roleLabel(next)}? Builders can edit objects. Moderators can also kick, ban, and mute visitors.`,
+                message: `Set this user to ${roleLabel(next)}? Administrators manage the world except assigning Administrators. Builders edit once the world is empty or flagged for Editing. Users can visit and interact. Guests can walk and look only.`,
                 confirmLabel: 'Save role',
                 cancelLabel: 'Cancel',
             });
             if (!confirmed) {
-                select.value = roleByUser.get(principal.toText()) || 'visitor';
+                select.value = current;
                 return;
             }
-            await commitNodeAccessChange(() => cardinal.setNodeRole(principal, roleVariant(next)));
+            await commitNodeAccessChange(() => {
+                if (nodeSettings.nodeType === 3 && cardinal.setNodeRoleFor && nodeSettings.nodeOwnerPrincipal) {
+                    return import('@icp-sdk/core/principal').then(({ Principal }) => (
+                        cardinal.setNodeRoleFor(Principal.fromText(nodeSettings.nodeOwnerPrincipal), principal, roleVariant(next))
+                    ));
+                }
+                return cardinal.setNodeRole(principal, roleVariant(next));
+            });
         });
         row.appendChild(select);
         host.appendChild(row);
@@ -238,7 +258,7 @@ export function initNodeSettings() {
     const nodeSettingsBtn = document.getElementById('node-settings-btn');
     if (nodeSettingsBtn) {
         nodeSettingsBtn.addEventListener('click', async () => {
-            if (nodeSettings.nodeType == 2) {
+            if (nodeSettings.nodeType == 2 || (nodeSettings.nodeType == 3 && nodeSettings.canManageWorld)) {
                 showTab('node-settings-tab');
                 const actor = await getCardinalActor();
                 const titleInput = document.getElementById('node-title-input');
@@ -253,7 +273,9 @@ export function initNodeSettings() {
                 if (modeSelect) modeSelect.value = mode;
                 const publicToggle = document.getElementById('public-toggle');
                 if (publicToggle) publicToggle.checked = mode === 'public';
-                const allowedUsers = await actor.getAllowedUsers();
+                const allowedUsers = nodeSettings.nodeType === 3 && actor.getAllowedUsersFor && nodeSettings.nodeOwnerPrincipal
+                    ? await actor.getAllowedUsersFor(Principal.fromText(nodeSettings.nodeOwnerPrincipal))
+                    : await actor.getAllowedUsers();
                 const allowedList = document.getElementById('allowed-users-list');
                 allowedList.innerHTML = '';
                 for (const principal of allowedUsers) {

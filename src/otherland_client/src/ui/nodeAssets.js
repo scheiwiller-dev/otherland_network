@@ -9,8 +9,6 @@ import {
     clearCurrentEditingKhetId,
 } from '../khet.js';
 import { nodeSettings, getUserNodeActor } from '../nodeManager.js';
-import { showTab } from './tabs.js';
-import { refreshLibraryPlace } from './libraryPlace.js';
 import { showNoticeDialog } from './dialogs.js';
 import {
     degreesToRadians,
@@ -63,17 +61,7 @@ function writePoseToForm(position, scale, rotation = [0, 0, 0]) {
 
 /** Edit node/TreeHouse assets and the khet editor save/discard flow. */
 export function initNodeAssets() {
-    const editNodeBtn = document.getElementById('edit-node-btn');
-    if (editNodeBtn) {
-        editNodeBtn.addEventListener('click', async () => {
-            if (nodeSettings.nodeType == 2) {
-                await updateKhetTable();
-                document.getElementById('assets-title').innerHTML = 'My Node > Assets';
-                showTab('assets-tab');
-                await refreshLibraryPlace();
-            }
-        });
-    }
+    // Edit World is owned by worldLifecycleUi so Edit Mode starts from the menu.
 
     const clearBtn = document.getElementById('clear-khets-btn');
     if (clearBtn) {
@@ -89,21 +77,7 @@ export function initNodeAssets() {
         });
     }
 
-    const editTreeHouseBtn = document.getElementById('edit-treehouse-btn');
-    if (editTreeHouseBtn) {
-        editTreeHouseBtn.addEventListener('click', async () => {
-            if (nodeSettings.nodeType !== 0) {
-                await nodeSettings.changeNode({ type: 0, id: 'TreeHouse' });
-            }
-
-            if (nodeSettings.nodeType == 0) {
-                await updateKhetTable();
-                document.getElementById('assets-title').innerHTML = 'My TreeHouse > Assets';
-                showTab('assets-tab');
-                await refreshLibraryPlace();
-            }
-        });
-    }
+    // TreeHouse Edit World is owned by worldLifecycleUi.
 
     const discardEditButton = document.getElementById('discard-edit-btn');
     if (discardEditButton) {

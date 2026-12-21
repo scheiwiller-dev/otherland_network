@@ -1,3 +1,14 @@
+type WorldPhase = 
+ variant {
+   editing;
+   ejecting;
+   live;
+ };
+type WorldLifecycle = 
+ record {
+   ejectAt: int;
+   phase: WorldPhase;
+ };
 type Size = 
  record {
    float64;
@@ -36,6 +47,11 @@ type Rotation =
    float64;
    float64;
    float64;
+ };
+type Result_1 = 
+ variant {
+   err: text;
+   ok: WorldLifecycle;
  };
 type Result = 
  variant {
@@ -83,14 +99,18 @@ service : {
   addReaders: (readers: vec principal) -> ();
   backupKhets: () -> (text) query;
   banUser: (user: principal) -> (Result);
+  beginWorldEject: (graceNs: int) -> (Result_1);
   clearAllKhets: () -> ();
   clearBlobs: () -> ();
+  completeWorldEject: () -> (Result_1);
   deleteBlob: (blobId: text) -> ();
   deleteKhet: (khetId: text) -> ();
   finalizeBlob: (blobId: text, totalSize: nat, totalChunks: nat) ->
    (opt text);
   finalizeKhetUpload: (khetId: text, blobId: text, totalChunks: nat) ->
    (opt text);
+  flagWorldEditing: () -> (Result_1);
+  flagWorldLive: () -> (Result_1);
   getAllKhets: () -> (vec KhetMetadata) query;
   getAllPlayerPositions: () -> (vec record {
                                       principal;
@@ -105,6 +125,7 @@ service : {
   getKhet: (khetId: text) -> (opt KhetMetadata) query;
   getKhetsByType: (khetType: text, _includePrivate: bool) ->
    (vec KhetMetadata) query;
+  getLivePlayerCount: () -> (nat) query;
   getMutedUsers: () -> (vec principal) query;
   getNearbyPlayers: (count: nat) -> (vec principal) query;
   getSceneObjectKhets: () -> (vec KhetMetadata) query;
@@ -115,6 +136,7 @@ service : {
                                    }) query;
   getStorageUsage: () -> (nat) query;
   getUsername: () -> (opt text) query;
+  getWorldLifecycle: () -> (WorldLifecycle) query;
   grantReadAccess: (user: principal) -> ();
   grantWriteAccess: (user: principal) -> ();
   init: (ownerPrincipal: principal) -> ();
@@ -134,6 +156,7 @@ service : {
   sendChatMessage: (message: Message) -> ();
   sendSignalingMessage: (to: principal, message: text) -> ();
   setCardinalId: (newCardinal: principal) -> (Result);
+  setGuest: (user: principal, enabled: bool) -> ();
   setModerator: (user: principal, enabled: bool) -> ();
   setScreens: (screens: vec ScreenMetadata) -> (Result);
   setUsername: (newName: text) -> (Result);

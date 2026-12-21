@@ -60,7 +60,8 @@
                     <button id="enter-treehouse-btn" class="highlighted">Enter TreeHouse</button>
                     <button id="toggle-p2p-btn">Open TreeHouse</button>
                     <button id="share-th-link-btn">Invite Player</button>
-                    <button id="edit-treehouse-btn">Edit Environment</button>
+                    <button id="edit-treehouse-btn">Edit World</button>
+                    <button id="flag-treehouse-live-btn" type="button" class="hidden">Flag Live</button>
                     <button id="node-config-btn" type="button">Settings</button>
                 </div>
 
@@ -79,7 +80,8 @@
                     <button id="refresh-node-list-btn">Refresh Node List</button>
                     <button id="request-new-canister" type="button">Create new Node</button>
                     <button id="enter-node-btn" class="highlighted">Enter Node</button>
-                    <button id="edit-node-btn">Node Editor</button>
+                    <button id="edit-node-btn">Edit World</button>
+                    <button id="flag-node-live-btn" type="button" class="hidden">Flag Live</button>
                     <button id="node-settings-btn">Settings</button>
                 </div>
 
@@ -187,7 +189,7 @@
                     </table>
                 </div>
                 <button id="clear-khets-btn">Delete All Objects</button>
-                <button id="edit-in-3d-btn" type="button">Edit in 3D</button>
+                <button id="edit-in-3d-btn" type="button">Edit World</button>
         
                 <!-- Khet Editor -->
                 <div id="khet-editor">
@@ -313,7 +315,7 @@
                     <h3>Access requests</h3>
                     <div id="node-access-requests"></div>
                     <h3>Node roles</h3>
-                    <p>Visitor can walk the node. Builder can edit and place objects. Moderator can also kick, ban, and mute visitors.</p>
+                    <p>Owner has full control. Administrator can manage the world, roles, and visitors, except setting Administrators. Builder can edit once the world is empty or flagged for Editing. User can visit and interact. Guest can walk and look only.</p>
                     <div id="node-roles-list"></div>
                     <h3>Users on my node</h3>
                     <div id="node-session-players"></div>
@@ -550,163 +552,202 @@
     </div>
 
     <button id="walk-prompt" type="button" class="hidden">Click to look around your TreeHouse</button>
-    <button id="world-edit-in-3d-btn" type="button" class="hidden">Edit in 3D</button>
+    <div id="world-lifecycle-banner" class="hidden" role="status"></div>
 
     <div id="scene-editor-hud" class="hidden">
-        <div id="scene-editor-title">3D Edit</div>
-        <p id="scene-editor-selection">Click a placed object to select it</p>
-        <div id="scene-editor-modes">
-            <button type="button" id="scene-editor-move">Move (W)</button>
-            <button type="button" id="scene-editor-rotate">Rotate (E)</button>
-            <button type="button" id="scene-editor-scale">Scale (R)</button>
-            <button type="button" id="scene-editor-snap">Snap (G)</button>
-            <button type="button" id="scene-editor-grid">Grid</button>
-            <button type="button" id="scene-editor-undo">Undo</button>
-            <button type="button" id="scene-editor-redo">Redo</button>
-            <button type="button" id="scene-editor-add-portal">Add Portal</button>
-            <button type="button" id="scene-editor-add-replicant">Add Replicant</button>
-            <button type="button" id="scene-editor-add-screen">Add Screen</button>
-        </div>
-        <div class="scene-editor-fields">
-            <label>Position</label>
-            <input type="number" id="scene-editor-pos-x" step="0.1">
-            <input type="number" id="scene-editor-pos-y" step="0.1">
-            <input type="number" id="scene-editor-pos-z" step="0.1">
-            <label>Rotation °</label>
-            <input type="number" id="scene-editor-rot-x" step="1">
-            <input type="number" id="scene-editor-rot-y" step="1">
-            <input type="number" id="scene-editor-rot-z" step="1">
-            <label>Scale</label>
-            <input type="number" id="scene-editor-scale-x" step="0.1" value="1">
-            <input type="number" id="scene-editor-scale-y" step="0.1" value="1">
-            <input type="number" id="scene-editor-scale-z" step="0.1" value="1">
-            <label>Align</label>
-            <div class="scene-editor-align-row">
-                <button type="button" id="scene-editor-drop-floor" title="Drop to floor or surface below (F)">Drop to Floor</button>
-                <button type="button" id="scene-editor-snap-edge" title="Snap to nearest neighbouring edge">Snap Edge</button>
-                <button type="button" id="scene-editor-reset-rotation" title="Reset rotation to 0°">Reset Rotation</button>
+        <header id="scene-editor-topbar">
+            <div id="scene-editor-topbar-title">
+                <div id="scene-editor-title">TreeHouse</div>
+                <span id="scene-editor-mode-badge">Editing</span>
             </div>
-            <label>Collider</label>
-            <select id="scene-editor-collider">
-                <option value="auto">Auto</option>
-                <option value="trimesh">Trimesh</option>
-                <option value="box">Box</option>
-                <option value="sphere">Sphere</option>
-                <option value="none">None</option>
-            </select>
-        </div>
-        <div id="scene-editor-screen" class="environment-panel hidden">
-            <div class="scene-panel-title">Screen</div>
-            <label>URL <input type="url" id="scene-editor-screen-url" placeholder="https://" autocomplete="off" spellcheck="false"></label>
-            <label>Title <input type="text" id="scene-editor-screen-title" maxlength="80" placeholder="Optional label"></label>
-            <label>Mode
-                <select id="scene-editor-screen-mode">
-                    <option value="auto">Auto</option>
-                    <option value="video">Video</option>
-                    <option value="webpage">Webpage</option>
-                </select>
-            </label>
-            <label>Aspect
-                <select id="scene-editor-screen-aspect">
-                    <option value="16:9">16:9</option>
-                    <option value="4:3">4:3</option>
-                    <option value="1:1">1:1</option>
-                    <option value="9:16">9:16</option>
-                </select>
-            </label>
-            <label><input type="checkbox" id="scene-editor-screen-muted" checked> Muted by default</label>
-            <label><input type="checkbox" id="scene-editor-screen-loop" checked> Loop video</label>
-            <label><input type="checkbox" id="scene-editor-screen-interactive"> Interactive webpage</label>
-            <button type="button" id="scene-editor-screen-apply">Apply Screen</button>
-        </div>
-        <details id="scene-editor-material" class="scene-editor-material hidden">
-            <summary>Material &amp; Texture</summary>
-            <label>Preset
-                <select id="scene-editor-material-preset">
-                    <option value="original">Original / None</option>
-                </select>
-            </label>
-            <div class="scene-editor-material-image">
-                <label class="scene-editor-file-label">Map an Image
-                    <input type="file" id="scene-editor-material-file" accept="image/png,image/jpeg,image/webp,image/gif">
-                </label>
-                <button type="button" id="scene-editor-material-clear">Clear</button>
+            <div id="scene-editor-modes">
+                <button type="button" id="scene-editor-move">Move (W)</button>
+                <button type="button" id="scene-editor-rotate">Rotate (E)</button>
+                <button type="button" id="scene-editor-scale">Scale (R)</button>
+                <button type="button" id="scene-editor-snap">Snap (G)</button>
+                <button type="button" id="scene-editor-grid">Grid</button>
+                <button type="button" id="scene-editor-undo">Undo</button>
+                <button type="button" id="scene-editor-redo">Redo</button>
+                <button type="button" id="scene-editor-save">Save</button>
             </div>
-            <div class="scene-editor-material-clipboard">
-                <button type="button" id="scene-editor-material-copy">Copy Material</button>
-                <button type="button" id="scene-editor-material-paste">Paste Material</button>
-                <button type="button" id="scene-editor-material-apply-similar">Apply to Similar</button>
-            </div>
-            <p id="scene-editor-material-filename">No image mapped</p>
-            <img id="scene-editor-material-preview" class="hidden" alt="Mapped image preview">
-            <div id="scene-editor-texture-library">
-                <div class="scene-panel-title">Saved Textures</div>
-                <p id="scene-editor-texture-empty">Upload an image to reuse it on other objects.</p>
-                <div id="scene-editor-texture-grid"></div>
-            </div>
-            <label>Tint <input type="color" id="scene-editor-material-tint" value="#ffffff"></label>
-            <label>Roughness <input type="range" id="scene-editor-material-roughness" min="0" max="1" step="0.01" value="0.72"></label>
-            <label>Metalness <input type="range" id="scene-editor-material-metalness" min="0" max="1" step="0.01" value="0.04"></label>
-            <label>Opacity <input type="range" id="scene-editor-material-opacity" min="0.1" max="1" step="0.01" value="1"></label>
-            <label>Emissive <input type="color" id="scene-editor-material-emissive" value="#000000"></label>
-            <label>Glow <input type="range" id="scene-editor-material-emissive-intensity" min="0" max="2" step="0.05" value="0"></label>
-            <div class="scene-editor-uv-grid">
-                <label>Repeat X <input type="number" id="scene-editor-uv-repeat-x" min="0.01" step="0.1" value="1"></label>
-                <label>Repeat Y <input type="number" id="scene-editor-uv-repeat-y" min="0.01" step="0.1" value="1"></label>
-                <label>Offset X <input type="number" id="scene-editor-uv-offset-x" step="0.05" value="0"></label>
-                <label>Offset Y <input type="number" id="scene-editor-uv-offset-y" step="0.05" value="0"></label>
-                <label>Rotation ° <input type="number" id="scene-editor-uv-rotation" step="1" value="0"></label>
-            </div>
-            <label><input type="checkbox" id="scene-editor-uv-autotile"> Auto-tile by world scale</label>
-            <button type="button" id="scene-editor-material-reset">Reset Material</button>
-        </details>
-        <div id="scene-editor-environment" class="environment-panel">
-            <div class="scene-panel-title">Environment</div>
-            <select id="scene-editor-sky-preset">
-                <option value="day">Day</option>
-                <option value="sunset">Sunset</option>
-                <option value="night">Night</option>
-                <option value="nebula">Nebula</option>
-            </select>
-            <label>Ambient <input type="range" id="scene-editor-ambient" min="0" max="2" step="0.05" value="1"></label>
-            <label>Sun <input type="range" id="scene-editor-sun" min="0" max="2" step="0.05" value="1"></label>
-            <label><input type="checkbox" id="scene-editor-fog-enabled"> Fog</label>
-            <label>Density <input type="number" id="scene-editor-fog-density" min="0" max="0.2" step="0.001" value="0.018"></label>
-            <label>Near <input type="number" id="scene-editor-fog-near" min="0" step="1" value="8"></label>
-            <label>Far <input type="number" id="scene-editor-fog-far" min="1" step="1" value="42"></label>
-        </div>
-        <div id="scene-editor-actions">
-            <button type="button" id="scene-editor-save">Save</button>
-            <button type="button" id="scene-editor-duplicate">Duplicate</button>
-            <button type="button" id="scene-editor-delete">Delete</button>
-            <button type="button" id="scene-editor-exit">Exit 3D Edit</button>
-        </div>
-        <p id="scene-editor-status" role="status"></p>
-        <p id="scene-editor-hint">W move · E rotate · R scale · G snap · F drop · Ctrl+Z undo · Esc exit</p>
-    </div>
+            <button type="button" id="scene-editor-exit">Exit to Menu</button>
+        </header>
 
-    <div id="scene-outliner" class="hidden">
-        <div class="scene-panel-title">Scene Outliner</div>
-        <div id="scene-outliner-folders"></div>
-    </div>
+        <aside id="scene-editor-left">
+            <div id="scene-editor-left-tabs" role="tablist" aria-label="Editor library panels">
+                <button type="button" data-left-tab="outliner" class="is-active">Outliner</button>
+                <button type="button" data-left-tab="library">Library</button>
+                <button type="button" data-left-tab="add">Add</button>
+                <button type="button" id="scene-editor-left-collapse" title="Collapse left panel">Hide</button>
+            </div>
+            <div id="scene-editor-left-body">
+                <div id="scene-outliner" data-left-panel="outliner">
+                    <div class="scene-panel-title">Scene Outliner</div>
+                    <div id="scene-outliner-folders"></div>
+                </div>
+                <div id="scene-quick-library" class="hidden" data-left-panel="library">
+                    <div class="scene-panel-title">
+                        Quick Library
+                        <button type="button" id="scene-quick-library-toggle">Hide</button>
+                    </div>
+                    <div id="scene-quick-library-tabs">
+                        <button type="button" data-source="mine" class="is-active">My Library</button>
+                        <button type="button" data-source="starter">Starter Kit</button>
+                        <button type="button" data-source="templates">Rooms</button>
+                    </div>
+                    <input type="search" id="scene-quick-library-search" placeholder="Search" autocomplete="off">
+                    <div id="scene-quick-library-filters" class="hidden">
+                        <div id="scene-quick-library-categories"></div>
+                    </div>
+                    <p id="scene-quick-library-empty">No Library resources yet.</p>
+                    <div id="scene-quick-library-list"></div>
+                    <p id="scene-quick-library-status" role="status"></p>
+                </div>
+                <div id="scene-editor-add-panel" class="hidden" data-left-panel="add">
+                    <div class="scene-panel-title">Add to world</div>
+                    <button type="button" id="scene-editor-add-portal">Add Portal</button>
+                    <button type="button" id="scene-editor-add-screen">Add Screen</button>
+                    <button type="button" id="scene-editor-add-light">Lights</button>
+                    <button type="button" id="scene-editor-add-replicant">Add Replicant</button>
+                </div>
+            </div>
+        </aside>
 
-    <div id="scene-quick-library" class="hidden">
-        <div class="scene-panel-title">
-            Quick Library
-            <button type="button" id="scene-quick-library-toggle">Hide</button>
-        </div>
-        <div id="scene-quick-library-tabs">
-            <button type="button" data-source="mine" class="is-active">My Library</button>
-            <button type="button" data-source="starter">Starter Kit</button>
-            <button type="button" data-source="templates">Rooms</button>
-        </div>
-        <input type="search" id="scene-quick-library-search" placeholder="Search" autocomplete="off">
-        <div id="scene-quick-library-filters" class="hidden">
-            <div id="scene-quick-library-categories"></div>
-        </div>
-        <p id="scene-quick-library-empty">No Library resources yet.</p>
-        <div id="scene-quick-library-list"></div>
-        <p id="scene-quick-library-status" role="status"></p>
+        <aside id="scene-editor-right">
+            <div id="scene-editor-right-tabs" role="tablist" aria-label="Inspector panels">
+                <button type="button" data-right-tab="transform" class="is-active">Transform</button>
+                <button type="button" data-right-tab="material">Material</button>
+                <button type="button" data-right-tab="properties">Properties</button>
+                <button type="button" data-right-tab="atmosphere">Atmosphere</button>
+                <button type="button" data-right-tab="behaviors">Behaviors</button>
+            </div>
+            <div id="scene-editor-right-body">
+                <p id="scene-editor-selection">Click a placed object to select it</p>
+                <div id="scene-editor-transform-panel" data-right-panel="transform">
+                    <div class="scene-editor-fields">
+                        <label>Position</label>
+                        <input type="number" id="scene-editor-pos-x" step="0.1">
+                        <input type="number" id="scene-editor-pos-y" step="0.1">
+                        <input type="number" id="scene-editor-pos-z" step="0.1">
+                        <label>Rotation °</label>
+                        <input type="number" id="scene-editor-rot-x" step="1">
+                        <input type="number" id="scene-editor-rot-y" step="1">
+                        <input type="number" id="scene-editor-rot-z" step="1">
+                        <label>Scale</label>
+                        <input type="number" id="scene-editor-scale-x" step="0.1" value="1">
+                        <input type="number" id="scene-editor-scale-y" step="0.1" value="1">
+                        <input type="number" id="scene-editor-scale-z" step="0.1" value="1">
+                        <label>Align</label>
+                        <div class="scene-editor-align-row">
+                            <button type="button" id="scene-editor-drop-floor" title="Drop to floor or surface below (F)">Drop to Floor</button>
+                            <button type="button" id="scene-editor-snap-edge" title="Snap to nearest neighbouring edge">Snap Edge</button>
+                            <button type="button" id="scene-editor-reset-rotation" title="Reset rotation to 0°">Reset Rotation</button>
+                        </div>
+                        <label>Collider</label>
+                        <select id="scene-editor-collider">
+                            <option value="auto">Auto</option>
+                            <option value="trimesh">Trimesh</option>
+                            <option value="box">Box</option>
+                            <option value="sphere">Sphere</option>
+                            <option value="none">None</option>
+                        </select>
+                    </div>
+                    <div id="scene-editor-actions">
+                        <button type="button" id="scene-editor-duplicate">Duplicate</button>
+                        <button type="button" id="scene-editor-delete">Delete</button>
+                    </div>
+                </div>
+                <details id="scene-editor-material" class="scene-editor-material hidden" data-right-panel="material" open>
+                    <summary>Material &amp; Texture</summary>
+                    <label>Preset
+                        <select id="scene-editor-material-preset">
+                            <option value="original">Original / None</option>
+                        </select>
+                    </label>
+                    <div class="scene-editor-material-image">
+                        <label class="scene-editor-file-label">Map an Image
+                            <input type="file" id="scene-editor-material-file" accept="image/png,image/jpeg,image/webp,image/gif">
+                        </label>
+                        <button type="button" id="scene-editor-material-clear">Clear</button>
+                    </div>
+                    <div class="scene-editor-material-clipboard">
+                        <button type="button" id="scene-editor-material-copy">Copy Material</button>
+                        <button type="button" id="scene-editor-material-paste">Paste Material</button>
+                        <button type="button" id="scene-editor-material-apply-similar">Apply to Similar</button>
+                    </div>
+                    <p id="scene-editor-material-filename">No image mapped</p>
+                    <img id="scene-editor-material-preview" class="hidden" alt="Mapped image preview">
+                    <div id="scene-editor-texture-library">
+                        <div class="scene-panel-title">Saved Textures</div>
+                        <p id="scene-editor-texture-empty">Upload an image to reuse it on other objects.</p>
+                        <div id="scene-editor-texture-grid"></div>
+                    </div>
+                    <label>Tint <input type="color" id="scene-editor-material-tint" value="#ffffff"></label>
+                    <label>Roughness <input type="range" id="scene-editor-material-roughness" min="0" max="1" step="0.01" value="0.72"></label>
+                    <label>Metalness <input type="range" id="scene-editor-material-metalness" min="0" max="1" step="0.01" value="0.04"></label>
+                    <label>Opacity <input type="range" id="scene-editor-material-opacity" min="0.1" max="1" step="0.01" value="1"></label>
+                    <label>Emissive <input type="color" id="scene-editor-material-emissive" value="#000000"></label>
+                    <label>Glow <input type="range" id="scene-editor-material-emissive-intensity" min="0" max="2" step="0.05" value="0"></label>
+                    <div class="scene-editor-uv-grid">
+                        <label>Repeat X <input type="number" id="scene-editor-uv-repeat-x" min="0.01" step="0.1" value="1"></label>
+                        <label>Repeat Y <input type="number" id="scene-editor-uv-repeat-y" min="0.01" step="0.1" value="1"></label>
+                        <label>Offset X <input type="number" id="scene-editor-uv-offset-x" step="0.05" value="0"></label>
+                        <label>Offset Y <input type="number" id="scene-editor-uv-offset-y" step="0.05" value="0"></label>
+                        <label>Rotation ° <input type="number" id="scene-editor-uv-rotation" step="1" value="0"></label>
+                    </div>
+                    <label><input type="checkbox" id="scene-editor-uv-autotile"> Auto-tile by world scale</label>
+                    <button type="button" id="scene-editor-material-reset">Reset Material</button>
+                </details>
+                <div id="scene-editor-screen" class="environment-panel hidden" data-right-panel="properties">
+                    <div class="scene-panel-title">Screen / Portal</div>
+                    <label>URL <input type="url" id="scene-editor-screen-url" placeholder="https://" autocomplete="off" spellcheck="false"></label>
+                    <label>Title <input type="text" id="scene-editor-screen-title" maxlength="80" placeholder="Optional label"></label>
+                    <label>Mode
+                        <select id="scene-editor-screen-mode">
+                            <option value="auto">Auto</option>
+                            <option value="video">Video</option>
+                            <option value="webpage">Webpage</option>
+                        </select>
+                    </label>
+                    <label>Aspect
+                        <select id="scene-editor-screen-aspect">
+                            <option value="16:9">16:9</option>
+                            <option value="4:3">4:3</option>
+                            <option value="1:1">1:1</option>
+                            <option value="9:16">9:16</option>
+                        </select>
+                    </label>
+                    <label><input type="checkbox" id="scene-editor-screen-muted" checked> Muted by default</label>
+                    <label><input type="checkbox" id="scene-editor-screen-loop" checked> Loop video</label>
+                    <label><input type="checkbox" id="scene-editor-screen-interactive"> Interactive webpage</label>
+                    <button type="button" id="scene-editor-screen-apply">Apply Screen</button>
+                </div>
+                <div id="scene-editor-atmosphere-panel" class="hidden" data-right-panel="atmosphere">
+                    <div id="scene-editor-environment" class="environment-panel">
+                        <div class="scene-panel-title">Environment</div>
+                        <select id="scene-editor-sky-preset">
+                            <option value="day">Day</option>
+                            <option value="sunset">Sunset</option>
+                            <option value="night">Night</option>
+                            <option value="nebula">Nebula</option>
+                        </select>
+                        <label>Ambient <input type="range" id="scene-editor-ambient" min="0" max="2" step="0.05" value="1"></label>
+                        <label>Sun <input type="range" id="scene-editor-sun" min="0" max="2" step="0.05" value="1"></label>
+                        <label><input type="checkbox" id="scene-editor-fog-enabled"> Fog</label>
+                        <label>Density <input type="number" id="scene-editor-fog-density" min="0" max="0.2" step="0.001" value="0.018"></label>
+                        <label>Near <input type="number" id="scene-editor-fog-near" min="0" step="1" value="8"></label>
+                        <label>Far <input type="number" id="scene-editor-fog-far" min="1" step="1" value="42"></label>
+                    </div>
+                    <p class="scene-editor-placeholder">Atmosphere tools arrive in a later piece. Sky, lighting, and fog stay here for now.</p>
+                </div>
+                <div id="scene-editor-behaviors-panel" class="hidden" data-right-panel="behaviors">
+                    <div class="scene-panel-title">Behaviors</div>
+                    <p class="scene-editor-placeholder">Behavior tools arrive in a later piece.</p>
+                </div>
+                <p id="scene-editor-status" role="status"></p>
+                <p id="scene-editor-hint">W move · E rotate · R scale · G snap · F drop · Ctrl+Z undo · Esc exit</p>
+            </div>
+        </aside>
     </div>
 
     <!-- Game Menu -->

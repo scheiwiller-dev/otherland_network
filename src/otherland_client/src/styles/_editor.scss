@@ -127,3 +127,365 @@
     }
   }
 }
+
+:root {
+  --editor-topbar-height: 56px;
+  --editor-left-width: 280px;
+  --editor-right-width: 320px;
+}
+
+body.editor-mode-active {
+  #guiLayer,
+  #presence-radar,
+  #walk-prompt,
+  #mobile-controls,
+  #screen-visitor-hud,
+  #info-box,
+  #world-edit-in-3d-btn {
+    display: none !important;
+  }
+
+  #canvas {
+    position: fixed;
+    top: var(--editor-topbar-height);
+    left: var(--editor-left-width);
+    width: calc(100vw - var(--editor-left-width) - var(--editor-right-width));
+    height: calc(100vh - var(--editor-topbar-height));
+  }
+
+  &.editor-left-collapsed {
+    --editor-left-width: 44px;
+
+    #scene-editor-left-body {
+      display: none;
+    }
+  }
+}
+
+#scene-editor-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  display: none;
+
+  &.hidden {
+    display: none !important;
+  }
+
+  &:not(.hidden) {
+    display: block;
+  }
+
+  button,
+  input,
+  select,
+  summary,
+  aside,
+  header {
+    pointer-events: auto;
+  }
+}
+
+#scene-editor-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--editor-topbar-height);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  background: $background-dark;
+  color: $secondary-color;
+  border-bottom: 1px solid $primary-color;
+  z-index: 92;
+}
+
+#scene-editor-topbar-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 160px;
+}
+
+#scene-editor-title {
+  color: $primary-color;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+#scene-editor-mode-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid $primary-color;
+  color: $primary-color;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+#scene-editor-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+}
+
+#scene-editor-topbar button,
+#scene-editor-left button,
+#scene-editor-right button {
+  padding: 6px 8px;
+  background: #111;
+  color: $secondary-color;
+  border: 1px solid $primary-color;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+#scene-editor-topbar button.is-active,
+#scene-editor-left button.is-active,
+#scene-editor-right button.is-active {
+  background: $primary-color;
+  color: $high-contrast-color;
+}
+
+#scene-editor-exit {
+  margin-left: auto;
+}
+
+#scene-editor-left,
+#scene-editor-right {
+  position: fixed;
+  top: var(--editor-topbar-height);
+  bottom: 0;
+  background: $background-dark;
+  color: $secondary-color;
+  border-color: $primary-color;
+  z-index: 91;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+#scene-editor-left {
+  left: 0;
+  width: var(--editor-left-width);
+  border-right: 1px solid $primary-color;
+}
+
+#scene-editor-right {
+  right: 0;
+  width: var(--editor-right-width);
+  border-left: 1px solid $primary-color;
+}
+
+#scene-editor-left-tabs,
+#scene-editor-right-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  border-bottom: 1px solid rgba($primary-color, 0.35);
+}
+
+#scene-editor-left-body,
+#scene-editor-right-body {
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+#scene-outliner,
+#scene-quick-library,
+#scene-editor-add-panel {
+  position: static;
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+#scene-editor-add-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  button {
+    width: 100%;
+    text-align: left;
+  }
+}
+
+#scene-editor-right {
+  #scene-editor-selection,
+  #scene-editor-status,
+  #scene-editor-hint,
+  .scene-editor-placeholder {
+    margin: 0 0 8px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .scene-editor-fields {
+    display: grid;
+    grid-template-columns: 72px 1fr 1fr 1fr;
+    gap: 4px;
+    align-items: center;
+    margin-bottom: 8px;
+
+    label {
+      font-size: 12px;
+    }
+
+    input,
+    select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 4px;
+      background: #222;
+      color: $secondary-color;
+      border: 1px solid $primary-color;
+      border-radius: 4px;
+    }
+  }
+
+  #scene-editor-collider {
+    grid-column: 2 / 5;
+  }
+
+  .scene-editor-align-row,
+  .scene-editor-material-clipboard,
+  #scene-editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    grid-column: 2 / 5;
+  }
+
+  .environment-panel,
+  .scene-editor-material {
+    display: grid;
+    gap: 6px;
+    margin: 8px 0;
+    font-size: 12px;
+  }
+
+  .scene-editor-material {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .environment-panel select,
+  .environment-panel input[type='number'],
+  .environment-panel input[type='url'],
+  .environment-panel input[type='text'],
+  .scene-editor-material select,
+  .scene-editor-material input[type='number'],
+  .scene-editor-material input[type='color'] {
+    width: 100%;
+    box-sizing: border-box;
+    background: #222;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 4px;
+    padding: 4px;
+  }
+
+  #scene-editor-screen.hidden,
+  #scene-editor-material.hidden,
+  #scene-editor-atmosphere-panel.hidden,
+  #scene-editor-behaviors-panel.hidden,
+  #scene-editor-transform-panel.hidden {
+    display: none;
+  }
+}
+
+#scene-outliner,
+#scene-quick-library {
+  .scene-panel-title {
+    color: $primary-color;
+    font-size: 16px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  button {
+    width: 100%;
+    text-align: left;
+  }
+}
+
+#scene-quick-library {
+  #scene-quick-library-empty,
+  #scene-quick-library-status {
+    margin: 0 0 8px;
+    font-size: 12px;
+  }
+
+  #scene-quick-library-tabs,
+  #scene-quick-library-categories {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 8px;
+  }
+
+  #scene-quick-library-tabs button,
+  #scene-quick-library-categories button {
+    width: auto;
+    text-align: center;
+  }
+
+  #scene-quick-library-search {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 8px;
+    padding: 6px 8px;
+    background: #111;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+
+  #scene-quick-library-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+
+#scene-outliner {
+  details {
+    margin-bottom: 8px;
+  }
+
+  summary {
+    cursor: pointer;
+    color: $primary-color;
+    margin-bottom: 4px;
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  :root {
+    --editor-left-width: 220px;
+    --editor-right-width: 240px;
+  }
+}

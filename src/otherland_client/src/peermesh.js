@@ -395,6 +395,9 @@ export const online = {
                 }
                 conn.send({ type: "avatars", value: avatarData });
                 conn.send({ type: "screenlist", value: this.hostScreenList() });
+                import('./worldRuntime.js').then(({ currentLifecycle }) => {
+                    conn.send({ type: 'world-lifecycle', value: currentLifecycle() });
+                }).catch(() => {});
             } else {
                 // Guest: send own avatar ID to host
                 if (avatarState.selectedAvatarId) {
@@ -422,6 +425,7 @@ export const online = {
             this.connected = false;
             this.applyNodePeerRole();
         }
+        import('./worldRuntime.js').then(({ tickLifecycle }) => tickLifecycle()).catch(() => {});
     },
 
     connectToHost: function (hostId) {
@@ -746,6 +750,12 @@ export const online = {
                         channel: 'dm',
                         fromPeerId: peerId,
                     });
+                    break;
+
+                case "world-lifecycle":
+                    import('./worldRuntime.js').then(({ handleLifecyclePeerMessage }) => {
+                        handleLifecyclePeerMessage(data.value);
+                    }).catch(() => {});
                     break;
 
                 case "moderation":

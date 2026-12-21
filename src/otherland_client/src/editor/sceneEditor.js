@@ -70,6 +70,13 @@ import {
     snapPoseToNearestEdge,
 } from './alignment.js';
 import { peekMaterialClipboard, similarKhetIds } from '../materials/materialClipboard.js';
+import {
+    bindEditorChrome,
+    setEditorLeftTab,
+    setEditorModeChrome,
+    setEditorRightTab,
+    syncEditorViewport,
+} from './chrome.js';
 
 export {
     degreesToRadians,
@@ -113,9 +120,7 @@ export function canUseSceneEditor(nodeType = nodeSettings.nodeType) {
 }
 
 export function refreshWorldEditButton() {
-    const mainMenu = document.getElementById('main-menu');
-    const inMenu = mainMenu && mainMenu.style.display === 'flex';
-    setWorldEditButtonVisible(canUseSceneEditor() && !editor.active && !inMenu);
+    setWorldEditButtonVisible(false);
 }
 
 function hud() {
@@ -127,7 +132,10 @@ function setHudVisible(visible) {
     if (!el) return;
     el.classList.toggle('hidden', !visible);
     el.style.display = visible ? 'block' : 'none';
+    setEditorModeChrome(visible);
 }
+
+export { syncEditorViewport };
 
 function setWorldEditButtonVisible(visible) {
     const button = document.getElementById('world-edit-in-3d-btn');
@@ -252,8 +260,15 @@ function screenPose(screen) {
 function setScreenInspectorVisible(visible) {
     const panel = document.getElementById('scene-editor-screen');
     if (!panel) return;
-    panel.classList.toggle('hidden', !visible);
-    panel.style.display = visible ? 'grid' : 'none';
+    panel.dataset.available = visible ? '1' : '0';
+    const propertiesTab = document.querySelector('#scene-editor-right-tabs [data-right-tab="properties"]');
+    const tabActive = !propertiesTab || propertiesTab.classList.contains('is-active');
+    const show = Boolean(visible) && tabActive;
+    panel.classList.toggle('hidden', !show);
+    panel.style.display = show ? 'grid' : 'none';
+    if (visible) {
+        import('./chrome.js').then(({ setEditorRightTab }) => setEditorRightTab('properties')).catch(() => {});
+    }
 }
 
 function writeScreenInspector(screen) {
@@ -887,7 +902,7 @@ function onKeyDown(event) {
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
-        exitSceneEditor();
+        leaveEditMode();
         return;
     }
     const modifier = event.ctrlKey || event.metaKey;
@@ -1221,7 +1236,7 @@ async function ensureWorldLoaded() {
     const gameMenu = document.getElementById('game-menu');
     if (gameMenu) gameMenu.style.display = 'none';
     const guiLayer = document.getElementById('guiLayer');
-    if (guiLayer) guiLayer.style.display = 'block';
+    if (guiLayer) guiLayer.style.display = 'none';
     animator.start();
 }
 
@@ -1447,12 +1462,8 @@ async function placeStarterInFront(itemId) {
 
 function toggleLibraryDrawer() {
     editor.libraryOpen = !editor.libraryOpen;
-    const drawer = document.getElementById('scene-quick-library');
+    setEditorLeftTab(editor.libraryOpen ? 'library' : 'outliner');
     const toggle = document.getElementById('scene-quick-library-toggle');
-    if (drawer) {
-        drawer.style.display = editor.libraryOpen ? 'block' : 'none';
-        drawer.classList.toggle('hidden', !editor.libraryOpen);
-    }
     if (toggle) toggle.textContent = editor.libraryOpen ? 'Hide' : 'Show';
 }
 
@@ -1474,7 +1485,9 @@ export async function enterSceneEditor() {
         viewerState.editorFrameHook = editorFrame;
         setHudVisible(true);
         setOutlinerVisible(true);
-        editor.libraryOpen = true;
+        editor.libraryOpen = false;
+        setEditorLeftTab('outliner');
+        setEditorRightTab('transform');
         const friendsHud = document.getElementById('friends-list-hud');
         if (friendsHud) friendsHud.style.display = 'none';
         const infoBox = document.getElementById('info-box');
@@ -1592,7 +1605,13 @@ export function setSceneEditorGridVisible(visible) {
     refreshHud();
 }
 
-export function exitSceneEditor() {
+export async function leaveEditMode() {
+    exitSceneEditor({ restoreWorld: false });
+    const { returnFromEditMode } = await import('../ui/worldLifecycleUi.js');
+    await returnFromEditMode();
+}
+
+export function exitSceneEditor({ restoreWorld = true } = {}) {
     if (!editor.active && !viewerState.sceneEditorActive) return;
     teardownControls();
     editor.active = false;
@@ -1610,7 +1629,7 @@ export function exitSceneEditor() {
     const infoBox = document.getElementById('info-box');
     if (infoBox) infoBox.style.display = '';
     const walkPrompt = document.getElementById('walk-prompt');
-    if (walkPrompt) walkPrompt.classList.remove('hidden');
+    if (walkPrompt && restoreWorld) walkPrompt.classList.remove('hidden');
     refreshWorldEditButton();
 }
 
@@ -1622,14 +1641,13 @@ function bindHud() {
             el.addEventListener('click', handler);
         }
     };
-    bindClick('edit-in-3d-btn', () => { enterSceneEditor(); });
-    bindClick('world-edit-in-3d-btn', () => { enterSceneEditor(); });
+    bindClick('world-edit-in-3d-btn', () => { setWorldEditButtonVisible(false); });
     bindClick('scene-editor-move', () => setMode('translate'));
     bindClick('scene-editor-rotate', () => setMode('rotate'));
     bindClick('scene-editor-scale', () => setMode('scale'));
     bindClick('scene-editor-snap', () => toggleSnap());
     bindClick('scene-editor-save', () => { persistSelected(); });
-    bindClick('scene-editor-exit', () => { exitSceneEditor(); });
+    bindClick('scene-editor-exit', () => { leaveEditMode(); });
     bindClick('scene-editor-undo', () => { undoEdit(); });
     bindClick('scene-editor-redo', () => { redoEdit(); });
     bindClick('scene-editor-grid', () => { toggleGrid(); });
@@ -1691,6 +1709,7 @@ function bindHud() {
 }
 
 export function initSceneEditor() {
+    bindEditorChrome();
     bindHud();
     viewerState.editorFrameHook = null;
     document.addEventListener('keydown', onKeyDown, true);

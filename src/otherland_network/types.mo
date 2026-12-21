@@ -101,10 +101,62 @@ module {
     timestamp : Int;
   };
 
+  // Public 5-tier node roles. Owner is implicit for the node principal.
   public type NodeRole = {
-    #visitor;
+    #owner;
+    #admin;
     #builder;
+    #user;
+    #guest;
+  };
+
+  // Stable storage keeps legacy tags so upgrades from #visitor / #moderator
+  // stay subtype-compatible. postupgrade maps them onto NodeRole.
+  public type StoredNodeRole = {
+    #visitor;
     #moderator;
+    #owner;
+    #admin;
+    #builder;
+    #user;
+    #guest;
+  };
+
+  public func migrateNodeRole(role : StoredNodeRole) : NodeRole {
+    switch (role) {
+      case (#visitor) { #user };
+      case (#moderator) { #admin };
+      case (#owner) { #owner };
+      case (#admin) { #admin };
+      case (#builder) { #builder };
+      case (#user) { #user };
+      case (#guest) { #guest };
+    }
+  };
+
+  public func storeNodeRole(role : NodeRole) : StoredNodeRole {
+    switch (role) {
+      case (#owner) { #owner };
+      case (#admin) { #admin };
+      case (#builder) { #builder };
+      case (#user) { #user };
+      case (#guest) { #guest };
+    }
+  };
+
+  public type WorldPhase = {
+    #live;
+    #ejecting;
+    #editing;
+  };
+
+  public type WorldLifecycle = {
+    phase : WorldPhase;
+    ejectAt : Int;
+  };
+
+  public func defaultWorldLifecycle() : WorldLifecycle {
+    { phase = #live; ejectAt = 0 }
   };
 
   public type PresenceStatus = {

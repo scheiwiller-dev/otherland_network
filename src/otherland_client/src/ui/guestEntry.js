@@ -80,6 +80,7 @@ export function initWalkPrompt(lockPointer) {
             const gameMenu = document.getElementById('game-menu');
             if (mainMenu && mainMenu.style.display === 'flex') return;
             if (gameMenu && gameMenu.style.display === 'flex') return;
+            if (document.body?.classList.contains('editor-mode-active')) return;
             const editorHud = document.getElementById('scene-editor-hud');
             if (editorHud && !editorHud.classList.contains('hidden') && editorHud.style.display !== 'none') return;
             request();

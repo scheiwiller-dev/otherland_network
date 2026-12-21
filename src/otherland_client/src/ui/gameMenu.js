@@ -72,7 +72,7 @@ export function leaveViewer() {
 /** Escape key: show game menu / unlock pointer when not on main menu. */
 export function escButtonPress() {
     if (isSceneEditorActive()) {
-        exitSceneEditor();
+        import('../editor/sceneEditor.js').then(({ leaveEditMode }) => leaveEditMode());
         return;
     }
     const mainMenu = document.getElementById('main-menu');

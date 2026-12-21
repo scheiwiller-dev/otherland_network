@@ -18,7 +18,7 @@ const log = createLogger('ui/treehouseControls');
  * `lockPointer: false` is for the automatic guest entry, which has no click yet.
  * Returns false when the viewer failed to start.
  */
-export async function enterWorld({ lockPointer = true } = {}) {
+export async function enterWorld({ lockPointer = true, editMode = false } = {}) {
     animator.stop();
 
     if (viewerState.ready) {
@@ -29,17 +29,37 @@ export async function enterWorld({ lockPointer = true } = {}) {
         return false;
     }
 
-    const { ensureNetworkSession, isNetworkNodeType } = await import('../networkSession.js');
+    if (!editMode) {
+        const { assertLiveJoinAllowed } = await import('../worldRuntime.js');
+        const allowed = await assertLiveJoinAllowed();
+        if (!allowed) return false;
+    }
+
+    const { ensureNetworkSession, isNetworkNodeType, refreshNodeRole } = await import('../networkSession.js');
     if (isNetworkNodeType()) {
-        const joined = await ensureNetworkSession();
-        if (!joined) return false;
+        if (editMode) {
+            await refreshNodeRole();
+        } else {
+            const joined = await ensureNetworkSession();
+            if (!joined) return false;
+        }
+    } else {
+        await refreshNodeRole();
     }
 
     const params = { scene: viewerState.scene, world: viewerState.world, sceneObjects, animationMixers, khetState };
     await worldController.loadScene(params, nodeSettings);
 
     document.getElementById('main-menu').style.display = 'none';
-    if (isTouchDevice) {
+    if (editMode) {
+        const guiLayer = document.getElementById('guiLayer');
+        if (guiLayer) guiLayer.style.display = 'none';
+        const radar = document.getElementById('presence-radar');
+        if (radar) {
+            radar.classList.add('hidden');
+            radar.style.display = 'none';
+        }
+    } else if (isTouchDevice) {
         enterViewer();
     } else if (lockPointer) {
         viewerState.controls.lock();

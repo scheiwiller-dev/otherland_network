@@ -222,4 +222,19 @@ Test.suite("User Node Canister Tests", func() {
     assert (Presence.canJoinSession(?owner, banned, readers, visitor, false));
   });
 
+  Test.test("Access - owner and admin can moderate, guests stay marked", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let admin = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let guest = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai");
+    let admins = Map.empty<Principal, ()>();
+    let guests = Map.empty<Principal, ()>();
+    admins.add(Compare.principalCompare, admin, ());
+    guests.add(Compare.principalCompare, guest, ());
+    assert (Access.isAdmin(?owner, admins, owner));
+    assert (Access.isAdmin(?owner, admins, admin));
+    assert (not Access.isAdmin(?owner, admins, guest));
+    assert (Access.isGuest(guests, guest));
+    assert (not Access.isGuest(guests, admin));
+  });
+
 });
