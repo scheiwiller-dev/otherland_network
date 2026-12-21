@@ -9,6 +9,7 @@ import { user } from './runtime/userState.js';
 import { khetController } from './khet/controller.js';
 import { loadKhetMeshOnly } from './khet/load.js';
 import { saveToCache, getFromCache } from './storage/idbCache.js';
+import { loadTreehouseScreens } from './storage/treehouseStore.js';
 import { createLogger } from './utils/logger.js';
 import {
     PEER_ID_UNAVAILABLE,
@@ -126,6 +127,7 @@ export const online = {
     ownID: "",
     remoteID: "",
     khets: {},
+    screens: [],
     khetLoadingProgress: 0,
     khetLoadingGoal: 0,
     khetsAreLoaded: false,
@@ -257,8 +259,18 @@ export const online = {
         }
     },
 
+    hostScreenList: function () {
+        if (typeof this.getHostScreens === 'function') {
+            const live = this.getHostScreens();
+            if (Array.isArray(live)) return live;
+        }
+        if (nodeSettings.nodeType === 0) return loadTreehouseScreens();
+        return Array.isArray(this.screens) ? this.screens : [];
+    },
+
     resetInviteDownloadState: function () {
         this.khets = {};
+        this.screens = [];
         this.khetsAreLoaded = false;
         this.khetLoadingProgress = 0;
         this.khetLoadingGoal = 0;
@@ -382,6 +394,7 @@ export const online = {
                     avatarData[this.ownID] = avatarState.selectedAvatarId;
                 }
                 conn.send({ type: "avatars", value: avatarData });
+                conn.send({ type: "screenlist", value: this.hostScreenList() });
             } else {
                 // Guest: send own avatar ID to host
                 if (avatarState.selectedAvatarId) {
@@ -485,6 +498,22 @@ export const online = {
                         nodeSettings.importNodeConfig(data.value);
                         document.getElementById('download-container').style.display = 'block';
                         this.send("request-khetlist", "", peerId);
+                        this.send("request-screenlist", "", peerId);
+                    }
+                    break;
+
+                case "request-screenlist":
+                    if (this.isHosting) {
+                        this.send("screenlist", this.hostScreenList(), peerId);
+                    }
+                    break;
+
+                case "screenlist":
+                    if (this.isJoined) {
+                        this.screens = Array.isArray(data.value) ? data.value : [];
+                        if (typeof this.onScreenList === 'function') {
+                            this.onScreenList(this.screens);
+                        }
                     }
                     break;
 

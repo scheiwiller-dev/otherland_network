@@ -27,6 +27,7 @@ actor UserNode {
     type Size         = Types.Size;
     type Scale        = Types.Scale;
     type KhetMetadata = Types.KhetMetadata;
+    type ScreenMetadata = Types.ScreenMetadata;
     type PlayerData   = Types.PlayerData;
     type Message      = Types.Message;
 
@@ -50,6 +51,7 @@ actor UserNode {
     var bannedUsersEntries : [(Principal, ())] = [];
     var mutedUsersEntries : [(Principal, ())] = [];
     var moderatorEntries : [(Principal, ())] = [];
+    var screenStore : [ScreenMetadata] = [];
 
     // **In-Memory HashMaps**
     transient var allowedReaders = Map.fromIter<Principal, ()>(allowedReadersEntries.values(), principalCompare);
@@ -841,5 +843,50 @@ actor UserNode {
             return [];
         };
         messages;
+    };
+
+    func screenUrlAllowed(url : Text) : Bool {
+        if (url.size() == 0 or url.size() > 2048) { return false };
+        if (url.startsWith(#text "https://")) { return true };
+        url.startsWith(#text "http://localhost")
+            or url.startsWith(#text "http://127.0.0.1")
+            or url.startsWith(#text "http://[::1]")
+    };
+
+    func screenModeAllowed(mode : Text) : Bool {
+        mode == "auto" or mode == "video" or mode == "webpage"
+    };
+
+    // Lightweight in-world screen metadata. Media itself never enters the canister.
+    public query ({ caller }) func getAllScreens() : async [ScreenMetadata] {
+        if (not canReadWorld(caller)) {
+            return [];
+        };
+        screenStore;
+    };
+
+    public shared ({ caller }) func setScreens(screens : [ScreenMetadata]) : async Result.Result<(), Text> {
+        if (not Access.isWriter(owner, allowedWriters, caller)) {
+            return #err("Unauthorized");
+        };
+        if (screens.size() > 32) {
+            return #err("Too many screens");
+        };
+        for (screen in screens.values()) {
+            if (screen.screenId.size() == 0 or screen.screenId.size() > 80) {
+                return #err("Invalid screen id");
+            };
+            if (not screenUrlAllowed(screen.url)) {
+                return #err("Invalid screen URL");
+            };
+            if (not screenModeAllowed(screen.mode)) {
+                return #err("Invalid screen mode");
+            };
+            if (screen.title.size() > 80) {
+                return #err("Screen title is too long");
+            };
+        };
+        screenStore := screens;
+        #ok(())
     };
 };

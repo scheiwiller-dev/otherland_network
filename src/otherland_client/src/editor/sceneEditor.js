@@ -38,7 +38,10 @@ import { bindEnvironmentForm, EDITOR_ENV_IDS, writeEnvironmentForm } from '../ui
 import { normalizeColliderMode } from '../khet/pose.js';
 import { showConfirmDialog } from '../ui/dialogs.js';
 import { portalRuntime } from '../runtime/portals.js';
+import { screenRuntime } from '../runtime/screens.js';
 import { replicantRuntime } from '../entities/replicantApi.js';
+import { showAddScreenDialog } from '../ui/screenDialog.js';
+import { validateScreenUrl } from '../screens/url.js';
 import { createLogger } from '../utils/logger.js';
 import {
     applyMaterialConfig,
@@ -85,6 +88,7 @@ const editor = {
     selectedMesh: null,
     selectedKhetId: null,
     selectedPortalId: null,
+    selectedScreenId: null,
     transform: null,
     orbit: null,
     helper: null,
@@ -150,7 +154,8 @@ function selectableMeshes() {
         meshes.push(...sceneObjects.filter((obj) => obj?.userData?.khetId && !obj.userData.isAvatar));
     }
     const portals = portalRuntime.manager?.selectableMeshes?.() || [];
-    return meshes.concat(portals);
+    const screens = screenRuntime.manager?.selectableMeshes?.() || [];
+    return meshes.concat(portals, screens);
 }
 
 function readHudPose() {
@@ -224,6 +229,85 @@ function portalPose(portal) {
     };
 }
 
+function screenPose(screen) {
+    return {
+        position: [
+            screen.group.position.x,
+            screen.group.position.y,
+            screen.group.position.z,
+        ],
+        rotation: [
+            screen.group.rotation.x,
+            screen.group.rotation.y,
+            screen.group.rotation.z,
+        ],
+        scale: [
+            screen.group.scale.x,
+            screen.group.scale.y,
+            screen.group.scale.z,
+        ],
+    };
+}
+
+function setScreenInspectorVisible(visible) {
+    const panel = document.getElementById('scene-editor-screen');
+    if (!panel) return;
+    panel.classList.toggle('hidden', !visible);
+    panel.style.display = visible ? 'grid' : 'none';
+}
+
+function writeScreenInspector(screen) {
+    if (!screen) {
+        setScreenInspectorVisible(false);
+        return;
+    }
+    setScreenInspectorVisible(true);
+    const set = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) el.value = value;
+    };
+    const check = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) el.checked = Boolean(value);
+    };
+    set('scene-editor-screen-url', screen.definition.url || '');
+    set('scene-editor-screen-title', screen.definition.title || '');
+    set('scene-editor-screen-mode', screen.definition.mode || 'auto');
+    set('scene-editor-screen-aspect', screen.definition.aspect || '16:9');
+    check('scene-editor-screen-muted', screen.definition.muted);
+    check('scene-editor-screen-loop', screen.definition.loop);
+    check('scene-editor-screen-interactive', screen.definition.interactive);
+}
+
+async function applyScreenInspector() {
+    if (!editor.selectedScreenId) return;
+    const urlValue = document.getElementById('scene-editor-screen-url')?.value || '';
+    const checked = validateScreenUrl(urlValue);
+    const status = document.getElementById('scene-editor-status');
+    if (!checked.ok) {
+        if (status) status.textContent = checked.error;
+        return;
+    }
+    const before = screenRuntime.snapshot(editor.selectedScreenId);
+    screenRuntime.manager?.updateScreen(editor.selectedScreenId, {
+        url: checked.url,
+        title: document.getElementById('scene-editor-screen-title')?.value || '',
+        mode: document.getElementById('scene-editor-screen-mode')?.value || 'auto',
+        aspect: document.getElementById('scene-editor-screen-aspect')?.value || '16:9',
+        muted: Boolean(document.getElementById('scene-editor-screen-muted')?.checked),
+        loop: Boolean(document.getElementById('scene-editor-screen-loop')?.checked),
+        interactive: Boolean(document.getElementById('scene-editor-screen-interactive')?.checked),
+    });
+    const after = screenRuntime.snapshot(editor.selectedScreenId);
+    if (before && after) {
+        editorHistory.push({ type: 'screen-props', screenId: editor.selectedScreenId, before, after });
+        updateHistoryButtons();
+    }
+    await screenRuntime.persist();
+    editor.dirty = true;
+    refreshHud();
+}
+
 function refreshHud() {
     const label = document.getElementById('scene-editor-selection');
     if (editor.selectedPortalId && editor.selectedMesh) {
@@ -233,15 +317,29 @@ function refreshHud() {
             label.textContent = `Portal ${mode} · ${editor.selectedPortalId}`;
         }
         if (portal) writeHudPose(portalPose(portal));
+        writeScreenInspector(null);
+        hideMaterialInspector();
+        updateModeButtons();
+        return;
+    }
+    if (editor.selectedScreenId && editor.selectedMesh) {
+        const screen = screenRuntime.manager?.getScreen(editor.selectedScreenId);
+        if (label) {
+            label.textContent = `Screen · ${screen?.definition.title || editor.selectedScreenId}`;
+        }
+        if (screen) writeHudPose(screenPose(screen));
+        writeScreenInspector(screen);
         hideMaterialInspector();
         updateModeButtons();
         return;
     }
     if (!editor.selectedMesh || !editor.selectedKhetId) {
         if (label) label.textContent = 'Click a placed object to select it';
+        writeScreenInspector(null);
         hideMaterialInspector();
         return;
     }
+    writeScreenInspector(null);
     const khet = khetController.getKhet(editor.selectedKhetId);
     if (label) {
         const type = khet?.khetType || editor.selectedMesh.userData.khetType || 'Object';
@@ -299,6 +397,7 @@ function clearSelection() {
     editor.selectedMesh = null;
     editor.selectedKhetId = null;
     editor.selectedPortalId = null;
+    editor.selectedScreenId = null;
     if (editor.transform) editor.transform.detach();
     if (editor.boxHelper) {
         viewerState.scene?.remove(editor.boxHelper);
@@ -310,6 +409,27 @@ function clearSelection() {
     refreshEditorChrome();
 }
 
+function selectScreen(group) {
+    if (!group?.userData?.screenId) {
+        clearSelection();
+        return;
+    }
+    editor.selectedMesh = group;
+    editor.selectedKhetId = null;
+    editor.selectedPortalId = null;
+    editor.selectedScreenId = group.userData.screenId;
+    if (editor.transform) editor.transform.attach(group);
+    if (editor.boxHelper) {
+        viewerState.scene.remove(editor.boxHelper);
+        editor.boxHelper.geometry?.dispose();
+        editor.boxHelper.material?.dispose();
+    }
+    editor.boxHelper = new THREE.BoxHelper(group, 0xffc857);
+    viewerState.scene.add(editor.boxHelper);
+    refreshHud();
+    refreshEditorChrome();
+}
+
 function selectPortal(group) {
     if (!group?.userData?.portalId) {
         clearSelection();
@@ -317,6 +437,7 @@ function selectPortal(group) {
     }
     editor.selectedMesh = group;
     editor.selectedKhetId = null;
+    editor.selectedScreenId = null;
     editor.selectedPortalId = group.userData.portalId;
     if (editor.transform) editor.transform.attach(group);
     if (editor.boxHelper) {
@@ -335,11 +456,16 @@ function selectMesh(mesh) {
         selectPortal(mesh.userData?.isPortal ? mesh : portalRuntime.manager?.findPortalRoot(mesh));
         return;
     }
+    if (mesh?.userData?.isScreen || mesh?.userData?.screenId) {
+        selectScreen(mesh.userData?.isScreen ? mesh : screenRuntime.manager?.findScreenRoot(mesh));
+        return;
+    }
     if (!mesh || mesh.userData?.isAvatar) {
         clearSelection();
         return;
     }
     editor.selectedPortalId = null;
+    editor.selectedScreenId = null;
     editor.selectedMesh = mesh;
     editor.selectedKhetId = mesh.userData.khetId;
     if (editor.transform) editor.transform.attach(mesh);
@@ -454,6 +580,39 @@ async function applyHistoryCommand(command, direction) {
             await restoreSpawnedKhets(command.snapshots || []);
         }
         await refreshLoadedWorld();
+        return;
+    }
+    const side = direction === 'undo' ? 'before' : 'after';
+    if (command.type === 'screen-transform' || command.type === 'screen-props') {
+        const pose = command[side];
+        screenRuntime.manager?.updateScreen(command.screenId, pose);
+        const screen = screenRuntime.manager?.getScreen(command.screenId);
+        if (screen) selectScreen(screen.group);
+        await screenRuntime.persist();
+        return;
+    }
+    if (command.type === 'screen-add') {
+        if (direction === 'undo') {
+            screenRuntime.manager?.removeScreen(command.screen.id);
+            clearSelection();
+        } else {
+            const screen = screenRuntime.manager?.addScreen(command.screen);
+            if (screen) selectScreen(screen.group);
+        }
+        await screenRuntime.persist();
+        refreshEditorChrome();
+        return;
+    }
+    if (command.type === 'screen-delete') {
+        if (direction === 'undo') {
+            const screen = screenRuntime.manager?.addScreen(command.screen);
+            if (screen) selectScreen(screen.group);
+        } else {
+            screenRuntime.manager?.removeScreen(command.screen.id);
+            clearSelection();
+        }
+        await screenRuntime.persist();
+        refreshEditorChrome();
     }
 }
 
@@ -485,7 +644,9 @@ function refreshEditorChrome() {
     renderOutliner({
         selectedKhetId: editor.selectedKhetId,
         selectedPortalId: editor.selectedPortalId,
+        selectedScreenId: editor.selectedScreenId,
         portals: portalRuntime.manager?.definitions?.() || [],
+        screens: screenRuntime.manager?.definitions?.() || [],
         replicants: replicantRuntime.registry.list(),
         onSelect: (khetId) => {
             const mesh = findMeshByKhetId(khetId);
@@ -494,6 +655,10 @@ function refreshEditorChrome() {
         onSelectPortal: (portalId) => {
             const portal = portalRuntime.manager?.getPortal(portalId);
             if (portal) selectPortal(portal.group);
+        },
+        onSelectScreen: (screenId) => {
+            const screen = screenRuntime.manager?.getScreen(screenId);
+            if (screen) selectScreen(screen.group);
         },
     });
     updateHistoryButtons();
@@ -508,7 +673,32 @@ function syncSelectedCollider() {
     if (loaded) loaded.body = editor.selectedMesh.userData.body;
 }
 
+function persistSelectedScreenPose() {
+    if (!editor.selectedScreenId || !editor.selectedMesh) return;
+    screenRuntime.manager?.updateScreenPose(editor.selectedScreenId, {
+        position: [
+            editor.selectedMesh.position.x,
+            editor.selectedMesh.position.y,
+            editor.selectedMesh.position.z,
+        ],
+        rotation: [
+            editor.selectedMesh.rotation.x,
+            editor.selectedMesh.rotation.y,
+            editor.selectedMesh.rotation.z,
+        ],
+        scale: [
+            editor.selectedMesh.scale.x,
+            editor.selectedMesh.scale.y,
+            editor.selectedMesh.scale.z,
+        ],
+    });
+}
+
 function onTransformMouseDown() {
+    if (editor.selectedScreenId && editor.selectedMesh) {
+        editor.dragBefore = screenRuntime.snapshot(editor.selectedScreenId);
+        return;
+    }
     if (editor.selectedPortalId && editor.selectedMesh) {
         editor.dragBefore = {
             position: [
@@ -554,6 +744,23 @@ function onDraggingChanged(event) {
             refreshHud();
             return;
         }
+        if (editor.selectedScreenId) {
+            persistSelectedScreenPose();
+            const after = screenRuntime.snapshot(editor.selectedScreenId);
+            if (editor.dragBefore && after) {
+                editorHistory.push({
+                    type: 'screen-transform',
+                    screenId: editor.selectedScreenId,
+                    before: editor.dragBefore,
+                    after,
+                });
+            }
+            screenRuntime.persist();
+            editor.dirty = true;
+            editor.dragBefore = null;
+            refreshHud();
+            return;
+        }
         syncSelectedCollider();
         refreshMaterialUv(editor.selectedMesh, khetController.getKhet(editor.selectedKhetId));
         editor.dirty = true;
@@ -581,6 +788,10 @@ function onObjectChange() {
             ],
             scale: [1, 1, 1],
         });
+        return;
+    }
+    if (editor.selectedScreenId && editor.selectedMesh) {
+        writeHudPose(screenPose({ group: editor.selectedMesh }));
         return;
     }
     if (editor.selectedMesh) {
@@ -651,6 +862,11 @@ function onPointerUp(event) {
     const portalRoot = hits.length ? portalRuntime.manager?.findPortalRoot(hits[0].object) : null;
     if (portalRoot) {
         selectPortal(portalRoot);
+        return;
+    }
+    const screenRoot = hits.length ? screenRuntime.manager?.findScreenRoot(hits[0].object) : null;
+    if (screenRoot) {
+        selectScreen(screenRoot);
         return;
     }
     const root = hits.length ? findKhetRoot(hits[0].object) : null;
@@ -778,6 +994,27 @@ async function commitSelectedMaterial(config, albedo, before) {
 }
 
 function onHudInput() {
+    if (editor.selectedScreenId && editor.selectedMesh) {
+        const before = screenRuntime.snapshot(editor.selectedScreenId);
+        const pose = readHudPose();
+        editor.selectedMesh.position.set(...pose.position);
+        editor.selectedMesh.rotation.set(...pose.rotation);
+        editor.selectedMesh.scale.set(...pose.scale);
+        persistSelectedScreenPose();
+        const after = screenRuntime.snapshot(editor.selectedScreenId);
+        if (before && after) {
+            editorHistory.push({
+                type: 'screen-transform',
+                screenId: editor.selectedScreenId,
+                before,
+                after,
+            });
+        }
+        screenRuntime.persist();
+        editor.dirty = true;
+        if (editor.boxHelper) editor.boxHelper.update();
+        return;
+    }
     if (editor.selectedPortalId && editor.selectedMesh) {
         const pose = readHudPose();
         editor.selectedMesh.position.set(...pose.position);
@@ -834,7 +1071,7 @@ async function commitAlignedPose(nextPose, statusText) {
 }
 
 async function dropSelectedToFloor() {
-    if (!editor.selectedMesh || editor.selectedPortalId) return false;
+    if (!editor.selectedMesh || editor.selectedPortalId || editor.selectedScreenId) return false;
     const bounds = selectedWorldBounds();
     if (!bounds) return false;
     const surfaceY = findSurfaceYBelow({
@@ -849,7 +1086,7 @@ async function dropSelectedToFloor() {
 }
 
 async function snapSelectedToEdge() {
-    if (!editor.selectedMesh || editor.selectedPortalId) return false;
+    if (!editor.selectedMesh || editor.selectedPortalId || editor.selectedScreenId) return false;
     const bounds = selectedWorldBounds();
     const result = snapPoseToNearestEdge(meshToKhetPose(editor.selectedMesh), bounds, otherWorldBounds());
     if (!result.snapped) {
@@ -861,7 +1098,7 @@ async function snapSelectedToEdge() {
 }
 
 async function resetSelectedRotation() {
-    if (!editor.selectedMesh || editor.selectedPortalId) return false;
+    if (!editor.selectedMesh || editor.selectedPortalId || editor.selectedScreenId) return false;
     const pose = resetRotationPose(meshToKhetPose(editor.selectedMesh));
     return commitAlignedPose(pose, 'Reset rotation');
 }
@@ -897,6 +1134,14 @@ async function applyCopiedMaterialToSimilar() {
 }
 
 async function persistSelected() {
+    if (editor.selectedScreenId) {
+        persistSelectedScreenPose();
+        await applyScreenInspector();
+        const status = document.getElementById('scene-editor-status');
+        if (status && !status.textContent) status.textContent = 'Saved';
+        editor.dirty = false;
+        return true;
+    }
     if (editor.selectedPortalId) {
         persistSelectedPortalPose();
         portalRuntime.manager?.persist();
@@ -965,6 +1210,7 @@ async function ensureWorldLoaded() {
     };
     await worldController.syncWithNode(params);
     await portalRuntime.syncWorld();
+    await screenRuntime.syncWorld();
     applySkyDome(viewerState.scene);
     const hasSceneObject = Object.values(khetController.khets).some((khet) => khet.khetType === 'SceneObject');
     if (!hasSceneObject && nodeSettings.groundPlane && !worldController.fallbackGround) {
@@ -1068,6 +1314,20 @@ async function addDemoReplicant() {
     refreshEditorChrome();
 }
 
+async function addScreenFromDialog() {
+    await screenRuntime.ensureModules();
+    screenRuntime.ensure();
+    const values = await showAddScreenDialog();
+    if (!values) return;
+    const screen = screenRuntime.placeInFrontOfCamera(values);
+    editorHistory.push({ type: 'screen-add', screen: screenRuntime.snapshot(screen.id) });
+    await screenRuntime.persist();
+    const status = document.getElementById('scene-editor-status');
+    if (status) status.textContent = 'Placed screen';
+    refreshEditorChrome();
+    selectScreen(screen.group);
+}
+
 async function addDemoPortals() {
     await portalRuntime.ensureModules();
     const placed = await portalRuntime.addDemoPortals();
@@ -1078,6 +1338,23 @@ async function addDemoPortals() {
 }
 
 async function deleteSelected() {
+    if (editor.selectedScreenId) {
+        const confirmed = await showConfirmDialog({
+            title: 'Delete screen',
+            message: 'Delete this screen from the world?',
+            confirmLabel: 'Delete',
+            danger: true,
+        });
+        if (!confirmed) return;
+        const snapshot = screenRuntime.snapshot(editor.selectedScreenId);
+        const screenId = editor.selectedScreenId;
+        clearSelection();
+        screenRuntime.manager?.removeScreen(screenId);
+        if (snapshot) editorHistory.push({ type: 'screen-delete', screen: snapshot });
+        await screenRuntime.persist();
+        refreshEditorChrome();
+        return;
+    }
     if (editor.selectedPortalId) {
         const confirmed = await showConfirmDialog({
             title: 'Delete portal',
@@ -1358,6 +1635,8 @@ function bindHud() {
     bindClick('scene-editor-grid', () => { toggleGrid(); });
     bindClick('scene-editor-add-portal', () => { addDemoPortals(); });
     bindClick('scene-editor-add-replicant', () => { addDemoReplicant(); });
+    bindClick('scene-editor-add-screen', () => { addScreenFromDialog(); });
+    bindClick('scene-editor-screen-apply', () => { applyScreenInspector(); });
     bindClick('scene-editor-drop-floor', () => { dropSelectedToFloor(); });
     bindClick('scene-editor-snap-edge', () => { snapSelectedToEdge(); });
     bindClick('scene-editor-reset-rotation', () => { resetSelectedRotation(); });
@@ -1372,6 +1651,21 @@ function bindHud() {
             if (status) status.textContent = text || '';
         },
     });
+    for (const id of [
+        'scene-editor-screen-url',
+        'scene-editor-screen-title',
+        'scene-editor-screen-mode',
+        'scene-editor-screen-aspect',
+        'scene-editor-screen-muted',
+        'scene-editor-screen-loop',
+        'scene-editor-screen-interactive',
+    ]) {
+        const el = document.getElementById(id);
+        if (el && el.dataset.bound !== '1') {
+            el.dataset.bound = '1';
+            el.addEventListener('change', () => { applyScreenInspector(); });
+        }
+    }
     const colliderSelect = document.getElementById('scene-editor-collider');
     if (colliderSelect && colliderSelect.dataset.bound !== '1') {
         colliderSelect.dataset.bound = '1';

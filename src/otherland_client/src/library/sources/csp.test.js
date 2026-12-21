@@ -42,6 +42,9 @@ describe('asset canister CSP', () => {
         for (const source of [htmlCsp(assets), htmlCsp(headers)]) {
             expect(source).toMatch(/connect-src/);
             expect(source).toMatch(/img-src/);
+            expect(source).toMatch(/frame-src[^;]*https:/);
+            expect(source).toMatch(/media-src[^;]*https:/);
+            expect(source).not.toMatch(/https:\/\/github\.comhttps:\/\//);
             for (const host of REQUIRED_CONNECT) {
                 expect(source).toContain(host);
             }

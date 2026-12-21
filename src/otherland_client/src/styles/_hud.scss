@@ -77,6 +77,88 @@
   border-radius: 8px;
 }
 
+#screen-visitor-hud {
+  position: fixed;
+  left: 50%;
+  bottom: 78px;
+  transform: translateX(-50%);
+  z-index: 70;
+  display: none;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  background: $background-dark;
+  color: $secondary-color;
+  border: 1px solid $primary-color;
+  border-radius: 8px;
+
+  &.hidden {
+    display: none;
+  }
+
+  button {
+    padding: 6px 8px;
+    background: #111;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+}
+
+.screen-css3d-layer {
+  overflow: hidden;
+}
+
+#screen-add-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: $background-semi;
+
+  &.hidden {
+    display: none;
+  }
+
+  #screen-add-card {
+    width: min(420px, calc(100vw - 32px));
+    padding: 24px;
+    background: $background-dark;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 12px;
+    display: grid;
+    gap: 10px;
+  }
+
+  input,
+  select {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 6px;
+    background: #222;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 4px;
+  }
+
+  #screen-add-error {
+    min-height: 1.2em;
+    color: #ff8a8a;
+    margin: 0;
+  }
+
+  #screen-add-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+}
+
 #scene-editor-hud {
   position: fixed;
   top: 16px;
@@ -84,7 +166,8 @@
   z-index: 80;
   width: 300px;
   max-height: calc(100vh - 32px);
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 12px;
   background: $background-dark;
   color: $secondary-color;
@@ -145,7 +228,9 @@
     font-size: 12px;
 
     select,
-    input[type='number'] {
+    input[type='number'],
+    input[type='url'],
+    input[type='text'] {
       width: 100%;
       box-sizing: border-box;
       background: #222;
@@ -154,6 +239,10 @@
       border-radius: 4px;
       padding: 4px;
     }
+  }
+
+  #scene-editor-screen.hidden {
+    display: none;
   }
 
   .scene-editor-material {

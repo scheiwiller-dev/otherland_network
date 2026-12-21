@@ -11,6 +11,7 @@ import { online } from './peermesh.js';
 import { applyPlayerMovement } from './movement.js';
 import { worldStreaming } from './runtime/largeWorld.js';
 import { portalRuntime } from './runtime/portals.js';
+import { screenRuntime } from './runtime/screens.js';
 import { peerSync } from './runtime/peerSync.js';
 import { updatePresenceRadar } from './ui/presenceRadar.js';
 import { replicantRuntime } from './entities/replicantApi.js';
@@ -266,6 +267,7 @@ export const animator = {
         }
 
         portalRuntime.updateFromViewer(delta);
+        screenRuntime.updateFromViewer(delta);
         replicantRuntime.updateFromViewer(delta);
         peerSync.tick();
         updatePresenceRadar();
@@ -277,6 +279,9 @@ export const animator = {
             portalRuntime.renderBeforeMainPass();
         }
         viewerState.renderer.render(viewerState.scene, renderCamera);
+        if (!isVRRender) {
+            screenRuntime.renderAfterMainPass();
+        }
 
         // Render mini-map (skip in XR mode to avoid framebuffer conflicts)
         if (!isVRRender) {

@@ -53,11 +53,14 @@ export function setOutlinerVisible(visible) {
 export function renderOutliner({
     selectedKhetId,
     selectedPortalId,
+    selectedScreenId,
     selectedReplicantId,
     onSelect,
     onSelectPortal,
+    onSelectScreen,
     onSelectReplicant,
     portals = [],
+    screens = [],
     replicants = [],
 } = {}) {
     const root = document.getElementById('scene-outliner-folders');
@@ -143,6 +146,35 @@ export function renderOutliner({
         portalSection.appendChild(list);
     }
     root.appendChild(portalSection);
+
+    const screenSection = document.createElement('details');
+    screenSection.open = true;
+    screenSection.className = 'scene-outliner-folder';
+    const screenSummary = document.createElement('summary');
+    screenSummary.textContent = `Screens (${screens.length})`;
+    screenSection.appendChild(screenSummary);
+    if (!screens.length) {
+        const empty = document.createElement('p');
+        empty.className = 'scene-outliner-empty';
+        empty.textContent = 'None';
+        screenSection.appendChild(empty);
+    } else {
+        const list = document.createElement('ul');
+        for (const screen of screens) {
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = screen.title || screen.url || screen.id;
+            button.classList.toggle('is-active', screen.id === selectedScreenId);
+            button.addEventListener('click', () => {
+                if (typeof onSelectScreen === 'function') onSelectScreen(screen.id);
+            });
+            item.appendChild(button);
+            list.appendChild(item);
+        }
+        screenSection.appendChild(list);
+    }
+    root.appendChild(screenSection);
 }
 
 let quickLibrarySource = QUICK_LIBRARY_MINE;
