@@ -21,6 +21,8 @@ import { initLibraryPanel } from './ui/libraryPanel.js';
 import { initLibraryPlace } from './ui/libraryPlace.js';
 import { initSceneEditor } from './editor/sceneEditor.js';
 import { portalRuntime } from './runtime/portals.js';
+import { screenRuntime } from './runtime/screens.js';
+import { initScreenVisitorHud } from './ui/screenVisitor.js';
 import { initPresenceRadar } from './ui/presenceRadar.js';
 import { startPresenceHeartbeat } from './friendsPresence.js';
 import { peerSync } from './runtime/peerSync.js';
@@ -49,7 +51,10 @@ initProfile();
 initGameMenu();
 
 document.addEventListener('DOMContentLoaded', async () => {
-    viewerState.ready = initViewer().then(() => portalRuntime.ensureModules()).catch((error) => {
+    viewerState.ready = initViewer().then(() => Promise.all([
+        portalRuntime.ensureModules(),
+        screenRuntime.ensureModules().then(() => screenRuntime.ensure()),
+    ])).catch((error) => {
         log.error('Failed to initialize the 3D viewer:', error);
     });
 
@@ -61,6 +66,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initLibraryPanel();
     initLibraryPlace();
     initSceneEditor();
+    initScreenVisitorHud();
     initPresenceRadar();
     peerSync.bind();
     initAdminWasm();

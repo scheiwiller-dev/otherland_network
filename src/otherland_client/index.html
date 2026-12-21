@@ -500,6 +500,7 @@
             <button type="button" id="scene-editor-redo">Redo</button>
             <button type="button" id="scene-editor-add-portal">Add Portal</button>
             <button type="button" id="scene-editor-add-replicant">Add Replicant</button>
+            <button type="button" id="scene-editor-add-screen">Add Screen</button>
         </div>
         <div class="scene-editor-fields">
             <label>Position</label>
@@ -522,6 +523,30 @@
                 <option value="sphere">Sphere</option>
                 <option value="none">None</option>
             </select>
+        </div>
+        <div id="scene-editor-screen" class="environment-panel hidden">
+            <div class="scene-panel-title">Screen</div>
+            <label>URL <input type="url" id="scene-editor-screen-url" placeholder="https://" autocomplete="off" spellcheck="false"></label>
+            <label>Title <input type="text" id="scene-editor-screen-title" maxlength="80" placeholder="Optional label"></label>
+            <label>Mode
+                <select id="scene-editor-screen-mode">
+                    <option value="auto">Auto</option>
+                    <option value="video">Video</option>
+                    <option value="webpage">Webpage</option>
+                </select>
+            </label>
+            <label>Aspect
+                <select id="scene-editor-screen-aspect">
+                    <option value="16:9">16:9</option>
+                    <option value="4:3">4:3</option>
+                    <option value="1:1">1:1</option>
+                    <option value="9:16">9:16</option>
+                </select>
+            </label>
+            <label><input type="checkbox" id="scene-editor-screen-muted" checked> Muted by default</label>
+            <label><input type="checkbox" id="scene-editor-screen-loop" checked> Loop video</label>
+            <label><input type="checkbox" id="scene-editor-screen-interactive"> Interactive webpage</label>
+            <button type="button" id="scene-editor-screen-apply">Apply Screen</button>
         </div>
         <div id="scene-editor-environment" class="environment-panel">
             <div class="scene-panel-title">Environment</div>
@@ -705,6 +730,15 @@
     </div>
 
     <!-- Viewer -->
+    <div id="screen-visitor-hud" class="hidden">
+        <span data-screen-title>Screen</span>
+        <button type="button" data-screen-mute>Unmute</button>
+        <button type="button" data-screen-pause>Pause</button>
+        <button type="button" data-screen-interact>Interact</button>
+        <button type="button" data-screen-release>Release mouse</button>
+        <button type="button" data-screen-open>Open link</button>
+    </div>
+
     <canvas id="canvas"></canvas>
 
     <!-- Controls for Mobile Devices -->

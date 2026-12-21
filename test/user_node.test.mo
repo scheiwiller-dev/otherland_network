@@ -12,6 +12,26 @@ import Compare "../src/otherland_network/compare";
 
 Test.suite("User Node Canister Tests", func() {
 
+  Test.test("Types - should create valid ScreenMetadata", func() {
+    let screen : Types.ScreenMetadata = {
+      screenId = "screen-1";
+      url = "https://example.com/clip.mp4";
+      mode = "video";
+      title = "Lobby";
+      aspect = "16:9";
+      position = (0.0, 1.4, -2.0);
+      rotation = (0.0, 0.0, 0.0);
+      scale = (1.0, 1.0, 1.0);
+      muted = true;
+      loopVideo = true;
+      autoplay = true;
+      interactive = false;
+    };
+    assert (screen.mode == "video");
+    assert (screen.muted);
+    assert (Text.startsWith(screen.url, #text "https://"));
+  });
+
   Test.test("Types - should create valid KhetMetadata", func() {
     let khet : Types.KhetMetadata = {
       khetId = "test-khet-123";

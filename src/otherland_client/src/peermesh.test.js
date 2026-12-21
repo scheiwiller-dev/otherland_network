@@ -99,6 +99,7 @@ function resetOnline() {
     online.ownID = '';
     online.remoteID = '';
     online.khets = {};
+    online.screens = [];
     online.khetLoadingProgress = 0;
     online.khetLoadingGoal = 0;
     online.khetsAreLoaded = false;
@@ -303,6 +304,32 @@ describe('TreeHouse invite join handshake', () => {
             expect(second.sent.some((msg) => msg.type === 'init')).toBe(true);
         });
         expect(second.sent.some((msg) => msg.type === 'avatars')).toBe(true);
+        expect(second.sent.some((msg) => msg.type === 'screenlist')).toBe(true);
+    });
+
+    it('sends and accepts lightweight screen metadata for TreeHouse visitors', async () => {
+        online.quickConnect = true;
+        online.remoteID = HOST_ID;
+        await openHomePeer();
+        nodeSettings.nodeType = 1;
+        online.joinRemoteTreehouse();
+        const peer = peers.at(-1);
+        const conn = await finishOutgoingJoin(peer);
+
+        await online.incomingData(HOST_ID, {
+            type: 'init',
+            value: { type: 1, owner: HOST_ID, totalSize: 0 },
+        });
+        expect(conn.sent).toContainEqual({ type: 'request-screenlist', value: '' });
+
+        const screens = [{
+            id: 'screen-1',
+            url: 'https://example.com/clip.mp4',
+            mode: 'video',
+            title: 'Billboard',
+        }];
+        await online.incomingData(HOST_ID, { type: 'screenlist', value: screens });
+        expect(online.screens).toEqual(screens);
     });
 
     it('lets a host greet two guests who are connected at the same time', async () => {

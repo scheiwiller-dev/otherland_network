@@ -10,6 +10,21 @@ type SessionPlayer =
    position: Position;
    "principal": principal;
  };
+type ScreenMetadata = 
+ record {
+   aspect: text;
+   autoplay: bool;
+   interactive: bool;
+   loopVideo: bool;
+   mode: text;
+   muted: bool;
+   position: Position;
+   rotation: Rotation;
+   scale: Scale;
+   screenId: text;
+   title: text;
+   url: text;
+ };
 type Scale = 
  record {
    float64;
@@ -81,6 +96,7 @@ service : {
                                       principal;
                                       Position;
                                     }) query;
+  getAllScreens: () -> (vec ScreenMetadata) query;
   getBannedUsers: () -> (vec principal) query;
   getBlobChunk: (blobId: text, chunkIndex: nat) -> (opt blob) query;
   getBlobSize: (blobId: text) -> (opt nat) query;
@@ -119,6 +135,7 @@ service : {
   sendSignalingMessage: (to: principal, message: text) -> ();
   setCardinalId: (newCardinal: principal) -> (Result);
   setModerator: (user: principal, enabled: bool) -> ();
+  setScreens: (screens: vec ScreenMetadata) -> (Result);
   setUsername: (newName: text) -> (Result);
   storeBlobChunk: (blobId: text, chunkIndex: nat, chunkData: blob) -> ();
   unbanUser: (user: principal) -> (Result);

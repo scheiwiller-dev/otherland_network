@@ -3,6 +3,7 @@ import { applyKhetPoseDefaults } from '../khet/pose.js';
 const LOCAL_KHETS_KEY = 'localKhets';
 const ENVIRONMENT_KEY = 'treehouseEnvironment';
 const PORTALS_KEY = 'treehousePortals';
+const SCREENS_KEY = 'treehouseScreens';
 
 /** Read TreeHouse khet metadata from localStorage. */
 export function loadLocalKhets(storage = globalThis.localStorage) {
@@ -63,4 +64,23 @@ export function loadTreehousePortals(storage = globalThis.localStorage) {
 export function saveTreehousePortals(portals, storage = globalThis.localStorage) {
     if (!storage || typeof storage.setItem !== 'function') return;
     storage.setItem(PORTALS_KEY, JSON.stringify(Array.isArray(portals) ? portals : []));
+}
+
+/** Read TreeHouse in-world screen / billboard definitions. */
+export function loadTreehouseScreens(storage = globalThis.localStorage) {
+    if (!storage || typeof storage.getItem !== 'function') return [];
+    const saved = storage.getItem(SCREENS_KEY);
+    if (!saved) return [];
+    try {
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+/** Persist TreeHouse in-world screen / billboard definitions. */
+export function saveTreehouseScreens(screens, storage = globalThis.localStorage) {
+    if (!storage || typeof storage.setItem !== 'function') return;
+    storage.setItem(SCREENS_KEY, JSON.stringify(Array.isArray(screens) ? screens : []));
 }

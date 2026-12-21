@@ -14,6 +14,21 @@ module {
   public type Scale    = (Float, Float, Float);
   public type Rotation = (Float, Float, Float); // Euler radians (rx, ry, rz)
 
+  public type ScreenMetadata = {
+    screenId    : Text;
+    url         : Text;
+    mode        : Text;
+    title       : Text;
+    aspect      : Text;
+    position    : Position;
+    rotation    : Rotation;
+    scale       : Scale;
+    muted       : Bool;
+    loopVideo   : Bool;
+    autoplay    : Bool;
+    interactive : Bool;
+  };
+
   public type KhetMetadata = {
     khetId         : Text;
     khetType       : Text;

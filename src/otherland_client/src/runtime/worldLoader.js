@@ -8,6 +8,7 @@ import { animationMixers, khetState, sceneObjects, viewerState } from './sceneCo
 import { applySkyDome, createOpenGround } from './environment.js';
 import { boundingRadiusOf, worldStreaming } from './largeWorld.js';
 import { portalRuntime } from './portals.js';
+import { screenRuntime } from './screens.js';
 import { peerSync } from './peerSync.js';
 import { spatialAudio } from './spatialAudio.js';
 import { replicantRuntime } from '../entities/replicantApi.js';
@@ -111,6 +112,7 @@ export const worldController = {
         avatarState.setSelectedAvatarId(null);
         this.unloadFallbackGround(scene, world);
         portalRuntime.manager?.clear({ persist: false });
+        screenRuntime.manager?.clear();
         spatialAudio.detachAll();
         peerSync.unbind();
         replicantRuntime.clear();
@@ -155,6 +157,7 @@ export const worldController = {
 
         await online.loadRemoteAvatars();
         await portalRuntime.syncWorld();
+        await screenRuntime.syncWorld();
         peerSync.onWorldReload();
     },
 
