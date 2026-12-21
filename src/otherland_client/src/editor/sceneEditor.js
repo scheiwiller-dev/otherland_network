@@ -79,6 +79,7 @@ import {
 } from './chrome.js';
 import { worldLightRuntime } from '../runtime/worldLights.js';
 import { localLock } from './cobuildRuntime.js';
+import { formatBatchStats, rebuildWorldBatches, staticBatcher } from '../runtime/instancing.js';
 import { persistAtmosphereForNode, loadAtmosphereForNode } from '../runtime/atmospherePersist.js';
 import { applyEnvironmentSettings } from '../runtime/environment.js';
 
@@ -169,7 +170,7 @@ function selectableMeshes() {
     const portals = portalRuntime.manager?.selectableMeshes?.() || [];
     const screens = screenRuntime.manager?.selectableMeshes?.() || [];
     const lights = worldLightRuntime.manager?.selectableMeshes?.() || [];
-    return meshes.concat(portals, screens, lights);
+    return meshes.concat(portals, screens, lights, staticBatcher.batches);
 }
 
 function readHudPose() {
@@ -1007,6 +1008,16 @@ function onPointerUp(event) {
     editor.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     editor.raycaster.setFromCamera(editor.pointer, viewerState.camera);
     const hits = editor.raycaster.intersectObjects(selectableMeshes(), true);
+    const instancedHit = hits.find((hit) => hit.object?.isInstancedMesh);
+    if (instancedHit) {
+        const khetId = staticBatcher.resolve(instancedHit.object, instancedHit.instanceId);
+        const mesh = khetId ? staticBatcher.promote(khetId) : null;
+        const root = mesh ? (findKhetRoot(mesh) || mesh) : null;
+        if (root) {
+            selectMesh(root);
+            return;
+        }
+    }
     const portalRoot = hits.length ? portalRuntime.manager?.findPortalRoot(hits[0].object) : null;
     if (portalRoot) {
         selectPortal(portalRoot);
@@ -1397,6 +1408,8 @@ function editorFrame() {
     if (editor.presenceTick % 90 === 0) {
         import('./cobuildRuntime.js').then(({ pulsePresence }) => pulsePresence()).catch(() => {});
     }
+    const stats = document.getElementById('scene-editor-stats');
+    if (stats) stats.textContent = formatBatchStats();
 }
 
 function worldParams() {
@@ -1417,6 +1430,10 @@ async function refreshLoadedWorld() {
     } else if (nodeSettings.groundPlane && !worldController.fallbackGround) {
         await worldController.loadFallbackGround(nodeSettings);
     }
+    rebuildWorldBatches(
+        [...worldController.loadedKhets.values()].filter((item) => item?.mesh && !item.isAvatar).map((item) => item.mesh),
+        viewerState.scene,
+    );
     refreshEditorChrome();
 }
 

@@ -11,6 +11,7 @@ import { portalRuntime } from './portals.js';
 import { screenRuntime } from './screens.js';
 import { worldLightRuntime } from './worldLights.js';
 import { syncBehaviorsForWorld } from './behaviors.js';
+import { rebuildWorldBatches } from './instancing.js';
 import { loadAtmosphereForNode } from './atmospherePersist.js';
 import { applyEnvironmentSettings, hideEditGrid } from './environment.js';
 import { peerSync } from './peerSync.js';
@@ -180,6 +181,10 @@ export const worldController = {
         });
         applyEnvironmentSettings(atmosphere);
         if (!viewerState.sceneEditorActive) hideEditGrid(params.scene);
+        rebuildWorldBatches(
+            [...this.loadedKhets.values()].filter((item) => item?.mesh && !item.isAvatar).map((item) => item.mesh),
+            params.scene,
+        );
         peerSync.onWorldReload();
     },
 

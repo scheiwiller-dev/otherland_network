@@ -151,6 +151,7 @@ type AtmosphereConfig =
    hemisphereIntensity: float64;
    hemisphereSky: text;
    horizon: text;
+   horizonShell: text;
    skyPreset: text;
    sunAzimuth: float64;
    sunColor: text;

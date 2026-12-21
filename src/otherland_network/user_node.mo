@@ -954,6 +954,7 @@ actor UserNode {
 
     func atmosphereAllowed(config : AtmosphereConfig) : Bool {
         config.skyPreset.size() > 0 and config.skyPreset.size() <= 24
+            and config.horizonShell.size() <= 24
             and config.zenith.size() <= 16
             and config.horizon.size() <= 16
             and config.ground.size() <= 16

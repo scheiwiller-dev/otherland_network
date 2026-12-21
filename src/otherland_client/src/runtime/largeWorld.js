@@ -7,6 +7,8 @@ import * as THREE from 'three';
 export const SMALL_WORLD_LIMIT = 24;
 export const BASE_VIEW_DISTANCE = 60;
 export const RADIUS_VIEW_SCALE = 10;
+export const DETAIL_DISTANCE = 48;
+export const SMALL_PROP_RADIUS = 1.5;
 
 export function viewDistanceForRadius(radius, {
     baseViewDistance = BASE_VIEW_DISTANCE,
@@ -14,6 +16,19 @@ export function viewDistanceForRadius(radius, {
 } = {}) {
     const r = Math.max(0, Number(radius) || 0);
     return baseViewDistance + r * radiusScale;
+}
+
+export function lodVisibility({
+    radius = 1,
+    distance = 0,
+    smallWorld = false,
+    viewDistance = BASE_VIEW_DISTANCE,
+    detailDistance = DETAIL_DISTANCE,
+} = {}) {
+    if (smallWorld) return true;
+    if (distance > viewDistance + radius) return false;
+    if (radius < SMALL_PROP_RADIUS && distance > detailDistance) return false;
+    return true;
 }
 
 export function boundingRadiusOf(object) {
@@ -78,7 +93,13 @@ export class WorldStreamingManager {
             const dy = object.position.y - cameraPosition.y;
             const dz = object.position.z - cameraPosition.z;
             const distance = Math.hypot(dx, dy, dz);
-            object.visible = distance <= entry.viewDistance + entry.radius;
+            object.visible = lodVisibility({
+                radius: entry.radius,
+                distance,
+                smallWorld: false,
+                viewDistance: entry.viewDistance,
+                detailDistance: this.detailDistance || DETAIL_DISTANCE,
+            });
         }
     }
 

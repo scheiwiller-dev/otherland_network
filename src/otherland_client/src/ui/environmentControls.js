@@ -28,6 +28,7 @@ export function readEnvironmentForm(ids) {
         fogDensity: value(ids.fogDensity)?.value,
         fogNear: value(ids.fogNear)?.value,
         fogFar: value(ids.fogFar)?.value,
+        horizonShell: value(ids.horizonShell)?.value,
     });
 }
 
@@ -56,6 +57,7 @@ export function writeEnvironmentForm(ids, settings = loadTreehouseEnvironment())
     set(ids.fogDensity, env.fogDensity);
     set(ids.fogNear, env.fogNear);
     set(ids.fogFar, env.fogFar);
+    set(ids.horizonShell, env.horizonShell || 'none');
     const skyEl = ids.sky ? document.getElementById(ids.sky) : null;
     if (skyEl) skyEl.dataset.appliedSky = env.skyPreset;
     const custom = document.getElementById('scene-editor-custom-sky');
@@ -142,4 +144,5 @@ export const EDITOR_ENV_IDS = {
     fogDensity: 'scene-editor-fog-density',
     fogNear: 'scene-editor-fog-near',
     fogFar: 'scene-editor-fog-far',
+    horizonShell: 'scene-editor-horizon-shell',
 };

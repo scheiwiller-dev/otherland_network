@@ -573,6 +573,7 @@
                 <button type="button" id="scene-editor-redo">Redo</button>
                 <button type="button" id="scene-editor-save">Save</button>
             </div>
+            <span id="scene-editor-stats">Draws 0 · Batches 0 · Instances 0</span>
             <button type="button" id="scene-editor-exit">Exit to Menu</button>
         </header>
 
@@ -786,6 +787,15 @@
                         <label>Density <input type="number" id="scene-editor-fog-density" min="0" max="0.2" step="0.001" value="0.018"></label>
                         <label>Near <input type="number" id="scene-editor-fog-near" min="0" step="1" value="8"></label>
                         <label>Far <input type="number" id="scene-editor-fog-far" min="1" step="1" value="42"></label>
+                        <label>Horizon
+                            <select id="scene-editor-horizon-shell">
+                                <option value="none">None</option>
+                                <option value="mountains">Distant Mountains</option>
+                                <option value="ocean">Ocean Horizon</option>
+                                <option value="city">City Skyline</option>
+                                <option value="isles">Floating Isles</option>
+                            </select>
+                        </label>
                     </div>
                 </div>
                 <div id="scene-editor-light-inspector" class="environment-panel hidden">

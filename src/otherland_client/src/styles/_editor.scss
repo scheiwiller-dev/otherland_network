@@ -217,6 +217,17 @@ body.editor-mode-active {
   white-space: nowrap;
 }
 
+#scene-editor-stats {
+  margin-left: 8px;
+  padding: 4px 8px;
+  background: #0b1218;
+  border: 1px solid #3ee0c5;
+  color: #e8fff8;
+  font-size: 12px;
+  white-space: nowrap;
+  z-index: 6;
+}
+
 #scene-editor-cobuilders {
   margin-left: 8px;
   color: #9ad;

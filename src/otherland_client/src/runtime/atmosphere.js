@@ -84,7 +84,10 @@ export const DEFAULT_ATMOSPHERE = {
     fogDensity: 0.028,
     fogNear: 6,
     fogFar: 28,
+    horizonShell: 'none',
 };
+
+export const HORIZON_SHELLS = ['none', 'mountains', 'ocean', 'city', 'isles'];
 
 export function normalizeSkyPreset(value) {
     const key = String(value || '').toLowerCase();
@@ -153,6 +156,7 @@ export function normalizeAtmosphere(input = {}) {
         fogDensity: Math.max(0, numberOr(input.fogDensity, DEFAULT_ATMOSPHERE.fogDensity)),
         fogNear: Math.max(0, numberOr(input.fogNear, DEFAULT_ATMOSPHERE.fogNear)),
         fogFar: Math.max(1, numberOr(input.fogFar, DEFAULT_ATMOSPHERE.fogFar)),
+        horizonShell: HORIZON_SHELLS.includes(input.horizonShell) ? input.horizonShell : 'none',
     };
 }
 
@@ -188,5 +192,6 @@ export function atmosphereFromCanister(raw) {
         fogDensity: raw.fogDensity,
         fogNear: raw.fogNear,
         fogFar: raw.fogFar,
+        horizonShell: raw.horizonShell,
     });
 }

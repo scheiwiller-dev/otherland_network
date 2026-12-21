@@ -135,6 +135,37 @@ function ensureStarfield(scene, enabled) {
     return stars;
 }
 
+const HORIZON_NAME = 'otherland-horizon-shell';
+
+function ensureHorizonShell(scene, env) {
+    if (!scene) return null;
+    let shell = scene.getObjectByName(HORIZON_NAME);
+    if (!env.horizonShell || env.horizonShell === 'none') {
+        if (shell) shell.visible = false;
+        return shell;
+    }
+    if (shell) scene.remove(shell);
+    const group = new THREE.Group();
+    group.name = HORIZON_NAME;
+    const fog = new THREE.Color(env.fogColor || env.horizon);
+    const count = env.horizonShell === 'city' ? 18 : 8;
+    for (let i = 0; i < count; i += 1) {
+        const angle = (i / count) * Math.PI * 2;
+        const radius = 220;
+        let geometry;
+        if (env.horizonShell === 'ocean') geometry = new THREE.BoxGeometry(40, 2, 8);
+        else if (env.horizonShell === 'city') geometry = new THREE.BoxGeometry(8, 12 + (i % 5) * 6, 8);
+        else if (env.horizonShell === 'isles') geometry = new THREE.ConeGeometry(10, 6, 6);
+        else geometry = new THREE.ConeGeometry(18, 22, 5);
+        const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: fog, fog: false }));
+        mesh.position.set(Math.cos(angle) * radius, env.horizonShell === 'isles' ? 18 : 0, Math.sin(angle) * radius);
+        if (env.horizonShell === 'ocean') mesh.position.y = -2;
+        group.add(mesh);
+    }
+    scene.add(group);
+    return group;
+}
+
 export function applyEnvironmentSettings(settings, {
     scene = viewerState.scene,
     ambientLight = viewerState.ambientLight,
@@ -165,6 +196,7 @@ export function applyEnvironmentSettings(settings, {
         sunLight.castShadow = Boolean(viewerState.renderer?.shadowMap?.enabled);
     }
     ensureStarfield(scene, env.skyPreset === 'starfield');
+    ensureHorizonShell(scene, env);
     if (scene) {
         if (!env.fogEnabled) {
             scene.fog = null;

@@ -33,6 +33,7 @@ module {
     fogDensity : Float;
     fogNear : Float;
     fogFar : Float;
+    horizonShell : Text;
   };
 
   public type WorldLight = {
@@ -71,6 +72,7 @@ module {
       fogDensity = 0.018;
       fogNear = 8.0;
       fogFar = 42.0;
+      horizonShell = "none";
     }
   };
 
