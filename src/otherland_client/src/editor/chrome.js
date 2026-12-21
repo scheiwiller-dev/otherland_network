@@ -5,7 +5,7 @@
 import { nodeSettings } from '../runtime/nodeState.js';
 import { viewerState } from '../runtime/sceneContext.js';
 
-const LEFT_TABS = ['outliner', 'library', 'add'];
+const LEFT_TABS = ['outliner', 'library', 'lights', 'add'];
 const RIGHT_TABS = ['transform', 'material', 'properties', 'atmosphere', 'behaviors'];
 
 let leftTab = 'outliner';
@@ -135,6 +135,11 @@ function applyRightTab(tab) {
         behaviors.classList.toggle('hidden', rightTab !== 'behaviors');
         behaviors.style.display = rightTab === 'behaviors' ? 'block' : 'none';
     }
+    const lightInspector = document.getElementById('scene-editor-light-inspector');
+    if (lightInspector && rightTab !== 'properties') {
+        lightInspector.classList.add('hidden');
+        lightInspector.style.display = 'none';
+    }
 }
 
 export function setEditorLeftTab(tab) {
@@ -162,7 +167,10 @@ export function bindEditorChrome() {
     document.querySelectorAll('#scene-editor-right-tabs [data-right-tab]').forEach((button) => {
         if (button.dataset.bound === '1') return;
         button.dataset.bound = '1';
-        button.addEventListener('click', () => applyRightTab(button.dataset.rightTab));
+        button.addEventListener('click', () => {
+            applyRightTab(button.dataset.rightTab);
+            document.dispatchEvent(new CustomEvent('editor-right-tab', { detail: button.dataset.rightTab }));
+        });
     });
     const collapse = document.getElementById('scene-editor-left-collapse');
     if (collapse && collapse.dataset.bound !== '1') {
@@ -172,7 +180,7 @@ export function bindEditorChrome() {
     const lights = document.getElementById('scene-editor-add-light');
     if (lights && lights.dataset.bound !== '1') {
         lights.dataset.bound = '1';
-        lights.addEventListener('click', () => applyRightTab('atmosphere'));
+        lights.addEventListener('click', () => applyLeftTab('lights'));
     }
     if (typeof window !== 'undefined' && !window.__editorChromeResizeBound) {
         window.__editorChromeResizeBound = true;

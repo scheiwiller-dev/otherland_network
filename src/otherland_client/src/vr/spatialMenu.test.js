@@ -104,7 +104,7 @@ describe('spatial VR menu', () => {
         expect(menu.getState().layout.buttons.map((button) => button.id)).toContain('turn-smooth');
         menu.setTab('environment');
         expect(menu.getState().layout.buttons.map((button) => button.label)).toEqual(
-            expect.arrayContaining(['Day', 'Sunset', 'Night', 'Nebula']),
+            expect.arrayContaining(['Day', 'Sunset', 'Night', 'Starfield', 'Neon']),
         );
         menu.setTab('chat');
         expect(menu.getState().layout.buttons.map((button) => button.label)).toEqual(

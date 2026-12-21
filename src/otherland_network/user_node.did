@@ -4,6 +4,21 @@ type WorldPhase =
    ejecting;
    live;
  };
+type WorldLight = 
+ record {
+   angle: float64;
+   castShadow: bool;
+   color: text;
+   distance: float64;
+   emissive: text;
+   fixture: text;
+   intensity: float64;
+   kind: text;
+   lightId: text;
+   penumbra: float64;
+   position: Position;
+   rotation: Rotation;
+ };
 type WorldLifecycle = 
  record {
    ejectAt: int;
@@ -92,6 +107,27 @@ type KhetMetadata =
                        blob;
                      };
  };
+type AtmosphereConfig = 
+ record {
+   ambientColor: text;
+   ambientIntensity: float64;
+   fogColor: text;
+   fogDensity: float64;
+   fogEnabled: bool;
+   fogFar: float64;
+   fogNear: float64;
+   ground: text;
+   hemisphereGround: text;
+   hemisphereIntensity: float64;
+   hemisphereSky: text;
+   horizon: text;
+   skyPreset: text;
+   sunAzimuth: float64;
+   sunColor: text;
+   sunElevation: float64;
+   sunIntensity: float64;
+   zenith: text;
+ };
 service : {
   abortKhetUpload: (khetId: text) -> ();
   acceptCycles: () -> ();
@@ -117,6 +153,7 @@ service : {
                                       Position;
                                     }) query;
   getAllScreens: () -> (vec ScreenMetadata) query;
+  getAtmosphere: () -> (opt AtmosphereConfig) query;
   getBannedUsers: () -> (vec principal) query;
   getBlobChunk: (blobId: text, chunkIndex: nat) -> (opt blob) query;
   getBlobSize: (blobId: text) -> (opt nat) query;
@@ -137,6 +174,7 @@ service : {
   getStorageUsage: () -> (nat) query;
   getUsername: () -> (opt text) query;
   getWorldLifecycle: () -> (WorldLifecycle) query;
+  getWorldLights: () -> (vec WorldLight) query;
   grantReadAccess: (user: principal) -> ();
   grantWriteAccess: (user: principal) -> ();
   init: (ownerPrincipal: principal) -> ();
@@ -155,11 +193,13 @@ service : {
   revokeWriteAccess: (user: principal) -> ();
   sendChatMessage: (message: Message) -> ();
   sendSignalingMessage: (to: principal, message: text) -> ();
+  setAtmosphere: (config: AtmosphereConfig) -> (Result);
   setCardinalId: (newCardinal: principal) -> (Result);
   setGuest: (user: principal, enabled: bool) -> ();
   setModerator: (user: principal, enabled: bool) -> ();
   setScreens: (screens: vec ScreenMetadata) -> (Result);
   setUsername: (newName: text) -> (Result);
+  setWorldLights: (lights: vec WorldLight) -> (Result);
   storeBlobChunk: (blobId: text, chunkIndex: nat, chunkData: blob) -> ();
   unbanUser: (user: principal) -> (Result);
   unmuteUser: (user: principal) -> (Result);

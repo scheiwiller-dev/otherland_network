@@ -268,6 +268,9 @@ export const animator = {
 
         portalRuntime.updateFromViewer(delta);
         screenRuntime.updateFromViewer(delta);
+        import('./runtime/worldLights.js').then(({ worldLightRuntime }) => {
+            worldLightRuntime.manager?.updateCulling(viewerState.camera);
+        }).catch(() => {});
         replicantRuntime.updateFromViewer(delta);
         peerSync.tick();
         updatePresenceRadar();

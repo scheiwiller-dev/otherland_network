@@ -25,6 +25,8 @@ export async function initViewer() {
     if (viewerState.renderer.init) await viewerState.renderer.init();
     viewerState.renderer.setSize(window.innerWidth, window.innerHeight);
     viewerState.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    viewerState.renderer.shadowMap.enabled = true;
+    viewerState.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     viewerState.renderer.xr.enabled = true;
     viewerState.renderer.xr.setReferenceSpaceType('local-floor');

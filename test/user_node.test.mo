@@ -12,6 +12,27 @@ import Compare "../src/otherland_network/compare";
 
 Test.suite("User Node Canister Tests", func() {
 
+  Test.test("Types - should create default atmosphere and a world light", func() {
+    let atmosphere = Types.defaultAtmosphere();
+    assert (atmosphere.skyPreset == "day");
+    assert (atmosphere.fogEnabled == false);
+    let light : Types.WorldLight = {
+      lightId = "lamp-1";
+      kind = "point";
+      fixture = "warm-lamp";
+      position = (0.0, 1.6, 0.0);
+      rotation = (0.0, 0.0, 0.0);
+      color = "#ffc27a";
+      intensity = 1.4;
+      distance = 10.0;
+      angle = 0.45;
+      penumbra = 0.2;
+      castShadow = false;
+      emissive = "#ffc27a";
+    };
+    assert (light.kind == "point");
+  });
+
   Test.test("Types - should create valid ScreenMetadata", func() {
     let screen : Types.ScreenMetadata = {
       screenId = "screen-1";

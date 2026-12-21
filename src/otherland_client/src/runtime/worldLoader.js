@@ -9,6 +9,9 @@ import { applySkyDome, createOpenGround } from './environment.js';
 import { boundingRadiusOf, worldStreaming } from './largeWorld.js';
 import { portalRuntime } from './portals.js';
 import { screenRuntime } from './screens.js';
+import { worldLightRuntime } from './worldLights.js';
+import { loadAtmosphereForNode } from './atmospherePersist.js';
+import { applyEnvironmentSettings } from './environment.js';
 import { peerSync } from './peerSync.js';
 import { spatialAudio } from './spatialAudio.js';
 import { replicantRuntime } from '../entities/replicantApi.js';
@@ -113,6 +116,7 @@ export const worldController = {
         this.unloadFallbackGround(scene, world);
         portalRuntime.manager?.clear({ persist: false });
         screenRuntime.manager?.clear();
+        worldLightRuntime.manager?.clear();
         spatialAudio.detachAll();
         peerSync.unbind();
         replicantRuntime.clear();
@@ -158,6 +162,16 @@ export const worldController = {
         await online.loadRemoteAvatars();
         await portalRuntime.syncWorld();
         await screenRuntime.syncWorld();
+        await worldLightRuntime.syncWorld();
+        const atmosphere = await loadAtmosphereForNode({
+            nodeType: nodeSettings.nodeType,
+            peerAtmosphere: online.atmosphere || null,
+            getActor: async () => {
+                const { getUserNodeActor } = await import('../nodeManager.js');
+                return getUserNodeActor();
+            },
+        });
+        applyEnvironmentSettings(atmosphere);
         peerSync.onWorldReload();
     },
 

@@ -312,7 +312,8 @@ body.editor-mode-active {
   box-shadow: none;
 }
 
-#scene-editor-add-panel {
+#scene-editor-add-panel,
+#scene-editor-lights-panel {
   display: flex;
   flex-direction: column;
   gap: 8px;

@@ -64,13 +64,16 @@ export function renderOutliner({
     selectedKhetId,
     selectedPortalId,
     selectedScreenId,
+    selectedLightId,
     selectedReplicantId,
     onSelect,
     onSelectPortal,
     onSelectScreen,
+    onSelectLight,
     onSelectReplicant,
     portals = [],
     screens = [],
+    lights = [],
     replicants = [],
 } = {}) {
     const root = document.getElementById('scene-outliner-folders');
@@ -185,6 +188,35 @@ export function renderOutliner({
         screenSection.appendChild(list);
     }
     root.appendChild(screenSection);
+
+    const lightSection = document.createElement('details');
+    lightSection.open = true;
+    lightSection.className = 'scene-outliner-folder';
+    const lightSummary = document.createElement('summary');
+    lightSummary.textContent = `Lights (${lights.length})`;
+    lightSection.appendChild(lightSummary);
+    if (!lights.length) {
+        const empty = document.createElement('p');
+        empty.className = 'scene-outliner-empty';
+        empty.textContent = 'None';
+        lightSection.appendChild(empty);
+    } else {
+        const list = document.createElement('ul');
+        for (const light of lights) {
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = `${light.fixture || light.kind} · ${light.lightId}`;
+            button.classList.toggle('is-active', light.lightId === selectedLightId);
+            button.addEventListener('click', () => {
+                if (typeof onSelectLight === 'function') onSelectLight(light.lightId);
+            });
+            item.appendChild(button);
+            list.appendChild(item);
+        }
+        lightSection.appendChild(list);
+    }
+    root.appendChild(lightSection);
 }
 
 let quickLibrarySource = QUICK_LIBRARY_MINE;

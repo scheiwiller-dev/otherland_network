@@ -77,6 +77,9 @@ import {
     setEditorRightTab,
     syncEditorViewport,
 } from './chrome.js';
+import { worldLightRuntime } from '../runtime/worldLights.js';
+import { persistAtmosphereForNode, loadAtmosphereForNode } from '../runtime/atmospherePersist.js';
+import { applyEnvironmentSettings } from '../runtime/environment.js';
 
 export {
     degreesToRadians,
@@ -96,6 +99,7 @@ const editor = {
     selectedKhetId: null,
     selectedPortalId: null,
     selectedScreenId: null,
+    selectedLightId: null,
     transform: null,
     orbit: null,
     helper: null,
@@ -163,7 +167,8 @@ function selectableMeshes() {
     }
     const portals = portalRuntime.manager?.selectableMeshes?.() || [];
     const screens = screenRuntime.manager?.selectableMeshes?.() || [];
-    return meshes.concat(portals, screens);
+    const lights = worldLightRuntime.manager?.selectableMeshes?.() || [];
+    return meshes.concat(portals, screens, lights);
 }
 
 function readHudPose() {
@@ -345,6 +350,28 @@ function refreshHud() {
         if (screen) writeHudPose(screenPose(screen));
         writeScreenInspector(screen);
         hideMaterialInspector();
+        writeLightInspector(null);
+        updateModeButtons();
+        return;
+    }
+    if (editor.selectedLightId && editor.selectedMesh) {
+        const light = worldLightRuntime.manager?.getLight(editor.selectedLightId);
+        if (label) label.textContent = `Light · ${light?.meta.fixture || editor.selectedLightId}`;
+        if (light) {
+            writeHudPose({
+                position: light.meta.position,
+                rotation: light.meta.rotation,
+                scale: [1, 1, 1],
+            });
+        }
+        writeScreenInspector(null);
+        hideMaterialInspector();
+        writeLightInspector(light?.meta || null);
+        const screenPanel = document.getElementById('scene-editor-screen');
+        if (screenPanel) {
+            screenPanel.classList.add('hidden');
+            screenPanel.style.display = 'none';
+        }
         updateModeButtons();
         return;
     }
@@ -413,6 +440,8 @@ function clearSelection() {
     editor.selectedKhetId = null;
     editor.selectedPortalId = null;
     editor.selectedScreenId = null;
+    editor.selectedLightId = null;
+    writeLightInspector(null);
     if (editor.transform) editor.transform.detach();
     if (editor.boxHelper) {
         viewerState.scene?.remove(editor.boxHelper);
@@ -424,6 +453,31 @@ function clearSelection() {
     refreshEditorChrome();
 }
 
+function selectLight(group) {
+    if (!group?.userData?.lightId) {
+        clearSelection();
+        return;
+    }
+    editor.selectedMesh = group;
+    editor.selectedKhetId = null;
+    editor.selectedPortalId = null;
+    editor.selectedScreenId = null;
+    editor.selectedLightId = group.userData.lightId;
+    if (editor.transform) editor.transform.attach(group);
+    if (editor.boxHelper) {
+        viewerState.scene.remove(editor.boxHelper);
+        editor.boxHelper.geometry?.dispose();
+        editor.boxHelper.material?.dispose();
+    }
+    editor.boxHelper = new THREE.BoxHelper(group, 0xffe08a);
+    viewerState.scene.add(editor.boxHelper);
+    setEditorRightTab('properties');
+    refreshHud();
+    refreshEditorChrome();
+    const status = document.getElementById('scene-editor-status');
+    if (status) status.textContent = '';
+}
+
 function selectScreen(group) {
     if (!group?.userData?.screenId) {
         clearSelection();
@@ -433,6 +487,7 @@ function selectScreen(group) {
     editor.selectedKhetId = null;
     editor.selectedPortalId = null;
     editor.selectedScreenId = group.userData.screenId;
+    editor.selectedLightId = null;
     if (editor.transform) editor.transform.attach(group);
     if (editor.boxHelper) {
         viewerState.scene.remove(editor.boxHelper);
@@ -454,6 +509,7 @@ function selectPortal(group) {
     editor.selectedKhetId = null;
     editor.selectedScreenId = null;
     editor.selectedPortalId = group.userData.portalId;
+    editor.selectedLightId = null;
     if (editor.transform) editor.transform.attach(group);
     if (editor.boxHelper) {
         viewerState.scene.remove(editor.boxHelper);
@@ -481,6 +537,7 @@ function selectMesh(mesh) {
     }
     editor.selectedPortalId = null;
     editor.selectedScreenId = null;
+    editor.selectedLightId = null;
     editor.selectedMesh = mesh;
     editor.selectedKhetId = mesh.userData.khetId;
     if (editor.transform) editor.transform.attach(mesh);
@@ -618,6 +675,30 @@ async function applyHistoryCommand(command, direction) {
         refreshEditorChrome();
         return;
     }
+    if (command.type === 'atmosphere') {
+        const env = direction === 'undo' ? command.before : command.after;
+        await persistEditorAtmosphere(env);
+        writeEnvironmentForm(EDITOR_ENV_IDS, env);
+        return;
+    }
+    if (command.type === 'light-add') {
+        if (direction === 'undo') {
+            worldLightRuntime.manager?.removeLight(command.light.lightId);
+            clearSelection();
+        } else {
+            const light = worldLightRuntime.manager?.addLight(command.light);
+            if (light?.group) selectLight(light.group);
+        }
+        await worldLightRuntime.persist();
+        refreshEditorChrome();
+        return;
+    }
+    if (command.type === 'light-update' || command.type === 'light-transform') {
+        const light = worldLightRuntime.manager?.updateLight(command.lightId, direction === 'undo' ? command.before : command.after);
+        if (light?.group) selectLight(light.group);
+        await worldLightRuntime.persist();
+        return;
+    }
     if (command.type === 'screen-delete') {
         if (direction === 'undo') {
             const screen = screenRuntime.manager?.addScreen(command.screen);
@@ -662,6 +743,8 @@ function refreshEditorChrome() {
         selectedScreenId: editor.selectedScreenId,
         portals: portalRuntime.manager?.definitions?.() || [],
         screens: screenRuntime.manager?.definitions?.() || [],
+        lights: worldLightRuntime.definitions(),
+        selectedLightId: editor.selectedLightId,
         replicants: replicantRuntime.registry.list(),
         onSelect: (khetId) => {
             const mesh = findMeshByKhetId(khetId);
@@ -674,6 +757,10 @@ function refreshEditorChrome() {
         onSelectScreen: (screenId) => {
             const screen = screenRuntime.manager?.getScreen(screenId);
             if (screen) selectScreen(screen.group);
+        },
+        onSelectLight: (lightId) => {
+            const light = worldLightRuntime.manager?.getLight(lightId);
+            if (light) selectLight(light.group);
         },
     });
     updateHistoryButtons();
@@ -730,6 +817,10 @@ function onTransformMouseDown() {
         };
         return;
     }
+    if (editor.selectedLightId) {
+        editor.dragBefore = worldLightRuntime.snapshot(editor.selectedLightId);
+        return;
+    }
     if (editor.selectedMesh) editor.dragBefore = clonePose(meshToKhetPose(editor.selectedMesh));
 }
 
@@ -754,6 +845,13 @@ function onDraggingChanged(event) {
     if (!event.value) {
         if (editor.selectedPortalId) {
             persistSelectedPortalPose();
+            editor.dirty = true;
+            editor.dragBefore = null;
+            refreshHud();
+            return;
+        }
+        if (editor.selectedLightId) {
+            persistSelectedLightPose();
             editor.dirty = true;
             editor.dragBefore = null;
             refreshHud();
@@ -882,6 +980,11 @@ function onPointerUp(event) {
     const screenRoot = hits.length ? screenRuntime.manager?.findScreenRoot(hits[0].object) : null;
     if (screenRoot) {
         selectScreen(screenRoot);
+        return;
+    }
+    const lightRoot = hits.length ? worldLightRuntime.manager?.findLightRoot(hits[0].object) : null;
+    if (lightRoot) {
+        selectLight(lightRoot);
         return;
     }
     const root = hits.length ? findKhetRoot(hits[0].object) : null;
@@ -1226,6 +1329,15 @@ async function ensureWorldLoaded() {
     await worldController.syncWithNode(params);
     await portalRuntime.syncWorld();
     await screenRuntime.syncWorld();
+    await worldLightRuntime.syncWorld();
+    const atmosphere = await loadAtmosphereForNode({
+        nodeType: nodeSettings.nodeType,
+        getActor: async () => {
+            const { getUserNodeActor } = await import('../nodeManager.js');
+            return getUserNodeActor();
+        },
+    });
+    applyEnvironmentSettings(atmosphere);
     applySkyDome(viewerState.scene);
     const hasSceneObject = Object.values(khetController.khets).some((khet) => khet.khetType === 'SceneObject');
     if (!hasSceneObject && nodeSettings.groundPlane && !worldController.fallbackGround) {
@@ -1326,6 +1438,141 @@ async function addDemoReplicant() {
     const spawned = replicantRuntime.spawnDemo();
     const status = document.getElementById('scene-editor-status');
     if (status) status.textContent = `Spawned ${spawned.name}`;
+    refreshEditorChrome();
+}
+
+async function persistEditorAtmosphere(env) {
+    return persistAtmosphereForNode(env, {
+        nodeType: nodeSettings.nodeType,
+        canBuild: nodeSettings.canBuild,
+        getActor: async () => {
+            const { getUserNodeActor } = await import('../nodeManager.js');
+            return getUserNodeActor();
+        },
+    });
+}
+
+function writeLightInspector(light) {
+    const panel = document.getElementById('scene-editor-light-inspector');
+    if (!panel) return;
+    const propertiesTab = document.querySelector('#scene-editor-right-tabs [data-right-tab="properties"]');
+    const show = Boolean(light) && (!propertiesTab || propertiesTab.classList.contains('is-active'));
+    panel.classList.toggle('hidden', !show);
+    panel.style.display = show ? 'grid' : 'none';
+    if (!light) return;
+    const set = (id, value, prop = 'value') => {
+        const el = document.getElementById(id);
+        if (el) el[prop] = value;
+    };
+    set('scene-editor-light-color', light.color);
+    set('scene-editor-light-intensity', light.intensity);
+    set('scene-editor-light-distance', light.distance);
+    set('scene-editor-light-angle', light.angle);
+    set('scene-editor-light-penumbra', light.penumbra);
+    set('scene-editor-light-shadow', Boolean(light.castShadow), 'checked');
+    set('scene-editor-light-emissive', light.emissive);
+    const spotOnly = light.kind === 'spot';
+    for (const id of ['scene-editor-light-angle', 'scene-editor-light-penumbra']) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        el.disabled = !spotOnly;
+        const label = el.closest('label');
+        if (label) label.style.display = spotOnly ? '' : 'none';
+    }
+}
+
+async function applyLightInspector() {
+    if (!editor.selectedLightId) return;
+    const before = worldLightRuntime.snapshot(editor.selectedLightId);
+    const read = (id, fallback) => document.getElementById(id)?.value ?? fallback;
+    worldLightRuntime.manager?.updateLight(editor.selectedLightId, {
+        color: read('scene-editor-light-color', before?.color),
+        intensity: read('scene-editor-light-intensity', before?.intensity),
+        distance: read('scene-editor-light-distance', before?.distance),
+        angle: read('scene-editor-light-angle', before?.angle),
+        penumbra: read('scene-editor-light-penumbra', before?.penumbra),
+        castShadow: Boolean(document.getElementById('scene-editor-light-shadow')?.checked),
+        emissive: read('scene-editor-light-emissive', before?.emissive),
+    });
+    const after = worldLightRuntime.snapshot(editor.selectedLightId);
+    if (!editor.applyingHistory && before && after) {
+        editorHistory.push({ type: 'light-update', lightId: editor.selectedLightId, before, after });
+        updateHistoryButtons();
+    }
+    await worldLightRuntime.persist();
+}
+
+function persistSelectedLightPose() {
+    if (!editor.selectedLightId || !editor.selectedMesh) return;
+    const before = editor.dragBefore || worldLightRuntime.snapshot(editor.selectedLightId);
+    worldLightRuntime.manager?.updateLight(editor.selectedLightId, {
+        position: [
+            editor.selectedMesh.position.x,
+            editor.selectedMesh.position.y,
+            editor.selectedMesh.position.z,
+        ],
+        rotation: [
+            editor.selectedMesh.rotation.x,
+            editor.selectedMesh.rotation.y,
+            editor.selectedMesh.rotation.z,
+        ],
+    });
+    const after = worldLightRuntime.snapshot(editor.selectedLightId);
+    if (!editor.applyingHistory && before && after) {
+        editorHistory.push({ type: 'light-transform', lightId: editor.selectedLightId, before, after });
+        updateHistoryButtons();
+    }
+    worldLightRuntime.persist();
+}
+
+function bindLightInspector() {
+    for (const id of [
+        'scene-editor-light-color',
+        'scene-editor-light-intensity',
+        'scene-editor-light-distance',
+        'scene-editor-light-angle',
+        'scene-editor-light-penumbra',
+        'scene-editor-light-shadow',
+        'scene-editor-light-emissive',
+    ]) {
+        const el = document.getElementById(id);
+        if (!el || el.dataset.bound === '1') continue;
+        el.dataset.bound = '1';
+        el.addEventListener('change', () => { applyLightInspector(); });
+        el.addEventListener('input', () => { applyLightInspector(); });
+    }
+}
+
+function bindLightPlacement() {
+    document.querySelectorAll('[data-place-light]').forEach((button) => {
+        if (button.dataset.bound === '1') return;
+        button.dataset.bound = '1';
+        button.addEventListener('click', () => { placeLightFixture(button.dataset.placeLight); });
+    });
+}
+
+async function placeLightFixture(fixture) {
+    worldLightRuntime.ensure();
+    const camera = viewerState.camera;
+    const forward = new THREE.Vector3(0, 0, -1);
+    if (camera) camera.getWorldDirection(forward);
+    const placed = worldLightRuntime.definitions().length;
+    const pose = {
+        fixture,
+        position: camera
+            ? [
+                camera.position.x + forward.x * 3 + placed * 0.7,
+                Math.max(1.2, camera.position.y + forward.y * 3 - 0.4),
+                camera.position.z + forward.z * 3,
+            ]
+            : [placed * 0.7, 1.6, 0],
+    };
+    const light = worldLightRuntime.placeFixture(fixture, pose);
+    editorHistory.push({ type: 'light-add', light: worldLightRuntime.snapshot(light.lightId) });
+    await worldLightRuntime.persist();
+    if (light?.group) selectLight(light.group);
+    const status = document.getElementById('scene-editor-status');
+    if (status) status.textContent = `Placed ${fixture}`;
     refreshEditorChrome();
 }
 
@@ -1658,7 +1905,20 @@ function bindHud() {
     bindClick('scene-editor-drop-floor', () => { dropSelectedToFloor(); });
     bindClick('scene-editor-snap-edge', () => { snapSelectedToEdge(); });
     bindClick('scene-editor-reset-rotation', () => { resetSelectedRotation(); });
-    bindEnvironmentForm(EDITOR_ENV_IDS, { live: true });
+    bindEnvironmentForm(EDITOR_ENV_IDS, {
+        live: true,
+        persist: async (env) => {
+            const before = viewerState.environment;
+            const result = await persistEditorAtmosphere(env);
+            if (!editor.applyingHistory && before) {
+                editorHistory.push({ type: 'atmosphere', before, after: result.atmosphere || env });
+                updateHistoryButtons();
+            }
+            return result;
+        },
+    });
+    bindLightInspector();
+    bindLightPlacement();
     bindMaterialInspector({
         getState: currentMaterialState,
         onPreview: previewSelectedMaterial,
@@ -1710,6 +1970,9 @@ function bindHud() {
 
 export function initSceneEditor() {
     bindEditorChrome();
+    document.addEventListener('editor-right-tab', () => {
+        if (editor.active) refreshHud();
+    });
     bindHud();
     viewerState.editorFrameHook = null;
     document.addEventListener('keydown', onKeyDown, true);

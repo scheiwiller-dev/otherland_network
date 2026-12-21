@@ -14,6 +14,65 @@ module {
   public type Scale    = (Float, Float, Float);
   public type Rotation = (Float, Float, Float); // Euler radians (rx, ry, rz)
 
+  public type AtmosphereConfig = {
+    skyPreset : Text;
+    zenith : Text;
+    horizon : Text;
+    ground : Text;
+    sunAzimuth : Float;
+    sunElevation : Float;
+    sunColor : Text;
+    sunIntensity : Float;
+    ambientColor : Text;
+    ambientIntensity : Float;
+    hemisphereSky : Text;
+    hemisphereGround : Text;
+    hemisphereIntensity : Float;
+    fogEnabled : Bool;
+    fogColor : Text;
+    fogDensity : Float;
+    fogNear : Float;
+    fogFar : Float;
+  };
+
+  public type WorldLight = {
+    lightId : Text;
+    kind : Text;
+    fixture : Text;
+    position : Position;
+    rotation : Rotation;
+    color : Text;
+    intensity : Float;
+    distance : Float;
+    angle : Float;
+    penumbra : Float;
+    castShadow : Bool;
+    emissive : Text;
+  };
+
+  public func defaultAtmosphere() : AtmosphereConfig {
+    {
+      skyPreset = "day";
+      zenith = "#3d8ec9";
+      horizon = "#c5e4f3";
+      ground = "#8ea37a";
+      sunAzimuth = 35.0;
+      sunElevation = 52.0;
+      sunColor = "#ffffff";
+      sunIntensity = 1.0;
+      ambientColor = "#ffffff";
+      ambientIntensity = 1.0;
+      hemisphereSky = "#9fd0ef";
+      hemisphereGround = "#6f8f62";
+      hemisphereIntensity = 0.35;
+      fogEnabled = false;
+      fogColor = "#c5e4f3";
+      fogDensity = 0.018;
+      fogNear = 8.0;
+      fogFar = 42.0;
+    }
+  };
+
   public type ScreenMetadata = {
     screenId    : Text;
     url         : Text;

@@ -502,9 +502,9 @@ export function createSpatialMenu(options = {}) {
         } else if (state.tab === 'environment') {
             const env = snap.environment || DEFAULT_ENVIRONMENT;
             lines.push({ text: 'Sky and fog apply immediately and stay saved with TreeHouse.', y: 140, muted: true });
-            ['day', 'sunset', 'night', 'nebula'].forEach((preset, index) => {
-                const label = preset[0].toUpperCase() + preset.slice(1);
-                buttons.push(button(`sky:${preset}`, label, 36 + index * 160, 170, 148, 46, {
+            ['day', 'sunset', 'night', 'starfield', 'neon', 'custom'].forEach((preset, index) => {
+                const label = preset === 'neon' ? 'Neon' : preset[0].toUpperCase() + preset.slice(1);
+                buttons.push(button(`sky:${preset}`, label, 36 + (index % 3) * 160, 170 + Math.floor(index / 3) * 52, 148, 46, {
                     active: env.skyPreset === preset,
                     onClick: () => actions.setSkyPreset(preset),
                 }));

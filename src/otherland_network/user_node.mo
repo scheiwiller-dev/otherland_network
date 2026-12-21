@@ -31,6 +31,8 @@ actor UserNode {
     type PlayerData   = Types.PlayerData;
     type Message      = Types.Message;
     type WorldLifecycle = Types.WorldLifecycle;
+    type AtmosphereConfig = Types.AtmosphereConfig;
+    type WorldLight = Types.WorldLight;
 
     transient let principalCompare = Compare.principalCompare;
 
@@ -55,6 +57,8 @@ actor UserNode {
     var screenStore : [ScreenMetadata] = [];
     var guestEntries : [(Principal, ())] = [];
     var worldLifecycle : WorldLifecycle = Types.defaultWorldLifecycle();
+    var atmosphereStore : ?AtmosphereConfig = null;
+    var lightStore : [WorldLight] = [];
 
     // **In-Memory HashMaps**
     transient var allowedReaders = Map.fromIter<Principal, ()>(allowedReadersEntries.values(), principalCompare);
@@ -941,6 +945,47 @@ actor UserNode {
             };
         };
         screenStore := screens;
+        #ok(())
+    };
+
+    func atmosphereAllowed(config : AtmosphereConfig) : Bool {
+        config.skyPreset.size() > 0 and config.skyPreset.size() <= 24
+            and config.zenith.size() <= 16
+            and config.horizon.size() <= 16
+            and config.ground.size() <= 16
+    };
+
+    func lightAllowed(light : WorldLight) : Bool {
+        light.lightId.size() > 0 and light.lightId.size() <= 80
+            and (light.kind == "point" or light.kind == "spot")
+            and light.fixture.size() <= 32
+            and light.color.size() <= 16
+    };
+
+    public query ({ caller }) func getAtmosphere() : async ?AtmosphereConfig {
+        if (not canReadWorld(caller)) { return null };
+        atmosphereStore
+    };
+
+    public shared ({ caller }) func setAtmosphere(config : AtmosphereConfig) : async Result.Result<(), Text> {
+        if (not canBuild(caller)) { return #err("Unauthorized") };
+        if (not atmosphereAllowed(config)) { return #err("Invalid atmosphere") };
+        atmosphereStore := ?config;
+        #ok(())
+    };
+
+    public query ({ caller }) func getWorldLights() : async [WorldLight] {
+        if (not canReadWorld(caller)) { return [] };
+        lightStore
+    };
+
+    public shared ({ caller }) func setWorldLights(lights : [WorldLight]) : async Result.Result<(), Text> {
+        if (not canBuild(caller)) { return #err("Unauthorized") };
+        if (lights.size() > 16) { return #err("Too many lights") };
+        for (light in lights.values()) {
+            if (not lightAllowed(light)) { return #err("Invalid light") };
+        };
+        lightStore := lights;
         #ok(())
     };
 

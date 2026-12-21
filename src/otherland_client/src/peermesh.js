@@ -128,6 +128,8 @@ export const online = {
     remoteID: "",
     khets: {},
     screens: [],
+    lights: [],
+    atmosphere: null,
     khetLoadingProgress: 0,
     khetLoadingGoal: 0,
     khetsAreLoaded: false,
@@ -395,6 +397,8 @@ export const online = {
                 }
                 conn.send({ type: "avatars", value: avatarData });
                 conn.send({ type: "screenlist", value: this.hostScreenList() });
+                conn.send({ type: 'atmosphere', value: viewerState.environment || null });
+                conn.send({ type: 'lightlist', value: (await import('./runtime/worldLights.js')).worldLightRuntime.definitions() });
                 import('./worldRuntime.js').then(({ currentLifecycle }) => {
                     conn.send({ type: 'world-lifecycle', value: currentLifecycle() });
                 }).catch(() => {});
@@ -509,6 +513,24 @@ export const online = {
                 case "request-screenlist":
                     if (this.isHosting) {
                         this.send("screenlist", this.hostScreenList(), peerId);
+                    }
+                    break;
+
+                case "atmosphere":
+                    if (this.isJoined && data.value) {
+                        this.atmosphere = data.value;
+                        import('./runtime/environment.js').then(({ applyEnvironmentSettings }) => {
+                            applyEnvironmentSettings(data.value);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "lightlist":
+                    if (this.isJoined) {
+                        this.lights = Array.isArray(data.value) ? data.value : [];
+                        import('./runtime/worldLights.js').then(({ worldLightRuntime }) => {
+                            worldLightRuntime.ensure().replaceAll(this.lights);
+                        }).catch(() => {});
                     }
                     break;
 

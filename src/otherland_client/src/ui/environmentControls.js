@@ -4,15 +4,27 @@ import {
     normalizeEnvironmentSettings,
     persistAndApplyEnvironment,
 } from '../runtime/environment.js';
+import { presetAtmosphere } from '../runtime/atmosphere.js';
 import { loadTreehouseEnvironment } from '../storage/treehouseStore.js';
 
 export function readEnvironmentForm(ids) {
     const value = (id) => document.getElementById(id);
     return normalizeEnvironmentSettings({
         skyPreset: value(ids.sky)?.value,
+        zenith: value(ids.zenith)?.value,
+        horizon: value(ids.horizon)?.value,
+        ground: value(ids.ground)?.value,
+        sunAzimuth: value(ids.sunAzimuth)?.value,
+        sunElevation: value(ids.sunElevation)?.value,
+        sunColor: value(ids.sunColor)?.value,
         ambientIntensity: value(ids.ambient)?.value,
+        ambientColor: value(ids.ambientColor)?.value,
         sunIntensity: value(ids.sun)?.value,
+        hemisphereSky: value(ids.hemisphereSky)?.value,
+        hemisphereGround: value(ids.hemisphereGround)?.value,
+        hemisphereIntensity: value(ids.hemisphereIntensity)?.value,
         fogEnabled: Boolean(value(ids.fogEnabled)?.checked),
+        fogColor: value(ids.fogColor)?.value,
         fogDensity: value(ids.fogDensity)?.value,
         fogNear: value(ids.fogNear)?.value,
         fogFar: value(ids.fogFar)?.value,
@@ -22,24 +34,69 @@ export function readEnvironmentForm(ids) {
 export function writeEnvironmentForm(ids, settings = loadTreehouseEnvironment()) {
     const env = normalizeEnvironmentSettings({ ...DEFAULT_ENVIRONMENT, ...settings });
     const set = (id, next, prop = 'value') => {
+        if (!id) return;
         const el = document.getElementById(id);
         if (el) el[prop] = next;
     };
     set(ids.sky, env.skyPreset);
+    set(ids.zenith, env.zenith);
+    set(ids.horizon, env.horizon);
+    set(ids.ground, env.ground);
+    set(ids.sunAzimuth, env.sunAzimuth);
+    set(ids.sunElevation, env.sunElevation);
+    set(ids.sunColor, env.sunColor);
     set(ids.ambient, env.ambientIntensity);
+    set(ids.ambientColor, env.ambientColor);
     set(ids.sun, env.sunIntensity);
+    set(ids.hemisphereSky, env.hemisphereSky);
+    set(ids.hemisphereGround, env.hemisphereGround);
+    set(ids.hemisphereIntensity, env.hemisphereIntensity);
     set(ids.fogEnabled, env.fogEnabled, 'checked');
+    set(ids.fogColor, env.fogColor);
     set(ids.fogDensity, env.fogDensity);
     set(ids.fogNear, env.fogNear);
     set(ids.fogFar, env.fogFar);
+    const skyEl = ids.sky ? document.getElementById(ids.sky) : null;
+    if (skyEl) skyEl.dataset.appliedSky = env.skyPreset;
+    const custom = document.getElementById('scene-editor-custom-sky');
+    if (custom) custom.classList.toggle('hidden', env.skyPreset !== 'custom');
     return env;
 }
 
-export function bindEnvironmentForm(ids, { live = true, onSave } = {}) {
-    const apply = () => {
-        const env = persistAndApplyEnvironment(readEnvironmentForm(ids));
+export function bindEnvironmentForm(ids, { live = true, onSave, persist } = {}) {
+    let applying = false;
+    const apply = async () => {
+        if (applying) return;
+        applying = true;
+        try {
+        let next = readEnvironmentForm(ids);
+        const currentSky = document.getElementById(ids.sky)?.dataset.appliedSky || '';
+        if (next.skyPreset !== 'custom' && currentSky !== next.skyPreset) {
+            next = normalizeEnvironmentSettings({
+                ...next,
+                ...presetAtmosphere(next.skyPreset),
+                skyPreset: next.skyPreset,
+                fogEnabled: next.fogEnabled,
+                fogNear: next.fogNear,
+                fogFar: next.fogFar,
+                sunAzimuth: next.sunAzimuth,
+                sunElevation: next.sunElevation,
+                sunIntensity: next.sunIntensity,
+                ambientIntensity: next.ambientIntensity,
+                hemisphereIntensity: next.hemisphereIntensity,
+            });
+        }
+        const skyEl = document.getElementById(ids.sky);
+        if (skyEl) skyEl.dataset.appliedSky = next.skyPreset;
+        const env = typeof persist === 'function'
+            ? (await persist(next))?.atmosphere || next
+            : persistAndApplyEnvironment(next);
+        writeEnvironmentForm(ids, env);
         if (typeof onSave === 'function') onSave(env);
         return env;
+        } finally {
+            applying = false;
+        }
     };
     writeEnvironmentForm(ids);
     for (const id of Object.values(ids)) {
@@ -68,9 +125,20 @@ export const TREEHOUSE_ENV_IDS = {
 
 export const EDITOR_ENV_IDS = {
     sky: 'scene-editor-sky-preset',
+    zenith: 'scene-editor-sky-zenith',
+    horizon: 'scene-editor-sky-horizon',
+    ground: 'scene-editor-sky-ground',
+    sunAzimuth: 'scene-editor-sun-azimuth',
+    sunElevation: 'scene-editor-sun-elevation',
+    sunColor: 'scene-editor-sun-color',
     ambient: 'scene-editor-ambient',
+    ambientColor: 'scene-editor-ambient-color',
     sun: 'scene-editor-sun',
+    hemisphereSky: 'scene-editor-hemi-sky',
+    hemisphereGround: 'scene-editor-hemi-ground',
+    hemisphereIntensity: 'scene-editor-hemi-intensity',
     fogEnabled: 'scene-editor-fog-enabled',
+    fogColor: 'scene-editor-fog-color',
     fogDensity: 'scene-editor-fog-density',
     fogNear: 'scene-editor-fog-near',
     fogFar: 'scene-editor-fog-far',
