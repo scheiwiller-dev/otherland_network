@@ -142,6 +142,7 @@ export const online = {
     peerOpenTimer: null,
     nearbyPeers: new Set(),
     lastPeerAnnounceAt: new Map(),
+    pendingHostId: "",
     
     async openPeerForNetwork() {
         this.networkMode = true;
@@ -226,9 +227,81 @@ export const online = {
         if (reason) log.error('PeerJS unavailable:', reason);
     },
 
+    /** Keep host/guest flags aligned with the current node type. */
+    applyNodePeerRole: function () {
+        if (nodeSettings.nodeType === 0) {
+            this.isHosting = true;
+            this.isJoined = false;
+        } else if (nodeSettings.nodeType === 1) {
+            this.isHosting = false;
+            this.isJoined = true;
+        } else if (nodeSettings.nodeType === 2) {
+            this.isHosting = true;
+            this.isJoined = false;
+            this.networkMode = true;
+        } else if (nodeSettings.nodeType === 3) {
+            this.isHosting = false;
+            this.isJoined = true;
+            this.networkMode = true;
+        } else {
+            this.isHosting = false;
+            this.isJoined = false;
+        }
+    },
+
+    resetInviteDownloadState: function () {
+        this.khets = {};
+        this.khetsAreLoaded = false;
+        this.khetLoadingProgress = 0;
+        this.khetLoadingGoal = 0;
+        this.khetQueue = [];
+        this.currentKhetId = null;
+        this.expectedChunk = null;
+        this.requestedKhets.clear();
+        this.pendingGltfData.clear();
+        this.khetGltfDataLoaded.clear();
+        this.gltfDataPromises.clear();
+        this.gltfDataResolvers.clear();
+        this.remoteAvatarQueue.clear();
+    },
+
+    /**
+     * Dial the invite host only after this client is a joined guest.
+     * Home still opens PeerJS as a local TreeHouse host, so connecting earlier
+     * would drop the host's init/khet handshake.
+     */
+    maybeConnectInviteHost: function () {
+        if (!this.quickConnect || !this.remoteID || !this.isJoined) return;
+        if (!this.peer || this.peer.destroyed || !this.ownID) return;
+
+        if (this.pendingHostId === this.remoteID) return;
+
+        const existing = this.connectedPeers.get(this.remoteID);
+        if (existing) {
+            const handshakeMissing = !nodeSettings.nodeOwner;
+            if (!handshakeMissing) return;
+            try { existing.close(); } catch { /* already closed */ }
+            if (this.connectedPeers.get(this.remoteID) === existing) {
+                this.removeConnection(this.remoteID, existing);
+            }
+            this.resetInviteDownloadState();
+        }
+
+        this.connectToHost(this.remoteID);
+    },
+
+    /** Switch an already-open Home peer into guest mode and start the invite handshake. */
+    joinRemoteTreehouse: function () {
+        this.applyNodePeerRole();
+        this.openPeer();
+    },
+
     openPeer: function () {
+        this.applyNodePeerRole();
+
         if (this.ownID) {
             setPeerIdDisplay(this.ownID);
+            this.maybeConnectInviteHost();
             return;
         }
         if (this.peer && !this.peer.destroyed) {
@@ -251,25 +324,6 @@ export const online = {
             return;
         }
 
-        if (nodeSettings.nodeType === 0) {
-            this.isHosting = true;
-            this.isJoined = false;
-        } else if (nodeSettings.nodeType === 1) {
-            this.isHosting = false;
-            this.isJoined = true;
-        } else if (nodeSettings.nodeType === 2) {
-            this.isHosting = true;
-            this.isJoined = false;
-            this.networkMode = true;
-        } else if (nodeSettings.nodeType === 3) {
-            this.isHosting = false;
-            this.isJoined = true;
-            this.networkMode = true;
-        } else {
-            this.isHosting = false;
-            this.isJoined = false;
-        }
-
         this.peer.on('connection', (conn) => this.addConnection(conn));
         this.peer.on('open', (id) => {
             if (this.peerOpenTimer) {
@@ -279,7 +333,7 @@ export const online = {
             this.ownID = id;
             log.debug("ownID: " + this.ownID);
             setPeerIdDisplay(this.ownID);
-            if (this.quickConnect) this.connectToHost(this.remoteID);
+            this.maybeConnectInviteHost();
         });
         this.peer.on('error', (err) => {
             log.error('PeerJS error:', err);
@@ -328,10 +382,11 @@ export const online = {
             }
         });
         conn.on('data', (data) => this.incomingData(peerId, data));
-        conn.on('close', () => this.removeConnection(peerId));
+        conn.on('close', () => this.removeConnection(peerId, conn));
     },
 
-    removeConnection: function (peerId) {
+    removeConnection: function (peerId, conn = null) {
+        if (conn && this.connectedPeers.get(peerId) !== conn) return;
         this.connectedPeers.delete(peerId);
         const remote = this.remoteAvatars.get(peerId);
         if (remote && remote.mesh) viewerState.scene.remove(remote.mesh);
@@ -344,15 +399,24 @@ export const online = {
         }
         if (this.connectedPeers.size === 0) {
             this.connected = false;
-            this.isHosting = false;
-            this.isJoined = false;
+            this.applyNodePeerRole();
         }
     },
 
     connectToHost: function (hostId) {
+        if (!hostId || !this.peer || this.connectedPeers.has(hostId) || this.pendingHostId === hostId) return;
+        this.pendingHostId = hostId;
         const conn = this.peer.connect(hostId);
-        conn.on('open', () => this.addConnection(conn));
-        document.getElementById('enter-treehouse-btn').disabled = true;
+        conn.on('open', () => {
+            if (this.pendingHostId === hostId) this.pendingHostId = "";
+            this.addConnection(conn);
+        });
+        conn.on('close', () => {
+            if (this.pendingHostId === hostId) this.pendingHostId = "";
+            this.removeConnection(hostId, conn);
+        });
+        const enterBtn = typeof document !== 'undefined' ? document.getElementById('enter-treehouse-btn') : null;
+        if (enterBtn) enterBtn.disabled = true;
     },
 
     requestGltfData(khetId) {
@@ -444,6 +508,7 @@ export const online = {
                         }
                         this.khetsAreLoaded = true;
                         this.processNextKhet();
+                        this.checkAllKhetsLoaded();
                     }
                     break;
 
@@ -806,6 +871,7 @@ export const online = {
         this.connected = false;
         this.isHosting = false;
         this.isJoined = false;
+        this.pendingHostId = "";
         this.requestedKhets.clear();
         this.pendingGltfData.clear();
         this.khetGltfDataLoaded.clear();
