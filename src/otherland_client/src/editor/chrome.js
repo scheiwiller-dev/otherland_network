@@ -140,6 +140,11 @@ function applyRightTab(tab) {
         lightInspector.classList.add('hidden');
         lightInspector.style.display = 'none';
     }
+    const portalInspector = document.getElementById('scene-editor-portal-inspector');
+    if (portalInspector && rightTab !== 'properties') {
+        portalInspector.classList.add('hidden');
+        portalInspector.style.display = 'none';
+    }
 }
 
 export function setEditorLeftTab(tab) {

@@ -733,6 +733,26 @@
                     <label><input type="checkbox" id="scene-editor-screen-interactive"> Interactive webpage</label>
                     <button type="button" id="scene-editor-screen-apply">Apply Screen</button>
                 </div>
+                <div id="scene-editor-portal-inspector" class="environment-panel hidden">
+                    <div class="scene-panel-title">Portal</div>
+                    <label>Link
+                        <select id="scene-editor-portal-link">
+                            <option value="cross-node">Cross-node</option>
+                            <option value="same-world">Same world</option>
+                        </select>
+                    </label>
+                    <label>Destination
+                        <select id="scene-editor-portal-mode">
+                            <option value="fixed">Fixed</option>
+                            <option value="dialable">Dialable</option>
+                        </select>
+                    </label>
+                    <label>Node id <input type="text" id="scene-editor-portal-node" maxlength="80" placeholder="Canister or world id"></label>
+                    <label>Label <input type="text" id="scene-editor-portal-label" maxlength="80"></label>
+                    <label>Open range <input type="number" id="scene-editor-portal-open" min="1" step="0.5" value="8"></label>
+                    <label>Close range <input type="number" id="scene-editor-portal-close" min="1" step="0.5" value="10"></label>
+                    <button type="button" id="scene-editor-portal-directory">World Directory</button>
+                </div>
                 <div id="scene-editor-atmosphere-panel" class="hidden" data-right-panel="atmosphere">
                     <div id="scene-editor-environment" class="environment-panel">
                         <div class="scene-panel-title">Atmosphere</div>
@@ -935,7 +955,8 @@
                 <div id="friends-list-hud-body">No friends yet</div>
             </div>
         </div>
-        <div id="guiBottom">
+                <button type="button" id="mobile-portal-btn" title="Deploy a mobile portal (P)">Portal</button>
+                <div id="guiBottom">
             <div id="chat">
                 <div id="chat-header">
                     <h3>Group Chat</h3>

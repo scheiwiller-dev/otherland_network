@@ -131,6 +131,7 @@ export const online = {
     lights: [],
     atmosphere: null,
     behaviors: [],
+    portals: [],
     khetLoadingProgress: 0,
     khetLoadingGoal: 0,
     khetsAreLoaded: false,
@@ -400,6 +401,8 @@ export const online = {
                 conn.send({ type: "screenlist", value: this.hostScreenList() });
                 conn.send({ type: 'atmosphere', value: viewerState.environment || null });
                 conn.send({ type: 'lightlist', value: (await import('./runtime/worldLights.js')).worldLightRuntime.definitions() });
+                const portals = await import('./runtime/portals.js');
+                conn.send({ type: 'portallist', value: portals.portalRuntime.manager?.definitions?.().filter((item) => !item.mobile) || [] });
                 const behaviors = await import('./runtime/behaviors.js');
                 conn.send({ type: 'behaviorlist', value: behaviors.behaviorRuntime.definitions() });
                 conn.send({ type: 'behaviorstate', value: behaviors.behaviorRuntime.snapshotStates() });
@@ -525,6 +528,31 @@ export const online = {
                         this.atmosphere = data.value;
                         import('./runtime/environment.js').then(({ applyEnvironmentSettings }) => {
                             applyEnvironmentSettings(data.value);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "portallist":
+                    if (this.isJoined) {
+                        this.portals = Array.isArray(data.value) ? data.value : [];
+                        import('./runtime/portals.js').then(({ portalRuntime }) => {
+                            portalRuntime.applyRemotePortals(this.portals);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "portal-retarget":
+                    if (this.isJoined && data.value) {
+                        import('./runtime/portals.js').then(({ portalRuntime }) => {
+                            portalRuntime.applyRemoteRetarget(data.value);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "mobile-portal":
+                    if (this.isJoined && data.value) {
+                        import('./runtime/portals.js').then(({ portalRuntime }) => {
+                            portalRuntime.applyRemoteMobile(data.value);
                         }).catch(() => {});
                     }
                     break;

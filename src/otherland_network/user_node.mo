@@ -34,6 +34,7 @@ actor UserNode {
     type AtmosphereConfig = Types.AtmosphereConfig;
     type WorldLight = Types.WorldLight;
     type ObjectBehavior = Types.ObjectBehavior;
+    type PortalMetadata = Types.PortalMetadata;
 
     transient let principalCompare = Compare.principalCompare;
 
@@ -61,6 +62,7 @@ actor UserNode {
     var atmosphereStore : ?AtmosphereConfig = null;
     var lightStore : [WorldLight] = [];
     var behaviorStore : [ObjectBehavior] = [];
+    var portalStore : [PortalMetadata] = [];
 
     // **In-Memory HashMaps**
     transient var allowedReaders = Map.fromIter<Principal, ()>(allowedReadersEntries.values(), principalCompare);
@@ -1011,6 +1013,23 @@ actor UserNode {
             if (not behaviorAllowed(behavior)) { return #err("Invalid behavior") };
         };
         behaviorStore := behaviors;
+        #ok(())
+    };
+
+    public query ({ caller }) func getPortals() : async [PortalMetadata] {
+        if (not canReadWorld(caller)) { return [] };
+        portalStore
+    };
+
+    public shared ({ caller }) func setPortals(portals : [PortalMetadata]) : async Result.Result<(), Text> {
+        if (not canBuild(caller)) { return #err("Unauthorized") };
+        if (portals.size() > 32) { return #err("Too many portals") };
+        for (portal in portals.values()) {
+            if (portal.portalId.size() == 0 or portal.portalId.size() > 80) { return #err("Invalid portal") };
+            if (portal.mode != "door" and portal.mode != "barrier") { return #err("Invalid portal mode") };
+            if (portal.destinationMode != "fixed" and portal.destinationMode != "dialable") { return #err("Invalid destination mode") };
+        };
+        portalStore := portals;
         #ok(())
     };
 

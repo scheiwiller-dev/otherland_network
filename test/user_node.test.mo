@@ -12,6 +12,22 @@ import Compare "../src/otherland_network/compare";
 
 Test.suite("User Node Canister Tests", func() {
 
+  Test.test("Types - should create a portal metadata record", func() {
+    let portal : Types.PortalMetadata = {
+      portalId = "door-1";
+      mode = "door";
+      destinationMode = "dialable";
+      position = (0.0, 1.2, 0.0);
+      rotation = (0.0, 0.0, 0.0);
+      openRange = 8.0;
+      closeRange = 10.0;
+      linkedPortalId = "";
+      targetNodeId = "demo-node";
+      destinationLabel = "Demo";
+    };
+    assert (portal.destinationMode == "dialable");
+  });
+
   Test.test("Types - should create an object behavior record", func() {
     let behavior : Types.ObjectBehavior = {
       khetId = "door-1";

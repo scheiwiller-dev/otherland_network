@@ -80,6 +80,19 @@ type Position =
    float64;
    float64;
  };
+type PortalMetadata = 
+ record {
+   closeRange: float64;
+   destinationLabel: text;
+   destinationMode: text;
+   linkedPortalId: text;
+   mode: text;
+   openRange: float64;
+   portalId: text;
+   position: Position;
+   rotation: Rotation;
+   targetNodeId: text;
+ };
 type ObjectBehavior = 
  record {
    autoCloseMs: float64;
@@ -183,6 +196,7 @@ service : {
   getMutedUsers: () -> (vec principal) query;
   getNearbyPlayers: (count: nat) -> (vec principal) query;
   getObjectBehaviors: () -> (vec ObjectBehavior) query;
+  getPortals: () -> (vec PortalMetadata) query;
   getSceneObjectKhets: () -> (vec KhetMetadata) query;
   getSessionPlayers: () -> (vec SessionPlayer) query;
   getSignalingMessages: () -> (vec record {
@@ -216,6 +230,7 @@ service : {
   setGuest: (user: principal, enabled: bool) -> ();
   setModerator: (user: principal, enabled: bool) -> ();
   setObjectBehaviors: (behaviors: vec ObjectBehavior) -> (Result);
+  setPortals: (portals: vec PortalMetadata) -> (Result);
   setScreens: (screens: vec ScreenMetadata) -> (Result);
   setUsername: (newName: text) -> (Result);
   setWorldLights: (lights: vec WorldLight) -> (Result);

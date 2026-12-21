@@ -90,6 +90,19 @@ module {
     trigger : Text;
   };
 
+  public type PortalMetadata = {
+    portalId : Text;
+    mode : Text;
+    destinationMode : Text;
+    position : Position;
+    rotation : Rotation;
+    openRange : Float;
+    closeRange : Float;
+    linkedPortalId : Text;
+    targetNodeId : Text;
+    destinationLabel : Text;
+  };
+
   public type ScreenMetadata = {
     screenId    : Text;
     url         : Text;

@@ -41,6 +41,8 @@ describe('portal manager', () => {
     it('normalizes door defaults and close-range hysteresis bounds', () => {
         const door = normalizePortalDefinition({ mode: 'door' });
         expect(door.mode).toBe('door');
+        expect(door.destinationMode).toBe('fixed');
+        expect(normalizePortalDefinition({ destinationMode: 'dialable' }).destinationMode).toBe('dialable');
         expect(door.openRange).toBe(8);
         expect(door.closeRange).toBe(10);
         expect(normalizePortalDefinition({ mode: 'barrier', openRange: 12, closeRange: 9 }).closeRange).toBe(12);

@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { loadTreehousePortals, saveTreehousePortals } from '../storage/treehouseStore.js';
 import { keys } from '../input/keys.js';
 import { createLogger } from '../utils/logger.js';
+import { createDestinationPreviewScene, destinationPreviewFor } from '../portals/destinationPreview.js';
+import { isMobileExpired, normalizeDestinationMode } from '../portals/directory.js';
 import {
     applyObliqueNearPlane,
     computeVirtualCameraTransform,
@@ -89,7 +91,11 @@ export function normalizePortalDefinition(raw = {}) {
         targetNodeId: raw.targetNodeId || null,
         targetPose: raw.targetPose || null,
         destinationLabel: raw.destinationLabel || (mode === 'door' ? 'Destination' : 'Realm'),
+        destinationMode: normalizeDestinationMode(raw.destinationMode),
         confirmEntry: raw.confirmEntry !== false,
+        mobile: Boolean(raw.mobile),
+        expiresAt: Number(raw.expiresAt) || 0,
+        durationMs: Number(raw.durationMs) > 0 ? Number(raw.durationMs) : 60000,
     };
 }
 
@@ -223,6 +229,14 @@ class PortalPlane {
         this.windowMesh.userData.portalId = this.definition.id;
         this.group.add(this.windowMesh);
 
+        if (this.definition.mobile) {
+            const ring = new THREE.Mesh(
+                new THREE.TorusGeometry(Math.min(width, height) * 0.42, 0.06, 12, 32),
+                new THREE.MeshStandardMaterial({ color: 0x7af0ff, emissive: 0x39d6ff, emissiveIntensity: 1.2 }),
+            );
+            this.ringMesh = ring;
+            this.group.add(ring);
+        }
         if (mode === 'door') {
             const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a3338, metalness: 0.2, roughness: 0.6 });
             this.frameMesh = new THREE.Mesh(new THREE.BoxGeometry(width + 0.18, height + 0.18, 0.12), frameMat);
@@ -277,7 +291,26 @@ class PortalPlane {
         if (this.previewActive) return;
         this.previewActive = true;
         if (this.definition.mode === 'door' && this.definition.targetNodeId && !this.definition.linkedPortalId) {
-            this.previewScene = createPreviewScene(this.definition.destinationLabel);
+            const fallback = {
+                id: this.definition.targetNodeId,
+                name: this.definition.destinationLabel,
+                zenith: '#14283a',
+                horizon: '#7ec8e3',
+                ground: '#3d5a4c',
+            };
+            this.previewScene = createDestinationPreviewScene(fallback);
+            destinationPreviewFor(this.definition.targetNodeId, this.definition.destinationLabel).then((preview) => {
+                if (!this.previewActive || !preview) return;
+                disposeObject(this.previewScene);
+                this.previewScene = createDestinationPreviewScene(preview);
+            }).catch(() => {});
+        } else if (this.definition.mobile) {
+            this.previewScene = createDestinationPreviewScene({
+                name: this.definition.destinationLabel,
+                zenith: '#2a0a4a',
+                horizon: '#7af0ff',
+                ground: '#12061f',
+            });
         }
         if (this.definition.mode === 'barrier' && this.windowMesh) {
             this.windowMesh.material = this.shaderMaterial;
@@ -375,7 +408,7 @@ export class PortalManager {
 
     persist() {
         if (!this.persistEnabled) return;
-        saveTreehousePortals(this.definitions(), this.storage);
+        saveTreehousePortals(this.definitions().filter((item) => !item.mobile), this.storage);
     }
 
     load(definitions = loadTreehousePortals(this.storage)) {
@@ -518,6 +551,13 @@ export class PortalManager {
                 portal.openAmount = Math.max(0, portal.openAmount - PORTAL_OPEN_SPEED * delta);
             }
             portal.syncVisuals();
+            if (portal.ringMesh) portal.ringMesh.rotation.z += delta * 1.6;
+        }
+        for (const portal of [...this.portals.values()]) {
+            if (isMobileExpired(portal, this.now())) {
+                this.removePortal(portal.id);
+                events.push({ type: 'expired', portal });
+            }
         }
 
         if (this.prevPlayerPos) {
@@ -768,12 +808,178 @@ export const portalRuntime = {
     async syncWorld() {
         const modules = await this.ensureModules();
         const manager = this.ensure();
-        if (modules.nodeSettings.nodeType === 0) {
-            manager.load(loadTreehousePortals());
-        } else {
-            manager.load([]);
-        }
+        const { loadPortalsForNode } = await import('../portals/persist.js');
+        const { online } = await import('../peermesh.js');
+        const list = await loadPortalsForNode({
+            nodeType: modules.nodeSettings.nodeType,
+            peerPortals: online.portals || [],
+            getActor: async () => {
+                const { getUserNodeActor } = await import('../nodeManager.js');
+                return getUserNodeActor();
+            },
+        });
+        manager.load(list);
+        this.bindLiveInput();
         return manager;
+    },
+
+    bindLiveInput() {
+        if (this.inputBound || typeof window === 'undefined') return;
+        this.inputBound = true;
+        window.addEventListener('keydown', (event) => {
+            if (event.key.toLowerCase() !== 'p' || event.repeat) return;
+            if (this.modules?.viewerState?.sceneEditorActive) return;
+            const tag = event.target?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+            this.deployMobilePortal();
+        });
+        document.getElementById('mobile-portal-btn')?.addEventListener('click', () => {
+            this.deployMobilePortal();
+        });
+    },
+
+    async commitPortals() {
+        const modules = await this.ensureModules();
+        const manager = this.ensure();
+        const { persistPortalsForNode } = await import('../portals/persist.js');
+        await persistPortalsForNode(manager.definitions(), {
+            nodeType: modules.nodeSettings.nodeType,
+            canBuild: modules.nodeSettings.canBuild,
+            getActor: async () => {
+                const { getUserNodeActor } = await import('../nodeManager.js');
+                return getUserNodeActor();
+            },
+        });
+        const { online } = await import('../peermesh.js');
+        online?.send?.('portallist', manager.definitions().filter((item) => !item.mobile));
+    },
+
+    async retargetPortal(portalId, entry) {
+        const modules = await this.ensureModules();
+        const { canRedialPortal } = await import('../portals/directory.js');
+        const manager = this.ensure();
+        const portal = manager.getPortal(portalId);
+        if (!portal || !entry?.id) return false;
+        if (!canRedialPortal({
+            destinationMode: portal.definition.destinationMode,
+            canInteract: modules.nodeSettings.canInteract,
+        })) {
+            const hint = document.getElementById('interactionHint');
+            if (hint) {
+                hint.textContent = 'Guests can look through portals, but cannot re-dial them.';
+                hint.style.display = 'block';
+            }
+            return false;
+        }
+        portal.setDefinition({
+            targetNodeId: entry.id,
+            destinationLabel: entry.name || entry.id,
+            linkedPortalId: null,
+        });
+        await this.commitPortals();
+        const { online } = await import('../peermesh.js');
+        online?.send?.('portal-retarget', {
+            portalId,
+            targetNodeId: entry.id,
+            destinationLabel: entry.name || entry.id,
+        });
+        return true;
+    },
+
+    async openDialer(portalId) {
+        const { openPortalDialer } = await import('../portals/dialer.js');
+        const entry = await openPortalDialer({ title: 'Portal Dialer' });
+        if (!entry) return false;
+        return this.retargetPortal(portalId, entry);
+    },
+
+    async deployMobilePortal() {
+        const modules = await this.ensureModules();
+        const { canDeployMobilePortal, mobileExpiresAt, DEFAULT_MOBILE_MS } = await import('../portals/directory.js');
+        if (!canDeployMobilePortal({ canInteract: modules.nodeSettings.canInteract })) {
+            const hint = document.getElementById('interactionHint');
+            if (hint) {
+                hint.textContent = 'Guests cannot deploy a mobile portal.';
+                hint.style.display = 'block';
+            }
+            return null;
+        }
+        if (this.modules?.viewerState?.sceneEditorActive) return null;
+        const manager = this.ensure();
+        const pose = readPlayerPoseSync(modules.viewerState, modules.avatarState);
+        const viewpoints = [pose.position];
+        if (modules.viewerState.camera?.position) viewpoints.push(modules.viewerState.camera.position);
+        let nearest = null;
+        let nearestDist = 6;
+        for (const portal of manager.portals.values()) {
+            if (!portal.definition.mobile) continue;
+            const dist = Math.min(...viewpoints.map((point) => manager.playerDistance(portal, point)));
+            if (dist < nearestDist) {
+                nearest = portal;
+                nearestDist = dist;
+            }
+        }
+        if (nearest) {
+            const id = nearest.id;
+            manager.removePortal(id, { persist: false });
+            const { online } = await import('../peermesh.js');
+            online?.send?.('mobile-portal', { action: 'despawn', portalId: id });
+            return null;
+        }
+        const { openPortalDialer } = await import('../portals/dialer.js');
+        const entry = await openPortalDialer({ title: 'Deploy Mobile Portal' });
+        if (!entry) return null;
+        const camera = modules.viewerState.camera;
+        const forward = new THREE.Vector3(0, 0, -1);
+        camera?.getWorldDirection(forward);
+        const origin = camera
+            ? [
+                camera.position.x + forward.x * 2.2,
+                Math.max(1.2, camera.position.y - 0.4),
+                camera.position.z + forward.z * 2.2,
+            ]
+            : [0, 1.2, 2];
+        const portal = manager.addPortal({
+            mode: 'door',
+            mobile: true,
+            destinationMode: 'dialable',
+            position: origin,
+            targetNodeId: entry.id,
+            destinationLabel: entry.name || entry.id,
+            expiresAt: mobileExpiresAt(Date.now(), DEFAULT_MOBILE_MS),
+            durationMs: DEFAULT_MOBILE_MS,
+            confirmEntry: true,
+        }, { persist: false });
+        const { online } = await import('../peermesh.js');
+        online?.send?.('mobile-portal', { action: 'spawn', portal: serializePortal(portal) });
+        return portal;
+    },
+
+    applyRemotePortals(list = []) {
+        const manager = this.ensure();
+        const mobile = manager.definitions().filter((item) => item.mobile);
+        manager.load([...(Array.isArray(list) ? list : []), ...mobile]);
+    },
+
+    applyRemoteRetarget(message = {}) {
+        const portal = this.ensure().getPortal(message.portalId);
+        if (!portal) return;
+        portal.setDefinition({
+            targetNodeId: message.targetNodeId,
+            destinationLabel: message.destinationLabel || message.targetNodeId,
+            linkedPortalId: null,
+        });
+    },
+
+    applyRemoteMobile(message = {}) {
+        const manager = this.ensure();
+        if (message.action === 'despawn' && message.portalId) {
+            manager.removePortal(message.portalId, { persist: false });
+            return;
+        }
+        if (message.action === 'spawn' && message.portal) {
+            manager.addPortal({ ...message.portal, mobile: true }, { persist: false });
+        }
     },
 
     updateFromViewer(delta) {
@@ -784,6 +990,13 @@ export const portalRuntime = {
         const manager = this.ensure();
         const pose = readPlayerPoseSync(this.modules.viewerState, this.modules.avatarState);
         const events = manager.update(pose.position, delta);
+        for (const event of events) {
+            if (event.type === 'expired') {
+                import('../peermesh.js').then(({ online }) => {
+                    online?.send?.('mobile-portal', { action: 'despawn', portalId: event.portal.id });
+                }).catch(() => {});
+            }
+        }
         if (!this.crossingBusy) {
             for (const event of events) {
                 this.handleCross(event.portal, pose);
@@ -808,6 +1021,10 @@ export const portalRuntime = {
         }
         if (!nearest) return;
         keys.delete('f');
+        if (nearest.definition.destinationMode === 'dialable' && !nearest.definition.linkedPortalId) {
+            this.openDialer(nearest.id);
+            return;
+        }
         this.handleCross(nearest, pose);
     },
 

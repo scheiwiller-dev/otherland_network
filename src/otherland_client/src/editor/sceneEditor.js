@@ -339,6 +339,14 @@ function refreshHud() {
         if (portal) writeHudPose(portalPose(portal));
         writeScreenInspector(null);
         hideMaterialInspector();
+        writeLightInspector(null);
+        setEditorRightTab('properties');
+        writePortalInspector(portal);
+        const screenPanel = document.getElementById('scene-editor-screen');
+        if (screenPanel) {
+            screenPanel.classList.add('hidden');
+            screenPanel.style.display = 'none';
+        }
         updateModeButtons();
         return;
     }
@@ -444,6 +452,7 @@ function clearSelection() {
     editor.selectedScreenId = null;
     editor.selectedLightId = null;
     writeLightInspector(null);
+    writePortalInspector(null);
     if (editor.transform) editor.transform.detach();
     if (editor.boxHelper) {
         viewerState.scene?.remove(editor.boxHelper);
@@ -675,6 +684,14 @@ async function applyHistoryCommand(command, direction) {
         }
         await screenRuntime.persist();
         refreshEditorChrome();
+        return;
+    }
+    if (command.type === 'portal') {
+        const next = direction === 'undo' ? command.before : command.after;
+        const portal = portalRuntime.manager?.getPortal(command.portalId);
+        portal?.setDefinition(next);
+        writePortalInspector(portal);
+        await portalRuntime.commitPortals();
         return;
     }
     if (command.type === 'behavior') {
@@ -1521,6 +1538,84 @@ async function applyBehaviorInspector() {
     await persistBehaviors();
 }
 
+function writePortalInspector(portal) {
+    const panel = document.getElementById('scene-editor-portal-inspector');
+    if (!panel) return;
+    const propertiesTab = document.querySelector('#scene-editor-right-tabs [data-right-tab="properties"]');
+    const show = Boolean(portal) && (!propertiesTab || propertiesTab.classList.contains('is-active'));
+    panel.classList.toggle('hidden', !show);
+    panel.style.display = show ? 'grid' : 'none';
+    if (!show || !portal) return;
+    const def = portal.definition || portal;
+    const set = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) el.value = value;
+    };
+    set('scene-editor-portal-link', def.linkedPortalId ? 'same-world' : 'cross-node');
+    set('scene-editor-portal-mode', def.destinationMode || 'fixed');
+    set('scene-editor-portal-node', def.targetNodeId || '');
+    set('scene-editor-portal-label', def.destinationLabel || '');
+    set('scene-editor-portal-open', def.openRange);
+    set('scene-editor-portal-close', def.closeRange);
+}
+
+async function applyPortalInspector() {
+    if (!editor.selectedPortalId) return;
+    const portal = portalRuntime.manager?.getPortal(editor.selectedPortalId);
+    if (!portal) return;
+    const before = { ...portal.definition };
+    const read = (id) => document.getElementById(id)?.value;
+    const link = read('scene-editor-portal-link');
+    portal.setDefinition({
+        destinationMode: read('scene-editor-portal-mode') || 'fixed',
+        targetNodeId: link === 'cross-node' ? (read('scene-editor-portal-node') || null) : null,
+        destinationLabel: read('scene-editor-portal-label') || 'Destination',
+        openRange: Number(read('scene-editor-portal-open')) || 8,
+        closeRange: Number(read('scene-editor-portal-close')) || 10,
+        linkedPortalId: link === 'same-world' ? (portal.definition.linkedPortalId || portal.definition.id) : null,
+    });
+    const after = { ...portal.definition };
+    if (!editor.applyingHistory) {
+        editorHistory.push({ type: 'portal', portalId: portal.id, before, after });
+        updateHistoryButtons();
+    }
+    writePortalInspector(portal);
+    await portalRuntime.commitPortals();
+}
+
+function bindPortalInspector() {
+    for (const id of [
+        'scene-editor-portal-link',
+        'scene-editor-portal-mode',
+        'scene-editor-portal-node',
+        'scene-editor-portal-label',
+        'scene-editor-portal-open',
+        'scene-editor-portal-close',
+    ]) {
+        const el = document.getElementById(id);
+        if (!el || el.dataset.bound === '1') continue;
+        el.dataset.bound = '1';
+        el.addEventListener('change', () => { applyPortalInspector(); });
+    }
+    const directory = document.getElementById('scene-editor-portal-directory');
+    if (directory && directory.dataset.bound !== '1') {
+        directory.dataset.bound = '1';
+        directory.addEventListener('click', async () => {
+            if (!editor.selectedPortalId) return;
+            const { openPortalDialer } = await import('../portals/dialer.js');
+            const entry = await openPortalDialer({ title: 'World Directory' });
+            if (!entry) return;
+            const node = document.getElementById('scene-editor-portal-node');
+            const label = document.getElementById('scene-editor-portal-label');
+            const link = document.getElementById('scene-editor-portal-link');
+            if (node) node.value = entry.id;
+            if (label) label.value = entry.name || entry.id;
+            if (link) link.value = 'cross-node';
+            applyPortalInspector();
+        });
+    }
+}
+
 function bindBehaviorInspector() {
     const ids = [
         'scene-editor-behavior-type',
@@ -2028,6 +2123,7 @@ function bindHud() {
     bindLightInspector();
     bindLightPlacement();
     bindBehaviorInspector();
+    bindPortalInspector();
     bindMaterialInspector({
         getState: currentMaterialState,
         onPreview: previewSelectedMaterial,
