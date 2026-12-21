@@ -16,6 +16,17 @@ function finish(group) {
     return recenterBottomCenter(group);
 }
 
+/** Straight Stairs: 12 equal risers totaling 3 m. */
+export const STRAIGHT_STAIRS_STEP_COUNT = 12;
+export const STRAIGHT_STAIRS_TOTAL_RISE = 3;
+export const STRAIGHT_STAIRS_TOTAL_RUN = 4;
+export const STRAIGHT_STAIRS_RISER = STRAIGHT_STAIRS_TOTAL_RISE / STRAIGHT_STAIRS_STEP_COUNT;
+export const STRAIGHT_STAIRS_TREAD = STRAIGHT_STAIRS_TOTAL_RUN / STRAIGHT_STAIRS_STEP_COUNT;
+
+/** Walkable Ramp: 1 m rise over 4 m run (~14°). */
+export const WALKABLE_RAMP_RISE = 1;
+export const WALKABLE_RAMP_RUN = 4;
+
 export function generateFloorTile() {
     const group = starterGroup('floor-tile');
     placeBox(group, {
@@ -42,16 +53,16 @@ export function generateRaisedPlatform() {
 
 export function generateWalkableRamp() {
     const group = starterGroup('walkable-ramp');
-    const ramp = wedgeMesh(2, 1, 4, STARTER_MATERIALS.floor(), 'ramp');
+    const ramp = wedgeMesh(2, WALKABLE_RAMP_RISE, WALKABLE_RAMP_RUN, STARTER_MATERIALS.floor(), 'ramp');
     group.add(ramp);
     return finish(group);
 }
 
 export function generateStraightStairs() {
     const group = starterGroup('straight-stairs');
-    const steps = 12;
-    const rise = 3 / steps;
-    const run = 4 / steps;
+    const steps = STRAIGHT_STAIRS_STEP_COUNT;
+    const rise = STRAIGHT_STAIRS_RISER;
+    const run = STRAIGHT_STAIRS_TREAD;
     const material = STARTER_MATERIALS.floor();
     for (let i = 0; i < steps; i += 1) {
         placeBox(group, {
