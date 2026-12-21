@@ -326,6 +326,11 @@
             <div id="library-tab" class="tab">
                 <h1>Library</h1>
                 <p id="library-lead">Your 3D resources stay in this browser. Guests and TreeHouse can use them without a network node. Drop files anywhere on this tab to convert and store them.</p>
+                <div id="library-section-tabs" role="tablist" aria-label="Library sections">
+                    <button type="button" data-section="mine" class="is-active">My Library</button>
+                    <button type="button" data-section="starter">Starter Kit</button>
+                    <button type="button" data-section="sources">Online Sources</button>
+                </div>
                 <div id="library-toolbar">
                     <p id="library-storage-usage">0 items · 0.0 MB stored locally</p>
                     <div class="library-toolbar-actions">
@@ -335,6 +340,7 @@
                     </div>
                 </div>
 
+                <div id="library-mine-section">
                 <div id="library-layout">
                     <div id="library-catalogue">
                         <h2>Your resources</h2>
@@ -382,8 +388,50 @@
                         </div>
                     </div>
                 </div>
+                </div>
 
-                <div id="library-sources-section">
+                <div id="library-starter-section" class="hidden">
+                    <div id="library-starter-layout">
+                        <div id="library-starter-catalogue">
+                            <h2>Starter Kit</h2>
+                            <p class="library-hint">Grid-aligned blocks generated in this browser. Nothing is uploaded until you place an item.</p>
+                            <div id="library-starter-categories" class="library-starter-pills"></div>
+                            <div id="library-filter-bar">
+                                <input type="search" id="library-starter-search" placeholder="Search starter blocks" autocomplete="off">
+                            </div>
+                            <p id="library-starter-empty" class="hidden">No Starter Kit items match this search.</p>
+                            <div id="library-starter-list">
+                                <table id="library-starter-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Name</th>
+                                            <th>Category</th>
+                                            <th>Size</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="library-starter-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div id="library-starter-detail">
+                            <h2>Preview</h2>
+                            <div id="library-starter-preview-frame">
+                                <canvas id="library-starter-preview-canvas"></canvas>
+                            </div>
+                            <p id="library-starter-preview-message" class="library-message" role="status">Select a Starter Kit item to preview it.</p>
+                            <div id="library-starter-actions" class="hidden">
+                                <p id="library-starter-meta"></p>
+                                <div class="library-action-row">
+                                    <button id="library-starter-place-btn" type="button">Place in current space</button>
+                                    <button id="library-starter-save-btn" type="button">Save to My Library</button>
+                                </div>
+                                <p id="library-starter-message" class="library-message" role="status"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="library-sources-section" class="hidden">
                     <h3>Online Sources</h3>
                     <p id="library-sources-description" class="library-hint">Browse free online models and import a local GLB copy.</p>
                     <div id="library-sources-toolbar">
@@ -557,6 +605,14 @@
         <div class="scene-panel-title">
             Quick Library
             <button type="button" id="scene-quick-library-toggle">Hide</button>
+        </div>
+        <div id="scene-quick-library-tabs">
+            <button type="button" data-source="mine" class="is-active">My Library</button>
+            <button type="button" data-source="starter">Starter Kit</button>
+        </div>
+        <input type="search" id="scene-quick-library-search" placeholder="Search" autocomplete="off">
+        <div id="scene-quick-library-filters" class="hidden">
+            <div id="scene-quick-library-categories"></div>
         </div>
         <p id="scene-quick-library-empty">No Library resources yet.</p>
         <div id="scene-quick-library-list"></div>

@@ -125,7 +125,8 @@
       #library-tab {
         height: auto;
 
-        #library-layout {
+        #library-layout,
+        #library-starter-layout {
           grid-template-columns: 1fr;
         }
       }

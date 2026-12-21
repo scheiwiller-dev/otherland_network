@@ -12,6 +12,7 @@ export function assembleKhet({
     animations = [],
     textures = [],
     code = null,
+    colliderMode = 'auto',
 }) {
     return {
         khetId,
@@ -29,5 +30,6 @@ export function assembleKhet({
         supportedInteractions: ['editProperty'],
         interactionPoints: [],
         hash,
+        colliderMode,
     };
 }
