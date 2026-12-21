@@ -72,8 +72,8 @@ export async function sendHeartbeat() {
 }
 
 export async function fetchFriendPresence() {
-    if (!isAuthenticated()) {
-        lastPresence = [];
+    if (!isAuthenticated() || !tabIsVisible()) {
+        if (!isAuthenticated()) lastPresence = [];
         return lastPresence;
     }
     try {

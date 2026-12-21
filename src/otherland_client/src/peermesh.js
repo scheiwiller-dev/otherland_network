@@ -15,6 +15,7 @@ import {
     PEER_ID_WAITING,
     setPeerIdDisplay,
 } from './peerDisplay.js';
+import { shouldAnnouncePeer, tabIsVisible } from './cycleGuards.js';
 
 const log = createLogger('peermesh');
 
@@ -140,6 +141,7 @@ export const online = {
     networkMode: false,
     peerOpenTimer: null,
     nearbyPeers: new Set(),
+    lastPeerAnnounceAt: new Map(),
     
     async openPeerForNetwork() {
         this.networkMode = true;
@@ -149,6 +151,7 @@ export const online = {
     async connectToNearbyPeers() {
         // Nearby players are IC principals, not PeerJS IDs. Announce our PeerJS ID
         // via canister signaling so peers can dial the broker ID correctly.
+        if (!tabIsVisible()) return;
         const actor = await getUserNodeActor();
         if (!actor || !this.ownID) return;
 
@@ -158,6 +161,14 @@ export const online = {
         for (const principal of nearby) {
             const principalText = principal.toText();
             if (principalText === user.getUserPrincipal()) continue;
+            const peerId = this.peerIdForPrincipal(principalText);
+            const connected = Boolean(peerId && this.connectedPeers.has(peerId));
+            if (!shouldAnnouncePeer({
+                connected,
+                lastAnnouncedAt: this.lastPeerAnnounceAt.get(principalText) || 0,
+            })) {
+                continue;
+            }
             try {
                 await actor.sendSignalingMessage(
                     principal,
@@ -167,6 +178,7 @@ export const online = {
                         principal: user.getUserPrincipal() || '',
                     })
                 );
+                this.lastPeerAnnounceAt.set(principalText, Date.now());
             } catch (err) {
                 log.warn('Failed to announce peer ID to', principalText, err);
             }
@@ -174,6 +186,7 @@ export const online = {
     },
 
     async handleSignaling() {
+        if (!tabIsVisible()) return;
         const actor = await getUserNodeActor();
         if (!actor || !this.peer) return;
 

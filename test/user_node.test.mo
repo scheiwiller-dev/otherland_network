@@ -155,4 +155,51 @@ Test.suite("User Node Canister Tests", func() {
     assert (Presence.MAX_MODERATORS == 50);
   });
 
+  Test.test("position writes skip identical coordinates until keepalive", func() {
+    let previous : Types.Position = (1.0, 2.0, 3.0);
+    assert (Presence.shouldSkipPositionWrite(previous, (1.0, 2.0, 3.0), 10, 20));
+    assert (not Presence.shouldSkipPositionWrite(previous, (1.5, 2.0, 3.0), 10, 20));
+    assert (not Presence.shouldSkipPositionWrite(previous, previous, 10, 10 + Presence.POSITION_KEEPALIVE_NS));
+  });
+
+  Test.test("stale session players, signaling, chat, and blob chunks stay bounded", func() {
+    let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let now : Int = Presence.SESSION_TTL_NS + 50;
+    let fresh : Types.PlayerData = {
+      principal = visitor;
+      position = (0.0, 0.0, 0.0);
+      signalingMessages = [];
+      lastUpdate = now - 10;
+    };
+    let stale : Types.PlayerData = {
+      principal = visitor;
+      position = (1.0, 0.0, 0.0);
+      signalingMessages = [];
+      lastUpdate = 0;
+    };
+    let kept = Presence.pruneStalePlayers([(visitor, fresh), (visitor, stale)], now);
+    assert (kept.size() == 1);
+    assert (Presence.chatTextAllowed("hello"));
+    assert (not Presence.chatTextAllowed(""));
+    assert (Presence.signalingTextAllowed("peer"));
+    assert (Presence.blobChunkAllowed("blob", 0, 16));
+    assert (not Presence.blobChunkAllowed("blob", 0, Presence.MAX_BLOB_CHUNK_BYTES + 1));
+    assert (Presence.nearbyCount(0) == Presence.MAX_NEARBY_PLAYERS);
+    assert (Presence.nearbyCount(5) == 5);
+    let messages = Array.tabulate<(Principal, Text)>(Presence.MAX_SIGNALING_MESSAGES + 3, func(_i) {
+      (visitor, "m")
+    });
+    assert (Presence.boundSignalingMessages(messages).size() == Presence.MAX_SIGNALING_MESSAGES);
+  });
+
+  Test.test("joinSession can skip the Cardinal hop when the caller is already a reader", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let banned = Map.empty<Principal, ()>();
+    let readers = Map.empty<Principal, ()>();
+    readers.add(Compare.principalCompare, visitor, ());
+    assert (Access.isReader(?owner, readers, visitor));
+    assert (Presence.canJoinSession(?owner, banned, readers, visitor, false));
+  });
+
 });

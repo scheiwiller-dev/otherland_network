@@ -242,6 +242,15 @@ actor Cardinal {
     _adminIsSet and caller == _adminPrincipal
   };
 
+  func signedIn(caller : Principal) : Bool {
+    not caller.isAnonymous()
+  };
+
+  func pruneExpiredInvitations() {
+    let kept = Social.pruneExpiredInvites(invitations.entries().toArray(), Time.now());
+    invitations := Map.fromIter<Text, Invitation>(kept.values(), Text.compare);
+  };
+
   func blobToHex(bytes : Blob) : Text {
     let alphabet : [Text] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"];
     var hex = "";
@@ -568,7 +577,7 @@ actor Cardinal {
     _logAudit(caller, "setAdmin", "New admin set");
   };
 
-  public shared({ caller }) func getAllRegisteredUsers() : async [(Principal, Principal)] {  // user -> node canister
+  public query({ caller }) func getAllRegisteredUsers() : async [(Principal, Principal)] {  // user -> node canister
     if (not isAdmin(caller)) return [];
     registry.entries().toArray();
   };
@@ -623,6 +632,7 @@ actor Cardinal {
 
   // Unconsented adds are ignored. A pending request from `friend` is accepted.
   public shared({ caller }) func addFriend(friend : Principal) : async () {
+    if (not signedIn(caller)) return;
     if (caller == friend) return;
     if (eitherBlocked(caller, friend)) return;
     if (hasPendingRequest(caller, friend)) {
@@ -632,6 +642,7 @@ actor Cardinal {
   };
 
   public shared({ caller }) func removeFriend(friend : Principal) : async () {
+    if (not signedIn(caller)) return;
     removeMutualFriends(caller, friend);
     removeRequestsBetween(caller, friend);
   };
@@ -645,6 +656,12 @@ actor Cardinal {
 
   // Send friend request by username or principal
   public shared({ caller }) func sendFriendRequest(identifier: Text) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) {
+      return #err("Log in first");
+    };
+    if (Text.size(identifier) == 0 or Text.size(identifier) > 128) {
+      return #err("Username not found or invalid principal");
+    };
     let resolved : ?Principal = try {
       ?Principal.fromText(identifier)
     } catch (_) {
@@ -670,6 +687,9 @@ actor Cardinal {
         if (hasPendingRequest(targetPrincipal, caller)) {
           return #err("Friend request already sent");
         };
+        if (pendingRequestsFor(targetPrincipal).size() >= Social.MAX_FRIEND_REQUESTS_PER_USER) {
+          return #err("That user has too many pending friend requests");
+        };
         addPendingRequest(targetPrincipal, caller);
         #ok(())
       };
@@ -691,6 +711,7 @@ actor Cardinal {
   };
 
   public shared({ caller }) func cancelFriendRequest(to : Principal) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
     if (not hasPendingRequest(to, caller)) {
       return #err("No outgoing friend request");
     };
@@ -700,6 +721,7 @@ actor Cardinal {
 
   // Accept friend request
   public shared({ caller }) func acceptFriendRequest(from: Principal) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
     if (eitherBlocked(caller, from)) {
       return #err("Friend request blocked");
     };
@@ -717,6 +739,7 @@ actor Cardinal {
 
   // Decline friend request
   public shared({ caller }) func declineFriendRequest(from: Principal) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
     switch (friendRequests.get(principalCompare, caller)) {
       case (?requests) {
         let newRequests = requests.filter(func(r) { r.from != from });
@@ -728,6 +751,7 @@ actor Cardinal {
   };
 
   public shared({ caller }) func blockPersonalUser(user : Principal) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
     if (caller == user) {
       return #err("You cannot block yourself");
     };
@@ -748,6 +772,7 @@ actor Cardinal {
   };
 
   public shared({ caller }) func unblockPersonalUser(user : Principal) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
     userBlocks.add(
       principalCompare,
       caller,
@@ -762,6 +787,8 @@ actor Cardinal {
 
   // Generate a friend invitation
   public shared({ caller }) func generateFriendInvitation() : async Text {
+      if (not signedIn(caller)) { return "" };
+      pruneExpiredInvitations();
       if (countActiveInvites(caller) >= Social.MAX_ACTIVE_INVITES) {
         return "";
       };
@@ -783,6 +810,8 @@ actor Cardinal {
 
   // Accept a friend invitation
   public shared({ caller }) func acceptFriendInvitation(token: Text) : async Result.Result<(), Text> {
+      if (not signedIn(caller)) { return #err("Log in first") };
+      pruneExpiredInvitations();
       switch (invitations.get(Text.compare, token)) {
           case (null) { return #err("Invalid token") };
           case (?invitation) {
@@ -806,6 +835,7 @@ actor Cardinal {
 
   // NEW: cancelInvitation and getPendingInvitations
   public shared({ caller }) func cancelInvitation(token: Text) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
     switch (invitations.get(Text.compare, token)) {
       case (?inv) {
         if (inv.inviter == caller) {
@@ -872,6 +902,12 @@ actor Cardinal {
   };
 
   public shared({ caller }) func requestNodeAccess(identifier : Text) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) {
+      return #err("Log in first");
+    };
+    if (Text.size(identifier) == 0 or Text.size(identifier) > 128) {
+      return #err("Node not found");
+    };
     let resolved : ?Principal = try {
       ownerForPrincipal(Principal.fromText(identifier))
     } catch (_) {
@@ -1096,6 +1132,9 @@ actor Cardinal {
 
   // Add user to allowed list for a node
   public shared({ caller }) func addAllowedUser(nodeId: Principal, user: Principal) : async Result.Result<(), Text> {
+      if (not signedIn(caller)) {
+          return #err("Log in first");
+      };
       switch (registry.get(principalCompare, caller)) {
           case (?ownedNodeId) {
               if (ownedNodeId != nodeId) {
@@ -1115,8 +1154,51 @@ actor Cardinal {
       };
   };
 
+  // Batch allow-list grant: one Cardinal update and one user_node hop.
+  public shared({ caller }) func addAllowedUsers(nodeId: Principal, users: [Principal]) : async Result.Result<Nat, Text> {
+      if (not signedIn(caller)) {
+          return #err("Log in first");
+      };
+      if (users.size() == 0) {
+          return #ok(0);
+      };
+      if (users.size() > Social.MAX_ALLOW_BATCH) {
+          return #err("Too many users in one allow-list batch");
+      };
+      switch (registry.get(principalCompare, caller)) {
+          case (?ownedNodeId) {
+              if (ownedNodeId != nodeId) {
+                  return #err("Not the owner of this node");
+              };
+              var added : Nat = 0;
+              for (user in users.values()) {
+                  if (user != caller and not isOnAllowlist(caller, user)) {
+                      grantAllowlist(caller, user);
+                      added += 1;
+                  };
+              };
+              let userNodeActor = actor(nodeId.toText()) : actor {
+                  addReaders : ([Principal]) -> async ();
+                  addReader : (Principal) -> async ();
+              };
+              try {
+                  await userNodeActor.addReaders(users);
+              } catch (_) {
+                  for (user in users.values()) {
+                      await userNodeActor.addReader(user);
+                  };
+              };
+              return #ok(added);
+          };
+          case null {
+              return #err("No node found for this user");
+          };
+      };
+  };
+
   // Remove an allowed principal (only callable by the owner)
   public shared({ caller }) func removeAllowed(allowed : Principal) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
     switch (registry.get(principalCompare, caller)) {
       case (?nodeId) {
         switch (accessControl.get(principalCompare, caller)) {
@@ -1246,6 +1328,7 @@ actor Cardinal {
   };
 
   public shared({ caller }) func setNodeRole(user : Principal, role : NodeRole) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
     switch (registry.get(principalCompare, caller)) {
       case null { #err("No node for this account") };
       case (?nodeId) {
@@ -1279,7 +1362,7 @@ actor Cardinal {
   public shared({ caller }) func recordHeartbeat() : async () {
     if (caller.isAnonymous()) { return };
     lastSeen.add(principalCompare, caller, Time.now());
-    if (lastSeen.size() > Presence.MAX_PRESENCE_ENTRIES) {
+    if (lastSeen.size() > Presence.PRESENCE_PRUNE_WATERMARK) {
       persistLastSeen();
     };
   };

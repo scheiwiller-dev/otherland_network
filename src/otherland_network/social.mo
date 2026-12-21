@@ -3,6 +3,7 @@
 
 import Text "mo:core/Text";
 import Nat "mo:core/Nat";
+import Int "mo:core/Int";
 import Array "mo:core/Array";
 import Types "types";
 
@@ -12,6 +13,8 @@ module {
   public let MAX_OUTGOING_ACCESS_REQUESTS : Nat = 20;
   public let MAX_AUDIT_LOG : Nat = 50;
   public let MAX_AUDIT_PAGE : Nat = 50;
+  public let MAX_FRIEND_REQUESTS_PER_USER : Nat = 50;
+  public let MAX_ALLOW_BATCH : Nat = 50;
   public let INVITE_TTL_NS : Int = 604_800_000_000_000; // 7 days in nanoseconds
 
   public func normalizeUsername(name : Text) : Text {
@@ -65,5 +68,12 @@ module {
   public func looksLikeLegacyInviteToken(token : Text) : Bool {
     // Old tokens were `counter-timestamp`. New tokens are hex.
     token.contains(#text "-")
+  };
+
+  public func pruneExpiredInvites(
+    entries : [(Text, Types.Invitation)],
+    now : Int,
+  ) : [(Text, Types.Invitation)] {
+    entries.filter(func((_, invitation)) { invitation.expiration >= now })
   };
 };

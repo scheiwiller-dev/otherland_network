@@ -9,6 +9,7 @@ const log = createLogger('khet/controller');
 // Khet Controller
 export const khetController = {
     khets: {}, // { khetId: khet }
+    gltfFetches: new Map(),
 
     // Load all Khets from the backend
     async loadAllKhets() {
@@ -129,6 +130,17 @@ export const khetController = {
 
     // Fetch gltfData for a specific khet if not already loaded
     async fetchGltfDataForKhet(khetId) {
+        if (this.gltfFetches.has(khetId)) {
+            return this.gltfFetches.get(khetId);
+        }
+        const pending = this.loadGltfDataForKhet(khetId).finally(() => {
+            this.gltfFetches.delete(khetId);
+        });
+        this.gltfFetches.set(khetId, pending);
+        return pending;
+    },
+
+    async loadGltfDataForKhet(khetId) {
         const khet = this.khets[khetId];
         if (!khet) {
             log.error(`Khet ${khetId} not found`);

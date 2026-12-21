@@ -115,6 +115,8 @@ export async function logout() {
         await authClient.signOut();
         applyAnonymousIdentity();
         invalidateActors();
+        const { stopPresenceHeartbeat } = await import('./friendsPresence.js');
+        stopPresenceHeartbeat();
         log.info("Logged out, reverted to anonymous identity");
     } catch (error) {
         log.error("Error during logout:", error);

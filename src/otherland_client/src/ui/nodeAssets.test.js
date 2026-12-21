@@ -32,6 +32,7 @@ vi.mock('../nodeManager.js', () => ({
     getCardinalActor: vi.fn(),
     getUserNodeActor: vi.fn(),
     refreshNodeList: vi.fn(),
+    invalidateAccessibleCanistersCache: vi.fn(),
 }));
 
 vi.mock('../user.js', () => ({
@@ -394,6 +395,25 @@ describe('node settings access', () => {
 
         expect(actor.addAllowedUser).toHaveBeenCalledTimes(1);
         expect(actor.addAllowedUser.mock.calls[0][1].toText()).toBe(otherFriend.toText());
+        expect(showNoticeDialog).toHaveBeenCalledWith({
+            title: 'Node',
+            message: '1 friend can now visit this node.',
+        });
+    });
+
+    it('allows missing friends in one addAllowedUsers batch when the canister supports it', async () => {
+        const otherFriend = Principal.selfAuthenticating(new Uint8Array(32).fill(9));
+        actor.getFriends.mockResolvedValue([friendPrincipal, otherFriend]);
+        actor.getAllowedUsers.mockResolvedValue([Principal.fromText(userId), friendPrincipal]);
+        actor.addAllowedUsers = vi.fn(async () => ({ ok: 1n }));
+        await openSettings();
+
+        await elements['allow-all-friends-btn'].click();
+        await flush();
+
+        expect(actor.addAllowedUsers).toHaveBeenCalledTimes(1);
+        expect(actor.addAllowedUser).not.toHaveBeenCalled();
+        expect(actor.addAllowedUsers.mock.calls[0][1].map((principal) => principal.toText())).toEqual([otherFriend.toText()]);
         expect(showNoticeDialog).toHaveBeenCalledWith({
             title: 'Node',
             message: '1 friend can now visit this node.',

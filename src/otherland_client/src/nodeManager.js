@@ -11,8 +11,14 @@ import { clearNetworkStatus, reportCardinalUnavailable } from './networkStatus.j
 import { nodeHeading, ownerLine } from './nodeListLabel.js';
 import { showNoticeDialog } from './ui/dialogs.js';
 import { createLogger } from './utils/logger.js';
+import { CANISTER_CACHE_TTL_MS, createTtlCache } from './cycleGuards.js';
 
 const log = createLogger('nodeManager');
+const accessibleCanistersCache = createTtlCache(CANISTER_CACHE_TTL_MS);
+
+export function invalidateAccessibleCanistersCache() {
+    accessibleCanistersCache.invalidate();
+}
 
 export { nodeSettings };
 
@@ -50,6 +56,7 @@ export function invalidateActors() {
     ownNodeActor = null;
     ownNodeActorId = null;
     ownNodeActorPrincipal = null;
+    accessibleCanistersCache.invalidate();
 }
 
 async function createAgent(identity) {
@@ -204,31 +211,26 @@ export async function getOwnUserNodeActor() {
 // Get List of all Canisters with Access
 export async function getAccessibleCanisters() {
     try {
+        const accessibleList = await accessibleCanistersCache.load(async () => {
+            const actor = await getCardinalActor();
+            const accessibleCanisters = await withTimeout(
+                actor.getAccessibleCanistersWithDetails(),
+                CARDINAL_CALL_TIMEOUT_MS,
+                CARDINAL_UNREACHABLE,
+            );
+            return accessibleCanisters.map(details => ({
+                canisterId: details.canisterId.toText(),
+                owner: details.owner.toText(),
+                isPublic: details.isPublic,
+                username: details.username,
+                cycles: details.cycles,
+                title: Array.isArray(details.title) && details.title.length ? String(details.title[0]) : '',
+            }));
+        });
 
-        // Get Cardinal Actor
-        const actor = await getCardinalActor();
-
-        // Call the new function that returns detailed info
-        const accessibleCanisters = await withTimeout(
-            actor.getAccessibleCanistersWithDetails(),
-            CARDINAL_CALL_TIMEOUT_MS,
-            CARDINAL_UNREACHABLE,
-        );
-
-        // cycles is only filled for nodes the caller owns, including multi-node registries.
-        nodeSettings.userOwnedNodes = accessibleCanisters
+        nodeSettings.userOwnedNodes = accessibleList
             .filter(details => details.cycles !== null)
-            .map(details => details.canisterId.toText());
-
-        // Convert to the old format for compatibility
-        const accessibleList = accessibleCanisters.map(details => ({
-            canisterId: details.canisterId.toText(),
-            owner: details.owner.toText(),
-            isPublic: details.isPublic,
-            username: details.username,
-            cycles: details.cycles,
-            title: Array.isArray(details.title) && details.title.length ? String(details.title[0]) : '',
-        }));
+            .map(details => details.canisterId);
 
         clearNetworkStatus();
         return accessibleList;

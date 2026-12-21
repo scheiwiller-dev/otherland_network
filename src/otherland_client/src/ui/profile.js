@@ -4,7 +4,7 @@ import { online } from '../peermesh.js';
 import { applyUsername } from '../usernameSync.js';
 import { showNoticeDialog } from './dialogs.js';
 import { updateFriendsList, confirmBlockUser } from '../friends.js';
-import { fetchFriendPresence, startPresenceHeartbeat } from '../friendsPresence.js';
+import { startPresenceHeartbeat } from '../friendsPresence.js';
 import { formatInviteExpiry, invitationRecord, invitationToken } from '../inviteLinks.js';
 import { Principal } from '@icp-sdk/core/principal';
 import { isCopyablePeerId } from '../peerDisplay.js';
@@ -55,7 +55,7 @@ export function initProfile() {
     const profileBtn = document.getElementById('profile-btn');
     if (profileBtn) {
         profileBtn.addEventListener('click', () => {
-            fetchFriendPresence().then(() => updateFriendsList()).catch(() => {});
+            updateFriendsList().catch(() => {});
         });
     }
     const invitationLinkBtn = document.getElementById('invitationLinkBtn');
