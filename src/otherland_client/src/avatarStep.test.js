@@ -226,6 +226,21 @@ describe('Rapier auto-step and slopes', () => {
             const result = walk(world, controller, events, body, { frames: 90 });
             expect(result.maxY, obstacle.name).toBeLessThan(AVATAR_RADIUS + 0.08);
             expect(result.endZ, obstacle.name).toBeLessThan(0);
+
+            const blocked = { ...body.translation() };
+            for (let i = 0; i < 30; i += 1) {
+                world.step(events);
+                if (probeGrounded(controller, body.collider(0))) {
+                    applyGroundedLocomotion({
+                        world,
+                        controller,
+                        body,
+                        dx: 0,
+                        dz: -WALK_SPEED * DT,
+                    });
+                }
+            }
+            expect(body.translation().z, `${obstacle.name} leave`).toBeLessThan(blocked.z - 0.4);
         }
     });
 
@@ -284,6 +299,28 @@ describe('Rapier auto-step and slopes', () => {
         const result = walk(world, controller, events, body, { frames: 100 });
         expect(result.maxY).toBeLessThan(AVATAR_RADIUS + 0.12);
         expect(result.endZ).toBeLessThan(0);
+    });
+
+    it('keeps walking on a thin floor slab instead of sticking after a short slide', () => {
+        const { world, controller, events } = createWorld();
+        const slab = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.075, 0));
+        world.createCollider(RAPIER.ColliderDesc.cuboid(8, 0.075, 8).setFriction(0.8), slab);
+        const body = spawnAvatar(world, { z: -6 });
+        settle(world, events);
+        const start = { ...body.translation() };
+        for (let i = 0; i < 90; i += 1) {
+            world.step(events);
+            if (probeGrounded(controller, body.collider(0))) {
+                applyGroundedLocomotion({
+                    world,
+                    controller,
+                    body,
+                    dx: 0,
+                    dz: WALK_SPEED * DT,
+                });
+            }
+        }
+        expect(body.translation().z).toBeGreaterThan(start.z + 3);
     });
 
     it('walks down stairs while remaining grounded and still allows a jump impulse', () => {

@@ -13,7 +13,8 @@ export const MIN_STEP_WIDTH = 0.15;
 export const MAX_SLOPE_CLIMB_DEG = 45;
 export const MIN_SLOPE_SLIDE_DEG = 45;
 export const SNAP_TO_GROUND_DISTANCE = 0.35;
-export const GROUND_MOVE_DOWN = 0.015;
+/** Small downward bias so snap-to-ground engages without digging into floors. */
+export const GROUND_MOVE_DOWN = 0.001;
 export const STEP_SMOOTH_TIME = 0.11;
 export const STEP_SNAP_DISTANCE = 0.85;
 export const CHARACTER_CONTROLLER_OFFSET = 0.01;
@@ -209,11 +210,23 @@ export function applyGroundedLocomotion({
         controller.disableAutostep();
     }
 
+    const downBias = Math.abs(down);
     controller.computeColliderMovement(
         collider,
-        new RAPIER.Vector3(dx, -Math.abs(down), dz),
+        new RAPIER.Vector3(dx, -downBias, dz),
     );
-    const movement = controller.computedMovement();
+    let movement = controller.computedMovement();
+    const wantedHoriz = Math.hypot(dx, dz);
+    const gotHoriz = Math.hypot(movement.x, movement.z);
+    // A downward snap bias can wedge a sphere against a wall or floor edge.
+    // If we asked to walk but got no horizontal motion, retry without the bias.
+    if (wantedHoriz > 1e-5 && gotHoriz < wantedHoriz * 0.05 && downBias > 0) {
+        controller.computeColliderMovement(
+            collider,
+            new RAPIER.Vector3(dx, 0, dz),
+        );
+        movement = controller.computedMovement();
+    }
     applyComputedTranslation(body, movement, { zeroVerticalVelocity: true });
 
     if (!allowStep) {
