@@ -78,6 +78,7 @@ import {
     syncEditorViewport,
 } from './chrome.js';
 import { worldLightRuntime } from '../runtime/worldLights.js';
+import { localLock } from './cobuildRuntime.js';
 import { persistAtmosphereForNode, loadAtmosphereForNode } from '../runtime/atmospherePersist.js';
 import { applyEnvironmentSettings } from '../runtime/environment.js';
 
@@ -544,6 +545,13 @@ function selectMesh(mesh) {
     }
     if (!mesh || mesh.userData?.isAvatar) {
         clearSelection();
+        return;
+    }
+    const objectId = mesh.userData.khetId || mesh.userData.portalId || mesh.userData.lightId;
+    const owner = localLock(objectId);
+    if (owner) {
+        const status = document.getElementById('scene-editor-status');
+        if (status) status.textContent = `${owner.name} is editing this`;
         return;
     }
     editor.selectedPortalId = null;
@@ -1385,6 +1393,10 @@ function editorFrame() {
     if (!editor.active) return;
     if (editor.orbit) editor.orbit.update();
     if (editor.boxHelper) editor.boxHelper.update();
+    editor.presenceTick = (editor.presenceTick || 0) + 1;
+    if (editor.presenceTick % 90 === 0) {
+        import('./cobuildRuntime.js').then(({ pulsePresence }) => pulsePresence()).catch(() => {});
+    }
 }
 
 function worldParams() {

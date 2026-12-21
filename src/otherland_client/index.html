@@ -561,6 +561,7 @@
             <div id="scene-editor-topbar-title">
                 <div id="scene-editor-title">TreeHouse</div>
                 <span id="scene-editor-mode-badge">Editing</span>
+            <span id="scene-editor-cobuilders">Co-builders: just you</span>
             </div>
             <div id="scene-editor-modes">
                 <button type="button" id="scene-editor-move">Move (W)</button>
@@ -879,7 +880,23 @@
 
         <!-- Avatar Page -->
         <div id="avatar-page" class="page">
-            <h2>Select Avatar</h2>
+            <h2>Avatar</h2>
+            <div id="avatar-preview-swatch" class="avatar-swatch">Traveler</div>
+            <label>Preset
+                <select id="avatar-preset">
+                    <option value="traveler">Traveler</option>
+                    <option value="builder">Builder</option>
+                    <option value="orb">Orb</option>
+                    <option value="cloak">Cloak</option>
+                </select>
+            </label>
+            <label>Primary <input type="color" id="avatar-color-primary" value="#3ee0c5"></label>
+            <label>Secondary <input type="color" id="avatar-color-secondary" value="#1b2830"></label>
+            <label>Accent <input type="color" id="avatar-color-accent" value="#ffd27a"></label>
+            <label>Name <input type="text" id="avatar-display-name" maxlength="32" placeholder="Nametag"></label>
+            <label><input type="checkbox" id="avatar-nametag" checked> Show nametag</label>
+            <label>Custom GLB / VRM <input type="file" id="avatar-custom-file" accept=".glb,.vrm,model/gltf-binary"></label>
+            <p id="avatar-custom-status" role="status"></p>
             <div id="avatar-container"></div>
             <button id="back-avatar-btn">Back</button>
         </div>

@@ -605,9 +605,20 @@
   }
 
   #avatar-page {
-    max-height: 50vh;
+    max-height: 70vh;
     overflow-x: hidden;
     overflow-y: auto;
+  }
+
+  .avatar-swatch {
+    width: 120px;
+    height: 72px;
+    margin: 8px auto;
+    border: 1px solid #3ee0c5;
+    display: grid;
+    place-items: center;
+    color: #041018;
+    font-weight: 700;
   }
 }
 

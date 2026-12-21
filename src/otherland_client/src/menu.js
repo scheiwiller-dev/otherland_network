@@ -67,6 +67,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initLibraryPanel();
     initLibraryPlace();
     initSceneEditor();
+    import('./avatars/customizer.js').then(({ initAvatarCustomizer }) => initAvatarCustomizer()).catch(() => {});
     initWorldLifecycleUi();
     initScreenVisitorHud();
     initPresenceRadar();

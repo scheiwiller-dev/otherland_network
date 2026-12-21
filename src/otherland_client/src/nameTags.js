@@ -1,4 +1,5 @@
 import { createLogger } from './utils/logger.js';
+import { loadAppearance, nameTagOpacity } from './avatars/appearance.js';
 
 const log = createLogger('nameTags');
 
@@ -56,6 +57,12 @@ export async function updateNameTags() {
                 friend: Boolean(online.friendPrincipals?.has(online.peerPrincipals?.get(id) || id)),
             });
         }
+        const look = loadAppearance();
+        if (!look.nametag || viewerState.sceneEditorActive) {
+            layer.innerHTML = '';
+            if (here) here.textContent = whosHereSummary(players);
+            return;
+        }
         const nearby = nearbyNameTags(players, local);
         layer.innerHTML = '';
         const width = viewerState.renderer?.domElement?.clientWidth || window.innerWidth;
@@ -66,6 +73,9 @@ export async function updateNameTags() {
             const tag = document.createElement('div');
             tag.className = player.friend ? 'name-tag is-friend' : 'name-tag';
             tag.textContent = player.label;
+            const dx = (player.position.x || 0) - (local.x || 0);
+            const dz = (player.position.z || 0) - (local.z || 0);
+            tag.style.opacity = String(nameTagOpacity(Math.hypot(dx, dz)));
             tag.style.left = `${screen.x}px`;
             tag.style.top = `${screen.y}px`;
             layer.appendChild(tag);

@@ -549,6 +549,32 @@ export const online = {
                     }
                     break;
 
+                case "avatar-look":
+                    if (data.value) {
+                        import('./avatars/customizer.js').then(({ applyRemoteLook }) => {
+                            applyRemoteLook(peerId, data.value);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "edit-presence":
+                    if (data.value) {
+                        import('./editor/cobuildRuntime.js').then(({ noteBuilder }) => noteBuilder(data.value)).catch(() => {});
+                    }
+                    break;
+
+                case "edit-lock":
+                    import('./editor/cobuildRuntime.js').then(({ remoteLock }) => remoteLock(data.value)).catch(() => {});
+                    break;
+
+                case "edit-unlock":
+                    import('./editor/cobuildRuntime.js').then(({ remoteUnlock }) => remoteUnlock(data.value)).catch(() => {});
+                    break;
+
+                case "edit-delta":
+                    import('./editor/cobuildRuntime.js').then(({ applyRemoteDelta }) => applyRemoteDelta(data.value)).catch(() => {});
+                    break;
+
                 case "mobile-portal":
                     if (this.isJoined && data.value) {
                         import('./runtime/portals.js').then(({ portalRuntime }) => {
