@@ -571,6 +571,37 @@
                 <option value="none">None</option>
             </select>
         </div>
+        <details id="scene-editor-material" class="scene-editor-material hidden">
+            <summary>Material &amp; Texture</summary>
+            <label>Preset
+                <select id="scene-editor-material-preset">
+                    <option value="original">Original / None</option>
+                </select>
+            </label>
+            <div class="scene-editor-material-image">
+                <label class="scene-editor-file-label">Map an Image
+                    <input type="file" id="scene-editor-material-file" accept="image/png,image/jpeg,image/webp,image/gif">
+                </label>
+                <button type="button" id="scene-editor-material-clear">Clear</button>
+            </div>
+            <p id="scene-editor-material-filename">No image mapped</p>
+            <img id="scene-editor-material-preview" class="hidden" alt="Mapped image preview">
+            <label>Tint <input type="color" id="scene-editor-material-tint" value="#ffffff"></label>
+            <label>Roughness <input type="range" id="scene-editor-material-roughness" min="0" max="1" step="0.01" value="0.72"></label>
+            <label>Metalness <input type="range" id="scene-editor-material-metalness" min="0" max="1" step="0.01" value="0.04"></label>
+            <label>Opacity <input type="range" id="scene-editor-material-opacity" min="0.1" max="1" step="0.01" value="1"></label>
+            <label>Emissive <input type="color" id="scene-editor-material-emissive" value="#000000"></label>
+            <label>Glow <input type="range" id="scene-editor-material-emissive-intensity" min="0" max="2" step="0.05" value="0"></label>
+            <div class="scene-editor-uv-grid">
+                <label>Repeat X <input type="number" id="scene-editor-uv-repeat-x" min="0.01" step="0.1" value="1"></label>
+                <label>Repeat Y <input type="number" id="scene-editor-uv-repeat-y" min="0.01" step="0.1" value="1"></label>
+                <label>Offset X <input type="number" id="scene-editor-uv-offset-x" step="0.05" value="0"></label>
+                <label>Offset Y <input type="number" id="scene-editor-uv-offset-y" step="0.05" value="0"></label>
+                <label>Rotation ° <input type="number" id="scene-editor-uv-rotation" step="1" value="0"></label>
+            </div>
+            <label><input type="checkbox" id="scene-editor-uv-autotile"> Auto-tile by world scale</label>
+            <button type="button" id="scene-editor-material-reset">Reset Material</button>
+        </details>
         <div id="scene-editor-environment" class="environment-panel">
             <div class="scene-panel-title">Environment</div>
             <select id="scene-editor-sky-preset">
