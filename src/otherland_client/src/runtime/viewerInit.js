@@ -118,6 +118,9 @@ export async function initViewer() {
         online.remoteID = onlineParams.peerId;
         log.debug('Found, Remote ID:', online.remoteID);
         online.quickConnect = true;
-        document.getElementById("quick-connect-invitation").style.display = "block";
+        const invite = document.getElementById("quick-connect-invitation");
+        if (invite) invite.style.display = "block";
+        const host = document.getElementById('treehouse-invite-host');
+        if (host) host.textContent = `Host peer ${online.remoteID}`;
     }
 }

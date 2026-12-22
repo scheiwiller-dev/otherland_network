@@ -21,7 +21,7 @@ describe('world lifecycle', () => {
         expect(liveJoinAllowed({ phase: 'live', ejectAt: 0 })).toBe(true);
         expect(liveJoinAllowed({ phase: 'ejecting', ejectAt: Date.now() + 60_000 })).toBe(false);
         expect(liveJoinAllowed({ phase: 'editing', ejectAt: 0 })).toBe(false);
-        expect(liveJoinBlockMessage({ phase: 'editing' })).toMatch(/Editing \/ Maintenance/);
+        expect(liveJoinBlockMessage({ phase: 'editing' })).toMatch(/Maintenance/);
     });
 
     it('settles ejecting worlds when the timer ends or the last visitor leaves', () => {

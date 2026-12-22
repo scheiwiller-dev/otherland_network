@@ -67,7 +67,7 @@
 
 #world-lifecycle-banner {
   position: fixed;
-  top: 16px;
+  top: 60px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 1200;
@@ -772,7 +772,7 @@ button.is-unavailable:hover {
   #guiTop {
 
     #friends-list-hud {
-      top: 20px;
+      top: 60px;
       left: 20px;
       width: 250px;
       height: 300px;
@@ -894,6 +894,15 @@ button.is-unavailable:hover {
         gap: 6px;
         align-items: center;
         margin: 4px 0;
+
+        button {
+          padding: 3px 8px;
+          font-size: 11px;
+          background: #0b1218;
+          color: #e8fff8;
+          border: 1px solid #3ee0c5;
+          border-radius: 999px;
+        }
       }
 
       #chat-compose {

@@ -29,6 +29,7 @@ import { startPresenceHeartbeat } from './friendsPresence.js';
 import { peerSync } from './runtime/peerSync.js';
 import { initAdminWasm } from './ui/adminWasm.js';
 import { initAdminPanel } from './ui/adminPanel.js';
+import { initAppTopbar } from './ui/appTopbar.js';
 import { registerEscapeHandler, registerShowLoggedInUI } from './ui/menuEvents.js';
 import { createLogger } from './utils/logger.js';
 
@@ -74,6 +75,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     peerSync.bind();
     initAdminWasm();
     initAdminPanel();
+    initAppTopbar();
 
     await initAuthScreens();
 

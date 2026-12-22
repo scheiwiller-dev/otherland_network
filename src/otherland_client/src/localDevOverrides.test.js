@@ -32,5 +32,9 @@ describe('local development overrides', () => {
             hostname: 'localhost',
             search: '?e2eGraceSeconds=5',
         })).toBe(5);
+        expect(localE2eGraceSeconds({
+            hostname: 'otherland_client.local.localhost',
+            search: '?e2eGraceSeconds=5',
+        })).toBe(5);
     });
 });

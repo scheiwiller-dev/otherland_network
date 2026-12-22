@@ -137,6 +137,10 @@ export function initGameMenu() {
         homeBtn.addEventListener('click', () => {
             document.getElementById('game-menu').style.display = 'none';
             document.getElementById('main-menu').style.display = 'flex';
+            const guiLayer = document.getElementById('guiLayer');
+            if (guiLayer) guiLayer.style.display = 'none';
+            document.body?.classList.add('main-menu-open');
+            import('./appTopbar.js').then(({ refreshAppTopbar }) => refreshAppTopbar()).catch(() => {});
 
             syncWorldPresence(false);
             animator.stop();

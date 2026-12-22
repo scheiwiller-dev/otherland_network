@@ -159,7 +159,7 @@ export function toggleEditorLeftCollapsed() {
     leftCollapsed = !leftCollapsed;
     document.body?.classList.toggle('editor-left-collapsed', leftCollapsed);
     const button = document.getElementById('scene-editor-left-collapse');
-    if (button) button.textContent = leftCollapsed ? 'Show' : 'Hide';
+    if (button) button.textContent = leftCollapsed ? '›' : '‹';
     syncEditorViewport();
 }
 

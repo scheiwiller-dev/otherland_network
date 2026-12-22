@@ -1,0 +1,122 @@
+/** Permanent app top bar for menu and live 3D. Hidden on the start screen and in Editor Mode. */
+import { nodeSettings } from '../runtime/nodeState.js';
+import { user } from '../runtime/userState.js';
+import { currentLifecycle } from '../worldRuntime.js';
+import { applyStatusBadge, deriveWorldStatus } from '../worldStatus.js';
+import { nodeHeading } from '../nodeListLabel.js';
+
+function startScreenVisible() {
+    const start = document.getElementById('start-screen');
+    const username = document.getElementById('username-screen');
+    const startShown = start && start.style.display !== 'none' && !start.classList.contains('hidden');
+    const usernameShown = username && username.style.display === 'flex';
+    return Boolean(startShown || usernameShown);
+}
+
+function liveMode() {
+    const gui = document.getElementById('guiLayer');
+    return Boolean(gui && gui.style.display && gui.style.display !== 'none');
+}
+
+function activeWorldName() {
+    const type = nodeSettings.nodeType;
+    if (type === 0) return 'My TreeHouse';
+    if (type === 1) return nodeSettings.nodeOwner ? `TreeHouse of ${nodeSettings.nodeOwner}` : 'Friend TreeHouse';
+    const match = (nodeSettings.availableNodes || []).find((node) => node.canisterId === nodeSettings.nodeId);
+    if (match) return nodeHeading(match);
+    if (type === 2) return 'My Node';
+    if (type === 3) return nodeSettings.nodeOwnerPrincipal || nodeSettings.nodeId || 'User Node';
+    return 'Otherland';
+}
+
+export function currentWorldStatus() {
+    const type = nodeSettings.nodeType;
+    const phase = currentLifecycle().phase;
+    if (type === 0 || type === 1) {
+        return deriveWorldStatus({
+            kind: 'treehouse',
+            hostingOpen: type === 1 ? true : Boolean(nodeSettings.peerNetworkAllowed),
+            reachable: true,
+            phase,
+        });
+    }
+    return deriveWorldStatus({
+        kind: 'node',
+        reachable: Boolean(nodeSettings.nodeId),
+        phase,
+    });
+}
+
+export function refreshAppTopbar({ guest = null } = {}) {
+    if (typeof document === 'undefined') return;
+    const bar = document.getElementById('app-topbar');
+    if (!bar) return;
+    const editor = document.body?.classList.contains('editor-mode-active');
+    const hide = startScreenVisible() || editor;
+    bar.classList.toggle('hidden', hide);
+    bar.classList.toggle('is-live', !hide && liveMode());
+    bar.classList.toggle('is-menu', !hide && !liveMode());
+
+    const name = document.getElementById('app-topbar-world');
+    if (name) name.textContent = liveMode() || nodeSettings.nodeType ? activeWorldName() : 'Otherland';
+    const status = currentWorldStatus();
+    applyStatusBadge(document.getElementById('app-topbar-status'), status);
+    applyStatusBadge(document.getElementById('treehouse-status-badge'), deriveWorldStatus({
+        kind: 'treehouse',
+        hostingOpen: Boolean(nodeSettings.peerNetworkAllowed),
+        reachable: true,
+        phase: currentLifecycle().phase,
+    }));
+    applyStatusBadge(document.getElementById('node-settings-status-badge'), deriveWorldStatus({
+        kind: 'node',
+        reachable: Boolean(nodeSettings.userOwnedNodes?.[0] || nodeSettings.nodeId),
+        phase: currentLifecycle().phase,
+    }));
+
+    const identity = document.getElementById('app-topbar-user');
+    const mark = document.getElementById('app-topbar-mark');
+    const isGuest = guest == null ? !user.getUserName() && (!user.getUserPrincipal() || user.getUserPrincipal() === '2vxsx-fae') : guest;
+    const label = isGuest ? 'Guest' : (user.getUserName() || 'Account');
+    if (identity) identity.textContent = label;
+    if (mark) mark.textContent = (label[0] || 'G').toUpperCase();
+
+    const authBtn = document.getElementById('app-topbar-auth');
+    if (authBtn) authBtn.textContent = isGuest ? 'Sign In' : 'Logout';
+    const menuBtn = document.getElementById('app-topbar-menu');
+    if (menuBtn) menuBtn.classList.toggle('hidden', !liveMode());
+    const profileBtn = document.getElementById('app-topbar-profile');
+    if (profileBtn) profileBtn.classList.toggle('hidden', liveMode());
+}
+
+export function initAppTopbar() {
+    if (typeof document === 'undefined') return;
+    const bar = document.getElementById('app-topbar');
+    if (!bar || bar.dataset.bound === '1') {
+        refreshAppTopbar();
+        return;
+    }
+    bar.dataset.bound = '1';
+    document.getElementById('app-topbar-profile')?.addEventListener('click', () => {
+        document.getElementById('profile-btn')?.click();
+        document.getElementById('main-menu') && (document.getElementById('main-menu').style.display = 'flex');
+    });
+    document.getElementById('app-topbar-auth')?.addEventListener('click', async () => {
+        const guest = document.getElementById('app-topbar-auth')?.textContent === 'Sign In';
+        if (guest) {
+            const { login } = await import('../user.js');
+            await login();
+            return;
+        }
+        const { logout } = await import('../user.js');
+        await logout();
+        document.getElementById('main-menu').style.display = 'none';
+        const { showSignInScreen } = await import('./guestEntry.js');
+        showSignInScreen();
+        refreshAppTopbar({ guest: true });
+    });
+    document.getElementById('app-topbar-menu')?.addEventListener('click', async () => {
+        const { escButtonPress } = await import('./gameMenu.js');
+        escButtonPress();
+    });
+    refreshAppTopbar();
+}

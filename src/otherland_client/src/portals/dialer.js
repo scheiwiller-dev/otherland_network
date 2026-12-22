@@ -6,16 +6,12 @@ export async function listDialChoices() {
     try {
         const { destinationPreviewFor } = await import('./destinationPreview.js');
         await destinationPreviewFor('__directory__');
-        const { getCardinalActor } = await import('../nodeManager.js');
-        const actor = await getCardinalActor();
-        if (actor?.getAccessibleCanisters) {
-            const rows = await actor.getAccessibleCanisters();
-            nodes = (rows || []).map((row) => {
-                const id = typeof row?.[0]?.toText === 'function' ? row[0].toText() : String(row?.[0] || '');
-                const isPublic = Boolean(row?.[2]);
-                return isPublic && id ? { id, name: id, source: 'directory' } : null;
-            }).filter(Boolean);
-        }
+        const { getAccessibleCanisters } = await import('../nodeManager.js');
+        const rows = await getAccessibleCanisters();
+        nodes = (rows || []).map((row) => {
+            const id = row?.canisterId || '';
+            return row?.isPublic && id ? { id, name: row.title || id, source: 'directory' } : null;
+        }).filter(Boolean);
     } catch {
         nodes = [];
     }
@@ -57,7 +53,12 @@ export function openPortalDialer({ title = 'World Directory' } = {}) {
             for (const choice of choices) {
                 const button = doc.createElement('button');
                 button.type = 'button';
-                button.textContent = `${choice.name} · ${choice.source}`;
+                const title = doc.createElement('strong');
+                title.textContent = choice.name;
+                const meta = doc.createElement('span');
+                meta.className = 'portal-dialer-id';
+                meta.textContent = choice.id !== choice.name ? `${choice.id} · ${choice.source}` : choice.source;
+                button.append(title, meta);
                 button.addEventListener('click', () => close(choice));
                 list.appendChild(button);
             }

@@ -268,7 +268,9 @@ export async function refreshNodeList() {
             const tr = document.createElement('tr');
 
             // Highlight the row if the owner is the current user
-            if (node.owner === userPrincipal) {
+            const owned = node.owner === userPrincipal
+                || (nodeSettings.userOwnedNodes || []).includes(node.canisterId);
+            if (owned) {
                 tr.style.color = "#00d4ff";
             }
 
@@ -281,6 +283,13 @@ export async function refreshNodeList() {
             const tdOwner = document.createElement('td');
             tdOwner.textContent = ownerLine(node);
             tr.appendChild(tdOwner);
+
+            const tdStatus = document.createElement('td');
+            const status = document.createElement('span');
+            status.className = 'world-status-badge is-online';
+            status.textContent = 'Online';
+            tdStatus.appendChild(status);
+            tr.appendChild(tdStatus);
 
             // Cycles column
             const tdCycles = document.createElement('td');
@@ -298,7 +307,16 @@ export async function refreshNodeList() {
             connectNodeBtn.textContent = "Connect";
             connectNodeBtn.addEventListener('click', async () => {
                 document.getElementById("enter-node-btn").style.display = "block";
-                await nodeSettings.changeNode({type: node.owner === userPrincipal ? 2 : 3, id: node.canisterId, owner: node.owner})
+                const ownedNow = node.owner === userPrincipal
+                    || (nodeSettings.userOwnedNodes || []).includes(node.canisterId);
+                await nodeSettings.changeNode({
+                    type: ownedNow ? 2 : 3,
+                    id: node.canisterId,
+                    owner: node.owner,
+                    title: node.title,
+                });
+                const { refreshWorldLifecycleButtons } = await import('./ui/worldLifecycleUi.js');
+                refreshWorldLifecycleButtons();
             });
             tdConnect.appendChild(connectNodeBtn);
             tr.appendChild(tdConnect);
@@ -410,6 +428,13 @@ nodeSettings.changeNode = async function changeNode(newNode) {
     this.nodeType = newNode.type;
     this.nodeId = newNode.id;
     this.nodeOwnerPrincipal = newNode.owner || this.nodeOwnerPrincipal || null;
+    const listed = (this.availableNodes || []).find((node) => node.canisterId === newNode.id);
+    if (listed) {
+        this.nodeOwner = listed.username || listed.owner || this.nodeOwner;
+        this.nodeTitle = listed.title || this.nodeTitle || '';
+    } else if (newNode.title) {
+        this.nodeTitle = newNode.title;
+    }
 
     this.displayNodeConfig();
 
@@ -429,6 +454,10 @@ nodeSettings.changeNode = async function changeNode(newNode) {
     case 2: // Own Otherland Node
         await syncUsernameForNode(this.nodeId);
         await refreshKhetTable();
+        {
+            const { refreshNodeRole } = await import('./networkSession.js');
+            await refreshNodeRole();
+        }
         document.getElementById("edit-node-btn").style.display = "block";
         document.getElementById("node-settings-btn").style.display = "block";
         break;

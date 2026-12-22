@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { walkPromptText } from './guestEntry.js';
 import {
     shouldAutoEnterTreehouse,
     shouldPresentSignInScreen,
@@ -54,6 +55,12 @@ describe('start screen entry', () => {
         expect(login.style.display).toBe('');
         expect(guest.style.display).toBe('');
         expect(lead.textContent).toMatch(/Internet Computer/);
+    });
+
+    it('uses the node name in the live walk prompt', () => {
+        expect(walkPromptText(0)).toBe('Click to look around your TreeHouse');
+        expect(walkPromptText(3, 'Otherland E2E Plaza')).toBe('Click to look around Otherland E2E Plaza');
+        expect(walkPromptText(2)).toBe('Click to look around');
     });
 
     it('shows the click-to-look hint on desktop', () => {

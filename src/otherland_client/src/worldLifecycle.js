@@ -65,10 +65,10 @@ export function liveJoinAllowed(lifecycle) {
 export function liveJoinBlockMessage(lifecycle) {
     const phase = normalizeLifecycle(lifecycle).phase;
     if (phase === WORLD_PHASE.EDITING) {
-        return 'This world is in Editing / Maintenance. Live visitors cannot join until an Owner or Administrator flags it back to Live.';
+        return 'This world is in Maintenance. Live visitors cannot join until an Owner or Administrator brings it back Online.';
     }
     if (phase === WORLD_PHASE.EJECTING) {
-        return 'This world is closing for editing. New live visitors cannot join during the grace period.';
+        return 'This world is entering maintenance. New live visitors cannot join during the countdown.';
     }
     return '';
 }

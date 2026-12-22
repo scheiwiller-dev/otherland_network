@@ -142,13 +142,13 @@ function updateBanner() {
     if (state.phase === WORLD_PHASE.EJECTING) {
         banner.classList.remove('hidden');
         banner.style.display = 'block';
-        banner.textContent = `This world is closing for editing. Returning to the menu in ${formatCountdown(remainingMs(state))}.`;
+        banner.textContent = `This world is entering maintenance. Returning to the menu in ${formatCountdown(remainingMs(state))}.`;
         return;
     }
     if (state.phase === WORLD_PHASE.EDITING) {
         banner.classList.remove('hidden');
         banner.style.display = 'block';
-        banner.textContent = 'This world is in Editing / Maintenance. Live visitors cannot join.';
+        banner.textContent = 'This world is in Maintenance. Live visitors cannot join.';
         return;
     }
     banner.classList.add('hidden');
@@ -282,7 +282,7 @@ export async function finishEject() {
     }
     const { userIsInWorld } = await import('./ui/menuEvents.js');
     if (userIsInWorld) {
-        await returnLiveUserToMenu('This world is now in Editing / Maintenance.');
+        await returnLiveUserToMenu('This world is now in Maintenance.');
     }
     return currentLifecycle();
 }
@@ -331,7 +331,7 @@ export async function handleLifecyclePeerMessage(value) {
     const { userIsInWorld } = await import('./ui/menuEvents.js');
     if (!userIsInWorld) return;
     if (value?.eject || state.phase === WORLD_PHASE.EDITING) {
-        await returnLiveUserToMenu('This world is now in Editing / Maintenance.');
+        await returnLiveUserToMenu('This world is now in Maintenance.');
         return;
     }
     if (state.phase === WORLD_PHASE.EJECTING && remainingMs(state) <= 0) {

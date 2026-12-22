@@ -13,6 +13,20 @@
 
 <body>
 
+    <header id="app-topbar" class="hidden">
+        <div id="app-topbar-left">
+            <span id="app-topbar-world">Otherland</span>
+            <span id="app-topbar-status" class="world-status-badge is-offline">Offline</span>
+        </div>
+        <div id="app-topbar-right">
+            <span id="app-topbar-mark">G</span>
+            <span id="app-topbar-user">Guest</span>
+            <button type="button" id="app-topbar-profile">Profile</button>
+            <button type="button" id="app-topbar-menu" class="hidden">Menu</button>
+            <button type="button" id="app-topbar-auth">Sign In</button>
+        </div>
+    </header>
+
     <!-- Start Screen -->
     <div id="start-screen">
         <H1>Otherland Network</H1>
@@ -53,15 +67,15 @@
 
             <!-- TreeHouse first, network second -->
             <div id="otherland-tab" class="tab">
-                <h1>TreeHouse</h1>
+                <h1>TreeHouse <span id="treehouse-status-badge" class="world-status-badge is-offline">Offline</span></h1>
                 <p id="treehouse-lead">Free on this device. Walk and compose without Cardinal or a sign-in.</p>
 
                 <div id="treehouse-buttons">
                     <button id="enter-treehouse-btn" class="highlighted">Enter TreeHouse</button>
                     <button id="toggle-p2p-btn">Open TreeHouse</button>
                     <button id="share-th-link-btn">Invite Player</button>
-                    <button id="edit-treehouse-btn">Edit World</button>
-                    <button id="flag-treehouse-live-btn" type="button" class="hidden">Flag Live</button>
+                    <button id="edit-treehouse-btn">Put in Maintenance</button>
+                    <button id="flag-treehouse-live-btn" type="button" class="hidden">Bring Online</button>
                     <button id="node-config-btn" type="button">Settings</button>
                 </div>
 
@@ -73,6 +87,7 @@
                             <th><p>Node</p></th>
                             <th><p>Owner</p></th>
                             <th><p>Cycles</p></th>
+                            <th><p>Status</p></th>
                         </tr>
                     </table>
                 </div>
@@ -80,8 +95,8 @@
                     <button id="refresh-node-list-btn">Refresh Node List</button>
                     <button id="request-new-canister" type="button">Create new Node</button>
                     <button id="enter-node-btn" class="highlighted">Enter Node</button>
-                    <button id="edit-node-btn">Edit World</button>
-                    <button id="flag-node-live-btn" type="button" class="hidden">Flag Live</button>
+                    <button id="edit-node-btn">Put in Maintenance</button>
+                    <button id="flag-node-live-btn" type="button" class="hidden">Bring Online</button>
                     <button id="node-settings-btn">Settings</button>
                 </div>
 
@@ -91,11 +106,14 @@
                     <button id="request-node-access-btn" type="button">Request node access</button>
                 </div>
                 
-                <div id="quick-connect-invitation">
+                <div id="quick-connect-invitation" class="treehouse-invite-card">
                     <div>
-                        <p>Invitation to TreeHouse detected: </p>
+                        <p class="treehouse-invite-kicker">TreeHouse Invite</p>
+                        <p id="treehouse-invite-host">A friend invited you to their TreeHouse.</p>
+                        <p id="treehouse-invite-status"><span class="world-status-badge is-online">Online</span></p>
                         <div id="quickconnect-buttons">
-                            <button id="join-quick-connect">Connect</button>
+                            <button id="join-quick-connect">Enter TreeHouse</button>
+                            <button id="dismiss-treehouse-invite" type="button">Dismiss</button>
                             <button id="enter-friends-treehouse">Enter Friend's TreeHouse</button>
                         </div>
                     </div>
@@ -189,7 +207,7 @@
                     </table>
                 </div>
                 <button id="clear-khets-btn">Delete All Objects</button>
-                <button id="edit-in-3d-btn" type="button">Edit World</button>
+                <button id="edit-in-3d-btn" type="button">Put in Maintenance</button>
         
                 <!-- Khet Editor -->
                 <div id="khet-editor">
@@ -287,7 +305,7 @@
 
             <!-- Node Settings Tab -->
             <div id="node-settings-tab" class="tab">
-                <h1>Node Settings</h1>
+                <h1>Node Settings <span id="node-settings-status-badge" class="world-status-badge is-online">Online</span></h1>
                 <div id="node-title-control">
                     <label for="node-title-input">Node title</label>
                     <input type="text" id="node-title-input" maxlength="48" placeholder="Name this node">
@@ -583,7 +601,7 @@
                 <button type="button" data-left-tab="library">Library</button>
                 <button type="button" data-left-tab="lights">Lights</button>
                 <button type="button" data-left-tab="add">Add</button>
-                <button type="button" id="scene-editor-left-collapse" title="Collapse left panel">Hide</button>
+                <button type="button" id="scene-editor-left-collapse" title="Collapse left panel">‹</button>
             </div>
             <div id="scene-editor-left-body">
                 <div id="scene-outliner" data-left-panel="outliner">
@@ -593,7 +611,6 @@
                 <div id="scene-quick-library" class="hidden" data-left-panel="library">
                     <div class="scene-panel-title">
                         Quick Library
-                        <button type="button" id="scene-quick-library-toggle">Hide</button>
                     </div>
                     <div id="scene-quick-library-tabs">
                         <button type="button" data-source="mine" class="is-active">My Library</button>
@@ -696,11 +713,11 @@
                         <div id="scene-editor-texture-grid"></div>
                     </div>
                     <label>Tint <input type="color" id="scene-editor-material-tint" value="#ffffff"></label>
-                    <label>Roughness <input type="range" id="scene-editor-material-roughness" min="0" max="1" step="0.01" value="0.72"></label>
-                    <label>Metalness <input type="range" id="scene-editor-material-metalness" min="0" max="1" step="0.01" value="0.04"></label>
-                    <label>Opacity <input type="range" id="scene-editor-material-opacity" min="0.1" max="1" step="0.01" value="1"></label>
+                    <label class="scene-editor-slider-row">Roughness <input type="range" id="scene-editor-material-roughness" min="0" max="1" step="0.01" value="0.72"></label>
+                    <label class="scene-editor-slider-row">Metalness <input type="range" id="scene-editor-material-metalness" min="0" max="1" step="0.01" value="0.04"></label>
+                    <label class="scene-editor-slider-row">Opacity <input type="range" id="scene-editor-material-opacity" min="0.1" max="1" step="0.01" value="1"></label>
                     <label>Emissive <input type="color" id="scene-editor-material-emissive" value="#000000"></label>
-                    <label>Glow <input type="range" id="scene-editor-material-emissive-intensity" min="0" max="2" step="0.05" value="0"></label>
+                    <label class="scene-editor-slider-row">Emissive <input type="range" id="scene-editor-material-emissive-intensity" min="0" max="2" step="0.05" value="0"></label>
                     <div class="scene-editor-uv-grid">
                         <label>Repeat X <input type="number" id="scene-editor-uv-repeat-x" min="0.01" step="0.1" value="1"></label>
                         <label>Repeat Y <input type="number" id="scene-editor-uv-repeat-y" min="0.01" step="0.1" value="1"></label>
@@ -854,7 +871,7 @@
                         </div>
                         <div data-behavior-fields="info_sign">
                             <label>Title <input type="text" id="scene-editor-behavior-title" maxlength="80"></label>
-                            <label>Text <textarea id="scene-editor-behavior-text" maxlength="400" rows="4"></textarea></label>
+                            <label class="scene-editor-stacked-label">Text<textarea id="scene-editor-behavior-text" maxlength="400" rows="4"></textarea></label>
                         </div>
                     </div>
                 </div>

@@ -71,6 +71,8 @@ export async function enterWorld({ lockPointer = true, editMode = false } = {}) 
     animator.start();
     viewerState.canvas.focus();
     refreshWorldEditButton();
+    document.body?.classList.remove('main-menu-open');
+    import('./appTopbar.js').then(({ refreshAppTopbar }) => refreshAppTopbar()).catch(() => {});
     return true;
 }
 
@@ -139,6 +141,20 @@ export function initTreehouseControls() {
         joinQuickConnectBtn.addEventListener('click', async () => {
             await nodeSettings.changeNode({ type: 1, id: 'TreeHouse' });
             online.joinRemoteTreehouse();
+            await enterWorld();
+        });
+    }
+
+    const dismissInviteBtn = document.getElementById('dismiss-treehouse-invite');
+    if (dismissInviteBtn) {
+        dismissInviteBtn.addEventListener('click', () => {
+            online.quickConnect = false;
+            online.remoteID = '';
+            const card = document.getElementById('quick-connect-invitation');
+            if (card) card.style.display = 'none';
+            const url = new URL(window.location.href);
+            url.searchParams.delete('peerId');
+            window.history.replaceState({}, document.title, url.pathname + url.search);
         });
     }
 

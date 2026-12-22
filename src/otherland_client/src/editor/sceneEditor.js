@@ -29,6 +29,7 @@ import { editorHistory } from './history.js';
 import {
     bindOutlinerChrome,
     bindQuickLibraryChrome,
+    friendlyKhetLabel,
     renderOutliner,
     renderQuickLibrary,
     setOutlinerVisible,
@@ -396,7 +397,9 @@ function refreshHud() {
     const khet = khetController.getKhet(editor.selectedKhetId);
     if (label) {
         const type = khet?.khetType || editor.selectedMesh.userData.khetType || 'Object';
-        label.textContent = `${type} · ${editor.selectedKhetId}`;
+        const friendly = friendlyKhetLabel(khet || { khetId: editor.selectedKhetId, khetType: type });
+        const shortId = String(editor.selectedKhetId || '').slice(0, 8);
+        label.textContent = `${friendly} · ${shortId}`;
     }
     writeHudPose(meshToKhetPose(editor.selectedMesh));
     writeBehaviorInspector(editor.selectedKhetId);

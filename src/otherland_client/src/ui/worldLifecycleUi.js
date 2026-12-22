@@ -1,6 +1,6 @@
 import { nodeSettings } from '../runtime/nodeState.js';
 import { roleCanBuild, roleCanManageWorld } from '../nodeRoles.js';
-import { showNoticeDialog, showPickerDialog } from './dialogs.js';
+import { showNoticeDialog, showSelectDialog } from './dialogs.js';
 import { openLockedFeature } from './lockedFeature.js';
 import {
     GRACE_MINUTES,
@@ -78,14 +78,15 @@ export async function requestEditWorld() {
     }
     if (!canManageWorld()) {
         await showNoticeDialog({
-            title: 'Edit World',
-            message: 'Live visitors are still in this world. An Owner or Administrator must flag the world for Editing first.',
+            title: 'Put in Maintenance',
+            message: 'Live visitors are still in this world. An Owner or Administrator must put the world in Maintenance first.',
         });
         return false;
     }
-    const grace = await showPickerDialog({
-        title: 'Force-Eject & Enter Edit Mode',
-        message: `${liveCount} live ${liveCount === 1 ? 'user is' : 'users are'} connected. Cancel, or choose a grace period. Live visitors will see a countdown, new joins will be blocked, and Edit Mode unlocks when the timer ends or the last visitor leaves.`,
+    const grace = await showSelectDialog({
+        title: 'Entering Maintenance',
+        message: `${liveCount} live ${liveCount === 1 ? 'user is' : 'users are'} connected. Choose a countdown. Live visitors will see it, new joins will be blocked, and Maintenance starts when the timer ends or the last visitor leaves.`,
+        confirmLabel: 'Start Maintenance Countdown',
         cancelLabel: 'Cancel',
         choices: GRACE_MINUTES.map((minutes) => ({
             id: String(minutes),
@@ -99,13 +100,13 @@ export async function requestEditWorld() {
             return enterEditModeNow();
         }
         await showNoticeDialog({
-            title: 'Grace period started',
-            message: `Live visitors have ${grace} minute${grace === '1' ? '' : 's'} to leave. Edit Mode unlocks when the timer ends or the last live user leaves.`,
+            title: 'Entering Maintenance',
+            message: `Live visitors have ${grace} minute${grace === '1' ? '' : 's'} to leave. Maintenance starts when the timer ends or the last live user leaves.`,
         });
         return false;
     } catch (error) {
         await showNoticeDialog({
-            title: 'Edit World',
+            title: 'Put in Maintenance',
             message: error && error.message ? error.message : String(error),
         });
         return false;
@@ -121,13 +122,13 @@ export async function requestFlagLive() {
     try {
         await flagWorldLive();
         await showNoticeDialog({
-            title: 'World is Live',
+            title: 'World is Online',
             message: 'Live visitors can join this world again.',
         });
         refreshWorldLifecycleButtons();
     } catch (error) {
         await showNoticeDialog({
-            title: 'Flag Live',
+            title: 'Bring Online',
             message: error && error.message ? error.message : String(error),
         });
     }
@@ -147,11 +148,11 @@ export function refreshWorldLifecycleButtons() {
     const flagNode = document.getElementById('flag-node-live-btn');
     const editing = currentLifecycle().phase === WORLD_PHASE.EDITING;
     if (editTreehouse) {
-        editTreehouse.textContent = 'Edit World';
+        editTreehouse.textContent = editing ? 'Open Editor' : 'Put in Maintenance';
         setButtonLocked(editTreehouse, nodeSettings.nodeType === 0 ? false : !canEditWorld());
     }
     if (editNode) {
-        editNode.textContent = 'Edit World';
+        editNode.textContent = editing ? 'Open Editor' : 'Put in Maintenance';
         const visible = nodeSettings.nodeType === 2 || (nodeSettings.nodeType === 3 && canEditWorld());
         editNode.style.display = visible ? 'block' : 'none';
         setButtonLocked(editNode, visible && !canEditWorld());
@@ -163,9 +164,11 @@ export function refreshWorldLifecycleButtons() {
                 ? nodeSettings.nodeType === 0
                 : nodeSettings.nodeType === 2 || nodeSettings.nodeType === 3
         );
+        button.textContent = 'Bring Online';
         button.style.display = show ? 'block' : 'none';
         button.classList.toggle('hidden', !show);
     }
+    import('./appTopbar.js').then(({ refreshAppTopbar }) => refreshAppTopbar()).catch(() => {});
 }
 
 export async function returnFromEditMode() {

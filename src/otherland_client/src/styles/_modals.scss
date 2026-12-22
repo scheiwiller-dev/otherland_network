@@ -81,6 +81,21 @@
 #portal-dialer-list {
   display: grid;
   gap: 6px;
+
+  button {
+    display: grid;
+    gap: 2px;
+    text-align: left;
+  }
+
+  strong {
+    color: #e8fff8;
+  }
+
+  .portal-dialer-id {
+    color: #9aa3ad;
+    font-size: 12px;
+  }
 }
 
 #app-dialog-modal {
@@ -89,6 +104,23 @@
   inset: 0;
   z-index: 1300;
   background: $background-semi;
+
+  &.is-maintenance {
+    background: rgba(0, 0, 0, 0.72);
+  }
+
+  &.is-maintenance #app-dialog-card {
+    background: rgba(6, 12, 18, 0.96);
+  }
+
+  #app-dialog-select {
+    width: 100%;
+    margin: 0 0 16px;
+    padding: 8px;
+    background: #1a1f24;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+  }
 
   &.hidden {
     display: none;

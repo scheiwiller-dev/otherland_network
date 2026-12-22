@@ -13,28 +13,28 @@ export const LOCKED_FEATURES = {
         message: 'Creating a node stays locked until you sign in with Internet Identity and pay for cycles. Your TreeHouse does not need a node.',
     },
     'edit-world': {
-        title: 'Edit World',
-        message: 'Edit World stays locked until you have Owner, Administrator, or Builder permission on this world.',
+        title: 'Put in Maintenance',
+        message: 'Put in Maintenance stays locked until you have Owner, Administrator, or Builder permission on this world.',
     },
     'edit-treehouse-btn': {
-        title: 'Edit World',
-        message: 'Edit World stays locked until you have Owner, Administrator, or Builder permission on this world.',
+        title: 'Put in Maintenance',
+        message: 'Put in Maintenance stays locked until you have Owner, Administrator, or Builder permission on this world.',
     },
     'edit-node-btn': {
-        title: 'Edit World',
-        message: 'Edit World stays locked until you have Owner, Administrator, or Builder permission on this world.',
+        title: 'Put in Maintenance',
+        message: 'Put in Maintenance stays locked until you have Owner, Administrator, or Builder permission on this world.',
     },
     'flag-live': {
-        title: 'Flag Live',
-        message: 'Only an Owner or Administrator can flag a world back to Live.',
+        title: 'Bring Online',
+        message: 'Only an Owner or Administrator can bring a world back Online.',
     },
     'flag-treehouse-live-btn': {
-        title: 'Flag Live',
-        message: 'Only an Owner or Administrator can flag a world back to Live.',
+        title: 'Bring Online',
+        message: 'Only an Owner or Administrator can bring a world back Online.',
     },
     'flag-node-live-btn': {
-        title: 'Flag Live',
-        message: 'Only an Owner or Administrator can flag a world back to Live.',
+        title: 'Bring Online',
+        message: 'Only an Owner or Administrator can bring a world back Online.',
     },
 };
 

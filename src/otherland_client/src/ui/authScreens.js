@@ -25,6 +25,9 @@ export function showLoggedInUI() {
     document.getElementById('start-screen').style.display = 'none';
     document.getElementById('username-screen').style.display = 'none';
     document.getElementById('main-menu').style.display = 'flex';
+    document.body?.classList.add('main-menu-open');
+    const guiLayer = document.getElementById('guiLayer');
+    if (guiLayer) guiLayer.style.display = 'none';
     updateAccountSwitcher(false);
     showTab('otherland-tab');
     updateFriendsList();
@@ -89,6 +92,9 @@ function initUsernameSetup() {
 function showGuestMenu() {
     if (startScreen) startScreen.style.display = 'none';
     if (mainMenu) mainMenu.style.display = 'flex';
+    document.body?.classList.add('main-menu-open');
+    const guiLayer = document.getElementById('guiLayer');
+    if (guiLayer) guiLayer.style.display = 'none';
     updateAccountSwitcher(true);
     showTab('otherland-tab', { refreshNetwork: false });
     refreshNodeList();
