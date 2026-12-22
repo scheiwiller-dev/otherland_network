@@ -24,6 +24,10 @@ Test.suite("User Node Canister Tests", func() {
       linkedPortalId = "";
       targetNodeId = "demo-node";
       destinationLabel = "Demo";
+      windowWidth = 1.2;
+      windowHeight = 2.2;
+      windowOffset = (0.0, 0.0, 0.0);
+      hostKhetId = "";
     };
     assert (portal.destinationMode == "dialable");
   });

@@ -45,6 +45,18 @@ describe('portal manager', () => {
         expect(normalizePortalDefinition({ destinationMode: 'dialable' }).destinationMode).toBe('dialable');
         expect(door.openRange).toBe(8);
         expect(door.closeRange).toBe(10);
+        expect(door.windowWidth).toBe(1.6);
+        expect(door.windowHeight).toBe(2.4);
+        expect(door.windowOffset).toEqual([0, 0, 0]);
+        const custom = normalizePortalDefinition({
+            windowWidth: 1.2,
+            windowHeight: 2.2,
+            windowOffset: [0.1, 0.2, -0.04],
+            hostKhetId: 'door-khet',
+        });
+        expect(custom.width).toBe(1.2);
+        expect(custom.windowOffset).toEqual([0.1, 0.2, -0.04]);
+        expect(custom.hostKhetId).toBe('door-khet');
         expect(normalizePortalDefinition({ mode: 'barrier', openRange: 12, closeRange: 9 }).closeRange).toBe(12);
     });
 

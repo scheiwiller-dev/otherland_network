@@ -85,6 +85,7 @@ type PortalMetadata =
    closeRange: float64;
    destinationLabel: text;
    destinationMode: text;
+   hostKhetId: text;
    linkedPortalId: text;
    mode: text;
    openRange: float64;
@@ -92,6 +93,9 @@ type PortalMetadata =
    position: Position;
    rotation: Rotation;
    targetNodeId: text;
+   windowHeight: float64;
+   windowOffset: Position;
+   windowWidth: float64;
  };
 type ObjectBehavior = 
  record {

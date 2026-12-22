@@ -103,6 +103,10 @@ module {
     linkedPortalId : Text;
     targetNodeId : Text;
     destinationLabel : Text;
+    windowWidth : Float;
+    windowHeight : Float;
+    windowOffset : Position;
+    hostKhetId : Text;
   };
 
   public type ScreenMetadata = {

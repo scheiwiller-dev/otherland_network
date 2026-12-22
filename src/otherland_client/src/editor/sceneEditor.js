@@ -403,6 +403,14 @@ function refreshHud() {
     }
     writeHudPose(meshToKhetPose(editor.selectedMesh));
     writeBehaviorInspector(editor.selectedKhetId);
+    const hosted = [...(portalRuntime.manager?.portals?.values?.() || [])]
+        .find((portal) => portal.definition.hostKhetId === editor.selectedKhetId);
+    if (hosted) {
+        editor.selectedPortalId = hosted.id;
+        writePortalInspector(hosted);
+    } else {
+        writePortalInspector(null, { khetId: editor.selectedKhetId });
+    }
     const colliderSelect = document.getElementById('scene-editor-collider');
     if (colliderSelect) {
         colliderSelect.value = normalizeColliderMode(khet?.colliderMode || editor.selectedMesh.userData.colliderMode);
@@ -1570,13 +1578,19 @@ async function applyBehaviorInspector() {
     await persistBehaviors();
 }
 
-function writePortalInspector(portal) {
+function writePortalInspector(portal, { khetId = null } = {}) {
     const panel = document.getElementById('scene-editor-portal-inspector');
     if (!panel) return;
     const propertiesTab = document.querySelector('#scene-editor-right-tabs [data-right-tab="properties"]');
-    const show = Boolean(portal) && (!propertiesTab || propertiesTab.classList.contains('is-active'));
+    const show = Boolean(portal || khetId) && (!propertiesTab || propertiesTab.classList.contains('is-active'));
     panel.classList.toggle('hidden', !show);
     panel.style.display = show ? 'grid' : 'none';
+    const fromObject = document.getElementById('scene-editor-portal-from-object');
+    if (fromObject) fromObject.style.display = khetId && !portal ? 'inline-flex' : 'none';
+    panel.querySelectorAll('label, #scene-editor-portal-directory, .scene-panel-title').forEach((el) => {
+        if (el.id === 'scene-editor-portal-from-object') return;
+        el.style.display = portal ? '' : 'none';
+    });
     if (!show || !portal) return;
     const def = portal.definition || portal;
     const set = (id, value) => {
@@ -1589,9 +1603,14 @@ function writePortalInspector(portal) {
     set('scene-editor-portal-label', def.destinationLabel || '');
     set('scene-editor-portal-open', def.openRange);
     set('scene-editor-portal-close', def.closeRange);
+    set('scene-editor-portal-window-width', def.windowWidth ?? def.width ?? 1.2);
+    set('scene-editor-portal-window-height', def.windowHeight ?? def.height ?? 2.2);
+    set('scene-editor-portal-window-x', def.windowOffset?.[0] ?? 0);
+    set('scene-editor-portal-window-y', def.windowOffset?.[1] ?? 0);
+    set('scene-editor-portal-window-z', def.windowOffset?.[2] ?? 0);
 }
 
-async function applyPortalInspector() {
+async function applyPortalInspector({ preview = false } = {}) {
     if (!editor.selectedPortalId) return;
     const portal = portalRuntime.manager?.getPortal(editor.selectedPortalId);
     if (!portal) return;
@@ -1605,14 +1624,46 @@ async function applyPortalInspector() {
         openRange: Number(read('scene-editor-portal-open')) || 8,
         closeRange: Number(read('scene-editor-portal-close')) || 10,
         linkedPortalId: link === 'same-world' ? (portal.definition.linkedPortalId || portal.definition.id) : null,
+        windowWidth: Number(read('scene-editor-portal-window-width')) || 1.2,
+        windowHeight: Number(read('scene-editor-portal-window-height')) || 2.2,
+        width: Number(read('scene-editor-portal-window-width')) || 1.2,
+        height: Number(read('scene-editor-portal-window-height')) || 2.2,
+        windowOffset: [
+            Number(read('scene-editor-portal-window-x')) || 0,
+            Number(read('scene-editor-portal-window-y')) || 0,
+            Number(read('scene-editor-portal-window-z')) || 0,
+        ],
     });
     const after = { ...portal.definition };
+    if (preview) return;
     if (!editor.applyingHistory) {
         editorHistory.push({ type: 'portal', portalId: portal.id, before, after });
         updateHistoryButtons();
     }
     writePortalInspector(portal);
     await portalRuntime.commitPortals();
+}
+
+async function configureSelectedAsPortal() {
+    if (!editor.selectedKhetId || !editor.selectedMesh) return;
+    await portalRuntime.ensureModules();
+    const manager = portalRuntime.ensure();
+    const mesh = editor.selectedMesh;
+    const portal = manager.addPortal({
+        mode: 'door',
+        destinationMode: 'fixed',
+        hostKhetId: editor.selectedKhetId,
+        position: [mesh.position.x, mesh.position.y, mesh.position.z],
+        rotation: [mesh.rotation.x, mesh.rotation.y, mesh.rotation.z],
+        windowWidth: 1.2,
+        windowHeight: 2.2,
+        width: 1.2,
+        height: 2.2,
+        destinationLabel: 'Portal Door',
+    });
+    manager.setEditorPreview(true);
+    await portalRuntime.commitPortals();
+    selectPortal(portal.group);
 }
 
 function bindPortalInspector() {
@@ -1623,11 +1674,22 @@ function bindPortalInspector() {
         'scene-editor-portal-label',
         'scene-editor-portal-open',
         'scene-editor-portal-close',
+        'scene-editor-portal-window-width',
+        'scene-editor-portal-window-height',
+        'scene-editor-portal-window-x',
+        'scene-editor-portal-window-y',
+        'scene-editor-portal-window-z',
     ]) {
         const el = document.getElementById(id);
         if (!el || el.dataset.bound === '1') continue;
         el.dataset.bound = '1';
         el.addEventListener('change', () => { applyPortalInspector(); });
+        if (id.includes('window')) el.addEventListener('input', () => { applyPortalInspector({ preview: true }); });
+    }
+    const fromObject = document.getElementById('scene-editor-portal-from-object');
+    if (fromObject && fromObject.dataset.bound !== '1') {
+        fromObject.dataset.bound = '1';
+        fromObject.addEventListener('click', () => { configureSelectedAsPortal(); });
     }
     const directory = document.getElementById('scene-editor-portal-directory');
     if (directory && directory.dataset.bound !== '1') {
@@ -1965,6 +2027,7 @@ export async function enterSceneEditor() {
         await ensureWorldLoaded();
         ensureControls();
         viewerState.editorFrameHook = editorFrame;
+        portalRuntime.ensure().setEditorPreview(true);
         setHudVisible(true);
         setOutlinerVisible(true);
         editor.libraryOpen = false;
@@ -2101,6 +2164,7 @@ export function exitSceneEditor({ restoreWorld = true } = {}) {
     editor.dragBefore = null;
     viewerState.sceneEditorActive = false;
     viewerState.editorFrameHook = null;
+    portalRuntime.manager?.setEditorPreview(false);
     setHudVisible(false);
     setOutlinerVisible(false);
     hideEditGrid();

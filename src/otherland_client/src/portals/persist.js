@@ -20,6 +20,10 @@ export function portalToCanister(portal) {
         linkedPortalId: item.linkedPortalId || '',
         targetNodeId: item.targetNodeId || '',
         destinationLabel: item.destinationLabel || '',
+        windowWidth: Number(item.windowWidth) > 0 ? Number(item.windowWidth) : 1.6,
+        windowHeight: Number(item.windowHeight) > 0 ? Number(item.windowHeight) : 2.4,
+        windowOffset: item.windowOffset || [0, 0, 0],
+        hostKhetId: item.hostKhetId || '',
     };
 }
 
@@ -36,6 +40,10 @@ export function portalFromCanister(raw) {
         linkedPortalId: raw.linkedPortalId || null,
         targetNodeId: raw.targetNodeId || null,
         destinationLabel: raw.destinationLabel,
+        windowWidth: raw.windowWidth,
+        windowHeight: raw.windowHeight,
+        windowOffset: raw.windowOffset,
+        hostKhetId: raw.hostKhetId || null,
     });
 }
 

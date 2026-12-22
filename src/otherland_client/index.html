@@ -770,6 +770,13 @@
                     <label>Label <input type="text" id="scene-editor-portal-label" maxlength="80"></label>
                     <label>Open range <input type="number" id="scene-editor-portal-open" min="1" step="0.5" value="8"></label>
                     <label>Close range <input type="number" id="scene-editor-portal-close" min="1" step="0.5" value="10"></label>
+                    <div class="scene-panel-title">Portal Window Area</div>
+                    <label>Window Width <input type="number" id="scene-editor-portal-window-width" min="0.2" step="0.05" value="1.2"></label>
+                    <label>Window Height <input type="number" id="scene-editor-portal-window-height" min="0.2" step="0.05" value="2.2"></label>
+                    <label>Window Offset X <input type="number" id="scene-editor-portal-window-x" step="0.05" value="0"></label>
+                    <label>Window Offset Y <input type="number" id="scene-editor-portal-window-y" step="0.05" value="0"></label>
+                    <label>Window Offset Z <input type="number" id="scene-editor-portal-window-z" step="0.05" value="0"></label>
+                    <button type="button" id="scene-editor-portal-from-object">Use as Portal Door</button>
                     <button type="button" id="scene-editor-portal-directory">World Directory</button>
                 </div>
                 <div id="scene-editor-atmosphere-panel" class="hidden" data-right-panel="atmosphere">
@@ -999,7 +1006,15 @@
                 <div id="friends-list-hud-body">No friends yet</div>
             </div>
         </div>
-                <button type="button" id="mobile-portal-btn" title="Deploy a mobile portal (P)">Portal</button>
+                <button type="button" id="mobile-portal-btn" title="Equip the mobile portal gun (P)">Portal</button>
+                <div id="portal-gun-chip" class="hidden">
+                    <span data-gun-dest>Select Destination</span>
+                    <span>Left-click / Trigger to shoot · [P] Stow</span>
+                    <button type="button" id="portal-gun-dial">Destination</button>
+                    <button type="button" id="portal-gun-deploy">Deploy</button>
+                    <button type="button" id="portal-gun-close">Close</button>
+                </div>
+                <button type="button" id="portal-gun-fire" class="hidden">Fire</button>
                 <div id="guiBottom">
             <div id="chat">
                 <div id="chat-header">

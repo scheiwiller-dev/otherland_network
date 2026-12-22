@@ -107,7 +107,7 @@ export function initGameMenu() {
         guiLayer.addEventListener('pointerdown', (event) => {
             const target = event.target;
             if (!(target instanceof Element)) return;
-            if (!target.closest('#chat, #map, #friends-list-hud, #mobile-portal-btn, #interactionHint, button, input, select, a')) {
+            if (!target.closest('#chat, #map, #friends-list-hud, #mobile-portal-btn, #portal-gun-chip, #portal-gun-fire, #interactionHint, button, input, select, a')) {
                 return;
             }
             unlockPointerForChat();

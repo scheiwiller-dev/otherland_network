@@ -715,7 +715,7 @@ button.is-unavailable:hover {
 // GUI Areas
 #mobile-portal-btn {
   position: fixed;
-  top: 12px;
+  top: 60px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
@@ -723,6 +723,54 @@ button.is-unavailable:hover {
   background: rgba(8, 16, 22, 0.85);
   color: #e8fff8;
   padding: 6px 10px;
+}
+
+#portal-gun-chip {
+  position: fixed;
+  top: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(760px, 94vw);
+  padding: 6px 10px;
+  border: 1px solid #3ee0c5;
+  border-radius: 999px;
+  background: rgba(8, 16, 22, 0.82);
+  color: #e8fff8;
+  font-size: 12px;
+  pointer-events: auto;
+  white-space: nowrap;
+
+  &.hidden {
+    display: none;
+  }
+
+  button {
+    padding: 3px 8px;
+    background: #111;
+    color: #e8fff8;
+    border: 1px solid #3ee0c5;
+  }
+}
+
+#portal-gun-fire {
+  position: fixed;
+  right: 20px;
+  bottom: 150px;
+  z-index: 120;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  border: 1px solid #3ee0c5;
+  background: rgba(8, 24, 28, 0.88);
+  color: #e8fff8;
+
+  &.hidden {
+    display: none;
+  }
 }
 
 #guiLayer {
@@ -737,6 +785,8 @@ button.is-unavailable:hover {
   #map,
   #interactionHint,
   #mobile-portal-btn,
+  #portal-gun-chip,
+  #portal-gun-fire,
   button,
   input,
   select,

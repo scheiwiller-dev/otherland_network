@@ -333,8 +333,14 @@ export const vrManager = {
             const raycaster = new THREE.Raycaster();
             if (typeof raycaster.setFromXRController === 'function') {
                 raycaster.setFromXRController(controller);
-                import('./runtime/behaviors.js').then(({ behaviorRuntime }) => {
-                    behaviorRuntime.triggerFromRay(raycaster);
+                import('./runtime/portals.js').then(({ portalRuntime }) => {
+                    if (portalRuntime.gun?.().equipped) {
+                        portalRuntime.firePortalGun();
+                        return;
+                    }
+                    import('./runtime/behaviors.js').then(({ behaviorRuntime }) => {
+                        behaviorRuntime.triggerFromRay(raycaster);
+                    }).catch(() => {});
                 }).catch(() => {});
             }
         }

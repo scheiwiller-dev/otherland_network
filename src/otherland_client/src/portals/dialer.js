@@ -18,7 +18,7 @@ export async function listDialChoices() {
     return mergeDirectory({ nodes, bookmarks: loadBookmarks() });
 }
 
-export function openPortalDialer({ title = 'World Directory' } = {}) {
+export function openPortalDialer({ title = 'World Directory', offerDeploy = false } = {}) {
     return new Promise((resolve) => {
         const doc = document;
         unlockPointerForChat();
@@ -59,7 +59,7 @@ export function openPortalDialer({ title = 'World Directory' } = {}) {
                 meta.className = 'portal-dialer-id';
                 meta.textContent = choice.id !== choice.name ? `${choice.id} · ${choice.source}` : choice.source;
                 button.append(title, meta);
-                button.addEventListener('click', () => close(choice));
+                button.addEventListener('click', () => close(offerDeploy ? { ...choice, deploy: false } : choice));
                 list.appendChild(button);
             }
         }).catch(() => {});
@@ -71,13 +71,24 @@ export function openPortalDialer({ title = 'World Directory' } = {}) {
             if (!id) return;
             const entry = { id, name: id, source: 'direct' };
             saveBookmark(entry);
+            close(offerDeploy ? { ...entry, deploy: false } : entry);
+        });
+        const deploy = doc.createElement('button');
+        deploy.type = 'button';
+        deploy.textContent = 'Deploy';
+        deploy.hidden = !offerDeploy;
+        deploy.addEventListener('click', () => {
+            const id = input.value.trim();
+            if (!id) return;
+            const entry = { id, name: id, source: 'direct', deploy: true };
+            saveBookmark(entry);
             close(entry);
         });
         const cancel = doc.createElement('button');
         cancel.type = 'button';
         cancel.textContent = 'Cancel';
         cancel.addEventListener('click', () => close(null));
-        card.append(heading, lead, list, input, useTyped, cancel);
+        card.append(heading, lead, list, input, useTyped, deploy, cancel);
         modal.appendChild(card);
         modal.addEventListener('click', (event) => {
             if (event.target === modal) close(null);
