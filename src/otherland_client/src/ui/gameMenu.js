@@ -101,6 +101,19 @@ function showPage(page, pages) {
 
 /** Pointer-lock, home/resume/settings/avatar pages, and HUD toggles. */
 export function initGameMenu() {
+    const guiLayer = document.getElementById('guiLayer');
+    if (guiLayer && guiLayer.dataset.hudUnlockBound !== '1') {
+        guiLayer.dataset.hudUnlockBound = '1';
+        guiLayer.addEventListener('pointerdown', (event) => {
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+            if (!target.closest('#chat, #map, #friends-list-hud, #mobile-portal-btn, #interactionHint, button, input, select, a')) {
+                return;
+            }
+            unlockPointerForChat();
+        });
+    }
+
     document.addEventListener('pointerlockchange', () => {
         if (!document.pointerLockElement) {
             if (isSceneEditorActive()) return;

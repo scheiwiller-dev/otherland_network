@@ -53,7 +53,7 @@ initGameMenu();
 
 document.addEventListener('DOMContentLoaded', async () => {
     viewerState.ready = initViewer().then(() => Promise.all([
-        portalRuntime.ensureModules(),
+        portalRuntime.ensureModules().then(() => portalRuntime.bindLiveInput()),
         screenRuntime.ensureModules().then(() => screenRuntime.ensure()),
     ])).catch((error) => {
         log.error('Failed to initialize the 3D viewer:', error);

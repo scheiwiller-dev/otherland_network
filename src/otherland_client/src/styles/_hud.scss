@@ -706,6 +706,12 @@ button.is-unavailable:hover {
   transform: none;
 }
 
+#canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
 // GUI Areas
 #mobile-portal-btn {
   position: fixed;
@@ -720,8 +726,27 @@ button.is-unavailable:hover {
 }
 
 #guiLayer {
-
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
   display: none;
+
+  #chat,
+  #friends-list-hud,
+  #map,
+  #interactionHint,
+  #mobile-portal-btn,
+  button,
+  input,
+  select,
+  a {
+    pointer-events: auto;
+  }
+
+  #crosshairs {
+    pointer-events: none;
+  }
 
   #chat, #friends-list-hud, #map, #interactionHint {
     position: fixed;
@@ -921,6 +946,10 @@ button.is-unavailable:hover {
       display: none;
       position: fixed;
       bottom: 20px;
+
+      &.is-visible {
+        display: block;
+      }
     }
     
     #map {

@@ -461,6 +461,7 @@ actor Cardinal {
   };
 
   func roleFor(owner : Principal, user : Principal) : NodeRole {
+    if (user.isAnonymous()) { return #guest };
     if (user == owner) { return #owner };
     switch (nodeRoles.get(principalCompare, owner)) {
       case (?roleMap) {

@@ -253,12 +253,11 @@ export const chat = {
         }
 
         if (nodeSettings.nodeType === 0 || nodeSettings.nodeType === 1) {
-            // P2P Mode
             online.send('chat', message);
         } else {
-            // Canister Mode
             const actor = await getUserNodeActor();
             await actor.sendChatMessage(message);
+            online.send('chat', message);
         }
 
         this.messages.push(message);
@@ -268,6 +267,10 @@ export const chat = {
 
     receiveMessage(message) {
         if (shouldHideChatSender(message && message.sender, currentBlockedUsers())) return;
+        const stamp = `${message?.sender || ''}|${message?.timestamp || ''}|${message?.text || ''}`;
+        if (this.messages.some((entry) => `${entry?.sender || ''}|${entry?.timestamp || ''}|${entry?.text || ''}` === stamp)) {
+            return;
+        }
         if (isDirectMessage(message)) {
             dmMessages.push(message);
             if (!dmTarget) {
@@ -292,6 +295,20 @@ export const chat = {
             return this.messages;
         }
         return [];
+    },
+
+    async pollNetworkHistory() {
+        if (nodeSettings.nodeType !== 2 && nodeSettings.nodeType !== 3) return;
+        try {
+            const history = await this.getMessageHistory();
+            const { messages } = chatDom();
+            if (messages) messages.innerHTML = '';
+            for (const message of history) {
+                await renderChatMessage(message, { countUnread: false });
+            }
+        } catch (error) {
+            log.warn('Could not refresh node chat history:', error);
+        }
     },
 
     notePeerPresence(kind, peerId) {

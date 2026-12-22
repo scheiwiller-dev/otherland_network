@@ -129,12 +129,16 @@
 }
 
 :root {
-  --editor-topbar-height: 56px;
+  --editor-topbar-height: 48px;
   --editor-left-width: 280px;
   --editor-right-width: 320px;
 }
 
 body.editor-mode-active {
+  #world-lifecycle-banner {
+    display: none !important;
+  }
+
   #guiLayer,
   #presence-radar,
   #walk-prompt,
@@ -195,13 +199,14 @@ body.editor-mode-active {
   height: var(--editor-topbar-height);
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 12px;
+  gap: 8px;
+  padding: 0 8px;
   box-sizing: border-box;
   background: $background-dark;
   color: $secondary-color;
   border-bottom: 1px solid $primary-color;
-  z-index: 92;
+  z-index: 1300;
+  overflow: hidden;
 }
 
 #scene-editor-topbar-title {
@@ -246,20 +251,23 @@ body.editor-mode-active {
 
 #scene-editor-modes {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: 4px;
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
 }
 
 #scene-editor-topbar button,
 #scene-editor-left button,
 #scene-editor-right button {
-  padding: 6px 8px;
+  padding: 4px 6px;
   background: #111;
   color: $secondary-color;
   border: 1px solid $primary-color;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 #scene-editor-topbar button.is-active,

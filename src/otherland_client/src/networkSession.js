@@ -58,11 +58,13 @@ export async function refreshNodeRole() {
         return nodeSettings;
     }
     if (nodeSettings.nodeType === 1) {
-        nodeSettings.nodeRole = 'user';
+        const { user } = await import('./runtime/userState.js');
+        const guest = user.getUserPrincipal() === '2vxsx-fae';
+        nodeSettings.nodeRole = guest ? 'guest' : 'user';
         nodeSettings.canBuild = false;
         nodeSettings.canModerate = false;
         nodeSettings.canManageWorld = false;
-        nodeSettings.canInteract = true;
+        nodeSettings.canInteract = !guest;
         return nodeSettings;
     }
     nodeSettings.canBuild = nodeSettings.nodeType === 2;

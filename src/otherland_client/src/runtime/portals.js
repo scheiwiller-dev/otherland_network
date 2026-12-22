@@ -833,7 +833,9 @@ export const portalRuntime = {
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
             this.deployMobilePortal();
         });
-        document.getElementById('mobile-portal-btn')?.addEventListener('click', () => {
+        document.getElementById('mobile-portal-btn')?.addEventListener('click', async () => {
+            const { unlockPointerForChat } = await import('../ui/gameMenu.js');
+            unlockPointerForChat();
             this.deployMobilePortal();
         });
     },
@@ -867,7 +869,7 @@ export const portalRuntime = {
             const hint = document.getElementById('interactionHint');
             if (hint) {
                 hint.textContent = 'Guests can look through portals, but cannot re-dial them.';
-                hint.style.display = 'block';
+                hint.classList.add('is-visible');
             }
             return false;
         }
@@ -900,7 +902,7 @@ export const portalRuntime = {
             const hint = document.getElementById('interactionHint');
             if (hint) {
                 hint.textContent = 'Guests cannot deploy a mobile portal.';
-                hint.style.display = 'block';
+                hint.classList.add('is-visible');
             }
             return null;
         }

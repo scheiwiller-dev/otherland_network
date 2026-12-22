@@ -1045,7 +1045,7 @@ actor UserNode {
 
     public shared ({ caller }) func beginWorldEject(graceNs : Int) : async Result.Result<WorldLifecycle, Text> {
         if (not canModerate(caller)) { return #err("Unauthorized") };
-        if (not Presence.ejectGraceAllowed(graceNs)) { return #err("Grace period must be 1 to 60 minutes") };
+        if (not Presence.ejectGraceAllowed(graceNs)) { return #err("Grace period must be 1 second to 60 minutes") };
         settleWorldLifecycle();
         if (livePlayerCount() == 0) {
             worldLifecycle := { phase = #editing; ejectAt = 0 };

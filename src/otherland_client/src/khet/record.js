@@ -13,10 +13,12 @@ export function assembleKhet({
     textures = [],
     code = null,
     colliderMode = 'auto',
+    name = '',
 }) {
     return {
         khetId,
         khetType,
+        name: String(name || '').trim(),
         gltfData,
         gltfDataRef: [],
         gltfDataSize: gltfData.byteLength,

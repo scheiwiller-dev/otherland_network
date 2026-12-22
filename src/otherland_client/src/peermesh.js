@@ -19,6 +19,7 @@ import {
 import { shouldAnnouncePeer, tabIsVisible } from './cycleGuards.js';
 import { restoreTexturesFromPeer, serializeTexturesForPeer, restoreTexturesFromCache } from './materials/materialConfig.js';
 import { applyKhetMaterials } from './materials/applyMaterial.js';
+import { localPeerOptions } from './localDevOverrides.js';
 
 const log = createLogger('peermesh');
 
@@ -336,12 +337,7 @@ export const online = {
         setPeerIdDisplay(PEER_ID_WAITING);
 
         try {
-            this.peer = new Peer({
-                host: '0.peerjs.com',
-                port: 443,
-                secure: true,
-                path: '/',
-            });
+            this.peer = new Peer(localPeerOptions());
         } catch (error) {
             this.peer = null;
             this.markPeerUnavailable(error);
@@ -817,7 +813,7 @@ export const online = {
                     break;
 
                 case "position":
-                    if (userIsInWorld) {
+                    if (userIsInWorld || this.connectedPeers.has(peerId) || this.networkMode) {
                         this.latestPositions.set(peerId, data.value);
                         const remoteAvatar = this.remoteAvatars.get(peerId);
                         if (remoteAvatar && remoteAvatar.mesh) {

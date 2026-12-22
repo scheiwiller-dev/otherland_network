@@ -20,7 +20,7 @@ module {
   public let MAX_ADMINS : Nat = 50;
   public let MAX_GUESTS : Nat = 200;
   public let MAX_NODE_ROLES : Nat = 200;
-  public let MIN_EJECT_GRACE_NS : Int = 60_000_000_000; // 1 minute
+  public let MIN_EJECT_GRACE_NS : Int = 1_000_000_000; // 1 second (UI still offers 1–60 minutes)
   public let MAX_EJECT_GRACE_NS : Int = 3_600_000_000_000; // 60 minutes
   public let MAX_PRESENCE_ENTRIES : Nat = 4096;
   public let PRESENCE_PRUNE_WATERMARK : Nat = 256;
@@ -153,10 +153,10 @@ module {
     caller : Principal,
     cardinalAllows : Bool,
   ) : Bool {
-    if (caller.isAnonymous()) { return false };
     if (isBanned(banned, caller)) { return false };
     if (Access.isOwner(owner, caller)) { return true };
     if (Access.isReader(owner, allowedReaders, caller)) { return true };
+    // Public nodes (cardinalAllows) admit anonymous guests. Private/allowlist stay closed.
     cardinalAllows
   };
 

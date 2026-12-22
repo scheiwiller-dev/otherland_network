@@ -1,4 +1,4 @@
-import { getAccessibleCanisters, getCardinalActor, nodeSettings, requestNewCanister } from '../nodeManager.js';
+import { getAccessibleCanisters, getCardinalActor, invalidateAccessibleCanistersCache, nodeSettings, requestNewCanister } from '../nodeManager.js';
 import { getIdentity } from '../user.js';
 import { CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE } from '../network.js';
 import { reportCardinalUnavailable } from '../networkStatus.js';
@@ -103,6 +103,7 @@ export function initAdminWasm() {
                 }
                 setWasmStatus('Creating your node…');
                 const created = await requestNewCanister();
+                invalidateAccessibleCanistersCache();
                 await refreshAdminNodeStatus();
                 if (created) {
                     setWasmStatus(`Node created: ${created.toText ? created.toText() : created}`);

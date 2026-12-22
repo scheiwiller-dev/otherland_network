@@ -61,8 +61,12 @@ export async function enterWorld({ lockPointer = true, editMode = false } = {}) 
         }
     } else if (isTouchDevice) {
         enterViewer();
-    } else if (lockPointer) {
-        viewerState.controls.lock();
+    } else {
+        enterViewer();
+        if (lockPointer) {
+            const { showWalkPrompt } = await import('./guestEntry.js');
+            showWalkPrompt();
+        }
     }
     animator.start();
     viewerState.canvas.focus();

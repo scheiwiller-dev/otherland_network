@@ -46,14 +46,25 @@ export async function updateNameTags() {
         const { user } = await import('./runtime/userState.js');
         const local = viewerState.playerRig?.position || avatarState.avatarMesh?.position || { x: 0, y: 0, z: 0 };
         const players = [];
+        const seen = new Set();
         for (const [id, latest] of online.latestPositions.entries()) {
             const mesh = online.remoteAvatars.get(id)?.mesh;
             const position = mesh?.position || latest?.position;
             if (!position) continue;
+            seen.add(id);
             players.push({
                 id,
                 label: online.peerLabels?.get(id) || id,
                 position,
+                friend: Boolean(online.friendPrincipals?.has(online.peerPrincipals?.get(id) || id)),
+            });
+        }
+        for (const id of online.connectedPeers?.keys?.() || []) {
+            if (seen.has(id)) continue;
+            players.push({
+                id,
+                label: online.peerLabels?.get(id) || id,
+                position: { x: 0, y: 0, z: 0 },
                 friend: Boolean(online.friendPrincipals?.has(online.peerPrincipals?.get(id) || id)),
             });
         }

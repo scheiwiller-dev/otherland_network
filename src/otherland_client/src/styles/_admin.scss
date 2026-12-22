@@ -122,10 +122,31 @@
   }
 }
 
+#main-menu input[type='text'],
+#main-menu input[type='number'],
+#main-menu input[type='url'],
+#main-menu select,
+#app-dialog-modal input,
+#app-dialog-modal select {
+  background: #1a1f24;
+  color: $secondary-color;
+  border: 1px solid $primary-color;
+  border-radius: 5px;
+}
+
+#node-title-input {
+  min-width: min(280px, 100%);
+  padding: 8px;
+  background: #1a1f24;
+  color: $secondary-color;
+  border: 1px solid $primary-color;
+}
+
 #main-menu #node-settings-tab {
   #node-access-mode,
   #allowlist-identifier-input,
-  #friends-dropdown {
+  #friends-dropdown,
+  #node-title-input {
     min-width: min(280px, 100%);
     padding: 8px;
     background: #222;

@@ -23,7 +23,7 @@ export let authReady = null;
 
 function applyAnonymousIdentity() {
     setIdentity(new AnonymousIdentity());
-    user.setUserPrincipal("");
+    user.setUserPrincipal("2vxsx-fae");
 }
 
 function applySignedInIdentity(nextIdentity) {

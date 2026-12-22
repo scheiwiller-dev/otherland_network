@@ -19,6 +19,7 @@ import {
     settleLifecycle,
 } from './worldLifecycle.js';
 import { createLogger } from './utils/logger.js';
+import { localE2eGraceSeconds } from './localDevOverrides.js';
 
 const log = createLogger('worldRuntime');
 
@@ -226,8 +227,13 @@ export async function beginWorldEject(minutes) {
     if (liveCount <= 0) {
         return flagWorldEditing();
     }
+    const overrideSeconds = localE2eGraceSeconds();
+    const graceMsValue = overrideSeconds > 0 ? overrideSeconds * 1000 : Number(minutes) * 60 * 1000;
     if (isNetworkNode()) {
-        const result = await persistNodeLifecycle('beginWorldEject', graceNs(minutes));
+        const grace = overrideSeconds > 0
+            ? BigInt(overrideSeconds) * 1_000_000_000n
+            : graceNs(minutes);
+        const result = await persistNodeLifecycle('beginWorldEject', grace);
         const message = canisterError(result);
         if (message) throw new Error(message);
         setLifecycle(lifecycleFromCanister(result.ok || result), { broadcast: true });
@@ -235,7 +241,7 @@ export async function beginWorldEject(minutes) {
     }
     setLifecycle({
         phase: WORLD_PHASE.EJECTING,
-        ejectAt: Date.now() + Number(minutes) * 60 * 1000,
+        ejectAt: Date.now() + graceMsValue,
     }, { persistTreehouse: true, broadcast: true });
     return currentLifecycle();
 }

@@ -11,6 +11,38 @@ import {
     QUICK_LIBRARY_TEMPLATES,
     listQuickLibraryRows,
 } from '../library/starter/quickLibrary.js';
+import { LIGHT_FIXTURES } from '../lights/definition.js';
+import { getStarterItem, STARTER_ITEMS } from '../library/starter/catalog.js';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function friendlyKhetLabel(khet = {}) {
+    const named = String(khet.name || khet.label || '').trim();
+    if (named && !UUID_RE.test(named)) return named;
+    const starter = getStarterItem(khet.starterId);
+    if (starter?.name) return starter.name;
+    const haystack = `${khet.khetId || ''} ${khet.hash || ''}`.toLowerCase();
+    const catalogHit = STARTER_ITEMS.find((item) => haystack.includes(item.id) || haystack.includes(item.name.toLowerCase()));
+    if (catalogHit) return catalogHit.name;
+    if (khet.khetType === 'InteractiveObject') return 'Interactive Object';
+    if (khet.khetType === 'MobileObject') return 'Mobile Object';
+    if (khet.khetType === 'Avatar') return 'Avatar';
+    return 'Scene Object';
+}
+
+export function friendlyLightLabel(light = {}) {
+    const fixture = LIGHT_FIXTURES[light.fixture];
+    if (fixture?.label) return fixture.label;
+    if (light.kind === 'spot') return 'Spotlight';
+    return 'Light';
+}
+
+export function friendlyPortalLabel(portal = {}) {
+    if (portal.destinationLabel && !UUID_RE.test(portal.destinationLabel)) {
+        return `${portal.mode || 'door'} · ${portal.destinationLabel}`;
+    }
+    return portal.mode === 'barrier' ? 'Barrier' : 'Doorway';
+}
 
 export const OUTLINER_FOLDERS = [
     { id: 'Scene', label: 'Scene', types: ['SceneObject'] },
@@ -102,7 +134,7 @@ export function renderOutliner({
                 const item = document.createElement('li');
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.textContent = khet.khetId;
+                button.textContent = friendlyKhetLabel(khet);
                 button.classList.toggle('is-active', khet.khetId === selectedKhetId);
                 button.addEventListener('click', () => {
                     if (typeof onSelect === 'function') onSelect(khet.khetId);
@@ -148,7 +180,7 @@ export function renderOutliner({
             const item = document.createElement('li');
             const button = document.createElement('button');
             button.type = 'button';
-            button.textContent = `${portal.mode} · ${portal.destinationLabel || portal.id}`;
+            button.textContent = friendlyPortalLabel(portal);
             button.classList.toggle('is-active', portal.id === selectedPortalId);
             button.addEventListener('click', () => {
                 if (typeof onSelectPortal === 'function') onSelectPortal(portal.id);
@@ -206,7 +238,7 @@ export function renderOutliner({
             const item = document.createElement('li');
             const button = document.createElement('button');
             button.type = 'button';
-            button.textContent = `${light.fixture || light.kind} · ${light.lightId}`;
+            button.textContent = friendlyLightLabel(light);
             button.classList.toggle('is-active', light.lightId === selectedLightId);
             button.addEventListener('click', () => {
                 if (typeof onSelectLight === 'function') onSelectLight(light.lightId);

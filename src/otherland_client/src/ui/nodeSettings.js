@@ -37,6 +37,7 @@ async function commitNodeAccessChange(action) {
         }
         invalidateAccessibleCanistersCache();
         updateNodeSettings();
+        await refreshNodeList();
         return true;
     } catch (error) {
         const message = error && error.message ? error.message : String(error);

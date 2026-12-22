@@ -203,6 +203,18 @@ Test.suite("User Node Canister Tests", func() {
     assert (Presence.canJoinSession(?owner, banned, readers, visitor, true));
     readers.add(Compare.principalCompare, visitor, ());
     assert (Presence.canJoinSession(?owner, banned, readers, visitor, false));
+    assert (Presence.canJoinSession(?owner, banned, readers, anonymous, true));
+    assert (not Presence.canJoinSession(?owner, banned, readers, anonymous, false));
+  });
+
+  Test.test("anonymous guests can join a public node and stay blocked on private nodes", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let anonymous = Principal.fromText("2vxsx-fae");
+    let banned = Map.empty<Principal, ()>();
+    let readers = Map.empty<Principal, ()>();
+    assert (Presence.canJoinSession(?owner, banned, readers, anonymous, true));
+    assert (not Presence.canJoinSession(?owner, banned, readers, anonymous, false));
+    banned.add(Compare.principalCompare, anonymous, ());
     assert (not Presence.canJoinSession(?owner, banned, readers, anonymous, true));
   });
 

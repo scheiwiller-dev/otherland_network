@@ -86,6 +86,7 @@ async function placeBytes(bytes, entryName, onMessage, poseOverride = null, coll
             ...(poseOverride || readPose()),
             colliderMode,
             textures: Array.isArray(textures) ? textures : [],
+            name: entryName,
         });
     } catch (error) {
         log.error('Library place parse failed:', error);

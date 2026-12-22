@@ -242,6 +242,7 @@ export async function getAccessibleCanisters() {
 
 // Refresh Node List
 export async function refreshNodeList() {
+    invalidateAccessibleCanistersCache();
 
     // Get updated list of accessible canisters and update nodeSettings
     nodeSettings.availableNodes = await getAccessibleCanisters()
@@ -356,6 +357,8 @@ export async function requestNewCanister() {
             log.info(`User Canister ID: ${userCanisterId}`);
             showNodeRequestError('');
             await syncUsernameForNode(createdId);
+            invalidateAccessibleCanistersCache();
+            await getAccessibleCanisters();
             return userCanisterId;
         } else {
             throw new Error(result.err);

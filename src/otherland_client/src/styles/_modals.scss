@@ -39,6 +39,50 @@
   }
 }
 
+#portal-dialer {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+#portal-dialer-card {
+  width: min(420px, 92vw);
+  max-height: 80vh;
+  overflow: auto;
+  background: #101820;
+  color: #e8fff8;
+  border: 1px solid #3ee0c5;
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+
+  h2 {
+    margin: 0;
+  }
+
+  input {
+    padding: 8px;
+    background: #0b1218;
+    color: #e8fff8;
+    border: 1px solid #3ee0c5;
+  }
+
+  button {
+    padding: 8px;
+    background: #111;
+    color: #e8fff8;
+    border: 1px solid #3ee0c5;
+  }
+}
+
+#portal-dialer-list {
+  display: grid;
+  gap: 6px;
+}
+
 #app-dialog-modal {
   @include flex-center;
   position: fixed;

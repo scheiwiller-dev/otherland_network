@@ -28,19 +28,22 @@ export function openPortalDialer({ title = 'World Directory' } = {}) {
         unlockPointerForChat();
         const gameMenu = doc.getElementById('game-menu');
         if (gameMenu) gameMenu.style.display = 'none';
+        doc.getElementById('portal-dialer')?.remove();
         const modal = doc.createElement('div');
         modal.id = 'portal-dialer';
         modal.setAttribute('role', 'dialog');
-        modal.style.cssText = 'position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:rgba(0,0,0,.55)';
+        modal.setAttribute('aria-modal', 'true');
         const card = doc.createElement('div');
-        card.style.cssText = 'width:min(420px,92vw);max-height:80vh;overflow:auto;background:#101820;color:#e8fff8;border:1px solid #3ee0c5;padding:16px;display:grid;gap:8px';
-        card.innerHTML = `<h2 style="margin:0">${title}</h2><p>Pick a public world, a bookmark, or enter a node id.</p>`;
+        card.id = 'portal-dialer-card';
+        const heading = doc.createElement('h2');
+        heading.textContent = title;
+        const lead = doc.createElement('p');
+        lead.textContent = 'Pick a public world, a bookmark, or enter a node id.';
         const list = doc.createElement('div');
-        list.style.cssText = 'display:grid;gap:6px';
+        list.id = 'portal-dialer-list';
         const input = doc.createElement('input');
         input.type = 'text';
         input.placeholder = 'Node or canister id';
-        input.style.cssText = 'padding:8px;background:#0b1218;color:#e8fff8;border:1px solid #3ee0c5';
         const close = (value) => {
             modal.remove();
             resolve(value);
@@ -73,7 +76,7 @@ export function openPortalDialer({ title = 'World Directory' } = {}) {
         cancel.type = 'button';
         cancel.textContent = 'Cancel';
         cancel.addEventListener('click', () => close(null));
-        card.append(list, input, useTyped, cancel);
+        card.append(heading, lead, list, input, useTyped, cancel);
         modal.appendChild(card);
         modal.addEventListener('click', (event) => {
             if (event.target === modal) close(null);
