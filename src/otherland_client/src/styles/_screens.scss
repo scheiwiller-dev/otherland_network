@@ -65,6 +65,12 @@ canvas {
     margin: 0 0 10px;
   }
 
+  h3 {
+    max-width: 640px;
+    padding: 0 24px;
+    line-height: 1.5;
+  }
+
   button {
     @include button-style;
     margin: 15px;

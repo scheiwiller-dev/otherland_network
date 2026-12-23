@@ -1,38 +1,82 @@
-export const NODE_ROLES = ['visitor', 'builder', 'moderator'];
+export const NODE_ROLES = ['owner', 'admin', 'builder', 'user', 'guest'];
+export const ASSIGNABLE_NODE_ROLES = ['admin', 'builder', 'user', 'guest'];
+
+const LEGACY_ROLE_MAP = {
+    visitor: 'user',
+    moderator: 'admin',
+};
 
 export function roleKey(role) {
-    if (!role) return 'visitor';
+    if (!role) return 'user';
     if (typeof role === 'string') {
-        const key = role.replace(/^#/, '').toLowerCase();
-        return NODE_ROLES.includes(key) ? key : 'visitor';
+        const raw = role.replace(/^#/, '').toLowerCase();
+        const key = LEGACY_ROLE_MAP[raw] || raw;
+        return NODE_ROLES.includes(key) ? key : 'user';
     }
     if (typeof role === 'object') {
-        if ('moderator' in role) return 'moderator';
+        if ('owner' in role) return 'owner';
+        if ('admin' in role || 'moderator' in role) return 'admin';
         if ('builder' in role) return 'builder';
-        if ('visitor' in role) return 'visitor';
+        if ('guest' in role) return 'guest';
+        if ('user' in role || 'visitor' in role) return 'user';
     }
-    return 'visitor';
+    return 'user';
 }
 
 export function roleVariant(role) {
     const key = roleKey(role);
+    if (key === 'owner') return { owner: null };
+    if (key === 'admin') return { admin: null };
     if (key === 'builder') return { builder: null };
-    if (key === 'moderator') return { moderator: null };
-    return { visitor: null };
+    if (key === 'guest') return { guest: null };
+    return { user: null };
 }
 
 export function roleLabel(role) {
     const key = roleKey(role);
+    if (key === 'owner') return 'Owner';
+    if (key === 'admin') return 'Administrator';
     if (key === 'builder') return 'Builder';
-    if (key === 'moderator') return 'Moderator';
-    return 'Visitor';
+    if (key === 'guest') return 'Guest';
+    return 'User';
 }
 
 export function roleCanBuild(role) {
     const key = roleKey(role);
-    return key === 'builder' || key === 'moderator';
+    return key === 'owner' || key === 'admin' || key === 'builder';
 }
 
 export function roleCanModerate(role) {
-    return roleKey(role) === 'moderator';
+    const key = roleKey(role);
+    return key === 'owner' || key === 'admin';
+}
+
+export function roleCanAdmin(role) {
+    return roleCanModerate(role);
+}
+
+export function roleCanAssignAdmin(role) {
+    return roleKey(role) === 'owner';
+}
+
+export function roleCanAssignRoles(role) {
+    return roleCanModerate(role);
+}
+
+export function roleCanManageWorld(role) {
+    return roleCanModerate(role);
+}
+
+export function roleCanChangeSettings(role) {
+    return roleCanModerate(role);
+}
+
+export function roleCanInteract(role) {
+    return roleKey(role) !== 'guest';
+}
+
+export function assignableRolesFor(actorRole) {
+    if (roleCanAssignAdmin(actorRole)) return [...ASSIGNABLE_NODE_ROLES];
+    if (roleCanAssignRoles(actorRole)) return ['builder', 'user', 'guest'];
+    return [];
 }

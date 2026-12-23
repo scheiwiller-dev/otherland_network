@@ -29,6 +29,7 @@ import { editorHistory } from './history.js';
 import {
     bindOutlinerChrome,
     bindQuickLibraryChrome,
+    friendlyKhetLabel,
     renderOutliner,
     renderQuickLibrary,
     setOutlinerVisible,
@@ -70,6 +71,18 @@ import {
     snapPoseToNearestEdge,
 } from './alignment.js';
 import { peekMaterialClipboard, similarKhetIds } from '../materials/materialClipboard.js';
+import {
+    bindEditorChrome,
+    setEditorLeftTab,
+    setEditorModeChrome,
+    setEditorRightTab,
+    syncEditorViewport,
+} from './chrome.js';
+import { worldLightRuntime } from '../runtime/worldLights.js';
+import { localLock } from './cobuildRuntime.js';
+import { formatBatchStats, rebuildWorldBatches, staticBatcher } from '../runtime/instancing.js';
+import { persistAtmosphereForNode, loadAtmosphereForNode } from '../runtime/atmospherePersist.js';
+import { applyEnvironmentSettings } from '../runtime/environment.js';
 
 export {
     degreesToRadians,
@@ -89,6 +102,7 @@ const editor = {
     selectedKhetId: null,
     selectedPortalId: null,
     selectedScreenId: null,
+    selectedLightId: null,
     transform: null,
     orbit: null,
     helper: null,
@@ -113,9 +127,7 @@ export function canUseSceneEditor(nodeType = nodeSettings.nodeType) {
 }
 
 export function refreshWorldEditButton() {
-    const mainMenu = document.getElementById('main-menu');
-    const inMenu = mainMenu && mainMenu.style.display === 'flex';
-    setWorldEditButtonVisible(canUseSceneEditor() && !editor.active && !inMenu);
+    setWorldEditButtonVisible(false);
 }
 
 function hud() {
@@ -127,7 +139,10 @@ function setHudVisible(visible) {
     if (!el) return;
     el.classList.toggle('hidden', !visible);
     el.style.display = visible ? 'block' : 'none';
+    setEditorModeChrome(visible);
 }
+
+export { syncEditorViewport };
 
 function setWorldEditButtonVisible(visible) {
     const button = document.getElementById('world-edit-in-3d-btn');
@@ -155,7 +170,8 @@ function selectableMeshes() {
     }
     const portals = portalRuntime.manager?.selectableMeshes?.() || [];
     const screens = screenRuntime.manager?.selectableMeshes?.() || [];
-    return meshes.concat(portals, screens);
+    const lights = worldLightRuntime.manager?.selectableMeshes?.() || [];
+    return meshes.concat(portals, screens, lights, staticBatcher.batches);
 }
 
 function readHudPose() {
@@ -252,8 +268,15 @@ function screenPose(screen) {
 function setScreenInspectorVisible(visible) {
     const panel = document.getElementById('scene-editor-screen');
     if (!panel) return;
-    panel.classList.toggle('hidden', !visible);
-    panel.style.display = visible ? 'grid' : 'none';
+    panel.dataset.available = visible ? '1' : '0';
+    const propertiesTab = document.querySelector('#scene-editor-right-tabs [data-right-tab="properties"]');
+    const tabActive = !propertiesTab || propertiesTab.classList.contains('is-active');
+    const show = Boolean(visible) && tabActive;
+    panel.classList.toggle('hidden', !show);
+    panel.style.display = show ? 'grid' : 'none';
+    if (visible) {
+        import('./chrome.js').then(({ setEditorRightTab }) => setEditorRightTab('properties')).catch(() => {});
+    }
 }
 
 function writeScreenInspector(screen) {
@@ -314,11 +337,20 @@ function refreshHud() {
         const portal = portalRuntime.manager?.getPortal(editor.selectedPortalId);
         if (label) {
             const mode = portal?.definition.mode || 'door';
-            label.textContent = `Portal ${mode} · ${editor.selectedPortalId}`;
+            const shortId = String(editor.selectedPortalId || '').replace(/^door-|^barrier-/, '').slice(0, 8);
+            label.textContent = `Portal ${mode === 'door' ? 'Door' : mode} · ${shortId}`;
         }
         if (portal) writeHudPose(portalPose(portal));
         writeScreenInspector(null);
         hideMaterialInspector();
+        writeLightInspector(null);
+        setEditorRightTab('properties');
+        writePortalInspector(portal);
+        const screenPanel = document.getElementById('scene-editor-screen');
+        if (screenPanel) {
+            screenPanel.classList.add('hidden');
+            screenPanel.style.display = 'none';
+        }
         updateModeButtons();
         return;
     }
@@ -330,6 +362,28 @@ function refreshHud() {
         if (screen) writeHudPose(screenPose(screen));
         writeScreenInspector(screen);
         hideMaterialInspector();
+        writeLightInspector(null);
+        updateModeButtons();
+        return;
+    }
+    if (editor.selectedLightId && editor.selectedMesh) {
+        const light = worldLightRuntime.manager?.getLight(editor.selectedLightId);
+        if (label) label.textContent = `Light · ${light?.meta.fixture || editor.selectedLightId}`;
+        if (light) {
+            writeHudPose({
+                position: light.meta.position,
+                rotation: light.meta.rotation,
+                scale: [1, 1, 1],
+            });
+        }
+        writeScreenInspector(null);
+        hideMaterialInspector();
+        writeLightInspector(light?.meta || null);
+        const screenPanel = document.getElementById('scene-editor-screen');
+        if (screenPanel) {
+            screenPanel.classList.add('hidden');
+            screenPanel.style.display = 'none';
+        }
         updateModeButtons();
         return;
     }
@@ -337,15 +391,27 @@ function refreshHud() {
         if (label) label.textContent = 'Click a placed object to select it';
         writeScreenInspector(null);
         hideMaterialInspector();
+        writeBehaviorInspector(null);
         return;
     }
     writeScreenInspector(null);
     const khet = khetController.getKhet(editor.selectedKhetId);
     if (label) {
         const type = khet?.khetType || editor.selectedMesh.userData.khetType || 'Object';
-        label.textContent = `${type} · ${editor.selectedKhetId}`;
+        const friendly = friendlyKhetLabel(khet || { khetId: editor.selectedKhetId, khetType: type });
+        const shortId = String(editor.selectedKhetId || '').slice(0, 8);
+        label.textContent = `${friendly} · ${shortId}`;
     }
     writeHudPose(meshToKhetPose(editor.selectedMesh));
+    writeBehaviorInspector(editor.selectedKhetId);
+    const hosted = [...(portalRuntime.manager?.portals?.values?.() || [])]
+        .find((portal) => portal.definition.hostKhetId === editor.selectedKhetId);
+    if (hosted) {
+        editor.selectedPortalId = hosted.id;
+        writePortalInspector(hosted);
+    } else {
+        writePortalInspector(null, { khetId: editor.selectedKhetId });
+    }
     const colliderSelect = document.getElementById('scene-editor-collider');
     if (colliderSelect) {
         colliderSelect.value = normalizeColliderMode(khet?.colliderMode || editor.selectedMesh.userData.colliderMode);
@@ -398,6 +464,9 @@ function clearSelection() {
     editor.selectedKhetId = null;
     editor.selectedPortalId = null;
     editor.selectedScreenId = null;
+    editor.selectedLightId = null;
+    writeLightInspector(null);
+    writePortalInspector(null);
     if (editor.transform) editor.transform.detach();
     if (editor.boxHelper) {
         viewerState.scene?.remove(editor.boxHelper);
@@ -409,6 +478,31 @@ function clearSelection() {
     refreshEditorChrome();
 }
 
+function selectLight(group) {
+    if (!group?.userData?.lightId) {
+        clearSelection();
+        return;
+    }
+    editor.selectedMesh = group;
+    editor.selectedKhetId = null;
+    editor.selectedPortalId = null;
+    editor.selectedScreenId = null;
+    editor.selectedLightId = group.userData.lightId;
+    if (editor.transform) editor.transform.attach(group);
+    if (editor.boxHelper) {
+        viewerState.scene.remove(editor.boxHelper);
+        editor.boxHelper.geometry?.dispose();
+        editor.boxHelper.material?.dispose();
+    }
+    editor.boxHelper = new THREE.BoxHelper(group, 0xffe08a);
+    viewerState.scene.add(editor.boxHelper);
+    setEditorRightTab('properties');
+    refreshHud();
+    refreshEditorChrome();
+    const status = document.getElementById('scene-editor-status');
+    if (status) status.textContent = '';
+}
+
 function selectScreen(group) {
     if (!group?.userData?.screenId) {
         clearSelection();
@@ -418,6 +512,7 @@ function selectScreen(group) {
     editor.selectedKhetId = null;
     editor.selectedPortalId = null;
     editor.selectedScreenId = group.userData.screenId;
+    editor.selectedLightId = null;
     if (editor.transform) editor.transform.attach(group);
     if (editor.boxHelper) {
         viewerState.scene.remove(editor.boxHelper);
@@ -439,6 +534,7 @@ function selectPortal(group) {
     editor.selectedKhetId = null;
     editor.selectedScreenId = null;
     editor.selectedPortalId = group.userData.portalId;
+    editor.selectedLightId = null;
     if (editor.transform) editor.transform.attach(group);
     if (editor.boxHelper) {
         viewerState.scene.remove(editor.boxHelper);
@@ -464,8 +560,16 @@ function selectMesh(mesh) {
         clearSelection();
         return;
     }
+    const objectId = mesh.userData.khetId || mesh.userData.portalId || mesh.userData.lightId;
+    const owner = localLock(objectId);
+    if (owner) {
+        const status = document.getElementById('scene-editor-status');
+        if (status) status.textContent = `${owner.name} is editing this`;
+        return;
+    }
     editor.selectedPortalId = null;
     editor.selectedScreenId = null;
+    editor.selectedLightId = null;
     editor.selectedMesh = mesh;
     editor.selectedKhetId = mesh.userData.khetId;
     if (editor.transform) editor.transform.attach(mesh);
@@ -603,6 +707,46 @@ async function applyHistoryCommand(command, direction) {
         refreshEditorChrome();
         return;
     }
+    if (command.type === 'portal') {
+        const next = direction === 'undo' ? command.before : command.after;
+        const portal = portalRuntime.manager?.getPortal(command.portalId);
+        portal?.setDefinition(next);
+        writePortalInspector(portal);
+        await portalRuntime.commitPortals();
+        return;
+    }
+    if (command.type === 'behavior') {
+        const next = direction === 'undo' ? command.before : command.after;
+        const { behaviorRuntime, persistBehaviors } = await import('../runtime/behaviors.js');
+        behaviorRuntime.setBehavior(next);
+        writeBehaviorInspector(command.khetId);
+        await persistBehaviors();
+        return;
+    }
+    if (command.type === 'atmosphere') {
+        const env = direction === 'undo' ? command.before : command.after;
+        await persistEditorAtmosphere(env);
+        writeEnvironmentForm(EDITOR_ENV_IDS, env);
+        return;
+    }
+    if (command.type === 'light-add') {
+        if (direction === 'undo') {
+            worldLightRuntime.manager?.removeLight(command.light.lightId);
+            clearSelection();
+        } else {
+            const light = worldLightRuntime.manager?.addLight(command.light);
+            if (light?.group) selectLight(light.group);
+        }
+        await worldLightRuntime.persist();
+        refreshEditorChrome();
+        return;
+    }
+    if (command.type === 'light-update' || command.type === 'light-transform') {
+        const light = worldLightRuntime.manager?.updateLight(command.lightId, direction === 'undo' ? command.before : command.after);
+        if (light?.group) selectLight(light.group);
+        await worldLightRuntime.persist();
+        return;
+    }
     if (command.type === 'screen-delete') {
         if (direction === 'undo') {
             const screen = screenRuntime.manager?.addScreen(command.screen);
@@ -647,6 +791,8 @@ function refreshEditorChrome() {
         selectedScreenId: editor.selectedScreenId,
         portals: portalRuntime.manager?.definitions?.() || [],
         screens: screenRuntime.manager?.definitions?.() || [],
+        lights: worldLightRuntime.definitions(),
+        selectedLightId: editor.selectedLightId,
         replicants: replicantRuntime.registry.list(),
         onSelect: (khetId) => {
             const mesh = findMeshByKhetId(khetId);
@@ -659,6 +805,10 @@ function refreshEditorChrome() {
         onSelectScreen: (screenId) => {
             const screen = screenRuntime.manager?.getScreen(screenId);
             if (screen) selectScreen(screen.group);
+        },
+        onSelectLight: (lightId) => {
+            const light = worldLightRuntime.manager?.getLight(lightId);
+            if (light) selectLight(light.group);
         },
     });
     updateHistoryButtons();
@@ -715,6 +865,10 @@ function onTransformMouseDown() {
         };
         return;
     }
+    if (editor.selectedLightId) {
+        editor.dragBefore = worldLightRuntime.snapshot(editor.selectedLightId);
+        return;
+    }
     if (editor.selectedMesh) editor.dragBefore = clonePose(meshToKhetPose(editor.selectedMesh));
 }
 
@@ -739,6 +893,13 @@ function onDraggingChanged(event) {
     if (!event.value) {
         if (editor.selectedPortalId) {
             persistSelectedPortalPose();
+            editor.dirty = true;
+            editor.dragBefore = null;
+            refreshHud();
+            return;
+        }
+        if (editor.selectedLightId) {
+            persistSelectedLightPose();
             editor.dirty = true;
             editor.dragBefore = null;
             refreshHud();
@@ -859,6 +1020,16 @@ function onPointerUp(event) {
     editor.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     editor.raycaster.setFromCamera(editor.pointer, viewerState.camera);
     const hits = editor.raycaster.intersectObjects(selectableMeshes(), true);
+    const instancedHit = hits.find((hit) => hit.object?.isInstancedMesh);
+    if (instancedHit) {
+        const khetId = staticBatcher.resolve(instancedHit.object, instancedHit.instanceId);
+        const mesh = khetId ? staticBatcher.promote(khetId) : null;
+        const root = mesh ? (findKhetRoot(mesh) || mesh) : null;
+        if (root) {
+            selectMesh(root);
+            return;
+        }
+    }
     const portalRoot = hits.length ? portalRuntime.manager?.findPortalRoot(hits[0].object) : null;
     if (portalRoot) {
         selectPortal(portalRoot);
@@ -867,6 +1038,11 @@ function onPointerUp(event) {
     const screenRoot = hits.length ? screenRuntime.manager?.findScreenRoot(hits[0].object) : null;
     if (screenRoot) {
         selectScreen(screenRoot);
+        return;
+    }
+    const lightRoot = hits.length ? worldLightRuntime.manager?.findLightRoot(hits[0].object) : null;
+    if (lightRoot) {
+        selectLight(lightRoot);
         return;
     }
     const root = hits.length ? findKhetRoot(hits[0].object) : null;
@@ -887,7 +1063,7 @@ function onKeyDown(event) {
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
-        exitSceneEditor();
+        leaveEditMode();
         return;
     }
     const modifier = event.ctrlKey || event.metaKey;
@@ -1211,6 +1387,17 @@ async function ensureWorldLoaded() {
     await worldController.syncWithNode(params);
     await portalRuntime.syncWorld();
     await screenRuntime.syncWorld();
+    await worldLightRuntime.syncWorld();
+    const { syncBehaviorsForWorld } = await import('../runtime/behaviors.js');
+    await syncBehaviorsForWorld();
+    const atmosphere = await loadAtmosphereForNode({
+        nodeType: nodeSettings.nodeType,
+        getActor: async () => {
+            const { getUserNodeActor } = await import('../nodeManager.js');
+            return getUserNodeActor();
+        },
+    });
+    applyEnvironmentSettings(atmosphere);
     applySkyDome(viewerState.scene);
     const hasSceneObject = Object.values(khetController.khets).some((khet) => khet.khetType === 'SceneObject');
     if (!hasSceneObject && nodeSettings.groundPlane && !worldController.fallbackGround) {
@@ -1221,7 +1408,7 @@ async function ensureWorldLoaded() {
     const gameMenu = document.getElementById('game-menu');
     if (gameMenu) gameMenu.style.display = 'none';
     const guiLayer = document.getElementById('guiLayer');
-    if (guiLayer) guiLayer.style.display = 'block';
+    if (guiLayer) guiLayer.style.display = 'none';
     animator.start();
 }
 
@@ -1229,6 +1416,12 @@ function editorFrame() {
     if (!editor.active) return;
     if (editor.orbit) editor.orbit.update();
     if (editor.boxHelper) editor.boxHelper.update();
+    editor.presenceTick = (editor.presenceTick || 0) + 1;
+    if (editor.presenceTick % 90 === 0) {
+        import('./cobuildRuntime.js').then(({ pulsePresence }) => pulsePresence()).catch(() => {});
+    }
+    const stats = document.getElementById('scene-editor-stats');
+    if (stats) stats.textContent = formatBatchStats();
 }
 
 function worldParams() {
@@ -1249,6 +1442,10 @@ async function refreshLoadedWorld() {
     } else if (nodeSettings.groundPlane && !worldController.fallbackGround) {
         await worldController.loadFallbackGround(nodeSettings);
     }
+    rebuildWorldBatches(
+        [...worldController.loadedKhets.values()].filter((item) => item?.mesh && !item.isAvatar).map((item) => item.mesh),
+        viewerState.scene,
+    );
     refreshEditorChrome();
 }
 
@@ -1311,6 +1508,369 @@ async function addDemoReplicant() {
     const spawned = replicantRuntime.spawnDemo();
     const status = document.getElementById('scene-editor-status');
     if (status) status.textContent = `Spawned ${spawned.name}`;
+    refreshEditorChrome();
+}
+
+function writeBehaviorInspector(khetId) {
+    const empty = document.getElementById('scene-editor-behavior-empty');
+    const form = document.getElementById('scene-editor-behavior-form');
+    if (!form) return;
+    const show = Boolean(khetId);
+    if (empty) empty.classList.toggle('hidden', show);
+    form.classList.toggle('hidden', !show);
+    form.style.display = show ? 'grid' : 'none';
+    if (!show) return;
+    import('../runtime/behaviors.js').then(({ behaviorRuntime }) => {
+        const behavior = behaviorRuntime.get(khetId);
+        const set = (id, value) => {
+            const el = document.getElementById(id);
+            if (el) el.value = value;
+        };
+        set('scene-editor-behavior-type', behavior.type);
+        set('scene-editor-behavior-door-motion', behavior.doorMotion);
+        set('scene-editor-behavior-autoclose', behavior.autoCloseMs);
+        set('scene-editor-behavior-light-ids', behavior.lightIds.join(', '));
+        set('scene-editor-behavior-light-group', behavior.lightGroup);
+        set('scene-editor-behavior-seat-height', behavior.seatHeight);
+        set('scene-editor-behavior-seat-facing', behavior.seatFacing);
+        set('scene-editor-behavior-tp-x', behavior.targetPosition[0]);
+        set('scene-editor-behavior-tp-y', behavior.targetPosition[1]);
+        set('scene-editor-behavior-tp-z', behavior.targetPosition[2]);
+        set('scene-editor-behavior-tp-yaw', behavior.targetRotation[1] * 180 / Math.PI);
+        set('scene-editor-behavior-trigger', behavior.trigger);
+        set('scene-editor-behavior-title', behavior.title);
+        set('scene-editor-behavior-text', behavior.text);
+        document.querySelectorAll('[data-behavior-fields]').forEach((section) => {
+            section.style.display = section.dataset.behaviorFields === behavior.type ? 'grid' : 'none';
+        });
+    }).catch(() => {});
+}
+
+async function applyBehaviorInspector() {
+    if (!editor.selectedKhetId) return;
+    const { behaviorRuntime, persistBehaviors } = await import('../runtime/behaviors.js');
+    const before = behaviorRuntime.get(editor.selectedKhetId);
+    const read = (id, fallback = '') => document.getElementById(id)?.value ?? fallback;
+    const yawDeg = Number(read('scene-editor-behavior-tp-yaw', 0));
+    const after = behaviorRuntime.setBehavior({
+        khetId: editor.selectedKhetId,
+        type: read('scene-editor-behavior-type', 'none'),
+        doorMotion: read('scene-editor-behavior-door-motion', 'swing'),
+        autoCloseMs: read('scene-editor-behavior-autoclose', 0),
+        lightIds: read('scene-editor-behavior-light-ids', ''),
+        lightGroup: read('scene-editor-behavior-light-group', ''),
+        seatHeight: read('scene-editor-behavior-seat-height', 0.45),
+        seatFacing: read('scene-editor-behavior-seat-facing', 0),
+        targetPosition: [
+            read('scene-editor-behavior-tp-x', 0),
+            read('scene-editor-behavior-tp-y', 0),
+            read('scene-editor-behavior-tp-z', 2),
+        ],
+        targetRotation: [0, (Number.isFinite(yawDeg) ? yawDeg : 0) * Math.PI / 180, 0],
+        trigger: read('scene-editor-behavior-trigger', 'click'),
+        title: read('scene-editor-behavior-title', ''),
+        text: read('scene-editor-behavior-text', ''),
+    });
+    writeBehaviorInspector(editor.selectedKhetId);
+    if (!editor.applyingHistory && after) {
+        editorHistory.push({ type: 'behavior', khetId: editor.selectedKhetId, before, after });
+        updateHistoryButtons();
+    }
+    await persistBehaviors();
+}
+
+function writePortalInspector(portal, { khetId = null } = {}) {
+    const panel = document.getElementById('scene-editor-portal-inspector');
+    if (!panel) return;
+    const propertiesTab = document.querySelector('#scene-editor-right-tabs [data-right-tab="properties"]');
+    const show = Boolean(portal || khetId) && (!propertiesTab || propertiesTab.classList.contains('is-active'));
+    panel.classList.toggle('hidden', !show);
+    panel.style.display = show ? 'grid' : 'none';
+    const fromObject = document.getElementById('scene-editor-portal-from-object');
+    if (fromObject) fromObject.style.display = khetId && !portal ? 'inline-flex' : 'none';
+    panel.querySelectorAll('label, #scene-editor-portal-directory, .scene-panel-title').forEach((el) => {
+        if (el.id === 'scene-editor-portal-from-object') return;
+        el.style.display = portal ? '' : 'none';
+    });
+    if (!show || !portal) return;
+    const def = portal.definition || portal;
+    const set = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) el.value = value;
+    };
+    set('scene-editor-portal-link', def.linkedPortalId ? 'same-world' : 'cross-node');
+    set('scene-editor-portal-mode', def.destinationMode || 'fixed');
+    set('scene-editor-portal-node', def.targetNodeId || '');
+    set('scene-editor-portal-label', def.destinationLabel || '');
+    set('scene-editor-portal-open', def.openRange);
+    set('scene-editor-portal-close', def.closeRange);
+    set('scene-editor-portal-window-width', def.windowWidth ?? def.width ?? 1.2);
+    set('scene-editor-portal-window-height', def.windowHeight ?? def.height ?? 2.2);
+    set('scene-editor-portal-window-x', def.windowOffset?.[0] ?? 0);
+    set('scene-editor-portal-window-y', def.windowOffset?.[1] ?? 0);
+    set('scene-editor-portal-window-z', def.windowOffset?.[2] ?? 0);
+}
+
+async function applyPortalInspector({ preview = false } = {}) {
+    if (!editor.selectedPortalId) return;
+    const portal = portalRuntime.manager?.getPortal(editor.selectedPortalId);
+    if (!portal) return;
+    const before = { ...portal.definition };
+    const read = (id) => document.getElementById(id)?.value;
+    const link = read('scene-editor-portal-link');
+    portal.setDefinition({
+        destinationMode: read('scene-editor-portal-mode') || 'fixed',
+        targetNodeId: link === 'cross-node' ? (read('scene-editor-portal-node') || null) : null,
+        destinationLabel: read('scene-editor-portal-label') || 'Destination',
+        openRange: Number(read('scene-editor-portal-open')) || 8,
+        closeRange: Number(read('scene-editor-portal-close')) || 10,
+        linkedPortalId: link === 'same-world' ? (portal.definition.linkedPortalId || portal.definition.id) : null,
+        windowWidth: Number(read('scene-editor-portal-window-width')) || 1.2,
+        windowHeight: Number(read('scene-editor-portal-window-height')) || 2.2,
+        width: Number(read('scene-editor-portal-window-width')) || 1.2,
+        height: Number(read('scene-editor-portal-window-height')) || 2.2,
+        windowOffset: [
+            Number(read('scene-editor-portal-window-x')) || 0,
+            Number(read('scene-editor-portal-window-y')) || 0,
+            Number(read('scene-editor-portal-window-z')) || 0,
+        ],
+    });
+    const after = { ...portal.definition };
+    if (preview) return;
+    if (!editor.applyingHistory) {
+        editorHistory.push({ type: 'portal', portalId: portal.id, before, after });
+        updateHistoryButtons();
+    }
+    writePortalInspector(portal);
+    await portalRuntime.commitPortals();
+}
+
+async function configureSelectedAsPortal() {
+    if (!editor.selectedKhetId || !editor.selectedMesh) return;
+    await portalRuntime.ensureModules();
+    const manager = portalRuntime.ensure();
+    const mesh = editor.selectedMesh;
+    const portal = manager.addPortal({
+        mode: 'door',
+        destinationMode: 'fixed',
+        hostKhetId: editor.selectedKhetId,
+        position: [mesh.position.x, mesh.position.y, mesh.position.z],
+        rotation: [mesh.rotation.x, mesh.rotation.y, mesh.rotation.z],
+        windowWidth: 1.2,
+        windowHeight: 2.2,
+        width: 1.2,
+        height: 2.2,
+        destinationLabel: 'Portal Door',
+    });
+    manager.setEditorPreview(true);
+    await portalRuntime.commitPortals();
+    selectPortal(portal.group);
+}
+
+function bindPortalInspector() {
+    for (const id of [
+        'scene-editor-portal-link',
+        'scene-editor-portal-mode',
+        'scene-editor-portal-node',
+        'scene-editor-portal-label',
+        'scene-editor-portal-open',
+        'scene-editor-portal-close',
+        'scene-editor-portal-window-width',
+        'scene-editor-portal-window-height',
+        'scene-editor-portal-window-x',
+        'scene-editor-portal-window-y',
+        'scene-editor-portal-window-z',
+    ]) {
+        const el = document.getElementById(id);
+        if (!el || el.dataset.bound === '1') continue;
+        el.dataset.bound = '1';
+        el.addEventListener('change', () => { applyPortalInspector(); });
+        if (id.includes('window')) el.addEventListener('input', () => { applyPortalInspector({ preview: true }); });
+    }
+    const fromObject = document.getElementById('scene-editor-portal-from-object');
+    if (fromObject && fromObject.dataset.bound !== '1') {
+        fromObject.dataset.bound = '1';
+        fromObject.addEventListener('click', () => { configureSelectedAsPortal(); });
+    }
+    const directory = document.getElementById('scene-editor-portal-directory');
+    if (directory && directory.dataset.bound !== '1') {
+        directory.dataset.bound = '1';
+        directory.addEventListener('click', async () => {
+            if (!editor.selectedPortalId) return;
+            const { openPortalDialer } = await import('../portals/dialer.js');
+            const entry = await openPortalDialer({ title: 'World Directory' });
+            if (!entry) return;
+            const node = document.getElementById('scene-editor-portal-node');
+            const label = document.getElementById('scene-editor-portal-label');
+            const link = document.getElementById('scene-editor-portal-link');
+            if (node) node.value = entry.id;
+            if (label) label.value = entry.name || entry.id;
+            if (link) link.value = 'cross-node';
+            applyPortalInspector();
+        });
+    }
+}
+
+function bindBehaviorInspector() {
+    const ids = [
+        'scene-editor-behavior-type',
+        'scene-editor-behavior-door-motion',
+        'scene-editor-behavior-autoclose',
+        'scene-editor-behavior-light-ids',
+        'scene-editor-behavior-light-group',
+        'scene-editor-behavior-seat-height',
+        'scene-editor-behavior-seat-facing',
+        'scene-editor-behavior-tp-x',
+        'scene-editor-behavior-tp-y',
+        'scene-editor-behavior-tp-z',
+        'scene-editor-behavior-tp-yaw',
+        'scene-editor-behavior-trigger',
+        'scene-editor-behavior-title',
+        'scene-editor-behavior-text',
+    ];
+    for (const id of ids) {
+        const el = document.getElementById(id);
+        if (!el || el.dataset.bound === '1') continue;
+        el.dataset.bound = '1';
+        el.addEventListener('change', () => { applyBehaviorInspector(); });
+    }
+}
+
+async function persistEditorAtmosphere(env) {
+    return persistAtmosphereForNode(env, {
+        nodeType: nodeSettings.nodeType,
+        canBuild: nodeSettings.canBuild,
+        getActor: async () => {
+            const { getUserNodeActor } = await import('../nodeManager.js');
+            return getUserNodeActor();
+        },
+    });
+}
+
+function writeLightInspector(light) {
+    const panel = document.getElementById('scene-editor-light-inspector');
+    if (!panel) return;
+    const propertiesTab = document.querySelector('#scene-editor-right-tabs [data-right-tab="properties"]');
+    const show = Boolean(light) && (!propertiesTab || propertiesTab.classList.contains('is-active'));
+    panel.classList.toggle('hidden', !show);
+    panel.style.display = show ? 'grid' : 'none';
+    if (!light) return;
+    const set = (id, value, prop = 'value') => {
+        const el = document.getElementById(id);
+        if (el) el[prop] = value;
+    };
+    set('scene-editor-light-color', light.color);
+    set('scene-editor-light-intensity', light.intensity);
+    set('scene-editor-light-distance', light.distance);
+    set('scene-editor-light-angle', light.angle);
+    set('scene-editor-light-penumbra', light.penumbra);
+    set('scene-editor-light-shadow', Boolean(light.castShadow), 'checked');
+    set('scene-editor-light-emissive', light.emissive);
+    set('scene-editor-light-group', light.group || '');
+    const spotOnly = light.kind === 'spot';
+    for (const id of ['scene-editor-light-angle', 'scene-editor-light-penumbra']) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        el.disabled = !spotOnly;
+        const label = el.closest('label');
+        if (label) label.style.display = spotOnly ? '' : 'none';
+    }
+}
+
+async function applyLightInspector() {
+    if (!editor.selectedLightId) return;
+    const before = worldLightRuntime.snapshot(editor.selectedLightId);
+    const read = (id, fallback) => document.getElementById(id)?.value ?? fallback;
+    worldLightRuntime.manager?.updateLight(editor.selectedLightId, {
+        color: read('scene-editor-light-color', before?.color),
+        intensity: read('scene-editor-light-intensity', before?.intensity),
+        distance: read('scene-editor-light-distance', before?.distance),
+        angle: read('scene-editor-light-angle', before?.angle),
+        penumbra: read('scene-editor-light-penumbra', before?.penumbra),
+        castShadow: Boolean(document.getElementById('scene-editor-light-shadow')?.checked),
+        emissive: read('scene-editor-light-emissive', before?.emissive),
+        group: read('scene-editor-light-group', before?.group || ''),
+    });
+    const after = worldLightRuntime.snapshot(editor.selectedLightId);
+    if (!editor.applyingHistory && before && after) {
+        editorHistory.push({ type: 'light-update', lightId: editor.selectedLightId, before, after });
+        updateHistoryButtons();
+    }
+    await worldLightRuntime.persist();
+}
+
+function persistSelectedLightPose() {
+    if (!editor.selectedLightId || !editor.selectedMesh) return;
+    const before = editor.dragBefore || worldLightRuntime.snapshot(editor.selectedLightId);
+    worldLightRuntime.manager?.updateLight(editor.selectedLightId, {
+        position: [
+            editor.selectedMesh.position.x,
+            editor.selectedMesh.position.y,
+            editor.selectedMesh.position.z,
+        ],
+        rotation: [
+            editor.selectedMesh.rotation.x,
+            editor.selectedMesh.rotation.y,
+            editor.selectedMesh.rotation.z,
+        ],
+    });
+    const after = worldLightRuntime.snapshot(editor.selectedLightId);
+    if (!editor.applyingHistory && before && after) {
+        editorHistory.push({ type: 'light-transform', lightId: editor.selectedLightId, before, after });
+        updateHistoryButtons();
+    }
+    worldLightRuntime.persist();
+}
+
+function bindLightInspector() {
+    for (const id of [
+        'scene-editor-light-color',
+        'scene-editor-light-intensity',
+        'scene-editor-light-distance',
+        'scene-editor-light-angle',
+        'scene-editor-light-penumbra',
+        'scene-editor-light-shadow',
+        'scene-editor-light-emissive',
+        'scene-editor-light-group',
+    ]) {
+        const el = document.getElementById(id);
+        if (!el || el.dataset.bound === '1') continue;
+        el.dataset.bound = '1';
+        el.addEventListener('change', () => { applyLightInspector(); });
+        el.addEventListener('input', () => { applyLightInspector(); });
+    }
+}
+
+function bindLightPlacement() {
+    document.querySelectorAll('[data-place-light]').forEach((button) => {
+        if (button.dataset.bound === '1') return;
+        button.dataset.bound = '1';
+        button.addEventListener('click', () => { placeLightFixture(button.dataset.placeLight); });
+    });
+}
+
+async function placeLightFixture(fixture) {
+    worldLightRuntime.ensure();
+    const camera = viewerState.camera;
+    const forward = new THREE.Vector3(0, 0, -1);
+    if (camera) camera.getWorldDirection(forward);
+    const placed = worldLightRuntime.definitions().length;
+    const pose = {
+        fixture,
+        position: camera
+            ? [
+                camera.position.x + forward.x * 3 + placed * 0.7,
+                Math.max(1.2, camera.position.y + forward.y * 3 - 0.4),
+                camera.position.z + forward.z * 3,
+            ]
+            : [placed * 0.7, 1.6, 0],
+    };
+    const light = worldLightRuntime.placeFixture(fixture, pose);
+    editorHistory.push({ type: 'light-add', light: worldLightRuntime.snapshot(light.lightId) });
+    await worldLightRuntime.persist();
+    if (light?.group) selectLight(light.group);
+    const status = document.getElementById('scene-editor-status');
+    if (status) status.textContent = `Placed ${fixture}`;
     refreshEditorChrome();
 }
 
@@ -1447,12 +2007,8 @@ async function placeStarterInFront(itemId) {
 
 function toggleLibraryDrawer() {
     editor.libraryOpen = !editor.libraryOpen;
-    const drawer = document.getElementById('scene-quick-library');
+    setEditorLeftTab(editor.libraryOpen ? 'library' : 'outliner');
     const toggle = document.getElementById('scene-quick-library-toggle');
-    if (drawer) {
-        drawer.style.display = editor.libraryOpen ? 'block' : 'none';
-        drawer.classList.toggle('hidden', !editor.libraryOpen);
-    }
     if (toggle) toggle.textContent = editor.libraryOpen ? 'Hide' : 'Show';
 }
 
@@ -1472,9 +2028,12 @@ export async function enterSceneEditor() {
         await ensureWorldLoaded();
         ensureControls();
         viewerState.editorFrameHook = editorFrame;
+        portalRuntime.ensure().setEditorPreview(true);
         setHudVisible(true);
         setOutlinerVisible(true);
-        editor.libraryOpen = true;
+        editor.libraryOpen = false;
+        setEditorLeftTab('outliner');
+        setEditorRightTab('transform');
         const friendsHud = document.getElementById('friends-list-hud');
         if (friendsHud) friendsHud.style.display = 'none';
         const infoBox = document.getElementById('info-box');
@@ -1592,7 +2151,13 @@ export function setSceneEditorGridVisible(visible) {
     refreshHud();
 }
 
-export function exitSceneEditor() {
+export async function leaveEditMode() {
+    exitSceneEditor({ restoreWorld: false });
+    const { returnFromEditMode } = await import('../ui/worldLifecycleUi.js');
+    await returnFromEditMode();
+}
+
+export function exitSceneEditor({ restoreWorld = true } = {}) {
     if (!editor.active && !viewerState.sceneEditorActive) return;
     teardownControls();
     editor.active = false;
@@ -1600,6 +2165,7 @@ export function exitSceneEditor() {
     editor.dragBefore = null;
     viewerState.sceneEditorActive = false;
     viewerState.editorFrameHook = null;
+    portalRuntime.manager?.setEditorPreview(false);
     setHudVisible(false);
     setOutlinerVisible(false);
     hideEditGrid();
@@ -1610,7 +2176,7 @@ export function exitSceneEditor() {
     const infoBox = document.getElementById('info-box');
     if (infoBox) infoBox.style.display = '';
     const walkPrompt = document.getElementById('walk-prompt');
-    if (walkPrompt) walkPrompt.classList.remove('hidden');
+    if (walkPrompt && restoreWorld) walkPrompt.classList.remove('hidden');
     refreshWorldEditButton();
 }
 
@@ -1622,14 +2188,13 @@ function bindHud() {
             el.addEventListener('click', handler);
         }
     };
-    bindClick('edit-in-3d-btn', () => { enterSceneEditor(); });
-    bindClick('world-edit-in-3d-btn', () => { enterSceneEditor(); });
+    bindClick('world-edit-in-3d-btn', () => { setWorldEditButtonVisible(false); });
     bindClick('scene-editor-move', () => setMode('translate'));
     bindClick('scene-editor-rotate', () => setMode('rotate'));
     bindClick('scene-editor-scale', () => setMode('scale'));
     bindClick('scene-editor-snap', () => toggleSnap());
     bindClick('scene-editor-save', () => { persistSelected(); });
-    bindClick('scene-editor-exit', () => { exitSceneEditor(); });
+    bindClick('scene-editor-exit', () => { leaveEditMode(); });
     bindClick('scene-editor-undo', () => { undoEdit(); });
     bindClick('scene-editor-redo', () => { redoEdit(); });
     bindClick('scene-editor-grid', () => { toggleGrid(); });
@@ -1640,7 +2205,22 @@ function bindHud() {
     bindClick('scene-editor-drop-floor', () => { dropSelectedToFloor(); });
     bindClick('scene-editor-snap-edge', () => { snapSelectedToEdge(); });
     bindClick('scene-editor-reset-rotation', () => { resetSelectedRotation(); });
-    bindEnvironmentForm(EDITOR_ENV_IDS, { live: true });
+    bindEnvironmentForm(EDITOR_ENV_IDS, {
+        live: true,
+        persist: async (env) => {
+            const before = viewerState.environment;
+            const result = await persistEditorAtmosphere(env);
+            if (!editor.applyingHistory && before) {
+                editorHistory.push({ type: 'atmosphere', before, after: result.atmosphere || env });
+                updateHistoryButtons();
+            }
+            return result;
+        },
+    });
+    bindLightInspector();
+    bindLightPlacement();
+    bindBehaviorInspector();
+    bindPortalInspector();
     bindMaterialInspector({
         getState: currentMaterialState,
         onPreview: previewSelectedMaterial,
@@ -1691,6 +2271,10 @@ function bindHud() {
 }
 
 export function initSceneEditor() {
+    bindEditorChrome();
+    document.addEventListener('editor-right-tab', () => {
+        if (editor.active) refreshHud();
+    });
     bindHud();
     viewerState.editorFrameHook = null;
     document.addEventListener('keydown', onKeyDown, true);

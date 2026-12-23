@@ -20,6 +20,7 @@ import { initVrSession } from './ui/vrSession.js';
 import { initLibraryPanel } from './ui/libraryPanel.js';
 import { initLibraryPlace } from './ui/libraryPlace.js';
 import { initSceneEditor } from './editor/sceneEditor.js';
+import { initWorldLifecycleUi } from './ui/worldLifecycleUi.js';
 import { portalRuntime } from './runtime/portals.js';
 import { screenRuntime } from './runtime/screens.js';
 import { initScreenVisitorHud } from './ui/screenVisitor.js';
@@ -28,6 +29,7 @@ import { startPresenceHeartbeat } from './friendsPresence.js';
 import { peerSync } from './runtime/peerSync.js';
 import { initAdminWasm } from './ui/adminWasm.js';
 import { initAdminPanel } from './ui/adminPanel.js';
+import { initAppTopbar } from './ui/appTopbar.js';
 import { registerEscapeHandler, registerShowLoggedInUI } from './ui/menuEvents.js';
 import { createLogger } from './utils/logger.js';
 
@@ -52,7 +54,7 @@ initGameMenu();
 
 document.addEventListener('DOMContentLoaded', async () => {
     viewerState.ready = initViewer().then(() => Promise.all([
-        portalRuntime.ensureModules(),
+        portalRuntime.ensureModules().then(() => portalRuntime.bindLiveInput()),
         screenRuntime.ensureModules().then(() => screenRuntime.ensure()),
     ])).catch((error) => {
         log.error('Failed to initialize the 3D viewer:', error);
@@ -66,11 +68,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     initLibraryPanel();
     initLibraryPlace();
     initSceneEditor();
+    import('./avatars/customizer.js').then(({ initAvatarCustomizer }) => initAvatarCustomizer()).catch(() => {});
+    initWorldLifecycleUi();
     initScreenVisitorHud();
     initPresenceRadar();
     peerSync.bind();
     initAdminWasm();
     initAdminPanel();
+    initAppTopbar();
 
     await initAuthScreens();
 

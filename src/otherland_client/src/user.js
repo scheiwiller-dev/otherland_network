@@ -23,7 +23,7 @@ export let authReady = null;
 
 function applyAnonymousIdentity() {
     setIdentity(new AnonymousIdentity());
-    user.setUserPrincipal("");
+    user.setUserPrincipal("2vxsx-fae");
 }
 
 function applySignedInIdentity(nextIdentity) {
@@ -216,7 +216,8 @@ function accountMark(isGuest) {
 // Unified account switcher - handles Guest and II-logged-in states with action buttons
 export function updateAccountSwitcher(isGuest = false) {
     const infoBox = document.getElementById("info-box");
-    infoBox.style.display = 'block';
+    if (infoBox) infoBox.style.display = 'none';
+    import('./ui/appTopbar.js').then(({ refreshAppTopbar }) => refreshAppTopbar({ guest: isGuest })).catch(() => {});
     let icon = document.getElementById('account-icon');
     if (!icon) {
         icon = document.createElement('button');

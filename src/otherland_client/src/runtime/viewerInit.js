@@ -25,6 +25,8 @@ export async function initViewer() {
     if (viewerState.renderer.init) await viewerState.renderer.init();
     viewerState.renderer.setSize(window.innerWidth, window.innerHeight);
     viewerState.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    viewerState.renderer.shadowMap.enabled = true;
+    viewerState.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     viewerState.renderer.xr.enabled = true;
     viewerState.renderer.xr.setReferenceSpaceType('local-floor');
@@ -45,6 +47,9 @@ export async function initViewer() {
 
     viewerState.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
     viewerState.camera.position.set(0, 1, -2.5);
+    viewerState.camera.near = 0.05;
+    viewerState.camera.updateProjectionMatrix();
+    viewerState.scene.add(viewerState.camera);
 
     viewerState.eventQueue = new RAPIER.EventQueue(true);
 
@@ -77,6 +82,10 @@ export async function initViewer() {
     viewerState.cameraController = new CameraController(viewerState.camera, null);
 
     window.addEventListener('resize', () => {
+        if (viewerState.sceneEditorActive) {
+            import('../editor/chrome.js').then(({ syncEditorViewport }) => syncEditorViewport()).catch(() => {});
+            return;
+        }
         viewerState.camera.aspect = window.innerWidth / window.innerHeight;
         viewerState.camera.updateProjectionMatrix();
         viewerState.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -112,6 +121,13 @@ export async function initViewer() {
         online.remoteID = onlineParams.peerId;
         log.debug('Found, Remote ID:', online.remoteID);
         online.quickConnect = true;
-        document.getElementById("quick-connect-invitation").style.display = "block";
+        const invite = document.getElementById("quick-connect-invitation");
+        if (invite) invite.style.display = "block";
+        const host = document.getElementById('treehouse-invite-host');
+        if (host) {
+            const peerId = String(online.remoteID || '');
+            const shortId = peerId.length > 12 ? `${peerId.slice(0, 8)}…` : peerId;
+            host.textContent = shortId ? `Host peer ${shortId}` : 'A friend invited you to their TreeHouse.';
+        }
     }
 }

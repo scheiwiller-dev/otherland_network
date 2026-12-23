@@ -9,74 +9,39 @@ import {
     loadTreehouseEnvironment,
     saveTreehouseEnvironment,
 } from '../storage/treehouseStore.js';
+import {
+    ATMOSPHERE_PRESETS,
+    DEFAULT_ATMOSPHERE,
+    hexToInt,
+    normalizeAtmosphere,
+    sunDirection,
+} from './atmosphere.js';
 
 const SKY_NAME = 'otherland-sky-dome';
+const STAR_NAME = 'otherland-starfield';
 const GRID_NAME = 'otherland-edit-grid';
 
-export const SKY_PRESETS = {
-    day: {
-        zenith: 0x3d8ec9,
-        horizon: 0xc5e4f3,
-        groundTint: 0x8ea37a,
-        ambient: 0xffffff,
-        sun: 0xffffff,
-        fog: 0xc5e4f3,
-    },
-    sunset: {
-        zenith: 0x3a2a62,
-        horizon: 0xf0a15a,
-        groundTint: 0x6b4a3a,
-        ambient: 0xffd2b0,
-        sun: 0xffb070,
-        fog: 0xe8a06a,
-    },
-    night: {
-        zenith: 0x070b1c,
-        horizon: 0x1a2744,
-        groundTint: 0x121820,
-        ambient: 0x8aa0c8,
-        sun: 0x9bb0d8,
-        fog: 0x121a2c,
-    },
-    nebula: {
-        zenith: 0x1a0b33,
-        horizon: 0x6a3d8f,
-        groundTint: 0x241433,
-        ambient: 0xd2b8ff,
-        sun: 0xc9a0ff,
-        fog: 0x3a2458,
-    },
-};
+export const SKY_PRESETS = Object.fromEntries(
+    Object.entries(ATMOSPHERE_PRESETS).map(([key, colors]) => [key, {
+        zenith: hexToInt(colors.zenith),
+        horizon: hexToInt(colors.horizon),
+        groundTint: hexToInt(colors.ground),
+        ambient: hexToInt(colors.ambient),
+        sun: hexToInt(colors.sun),
+        fog: hexToInt(colors.fog),
+    }]),
+);
+SKY_PRESETS.nebula = SKY_PRESETS.neon;
 
-export const DEFAULT_ENVIRONMENT = {
-    skyPreset: 'day',
-    ambientIntensity: 1,
-    sunIntensity: 1,
-    fogEnabled: false,
-    fogDensity: 0.018,
-    fogNear: 8,
-    fogFar: 42,
-};
+export const DEFAULT_ENVIRONMENT = { ...DEFAULT_ATMOSPHERE };
 
 export function normalizeEnvironmentSettings(input = {}) {
-    const skyPreset = SKY_PRESETS[input.skyPreset] ? input.skyPreset : DEFAULT_ENVIRONMENT.skyPreset;
-    const numberOr = (value, fallback) => {
-        const n = Number(value);
-        return Number.isFinite(n) ? n : fallback;
-    };
-    return {
-        skyPreset,
-        ambientIntensity: Math.max(0, numberOr(input.ambientIntensity, DEFAULT_ENVIRONMENT.ambientIntensity)),
-        sunIntensity: Math.max(0, numberOr(input.sunIntensity, DEFAULT_ENVIRONMENT.sunIntensity)),
-        fogEnabled: Boolean(input.fogEnabled),
-        fogDensity: Math.max(0, numberOr(input.fogDensity, DEFAULT_ENVIRONMENT.fogDensity)),
-        fogNear: Math.max(0, numberOr(input.fogNear, DEFAULT_ENVIRONMENT.fogNear)),
-        fogFar: Math.max(1, numberOr(input.fogFar, DEFAULT_ENVIRONMENT.fogFar)),
-    };
+    return normalizeAtmosphere(input);
 }
 
 export function skyPresetColors(preset = 'day') {
-    return SKY_PRESETS[preset] || SKY_PRESETS.day;
+    const key = preset === 'nebula' ? 'neon' : preset;
+    return SKY_PRESETS[key] || SKY_PRESETS.day;
 }
 
 export function applySkyDome(scene = viewerState.scene) {
@@ -124,34 +89,121 @@ export function applySkyDome(scene = viewerState.scene) {
     return dome;
 }
 
+function ensureHemisphereLight(scene = viewerState.scene) {
+    if (!scene) return viewerState.hemisphereLight || null;
+    if (viewerState.hemisphereLight && viewerState.hemisphereLight.parent === scene) {
+        return viewerState.hemisphereLight;
+    }
+    const light = new THREE.HemisphereLight(0x9fd0ef, 0x6f8f62, 0.35);
+    light.name = 'otherland-hemisphere';
+    scene.add(light);
+    viewerState.hemisphereLight = light;
+    return light;
+}
+
+function ensureStarfield(scene, enabled) {
+    if (!scene) return null;
+    let stars = scene.getObjectByName(STAR_NAME);
+    if (!enabled) {
+        if (stars) stars.visible = false;
+        return stars;
+    }
+    if (!stars) {
+        const count = 700;
+        const positions = new Float32Array(count * 3);
+        for (let i = 0; i < count; i += 1) {
+            const radius = 380 + Math.random() * 40;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(2 * Math.random() - 1);
+            positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+            positions[i * 3 + 1] = Math.abs(radius * Math.cos(phi));
+            positions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        stars = new THREE.Points(geometry, new THREE.PointsMaterial({
+            color: 0xdde7ff,
+            size: 1.4,
+            sizeAttenuation: true,
+            depthWrite: false,
+        }));
+        stars.name = STAR_NAME;
+        stars.frustumCulled = false;
+        scene.add(stars);
+    }
+    stars.visible = true;
+    return stars;
+}
+
+const HORIZON_NAME = 'otherland-horizon-shell';
+
+function ensureHorizonShell(scene, env) {
+    if (!scene) return null;
+    let shell = scene.getObjectByName(HORIZON_NAME);
+    if (!env.horizonShell || env.horizonShell === 'none') {
+        if (shell) shell.visible = false;
+        return shell;
+    }
+    if (shell) scene.remove(shell);
+    const group = new THREE.Group();
+    group.name = HORIZON_NAME;
+    const fog = new THREE.Color(env.fogColor || env.horizon);
+    const count = env.horizonShell === 'city' ? 18 : 8;
+    for (let i = 0; i < count; i += 1) {
+        const angle = (i / count) * Math.PI * 2;
+        const radius = 220;
+        let geometry;
+        if (env.horizonShell === 'ocean') geometry = new THREE.BoxGeometry(40, 2, 8);
+        else if (env.horizonShell === 'city') geometry = new THREE.BoxGeometry(8, 12 + (i % 5) * 6, 8);
+        else if (env.horizonShell === 'isles') geometry = new THREE.ConeGeometry(10, 6, 6);
+        else geometry = new THREE.ConeGeometry(18, 22, 5);
+        const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: fog, fog: false }));
+        mesh.position.set(Math.cos(angle) * radius, env.horizonShell === 'isles' ? 18 : 0, Math.sin(angle) * radius);
+        if (env.horizonShell === 'ocean') mesh.position.y = -2;
+        group.add(mesh);
+    }
+    scene.add(group);
+    return group;
+}
+
 export function applyEnvironmentSettings(settings, {
     scene = viewerState.scene,
     ambientLight = viewerState.ambientLight,
     sunLight = viewerState.sunLight,
 } = {}) {
     const env = normalizeEnvironmentSettings(settings);
-    const colors = skyPresetColors(env.skyPreset);
     const dome = applySkyDome(scene);
     if (dome?.material?.uniforms) {
-        dome.material.uniforms.zenith.value.setHex(colors.zenith);
-        dome.material.uniforms.horizon.value.setHex(colors.horizon);
-        dome.material.uniforms.groundTint.value.setHex(colors.groundTint);
+        dome.material.uniforms.zenith.value.set(env.zenith);
+        dome.material.uniforms.horizon.value.set(env.horizon);
+        dome.material.uniforms.groundTint.value.set(env.ground);
     }
     if (ambientLight) {
-        ambientLight.color.setHex(colors.ambient);
+        ambientLight.color.set(env.ambientColor);
         ambientLight.intensity = env.ambientIntensity;
     }
-    if (sunLight) {
-        sunLight.color.setHex(colors.sun);
-        sunLight.intensity = env.sunIntensity;
+    const hemisphere = ensureHemisphereLight(scene);
+    if (hemisphere) {
+        hemisphere.color.set(env.hemisphereSky);
+        hemisphere.groundColor.set(env.hemisphereGround);
+        hemisphere.intensity = env.hemisphereIntensity;
     }
+    if (sunLight) {
+        sunLight.color.set(env.sunColor);
+        sunLight.intensity = env.sunIntensity;
+        const dir = sunDirection(env.sunAzimuth, env.sunElevation);
+        sunLight.position.set(dir.x * 40, Math.max(2, dir.y * 40), dir.z * 40);
+        sunLight.castShadow = Boolean(viewerState.renderer?.shadowMap?.enabled);
+    }
+    ensureStarfield(scene, env.skyPreset === 'starfield');
+    ensureHorizonShell(scene, env);
     if (scene) {
         if (!env.fogEnabled) {
             scene.fog = null;
         } else if (env.fogDensity > 0 && env.fogNear === 0 && env.fogFar === 0) {
-            scene.fog = new THREE.FogExp2(colors.fog, env.fogDensity);
+            scene.fog = new THREE.FogExp2(env.fogColor, env.fogDensity);
         } else {
-            scene.fog = new THREE.Fog(colors.fog, env.fogNear, Math.max(env.fogFar, env.fogNear + 1));
+            scene.fog = new THREE.Fog(env.fogColor, env.fogNear, Math.max(env.fogFar, env.fogNear + 1));
         }
         scene.traverse((object) => {
             const materials = object.material

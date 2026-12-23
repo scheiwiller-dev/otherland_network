@@ -43,9 +43,24 @@ export function shouldShowWalkPrompt(win = globalThis.window) {
     return !win || !('ontouchstart' in win);
 }
 
+export function walkPromptText(nodeType, worldName = '') {
+    if (nodeType === 2 || nodeType === 3) {
+        return worldName ? `Click to look around ${worldName}` : 'Click to look around';
+    }
+    return 'Click to look around your TreeHouse';
+}
+
 export function showWalkPrompt() {
     const prompt = document.getElementById('walk-prompt');
-    if (prompt) prompt.classList.remove('hidden');
+    if (!prompt) return;
+    import('../runtime/nodeState.js').then(({ nodeSettings }) => {
+        const match = (nodeSettings.availableNodes || []).find((node) => node.canisterId === nodeSettings.nodeId);
+        const name = match?.title || nodeSettings.nodeTitle || '';
+        prompt.textContent = walkPromptText(nodeSettings.nodeType, name);
+        prompt.classList.remove('hidden');
+    }).catch(() => {
+        prompt.classList.remove('hidden');
+    });
 }
 
 export function hideWalkPrompt() {
@@ -80,6 +95,7 @@ export function initWalkPrompt(lockPointer) {
             const gameMenu = document.getElementById('game-menu');
             if (mainMenu && mainMenu.style.display === 'flex') return;
             if (gameMenu && gameMenu.style.display === 'flex') return;
+            if (document.body?.classList.contains('editor-mode-active')) return;
             const editorHud = document.getElementById('scene-editor-hud');
             if (editorHud && !editorHud.classList.contains('hidden') && editorHud.style.display !== 'none') return;
             request();

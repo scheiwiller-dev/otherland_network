@@ -39,12 +39,95 @@
   }
 }
 
+#portal-dialer {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+#portal-dialer-card {
+  width: min(420px, 92vw);
+  max-height: 80vh;
+  overflow: auto;
+  background: #101820;
+  color: #e8fff8;
+  border: 1px solid #3ee0c5;
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+
+  h2 {
+    margin: 0;
+  }
+
+  input {
+    padding: 8px;
+    background: #0b1218;
+    color: #e8fff8;
+    border: 1px solid #3ee0c5;
+  }
+
+  button {
+    padding: 8px;
+    background: #111;
+    color: #e8fff8;
+    border: 1px solid #3ee0c5;
+  }
+}
+
+#portal-dialer-list {
+  display: grid;
+  gap: 6px;
+
+  button {
+    display: grid;
+    gap: 2px;
+    text-align: left;
+  }
+
+  strong {
+    color: #e8fff8;
+  }
+
+  .portal-dialer-id {
+    color: #9aa3ad;
+    font-size: 12px;
+  }
+}
+
 #app-dialog-modal {
   @include flex-center;
   position: fixed;
   inset: 0;
   z-index: 1300;
   background: $background-semi;
+
+  &.is-maintenance {
+    background: rgba(0, 0, 0, 0.72);
+  }
+
+  &.is-maintenance #app-dialog-card {
+    background: rgba(6, 12, 18, 0.96);
+  }
+
+  &.is-maintenance #app-dialog-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+
+  #app-dialog-select {
+    width: 100%;
+    margin: 0 0 16px;
+    padding: 8px;
+    background: #1a1f24;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+  }
 
   &.hidden {
     display: none;

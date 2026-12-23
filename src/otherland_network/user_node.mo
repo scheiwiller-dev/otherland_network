@@ -30,6 +30,11 @@ actor UserNode {
     type ScreenMetadata = Types.ScreenMetadata;
     type PlayerData   = Types.PlayerData;
     type Message      = Types.Message;
+    type WorldLifecycle = Types.WorldLifecycle;
+    type AtmosphereConfig = Types.AtmosphereConfig;
+    type WorldLight = Types.WorldLight;
+    type ObjectBehavior = Types.ObjectBehavior;
+    type PortalMetadata = Types.PortalMetadata;
 
     transient let principalCompare = Compare.principalCompare;
 
@@ -52,6 +57,12 @@ actor UserNode {
     var mutedUsersEntries : [(Principal, ())] = [];
     var moderatorEntries : [(Principal, ())] = [];
     var screenStore : [ScreenMetadata] = [];
+    var guestEntries : [(Principal, ())] = [];
+    var worldLifecycle : WorldLifecycle = Types.defaultWorldLifecycle();
+    var atmosphereStore : ?AtmosphereConfig = null;
+    var lightStore : [WorldLight] = [];
+    var behaviorStore : [ObjectBehavior] = [];
+    var portalStore : [PortalMetadata] = [];
 
     // **In-Memory HashMaps**
     transient var allowedReaders = Map.fromIter<Principal, ()>(allowedReadersEntries.values(), principalCompare);
@@ -66,6 +77,7 @@ actor UserNode {
     transient var bannedUsers = Map.fromIter<Principal, ()>(bannedUsersEntries.values(), principalCompare);
     transient var mutedUsers = Map.fromIter<Principal, ()>(mutedUsersEntries.values(), principalCompare);
     transient var moderators = Map.fromIter<Principal, ()>(moderatorEntries.values(), principalCompare);
+    transient var guests = Map.fromIter<Principal, ()>(guestEntries.values(), principalCompare);
 
     transient let MAX_MESSAGES = 100;
 
@@ -83,6 +95,7 @@ actor UserNode {
         bannedUsersEntries := bannedUsers.entries().toArray();
         mutedUsersEntries := mutedUsers.entries().toArray();
         moderatorEntries := moderators.entries().toArray();
+        guestEntries := guests.entries().toArray();
     };
 
     system func postupgrade() {
@@ -98,6 +111,8 @@ actor UserNode {
         bannedUsers := Map.fromIter<Principal, ()>(bannedUsersEntries.values(), principalCompare);
         mutedUsers := Map.fromIter<Principal, ()>(mutedUsersEntries.values(), principalCompare);
         moderators := Map.fromIter<Principal, ()>(moderatorEntries.values(), principalCompare);
+        guests := Map.fromIter<Principal, ()>(guestEntries.values(), principalCompare);
+        settleWorldLifecycle();
     };
 
     func canReadWorld(caller : Principal) : Bool {
@@ -105,7 +120,29 @@ actor UserNode {
     };
 
     func canModerate(caller : Principal) : Bool {
-        Access.isModerator(owner, moderators, caller)
+        Access.isAdmin(owner, moderators, caller)
+    };
+
+    func canBuild(caller : Principal) : Bool {
+        Access.isWriter(owner, allowedWriters, caller) or canModerate(caller)
+    };
+
+    func livePlayerCount() : Nat {
+        pruneStaleSessions();
+        players.size()
+    };
+
+    func settleWorldLifecycle() {
+        worldLifecycle := Presence.settledWorldLifecycle(worldLifecycle, Time.now(), livePlayerCount());
+        if (switch (worldLifecycle.phase) { case (#editing) { true }; case (_) { false } }) {
+            // Editing is exclusive: drop leftover live sessions after eject.
+            players := Map.empty<Principal, PlayerData>();
+        };
+    };
+
+    func liveJoinAllowed() : Bool {
+        settleWorldLifecycle();
+        Presence.worldAllowsLiveJoin(worldLifecycle, Time.now())
     };
 
     func dropPlayer(user : Principal) {
@@ -182,6 +219,7 @@ actor UserNode {
             case (?own) {
                 if (caller == own or caller == cardinalId) {
                     allowedWriters.add(principalCompare, user, ());
+                    allowedReaders.add(principalCompare, user, ());
                 };
             };
             case null {};
@@ -199,20 +237,41 @@ actor UserNode {
         };
     };
 
-    // Cardinal or the owner records Moderator so kick/ban/mute can be enforced locally.
+    // Cardinal or the owner records Admin (legacy Moderator) so kick/ban/mute can be enforced locally.
     public shared({ caller }) func setModerator(user : Principal, enabled : Bool) : async () {
         switch (owner) {
             case (?own) {
                 if (caller != own and caller != cardinalId) { return };
                 if (user == own) { return };
                 if (enabled) {
-                    if (moderators.size() >= Presence.MAX_MODERATORS and Option.isNull(moderators.get(principalCompare, user))) {
+                    if (moderators.size() >= Presence.MAX_ADMINS and Option.isNull(moderators.get(principalCompare, user))) {
                         return;
                     };
                     moderators.add(principalCompare, user, ());
                     allowedWriters.add(principalCompare, user, ());
+                    guests.remove(principalCompare, user);
                 } else {
                     moderators.remove(principalCompare, user);
+                };
+            };
+            case null {};
+        };
+    };
+
+    public shared({ caller }) func setGuest(user : Principal, enabled : Bool) : async () {
+        switch (owner) {
+            case (?own) {
+                if (caller != own and caller != cardinalId) { return };
+                if (user == own) { return };
+                if (enabled) {
+                    if (guests.size() >= Presence.MAX_GUESTS and Option.isNull(guests.get(principalCompare, user))) {
+                        return;
+                    };
+                    guests.add(principalCompare, user, ());
+                    allowedWriters.remove(principalCompare, user);
+                    moderators.remove(principalCompare, user);
+                } else {
+                    guests.remove(principalCompare, user);
                 };
             };
             case null {};
@@ -222,8 +281,8 @@ actor UserNode {
     // **Upload Functions**
     public shared ({ caller }) func initKhetUpload(khetMetadata : KhetMetadata) : async { #existing : Text; #new : Text; } {
         switch (owner) {
-            case (?own) {
-                assert (caller == own);
+            case (?_own) {
+                assert (canBuild(caller));
                 let existing = hashToBlobId.get(Text.compare, khetMetadata.hash);
                 switch (existing) {
                     case (?(blobId, true)) {
@@ -255,8 +314,8 @@ actor UserNode {
 
     public shared ({ caller }) func finalizeKhetUpload(khetId : Text, blobId : Text, totalChunks : Nat) : async ?Text {
         switch (owner) {
-            case (?own) {
-                assert (caller == own);
+            case (?_own) {
+                assert (canBuild(caller));
                 let khetOpt = pendingKhets.get(Text.compare, khetId);
                 switch (khetOpt) {
                     case (null) { return ?"Khet not found in pending store" };
@@ -294,8 +353,8 @@ actor UserNode {
 
     public shared ({ caller }) func abortKhetUpload(khetId : Text) : async () {
         switch (owner) {
-            case (?own) {
-                assert (caller == own);
+            case (?_own) {
+                assert (canBuild(caller));
                 pendingKhets.remove(Text.compare, khetId);
             };
             case null {
@@ -400,8 +459,8 @@ actor UserNode {
 
     public shared ({ caller }) func removeKhet(khetId : Text) : async () {
         switch (owner) {
-            case (?own) {
-                assert (caller == own); // Only the owner can delete
+            case (?_own) {
+                assert (canBuild(caller));
                 khets.remove(Text.compare, khetId);   // Remove from the khets HashMap
                 pendingKhets.remove(Text.compare, khetId); // Clean up any pending Khet with this ID
             };
@@ -513,6 +572,7 @@ actor UserNode {
         // Local allow-list / owner checks avoid an inter-canister hop when the answer is already here.
         let locallyAllowed = Access.isOwner(owner, caller) or Access.isReader(owner, allowedReaders, caller);
         let allowedByCardinal = if (locallyAllowed) { false } else { await cardinalAllows(caller) };
+        assert (liveJoinAllowed());
         assert (Presence.canJoinSession(owner, bannedUsers, allowedReaders, caller, allowedByCardinal or locallyAllowed));
         let playerData = {
             principal = caller;
@@ -528,6 +588,7 @@ actor UserNode {
     public shared ({ caller }) func leaveSession() : async () {
         players.remove(principalCompare, caller);
         pruneStaleSessions();
+        settleWorldLifecycle();
     };
 
     public query ({ caller }) func getSessionPlayers() : async [Types.SessionPlayer] {
@@ -710,8 +771,8 @@ actor UserNode {
     // NEW: delete + basic backup
     public shared({ caller }) func deleteKhet(khetId: Text) : async () {
         switch (owner) { 
-            case (?own) { 
-                if (caller == own) { 
+            case (?_own) { 
+                if (canBuild(caller)) { 
                     khets.remove(Text.compare, khetId); 
                     pendingKhets.remove(Text.compare, khetId); 
                 }; 
@@ -824,6 +885,7 @@ actor UserNode {
 
     // Store new Chat message into Array (session participants / readers only)
     public shared ({ caller }) func sendChatMessage(message: Message) : async () {
+        assert (not Access.isGuest(guests, caller));
         assert (Presence.canSendChat(owner, allowedReaders, players, bannedUsers, mutedUsers, caller));
         assert (Presence.chatTextAllowed(message.text));
         let stamped : Message = {
@@ -888,5 +950,142 @@ actor UserNode {
         };
         screenStore := screens;
         #ok(())
+    };
+
+    func atmosphereAllowed(config : AtmosphereConfig) : Bool {
+        config.skyPreset.size() > 0 and config.skyPreset.size() <= 24
+            and config.horizonShell.size() <= 24
+            and config.zenith.size() <= 16
+            and config.horizon.size() <= 16
+            and config.ground.size() <= 16
+    };
+
+    func lightAllowed(light : WorldLight) : Bool {
+        light.lightId.size() > 0 and light.lightId.size() <= 80
+            and (light.kind == "point" or light.kind == "spot")
+            and light.fixture.size() <= 32
+            and light.color.size() <= 16
+    };
+
+    public query ({ caller }) func getAtmosphere() : async ?AtmosphereConfig {
+        if (not canReadWorld(caller)) { return null };
+        atmosphereStore
+    };
+
+    public shared ({ caller }) func setAtmosphere(config : AtmosphereConfig) : async Result.Result<(), Text> {
+        if (not canBuild(caller)) { return #err("Unauthorized") };
+        if (not atmosphereAllowed(config)) { return #err("Invalid atmosphere") };
+        atmosphereStore := ?config;
+        #ok(())
+    };
+
+    public query ({ caller }) func getWorldLights() : async [WorldLight] {
+        if (not canReadWorld(caller)) { return [] };
+        lightStore
+    };
+
+    public shared ({ caller }) func setWorldLights(lights : [WorldLight]) : async Result.Result<(), Text> {
+        if (not canBuild(caller)) { return #err("Unauthorized") };
+        if (lights.size() > 16) { return #err("Too many lights") };
+        for (light in lights.values()) {
+            if (not lightAllowed(light)) { return #err("Invalid light") };
+        };
+        lightStore := lights;
+        #ok(())
+    };
+
+    func behaviorAllowed(behavior : ObjectBehavior) : Bool {
+        behavior.khetId.size() > 0 and behavior.khetId.size() <= 80
+            and (behavior.kind == "door" or behavior.kind == "light_switch" or behavior.kind == "seat" or behavior.kind == "teleport_pad" or behavior.kind == "info_sign")
+            and behavior.title.size() <= 80
+            and behavior.body.size() <= 400
+            and behavior.lightIds.size() <= 16
+    };
+
+    public query ({ caller }) func getObjectBehaviors() : async [ObjectBehavior] {
+        if (not canReadWorld(caller)) { return [] };
+        behaviorStore
+    };
+
+    public shared ({ caller }) func setObjectBehaviors(behaviors : [ObjectBehavior]) : async Result.Result<(), Text> {
+        if (not canBuild(caller)) { return #err("Unauthorized") };
+        if (behaviors.size() > 64) { return #err("Too many behaviors") };
+        for (behavior in behaviors.values()) {
+            if (not behaviorAllowed(behavior)) { return #err("Invalid behavior") };
+        };
+        behaviorStore := behaviors;
+        #ok(())
+    };
+
+    public query ({ caller }) func getPortals() : async [PortalMetadata] {
+        if (not canReadWorld(caller)) { return [] };
+        portalStore
+    };
+
+    public shared ({ caller }) func setPortals(portals : [PortalMetadata]) : async Result.Result<(), Text> {
+        if (not canBuild(caller)) { return #err("Unauthorized") };
+        if (portals.size() > 32) { return #err("Too many portals") };
+        for (portal in portals.values()) {
+            if (portal.portalId.size() == 0 or portal.portalId.size() > 80) { return #err("Invalid portal") };
+            if (portal.mode != "door" and portal.mode != "barrier") { return #err("Invalid portal mode") };
+            if (portal.destinationMode != "fixed" and portal.destinationMode != "dialable") { return #err("Invalid destination mode") };
+        };
+        portalStore := portals;
+        #ok(())
+    };
+
+    public query func getWorldLifecycle() : async WorldLifecycle {
+        Presence.settledWorldLifecycle(worldLifecycle, Time.now(), players.size())
+    };
+
+    public query ({ caller }) func getLivePlayerCount() : async Nat {
+        if (not canModerate(caller) and not canBuild(caller)) { return 0 };
+        players.size()
+    };
+
+    public shared ({ caller }) func beginWorldEject(graceNs : Int) : async Result.Result<WorldLifecycle, Text> {
+        if (not canModerate(caller)) { return #err("Unauthorized") };
+        if (not Presence.ejectGraceAllowed(graceNs)) { return #err("Grace period must be 1 second to 60 minutes") };
+        settleWorldLifecycle();
+        if (livePlayerCount() == 0) {
+            worldLifecycle := { phase = #editing; ejectAt = 0 };
+            return #ok(worldLifecycle);
+        };
+        worldLifecycle := { phase = #ejecting; ejectAt = Time.now() + graceNs };
+        #ok(worldLifecycle)
+    };
+
+    public shared ({ caller }) func flagWorldEditing() : async Result.Result<WorldLifecycle, Text> {
+        if (not canModerate(caller)) { return #err("Unauthorized") };
+        settleWorldLifecycle();
+        if (livePlayerCount() > 0) {
+            return #err("Live visitors are still in this world");
+        };
+        worldLifecycle := { phase = #editing; ejectAt = 0 };
+        players := Map.empty<Principal, PlayerData>();
+        #ok(worldLifecycle)
+    };
+
+    public shared ({ caller }) func flagWorldLive() : async Result.Result<WorldLifecycle, Text> {
+        if (not canModerate(caller)) { return #err("Unauthorized") };
+        worldLifecycle := Types.defaultWorldLifecycle();
+        #ok(worldLifecycle)
+    };
+
+    public shared ({ caller }) func completeWorldEject() : async Result.Result<WorldLifecycle, Text> {
+        if (not canModerate(caller)) { return #err("Unauthorized") };
+        settleWorldLifecycle();
+        switch (worldLifecycle.phase) {
+            case (#ejecting) {
+                if (Time.now() < worldLifecycle.ejectAt and livePlayerCount() > 0) {
+                    return #err("Grace period is still running");
+                };
+            };
+            case (#editing) { return #ok(worldLifecycle) };
+            case (#live) { return #err("World is live") };
+        };
+        players := Map.empty<Principal, PlayerData>();
+        worldLifecycle := { phase = #editing; ejectAt = 0 };
+        #ok(worldLifecycle)
     };
 };

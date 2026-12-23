@@ -1,3 +1,30 @@
+type WorldPhase = 
+ variant {
+   editing;
+   ejecting;
+   live;
+ };
+type WorldLight = 
+ record {
+   angle: float64;
+   castShadow: bool;
+   color: text;
+   distance: float64;
+   emissive: text;
+   fixture: text;
+   group: text;
+   intensity: float64;
+   kind: text;
+   lightId: text;
+   penumbra: float64;
+   position: Position;
+   rotation: Rotation;
+ };
+type WorldLifecycle = 
+ record {
+   ejectAt: int;
+   phase: WorldPhase;
+ };
 type Size = 
  record {
    float64;
@@ -37,6 +64,11 @@ type Rotation =
    float64;
    float64;
  };
+type Result_1 = 
+ variant {
+   err: text;
+   ok: WorldLifecycle;
+ };
 type Result = 
  variant {
    err: text;
@@ -47,6 +79,39 @@ type Position =
    float64;
    float64;
    float64;
+ };
+type PortalMetadata = 
+ record {
+   closeRange: float64;
+   destinationLabel: text;
+   destinationMode: text;
+   hostKhetId: text;
+   linkedPortalId: text;
+   mode: text;
+   openRange: float64;
+   portalId: text;
+   position: Position;
+   rotation: Rotation;
+   targetNodeId: text;
+   windowHeight: float64;
+   windowOffset: Position;
+   windowWidth: float64;
+ };
+type ObjectBehavior = 
+ record {
+   autoCloseMs: float64;
+   body: text;
+   doorMotion: text;
+   khetId: text;
+   kind: text;
+   lightGroup: text;
+   lightIds: vec text;
+   seatFacing: float64;
+   seatHeight: float64;
+   targetPosition: Position;
+   targetRotation: Rotation;
+   title: text;
+   trigger: text;
  };
 type Message = 
  record {
@@ -76,6 +141,28 @@ type KhetMetadata =
                        blob;
                      };
  };
+type AtmosphereConfig = 
+ record {
+   ambientColor: text;
+   ambientIntensity: float64;
+   fogColor: text;
+   fogDensity: float64;
+   fogEnabled: bool;
+   fogFar: float64;
+   fogNear: float64;
+   ground: text;
+   hemisphereGround: text;
+   hemisphereIntensity: float64;
+   hemisphereSky: text;
+   horizon: text;
+   horizonShell: text;
+   skyPreset: text;
+   sunAzimuth: float64;
+   sunColor: text;
+   sunElevation: float64;
+   sunIntensity: float64;
+   zenith: text;
+ };
 service : {
   abortKhetUpload: (khetId: text) -> ();
   acceptCycles: () -> ();
@@ -83,20 +170,25 @@ service : {
   addReaders: (readers: vec principal) -> ();
   backupKhets: () -> (text) query;
   banUser: (user: principal) -> (Result);
+  beginWorldEject: (graceNs: int) -> (Result_1);
   clearAllKhets: () -> ();
   clearBlobs: () -> ();
+  completeWorldEject: () -> (Result_1);
   deleteBlob: (blobId: text) -> ();
   deleteKhet: (khetId: text) -> ();
   finalizeBlob: (blobId: text, totalSize: nat, totalChunks: nat) ->
    (opt text);
   finalizeKhetUpload: (khetId: text, blobId: text, totalChunks: nat) ->
    (opt text);
+  flagWorldEditing: () -> (Result_1);
+  flagWorldLive: () -> (Result_1);
   getAllKhets: () -> (vec KhetMetadata) query;
   getAllPlayerPositions: () -> (vec record {
                                       principal;
                                       Position;
                                     }) query;
   getAllScreens: () -> (vec ScreenMetadata) query;
+  getAtmosphere: () -> (opt AtmosphereConfig) query;
   getBannedUsers: () -> (vec principal) query;
   getBlobChunk: (blobId: text, chunkIndex: nat) -> (opt blob) query;
   getBlobSize: (blobId: text) -> (opt nat) query;
@@ -105,8 +197,11 @@ service : {
   getKhet: (khetId: text) -> (opt KhetMetadata) query;
   getKhetsByType: (khetType: text, _includePrivate: bool) ->
    (vec KhetMetadata) query;
+  getLivePlayerCount: () -> (nat) query;
   getMutedUsers: () -> (vec principal) query;
   getNearbyPlayers: (count: nat) -> (vec principal) query;
+  getObjectBehaviors: () -> (vec ObjectBehavior) query;
+  getPortals: () -> (vec PortalMetadata) query;
   getSceneObjectKhets: () -> (vec KhetMetadata) query;
   getSessionPlayers: () -> (vec SessionPlayer) query;
   getSignalingMessages: () -> (vec record {
@@ -115,6 +210,8 @@ service : {
                                    }) query;
   getStorageUsage: () -> (nat) query;
   getUsername: () -> (opt text) query;
+  getWorldLifecycle: () -> (WorldLifecycle) query;
+  getWorldLights: () -> (vec WorldLight) query;
   grantReadAccess: (user: principal) -> ();
   grantWriteAccess: (user: principal) -> ();
   init: (ownerPrincipal: principal) -> ();
@@ -133,10 +230,15 @@ service : {
   revokeWriteAccess: (user: principal) -> ();
   sendChatMessage: (message: Message) -> ();
   sendSignalingMessage: (to: principal, message: text) -> ();
+  setAtmosphere: (config: AtmosphereConfig) -> (Result);
   setCardinalId: (newCardinal: principal) -> (Result);
+  setGuest: (user: principal, enabled: bool) -> ();
   setModerator: (user: principal, enabled: bool) -> ();
+  setObjectBehaviors: (behaviors: vec ObjectBehavior) -> (Result);
+  setPortals: (portals: vec PortalMetadata) -> (Result);
   setScreens: (screens: vec ScreenMetadata) -> (Result);
   setUsername: (newName: text) -> (Result);
+  setWorldLights: (lights: vec WorldLight) -> (Result);
   storeBlobChunk: (blobId: text, chunkIndex: nat, chunkData: blob) -> ();
   unbanUser: (user: principal) -> (Result);
   unmuteUser: (user: principal) -> (Result);

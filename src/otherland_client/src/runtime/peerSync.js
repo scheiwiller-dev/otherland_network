@@ -4,6 +4,7 @@
  */
 import { online } from '../peermesh.js';
 import { spatialAudio } from './spatialAudio.js';
+import { nodeSettings } from './nodeState.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('runtime/peerSync');
@@ -61,6 +62,7 @@ export const peerSync = {
     startCall(peerId) {
         if (!this.boundPeer || !peerId || this.calls.has(peerId) || this.incoming.has(peerId)) return;
         if (!spatialAudio.micEnabled || !spatialAudio.localStream) return;
+        if (nodeSettings.canInteract === false) return;
         try {
             const call = this.boundPeer.call(peerId, spatialAudio.localStream);
             if (!call) return;

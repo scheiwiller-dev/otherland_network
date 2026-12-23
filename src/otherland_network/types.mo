@@ -14,6 +14,101 @@ module {
   public type Scale    = (Float, Float, Float);
   public type Rotation = (Float, Float, Float); // Euler radians (rx, ry, rz)
 
+  public type AtmosphereConfig = {
+    skyPreset : Text;
+    zenith : Text;
+    horizon : Text;
+    ground : Text;
+    sunAzimuth : Float;
+    sunElevation : Float;
+    sunColor : Text;
+    sunIntensity : Float;
+    ambientColor : Text;
+    ambientIntensity : Float;
+    hemisphereSky : Text;
+    hemisphereGround : Text;
+    hemisphereIntensity : Float;
+    fogEnabled : Bool;
+    fogColor : Text;
+    fogDensity : Float;
+    fogNear : Float;
+    fogFar : Float;
+    horizonShell : Text;
+  };
+
+  public type WorldLight = {
+    lightId : Text;
+    kind : Text;
+    fixture : Text;
+    position : Position;
+    rotation : Rotation;
+    color : Text;
+    intensity : Float;
+    distance : Float;
+    angle : Float;
+    penumbra : Float;
+    castShadow : Bool;
+    emissive : Text;
+    group : Text;
+  };
+
+  public func defaultAtmosphere() : AtmosphereConfig {
+    {
+      skyPreset = "day";
+      zenith = "#3d8ec9";
+      horizon = "#c5e4f3";
+      ground = "#8ea37a";
+      sunAzimuth = 35.0;
+      sunElevation = 52.0;
+      sunColor = "#ffffff";
+      sunIntensity = 1.0;
+      ambientColor = "#ffffff";
+      ambientIntensity = 1.0;
+      hemisphereSky = "#9fd0ef";
+      hemisphereGround = "#6f8f62";
+      hemisphereIntensity = 0.35;
+      fogEnabled = false;
+      fogColor = "#c5e4f3";
+      fogDensity = 0.018;
+      fogNear = 8.0;
+      fogFar = 42.0;
+      horizonShell = "none";
+    }
+  };
+
+  public type ObjectBehavior = {
+    khetId : Text;
+    kind : Text;
+    doorMotion : Text;
+    autoCloseMs : Float;
+    lightIds : [Text];
+    lightGroup : Text;
+    seatHeight : Float;
+    seatFacing : Float;
+    targetPosition : Position;
+    targetRotation : Rotation;
+    title : Text;
+    body : Text;
+    trigger : Text;
+  };
+
+  public type PortalMetadata = {
+    portalId : Text;
+    mode : Text;
+    destinationMode : Text;
+    position : Position;
+    rotation : Rotation;
+    openRange : Float;
+    closeRange : Float;
+    linkedPortalId : Text;
+    targetNodeId : Text;
+    destinationLabel : Text;
+    windowWidth : Float;
+    windowHeight : Float;
+    windowOffset : Position;
+    hostKhetId : Text;
+  };
+
   public type ScreenMetadata = {
     screenId    : Text;
     url         : Text;
@@ -101,10 +196,62 @@ module {
     timestamp : Int;
   };
 
+  // Public 5-tier node roles. Owner is implicit for the node principal.
   public type NodeRole = {
-    #visitor;
+    #owner;
+    #admin;
     #builder;
+    #user;
+    #guest;
+  };
+
+  // Stable storage keeps legacy tags so upgrades from #visitor / #moderator
+  // stay subtype-compatible. postupgrade maps them onto NodeRole.
+  public type StoredNodeRole = {
+    #visitor;
     #moderator;
+    #owner;
+    #admin;
+    #builder;
+    #user;
+    #guest;
+  };
+
+  public func migrateNodeRole(role : StoredNodeRole) : NodeRole {
+    switch (role) {
+      case (#visitor) { #user };
+      case (#moderator) { #admin };
+      case (#owner) { #owner };
+      case (#admin) { #admin };
+      case (#builder) { #builder };
+      case (#user) { #user };
+      case (#guest) { #guest };
+    }
+  };
+
+  public func storeNodeRole(role : NodeRole) : StoredNodeRole {
+    switch (role) {
+      case (#owner) { #owner };
+      case (#admin) { #admin };
+      case (#builder) { #builder };
+      case (#user) { #user };
+      case (#guest) { #guest };
+    }
+  };
+
+  public type WorldPhase = {
+    #live;
+    #ejecting;
+    #editing;
+  };
+
+  public type WorldLifecycle = {
+    phase : WorldPhase;
+    ejectAt : Int;
+  };
+
+  public func defaultWorldLifecycle() : WorldLifecycle {
+    { phase = #live; ejectAt = 0 }
   };
 
   public type PresenceStatus = {

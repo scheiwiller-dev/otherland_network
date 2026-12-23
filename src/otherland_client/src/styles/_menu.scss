@@ -4,11 +4,12 @@
 #main-menu {
   display: none;
   position: fixed;
-  top: 0;
+  top: 48px;
   left: 0;
   width: 100vw;
-  height: 100vh;
+  height: calc(100vh - 48px);
   z-index: 999;
+  background: #0b1014;
 
   h1 {
     font-size: 36px;
@@ -50,7 +51,23 @@
     top: 0;
     height: 100%;
     width: calc(100% - 280px);
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #3ee0c5 #101820;
+
+    &::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: #3ee0c5;
+      border-radius: 8px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: #101820;
+    }
     min-width: 0;
     box-sizing: border-box;
     background: $background-semi;

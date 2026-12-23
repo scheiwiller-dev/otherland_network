@@ -328,9 +328,24 @@ export const vrManager = {
 
     handleControllerSelectStart(controllerIndex, event) {
         log.debug(`Controller ${controllerIndex} select button pressed`);
+        const controller = this.controllers[controllerIndex];
+        if (controller && !viewerState.sceneEditorActive) {
+            const raycaster = new THREE.Raycaster();
+            if (typeof raycaster.setFromXRController === 'function') {
+                raycaster.setFromXRController(controller);
+                import('./runtime/portals.js').then(({ portalRuntime }) => {
+                    if (portalRuntime.gun?.().equipped) {
+                        portalRuntime.firePortalGun();
+                        return;
+                    }
+                    import('./runtime/behaviors.js').then(({ behaviorRuntime }) => {
+                        behaviorRuntime.triggerFromRay(raycaster);
+                    }).catch(() => {});
+                }).catch(() => {});
+            }
+        }
         if (!this.locomotionSettings.teleportEnabled) return;
 
-        const controller = this.controllers[controllerIndex];
         if (!controller || controller.inputSource?.handedness !== 'left') return;
 
         this.teleportAimActive = true;

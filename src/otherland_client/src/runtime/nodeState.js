@@ -33,9 +33,11 @@ export const nodeSettings = {
     nodeId: null,
     nodeType: NODE_TYPE.OWN_TREEHOUSE,
     nodeOwnerPrincipal: null,
-    nodeRole: 'visitor',
+    nodeRole: 'user',
     canBuild: false,
     canModerate: false,
+    canInteract: true,
+    canManageWorld: false,
     peerNetworkAllowed: false,
     freeAvatarChoice: true,
     standardAccessMode: 'standard',
@@ -86,9 +88,14 @@ export const nodeSettings = {
         case 2:
             document.getElementById('node-info').innerHTML = 'Node: My Node';
             break;
-        case 3:
-            document.getElementById('node-info').innerHTML = 'Node: Node of' + this.nodeOwner;
+        case 3: {
+            const match = (this.availableNodes || []).find((node) => node.canisterId === this.nodeId);
+            const title = match && typeof match.title === 'string' ? match.title.trim() : '';
+            const owner = this.nodeOwner || this.nodeOwnerPrincipal || match?.username || match?.owner || '';
+            const label = title || (owner ? `Node of ${owner}` : 'User Node');
+            document.getElementById('node-info').innerHTML = 'Node: ' + label;
             break;
+        }
         case 4:
             document.getElementById('node-info').innerHTML = 'Node: Otherland Node';
             break;

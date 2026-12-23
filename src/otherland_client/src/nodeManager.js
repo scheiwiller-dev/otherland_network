@@ -9,6 +9,8 @@ import { CANISTER_IDS } from './canisterIds.js';
 import { CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE, httpAgentOptions, withTimeout } from './network.js';
 import { clearNetworkStatus, reportCardinalUnavailable } from './networkStatus.js';
 import { nodeHeading, ownerLine } from './nodeListLabel.js';
+import { ownedCanisterIds } from './ownedNodes.js';
+import { nodeDirectoryRow } from './nodeDirectory.js';
 import { showNoticeDialog } from './ui/dialogs.js';
 import { createLogger } from './utils/logger.js';
 import { CANISTER_CACHE_TTL_MS, createTtlCache } from './cycleGuards.js';
@@ -192,6 +194,10 @@ export async function getOwnUserNodeActor() {
 
     const ownId = nodeSettings.userOwnedNodes && nodeSettings.userOwnedNodes[0];
     if (!isCanisterId(ownId)) return null;
+    const owned = (nodeSettings.availableNodes || []).some((node) => (
+        node.canisterId === ownId && node.owner === user.getUserPrincipal()
+    ));
+    if (nodeSettings.availableNodes?.length && !owned) return null;
 
     if (nodeSettings.nodeId === ownId) {
         return getUserNodeActor();
@@ -228,9 +234,7 @@ export async function getAccessibleCanisters() {
             }));
         });
 
-        nodeSettings.userOwnedNodes = accessibleList
-            .filter(details => details.cycles !== null)
-            .map(details => details.canisterId);
+        nodeSettings.userOwnedNodes = ownedCanisterIds(accessibleList, user.getUserPrincipal());
 
         clearNetworkStatus();
         return accessibleList;
@@ -242,6 +246,7 @@ export async function getAccessibleCanisters() {
 
 // Refresh Node List
 export async function refreshNodeList() {
+    invalidateAccessibleCanistersCache();
 
     // Get updated list of accessible canisters and update nodeSettings
     nodeSettings.availableNodes = await getAccessibleCanisters()
@@ -261,13 +266,17 @@ export async function refreshNodeList() {
 
     // Populate the table with Node data
     const nodes = nodeSettings.availableNodes;
+    const { knownNodeLifecycle, currentLifecycle } = await import('./worldRuntime.js');
     if (nodes.length > 0) {
         document.getElementById("node-table").style.display = "block";
         for (const node of nodes) {
             const tr = document.createElement('tr');
+            tr.dataset.canisterId = node.canisterId;
 
             // Highlight the row if the owner is the current user
-            if (node.owner === userPrincipal) {
+            const owned = node.owner === userPrincipal
+                || (nodeSettings.userOwnedNodes || []).includes(node.canisterId);
+            if (owned) {
                 tr.style.color = "#00d4ff";
             }
 
@@ -281,15 +290,26 @@ export async function refreshNodeList() {
             tdOwner.textContent = ownerLine(node);
             tr.appendChild(tdOwner);
 
+            const known = knownNodeLifecycle(node.canisterId);
+            const currentPhase = node.canisterId === nodeSettings.nodeId
+                ? currentLifecycle().phase
+                : known?.phase;
+            const row = nodeDirectoryRow(node, {
+                phase: currentPhase || known?.phase || 'live',
+                reachable: node.cycles !== null,
+            });
+
             // Cycles column
             const tdCycles = document.createElement('td');
-            if (node.cycles !== null) {
-                const cyclesNum = Math.round(Number(node.cycles) / 1000000);
-                tdCycles.textContent = cyclesNum.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'") + ' M';
-            } else {
-                tdCycles.textContent = 'N/A';
-            }
+            tdCycles.textContent = row.cycles;
             tr.appendChild(tdCycles);
+
+            const tdStatus = document.createElement('td');
+            const status = document.createElement('span');
+            status.className = `world-status-badge is-${row.statusKey}`;
+            status.textContent = row.status;
+            tdStatus.appendChild(status);
+            tr.appendChild(tdStatus);
 
             // Connect column
             const tdConnect = document.createElement('td');
@@ -297,7 +317,16 @@ export async function refreshNodeList() {
             connectNodeBtn.textContent = "Connect";
             connectNodeBtn.addEventListener('click', async () => {
                 document.getElementById("enter-node-btn").style.display = "block";
-                await nodeSettings.changeNode({type: node.owner === userPrincipal ? 2 : 3, id: node.canisterId, owner: node.owner})
+                const ownedNow = node.owner === userPrincipal
+                    || (nodeSettings.userOwnedNodes || []).includes(node.canisterId);
+                await nodeSettings.changeNode({
+                    type: ownedNow ? 2 : 3,
+                    id: node.canisterId,
+                    owner: node.owner,
+                    title: node.title,
+                });
+                const { refreshWorldLifecycleButtons } = await import('./ui/worldLifecycleUi.js');
+                refreshWorldLifecycleButtons();
             });
             tdConnect.appendChild(connectNodeBtn);
             tr.appendChild(tdConnect);
@@ -310,6 +339,24 @@ export async function refreshNodeList() {
     }
     document.getElementById("node-list").style.display = "block";
     return;
+}
+
+export async function refreshNodeDirectoryStatuses() {
+    const table = document.querySelector('#node-table');
+    if (!table) return;
+    const { knownNodeLifecycle, currentLifecycle } = await import('./worldRuntime.js');
+    for (const row of table.querySelectorAll('tr[data-canister-id]')) {
+        const canisterId = row.dataset.canisterId;
+        const node = (nodeSettings.availableNodes || []).find((item) => item.canisterId === canisterId);
+        if (!node) continue;
+        const known = knownNodeLifecycle(canisterId);
+        const phase = canisterId === nodeSettings.nodeId ? currentLifecycle().phase : (known?.phase || 'live');
+        const view = nodeDirectoryRow(node, { phase, reachable: node.cycles !== null });
+        const badge = row.querySelector('.world-status-badge');
+        if (!badge) continue;
+        badge.className = `world-status-badge is-${view.statusKey}`;
+        badge.textContent = view.status;
+    }
 }
 
 // Send a locally chosen username once this canister id is the connected node.
@@ -356,6 +403,8 @@ export async function requestNewCanister() {
             log.info(`User Canister ID: ${userCanisterId}`);
             showNodeRequestError('');
             await syncUsernameForNode(createdId);
+            invalidateAccessibleCanistersCache();
+            await getAccessibleCanisters();
             return userCanisterId;
         } else {
             throw new Error(result.err);
@@ -407,6 +456,13 @@ nodeSettings.changeNode = async function changeNode(newNode) {
     this.nodeType = newNode.type;
     this.nodeId = newNode.id;
     this.nodeOwnerPrincipal = newNode.owner || this.nodeOwnerPrincipal || null;
+    const listed = (this.availableNodes || []).find((node) => node.canisterId === newNode.id);
+    if (listed) {
+        this.nodeOwner = listed.username || listed.owner || this.nodeOwner;
+        this.nodeTitle = listed.title || this.nodeTitle || '';
+    } else if (newNode.title) {
+        this.nodeTitle = newNode.title;
+    }
 
     this.displayNodeConfig();
 
@@ -426,10 +482,24 @@ nodeSettings.changeNode = async function changeNode(newNode) {
     case 2: // Own Otherland Node
         await syncUsernameForNode(this.nodeId);
         await refreshKhetTable();
+        {
+            const { refreshNodeRole } = await import('./networkSession.js');
+            await refreshNodeRole();
+        }
         document.getElementById("edit-node-btn").style.display = "block";
         document.getElementById("node-settings-btn").style.display = "block";
         break;
     case 3: // Otherland Node
+        {
+            const { refreshNodeRole } = await import('./networkSession.js');
+            await refreshNodeRole();
+            if (this.canBuild) {
+                document.getElementById("edit-node-btn").style.display = "block";
+            }
+            if (this.canManageWorld) {
+                document.getElementById("node-settings-btn").style.display = "block";
+            }
+        }
         break;
     case 4:
         break;

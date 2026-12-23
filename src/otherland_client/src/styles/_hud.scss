@@ -65,16 +65,24 @@
   color: #ffd6f4;
 }
 
-#world-edit-in-3d-btn {
+#world-lifecycle-banner {
   position: fixed;
-  top: 16px;
-  right: 220px;
-  z-index: 1002;
-  padding: 10px 14px;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 10px 16px;
   background: $background-dark;
   color: $secondary-color;
   border: 1px solid $primary-color;
   border-radius: 8px;
+  text-align: center;
+  pointer-events: none;
+
+  &.hidden {
+    display: none;
+  }
 }
 
 #screen-visitor-hud {
@@ -159,7 +167,7 @@
   }
 }
 
-#scene-editor-hud {
+#scene-editor-hud.legacy-floating-editor {
   position: fixed;
   top: 16px;
   left: 16px;
@@ -380,8 +388,8 @@
   }
 }
 
-#scene-outliner,
-#scene-quick-library {
+#scene-outliner.legacy-floating-panel,
+#scene-quick-library.legacy-floating-panel {
   position: fixed;
   z-index: 80;
   width: 240px;
@@ -421,7 +429,7 @@
   }
 }
 
-#scene-outliner {
+#scene-outliner.legacy-floating-panel {
   top: 16px;
   right: 16px;
   width: 260px;
@@ -453,7 +461,7 @@
   }
 }
 
-#scene-quick-library {
+#scene-quick-library.legacy-floating-panel {
   right: 316px;
   bottom: 16px;
   width: 240px;
@@ -597,9 +605,20 @@
   }
 
   #avatar-page {
-    max-height: 50vh;
+    max-height: 70vh;
     overflow-x: hidden;
     overflow-y: auto;
+  }
+
+  .avatar-swatch {
+    width: 120px;
+    height: 72px;
+    margin: 8px auto;
+    border: 1px solid #3ee0c5;
+    display: grid;
+    place-items: center;
+    color: #041018;
+    font-weight: 700;
   }
 }
 
@@ -687,10 +706,97 @@ button.is-unavailable:hover {
   transform: none;
 }
 
-// GUI Areas
-#guiLayer {
+#canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
 
+// GUI Areas
+#mobile-portal-btn {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  border: 1px solid #3ee0c5;
+  background: rgba(8, 16, 22, 0.85);
+  color: #e8fff8;
+  padding: 6px 10px;
+}
+
+#portal-gun-chip {
+  position: fixed;
+  top: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(760px, 94vw);
+  padding: 6px 10px;
+  border: 1px solid #3ee0c5;
+  border-radius: 999px;
+  background: rgba(8, 16, 22, 0.82);
+  color: #e8fff8;
+  font-size: 12px;
+  pointer-events: auto;
+  white-space: nowrap;
+
+  &.hidden {
+    display: none;
+  }
+
+  button {
+    padding: 3px 8px;
+    background: #111;
+    color: #e8fff8;
+    border: 1px solid #3ee0c5;
+  }
+}
+
+#portal-gun-fire {
+  position: fixed;
+  right: 20px;
+  bottom: 150px;
+  z-index: 120;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  border: 1px solid #3ee0c5;
+  background: rgba(8, 24, 28, 0.88);
+  color: #e8fff8;
+
+  &.hidden {
+    display: none;
+  }
+}
+
+#guiLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
   display: none;
+
+  #chat,
+  #friends-list-hud,
+  #map,
+  #interactionHint,
+  #mobile-portal-btn,
+  #portal-gun-chip,
+  #portal-gun-fire,
+  button,
+  input,
+  select,
+  a {
+    pointer-events: auto;
+  }
+
+  #crosshairs {
+    pointer-events: none;
+  }
 
   #chat, #friends-list-hud, #map, #interactionHint {
     position: fixed;
@@ -716,7 +822,7 @@ button.is-unavailable:hover {
   #guiTop {
 
     #friends-list-hud {
-      top: 20px;
+      top: 60px;
       left: 20px;
       width: 250px;
       height: 300px;
@@ -838,6 +944,15 @@ button.is-unavailable:hover {
         gap: 6px;
         align-items: center;
         margin: 4px 0;
+
+        button {
+          padding: 3px 8px;
+          font-size: 11px;
+          background: #0b1218;
+          color: #e8fff8;
+          border: 1px solid #3ee0c5;
+          border-radius: 999px;
+        }
       }
 
       #chat-compose {
@@ -889,7 +1004,14 @@ button.is-unavailable:hover {
     #interactionHint {
       display: none;
       position: fixed;
-      bottom: 20px;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1400;
+
+      &.is-visible {
+        display: block;
+      }
     }
     
     #map {

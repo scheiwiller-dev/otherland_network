@@ -48,8 +48,29 @@ export async function leaveNetworkSession() {
 }
 
 export async function refreshNodeRole() {
-    nodeSettings.canBuild = nodeSettings.nodeType === 0 || nodeSettings.nodeType === 2;
+    const { roleCanBuild, roleCanInteract, roleCanManageWorld, roleCanModerate, roleKey } = await import('./nodeRoles.js');
+    if (nodeSettings.nodeType === 0) {
+        nodeSettings.nodeRole = 'owner';
+        nodeSettings.canBuild = true;
+        nodeSettings.canModerate = true;
+        nodeSettings.canManageWorld = true;
+        nodeSettings.canInteract = true;
+        return nodeSettings;
+    }
+    if (nodeSettings.nodeType === 1) {
+        const { user } = await import('./runtime/userState.js');
+        const guest = user.getUserPrincipal() === '2vxsx-fae';
+        nodeSettings.nodeRole = guest ? 'guest' : 'user';
+        nodeSettings.canBuild = false;
+        nodeSettings.canModerate = false;
+        nodeSettings.canManageWorld = false;
+        nodeSettings.canInteract = !guest;
+        return nodeSettings;
+    }
+    nodeSettings.canBuild = nodeSettings.nodeType === 2;
     nodeSettings.canModerate = nodeSettings.nodeType === 2;
+    nodeSettings.canManageWorld = nodeSettings.nodeType === 2;
+    nodeSettings.canInteract = true;
     if (!isNetworkNodeType()) return nodeSettings;
     try {
         const { getCardinalActor } = await import('./nodeManager.js');
@@ -61,10 +82,12 @@ export async function refreshNodeRole() {
         }
         const { Principal } = await import('@icp-sdk/core/principal');
         const role = await actor.getMyNodeRole(Principal.fromText(owner));
-        const key = role && typeof role === 'object' ? Object.keys(role)[0] : 'visitor';
-        nodeSettings.nodeRole = key;
-        nodeSettings.canBuild = nodeSettings.nodeType === 2 || key === 'builder' || key === 'moderator';
-        nodeSettings.canModerate = nodeSettings.nodeType === 2 || key === 'moderator';
+        const key = roleKey(role);
+        nodeSettings.nodeRole = nodeSettings.nodeType === 2 ? 'owner' : key;
+        nodeSettings.canBuild = nodeSettings.nodeType === 2 || roleCanBuild(key);
+        nodeSettings.canModerate = nodeSettings.nodeType === 2 || roleCanModerate(key);
+        nodeSettings.canManageWorld = nodeSettings.nodeType === 2 || roleCanManageWorld(key);
+        nodeSettings.canInteract = nodeSettings.nodeType === 2 || roleCanInteract(key);
     } catch (error) {
         log.warn('Could not refresh node role:', error);
     }

@@ -43,7 +43,7 @@ let visibilityBound = false;
 
 function backgroundWorkAllowed() {
     return shouldRunBackgroundCanisterWork({
-        signedIn: Boolean(user.getUserPrincipal()),
+        signedIn: true,
         inNetworkNode: isNetworkNodeType(),
         visible: tabIsVisible(),
     });
@@ -94,7 +94,7 @@ async function queryPlayerPositions() {
         const actor = await getUserNodeActor();
         if (!actor) return;
         const allPositions = await actor.getAllPlayerPositions(); // Returns [principal, [x, y, z]] pairs
-        const selfPrincipal = user.getUserPrincipal();
+        const selfPrincipal = user.getUserPrincipal() || '2vxsx-fae';
         const present = [];
         allPositions.forEach(([principal, [x, y, z]]) => {
             const principalText = principal.toText();
@@ -114,9 +114,11 @@ async function queryPlayerPositions() {
         import('./chat.js').then(({ chat }) => {
             chat.notePlayersPresent(present);
             chat.refreshModeration?.();
+            chat.pollNetworkHistory?.();
         }).catch((error) => {
             log.warn('Could not update chat presence:', error);
         });
+        import('./worldRuntime.js').then(({ refreshLifecycle }) => refreshLifecycle()).catch(() => {});
         refreshChatModerationSafe();
     }
 }
@@ -218,6 +220,7 @@ export const animator = {
         // Sync all scene objects with their physics bodies, skipping picked-up objects
         sceneObjects.forEach(obj => {
             if (viewerState.sceneEditorActive) return;
+            if (obj.userData?.behaviorAnimated) return;
             if (obj.userData && obj.userData.body && !obj.userData.isAvatar) {
                 
                 if (obj.userData.isPickedUp) {
@@ -268,6 +271,12 @@ export const animator = {
 
         portalRuntime.updateFromViewer(delta);
         screenRuntime.updateFromViewer(delta);
+        import('./runtime/behaviors.js').then(({ behaviorRuntime }) => {
+            behaviorRuntime.updateFromViewer();
+        }).catch(() => {});
+        import('./runtime/worldLights.js').then(({ worldLightRuntime }) => {
+            worldLightRuntime.manager?.updateCulling(viewerState.camera);
+        }).catch(() => {});
         replicantRuntime.updateFromViewer(delta);
         peerSync.tick();
         updatePresenceRadar();

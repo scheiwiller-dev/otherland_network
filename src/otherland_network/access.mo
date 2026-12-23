@@ -36,8 +36,23 @@ module {
     moderators : Map.Map<Principal, ()>,
     caller : Principal
   ) : Bool {
+    isAdmin(owner, moderators, caller)
+  };
+
+  public func isAdmin(
+    owner : ?Principal,
+    admins : Map.Map<Principal, ()>,
+    caller : Principal
+  ) : Bool {
     if (isOwner(owner, caller)) { return true };
-    Option.isSome(moderators.get(Compare.principalCompare, caller))
+    Option.isSome(admins.get(Compare.principalCompare, caller))
+  };
+
+  public func isGuest(
+    guests : Map.Map<Principal, ()>,
+    caller : Principal
+  ) : Bool {
+    Option.isSome(guests.get(Compare.principalCompare, caller))
   };
 
   public func canWriteKhet(
