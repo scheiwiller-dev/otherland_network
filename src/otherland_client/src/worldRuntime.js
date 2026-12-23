@@ -17,6 +17,7 @@ import {
     normalizeLifecycle,
     remainingMs,
     settleLifecycle,
+    visitorMaintenanceAction,
 } from './worldLifecycle.js';
 import { createLogger } from './utils/logger.js';
 import { localE2eGraceSeconds } from './localDevOverrides.js';
@@ -26,6 +27,17 @@ const log = createLogger('worldRuntime');
 let lifecycle = defaultLifecycle();
 let tickTimer = null;
 let listeners = new Set();
+const nodeLifecycleById = new Map();
+let ejectingVisitor = false;
+
+export function rememberNodeLifecycle(canisterId, next) {
+    if (!canisterId) return;
+    nodeLifecycleById.set(canisterId, normalizeLifecycle(next));
+}
+
+export function knownNodeLifecycle(canisterId) {
+    return nodeLifecycleById.get(canisterId) || null;
+}
 
 function isTreehouseHost() {
     return nodeSettings.nodeType === 0;
@@ -60,6 +72,9 @@ function setLifecycle(next, { persistTreehouse = false, broadcast = false } = {}
     emit();
     if (broadcast) {
         broadcastLifecycle();
+    }
+    if (isNetworkNode() && nodeSettings.nodeId) {
+        rememberNodeLifecycle(nodeSettings.nodeId, lifecycle);
     }
     syncTicker();
 }
@@ -101,6 +116,7 @@ export async function refreshLifecycle() {
             liveCount: await liveUserCount(),
         });
         setLifecycle(stored, { persistTreehouse: true });
+        await enforceVisitorMaintenance();
         return currentLifecycle();
     }
     if (isNetworkNode()) {
@@ -110,13 +126,36 @@ export async function refreshLifecycle() {
             if (actor?.getWorldLifecycle) {
                 const remote = lifecycleFromCanister(await actor.getWorldLifecycle());
                 setLifecycle(remote);
+                await enforceVisitorMaintenance();
                 return currentLifecycle();
             }
         } catch (error) {
             log.warn('Could not read world lifecycle', error);
         }
     }
+    await enforceVisitorMaintenance();
     return currentLifecycle();
+}
+
+function visitorCanStay() {
+    if (nodeSettings.nodeType === 0 || nodeSettings.nodeType === 2) return true;
+    return Boolean(nodeSettings.canManageWorld);
+}
+
+async function enforceVisitorMaintenance() {
+    if (ejectingVisitor) return;
+    const { userIsInWorld } = await import('./ui/menuEvents.js');
+    const action = visitorMaintenanceAction(currentLifecycle(), {
+        inWorld: Boolean(userIsInWorld),
+        canStay: visitorCanStay(),
+    });
+    if (action !== 'eject') return;
+    ejectingVisitor = true;
+    try {
+        await returnLiveUserToMenu('This world is now in Maintenance.');
+    } finally {
+        ejectingVisitor = false;
+    }
 }
 
 export function applyRemoteLifecycle(raw) {
@@ -138,6 +177,17 @@ function updateBanner() {
     if (typeof document === 'undefined') return;
     const banner = document.getElementById('world-lifecycle-banner');
     if (!banner) return;
+    const mainMenu = document.getElementById('main-menu');
+    const menuOpen = Boolean(
+        document.body?.classList.contains('main-menu-open')
+        || (mainMenu && mainMenu.style.display === 'flex'),
+    );
+    if (menuOpen) {
+        banner.classList.add('hidden');
+        banner.style.display = 'none';
+        banner.textContent = '';
+        return;
+    }
     const state = currentLifecycle();
     if (state.phase === WORLD_PHASE.EJECTING) {
         banner.classList.remove('hidden');
@@ -176,7 +226,11 @@ export async function tickLifecycle() {
         return settled;
     }
     if (currentLifecycle().phase === WORLD_PHASE.EJECTING && settled.phase === WORLD_PHASE.EDITING) {
-        await finishEject();
+        if (visitorCanStay()) await finishEject();
+        else {
+            setLifecycle({ phase: WORLD_PHASE.EDITING, ejectAt: 0 });
+            await enforceVisitorMaintenance();
+        }
     }
     return currentLifecycle();
 }
@@ -330,11 +384,8 @@ export async function handleLifecyclePeerMessage(value) {
     const state = currentLifecycle();
     const { userIsInWorld } = await import('./ui/menuEvents.js');
     if (!userIsInWorld) return;
-    if (value?.eject || state.phase === WORLD_PHASE.EDITING) {
+    if (visitorCanStay()) return;
+    if (value?.eject || visitorMaintenanceAction(state, { inWorld: true, canStay: false }) === 'eject') {
         await returnLiveUserToMenu('This world is now in Maintenance.');
-        return;
-    }
-    if (state.phase === WORLD_PHASE.EJECTING && remainingMs(state) <= 0) {
-        await returnLiveUserToMenu('The grace period ended. Returning to the menu.');
     }
 }

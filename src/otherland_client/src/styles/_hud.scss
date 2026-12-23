@@ -1004,7 +1004,10 @@ button.is-unavailable:hover {
     #interactionHint {
       display: none;
       position: fixed;
-      bottom: 20px;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1400;
 
       &.is-visible {
         display: block;

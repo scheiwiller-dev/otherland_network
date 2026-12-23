@@ -180,10 +180,25 @@ describe('portal manager', () => {
         const saved = loadTreehousePortals(storage);
         expect(saved).toHaveLength(2);
         expect(saved[0].destinationLabel).toBe('Saved door');
+        manager.addPortal({
+            mode: 'door',
+            destinationLabel: 'Custom door',
+            windowWidth: 1.4,
+            windowHeight: 2.2,
+            windowOffset: [0, 0.3, 0],
+        });
+        const custom = loadTreehousePortals(storage).find((item) => item.destinationLabel === 'Custom door');
+        expect(custom.windowWidth).toBe(1.4);
+        expect(custom.windowOffset).toEqual([0, 0.3, 0]);
+        const reloaded = new PortalManager({ persist: true, storage });
+        reloaded.load();
+        const restoredCustom = reloaded.definitions().find((item) => item.destinationLabel === 'Custom door');
+        expect(restoredCustom.windowWidth).toBe(1.4);
+        expect(restoredCustom.windowOffset[1]).toBe(0.3);
 
         const restored = new PortalManager({ persist: true, storage });
         restored.load();
-        expect(restored.definitions()).toHaveLength(2);
+        expect(restored.definitions()).toHaveLength(3);
         saveTreehousePortals([], storage);
         expect(loadTreehousePortals(storage)).toEqual([]);
     });

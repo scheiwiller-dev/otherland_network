@@ -140,6 +140,7 @@ export function initGameMenu() {
             const guiLayer = document.getElementById('guiLayer');
             if (guiLayer) guiLayer.style.display = 'none';
             document.body?.classList.add('main-menu-open');
+            document.getElementById('interactionHint')?.classList.remove('is-visible');
             import('./appTopbar.js').then(({ refreshAppTopbar }) => refreshAppTopbar()).catch(() => {});
 
             syncWorldPresence(false);
@@ -159,6 +160,7 @@ export function initGameMenu() {
         avatarBtn.addEventListener('click', () => {
             populateAvatarButtons();
             showPage(avatarPage, pages);
+            document.getElementById('interactionHint')?.classList.remove('is-visible');
         });
     }
 

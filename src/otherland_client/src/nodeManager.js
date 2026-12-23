@@ -9,6 +9,8 @@ import { CANISTER_IDS } from './canisterIds.js';
 import { CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE, httpAgentOptions, withTimeout } from './network.js';
 import { clearNetworkStatus, reportCardinalUnavailable } from './networkStatus.js';
 import { nodeHeading, ownerLine } from './nodeListLabel.js';
+import { ownedCanisterIds } from './ownedNodes.js';
+import { nodeDirectoryRow } from './nodeDirectory.js';
 import { showNoticeDialog } from './ui/dialogs.js';
 import { createLogger } from './utils/logger.js';
 import { CANISTER_CACHE_TTL_MS, createTtlCache } from './cycleGuards.js';
@@ -192,6 +194,10 @@ export async function getOwnUserNodeActor() {
 
     const ownId = nodeSettings.userOwnedNodes && nodeSettings.userOwnedNodes[0];
     if (!isCanisterId(ownId)) return null;
+    const owned = (nodeSettings.availableNodes || []).some((node) => (
+        node.canisterId === ownId && node.owner === user.getUserPrincipal()
+    ));
+    if (nodeSettings.availableNodes?.length && !owned) return null;
 
     if (nodeSettings.nodeId === ownId) {
         return getUserNodeActor();
@@ -228,9 +234,7 @@ export async function getAccessibleCanisters() {
             }));
         });
 
-        nodeSettings.userOwnedNodes = accessibleList
-            .filter(details => details.cycles !== null)
-            .map(details => details.canisterId);
+        nodeSettings.userOwnedNodes = ownedCanisterIds(accessibleList, user.getUserPrincipal());
 
         clearNetworkStatus();
         return accessibleList;
@@ -262,10 +266,12 @@ export async function refreshNodeList() {
 
     // Populate the table with Node data
     const nodes = nodeSettings.availableNodes;
+    const { knownNodeLifecycle, currentLifecycle } = await import('./worldRuntime.js');
     if (nodes.length > 0) {
         document.getElementById("node-table").style.display = "block";
         for (const node of nodes) {
             const tr = document.createElement('tr');
+            tr.dataset.canisterId = node.canisterId;
 
             // Highlight the row if the owner is the current user
             const owned = node.owner === userPrincipal
@@ -284,22 +290,26 @@ export async function refreshNodeList() {
             tdOwner.textContent = ownerLine(node);
             tr.appendChild(tdOwner);
 
-            const tdStatus = document.createElement('td');
-            const status = document.createElement('span');
-            status.className = 'world-status-badge is-online';
-            status.textContent = 'Online';
-            tdStatus.appendChild(status);
-            tr.appendChild(tdStatus);
+            const known = knownNodeLifecycle(node.canisterId);
+            const currentPhase = node.canisterId === nodeSettings.nodeId
+                ? currentLifecycle().phase
+                : known?.phase;
+            const row = nodeDirectoryRow(node, {
+                phase: currentPhase || known?.phase || 'live',
+                reachable: node.cycles !== null,
+            });
 
             // Cycles column
             const tdCycles = document.createElement('td');
-            if (node.cycles !== null) {
-                const cyclesNum = Math.round(Number(node.cycles) / 1000000);
-                tdCycles.textContent = cyclesNum.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'") + ' M';
-            } else {
-                tdCycles.textContent = 'N/A';
-            }
+            tdCycles.textContent = row.cycles;
             tr.appendChild(tdCycles);
+
+            const tdStatus = document.createElement('td');
+            const status = document.createElement('span');
+            status.className = `world-status-badge is-${row.statusKey}`;
+            status.textContent = row.status;
+            tdStatus.appendChild(status);
+            tr.appendChild(tdStatus);
 
             // Connect column
             const tdConnect = document.createElement('td');
@@ -329,6 +339,24 @@ export async function refreshNodeList() {
     }
     document.getElementById("node-list").style.display = "block";
     return;
+}
+
+export async function refreshNodeDirectoryStatuses() {
+    const table = document.querySelector('#node-table');
+    if (!table) return;
+    const { knownNodeLifecycle, currentLifecycle } = await import('./worldRuntime.js');
+    for (const row of table.querySelectorAll('tr[data-canister-id]')) {
+        const canisterId = row.dataset.canisterId;
+        const node = (nodeSettings.availableNodes || []).find((item) => item.canisterId === canisterId);
+        if (!node) continue;
+        const known = knownNodeLifecycle(canisterId);
+        const phase = canisterId === nodeSettings.nodeId ? currentLifecycle().phase : (known?.phase || 'live');
+        const view = nodeDirectoryRow(node, { phase, reachable: node.cycles !== null });
+        const badge = row.querySelector('.world-status-badge');
+        if (!badge) continue;
+        badge.className = `world-status-badge is-${view.statusKey}`;
+        badge.textContent = view.status;
+    }
 }
 
 // Send a locally chosen username once this canister id is the connected node.

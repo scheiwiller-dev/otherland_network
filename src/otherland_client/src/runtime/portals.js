@@ -234,7 +234,8 @@ class PortalPlane {
         for (const mesh of this.fxMeshes) place(mesh, 0.01);
         if (this.frameMesh) this.frameMesh.visible = !this.definition.hostKhetId;
         if (this.windowPreview) {
-            place(this.windowPreview, 0.03);
+            place(this.windowPreview, 0.08);
+            this.windowPreview.renderOrder = 2;
             this.windowPreview.visible = Boolean(this.group.userData.editorPreview);
         }
     }
@@ -287,12 +288,10 @@ class PortalPlane {
         this.group.add(this.windowMesh);
 
         if (this.definition.mobile) {
-            const ringMat = new THREE.MeshStandardMaterial({
+            const ringMat = new THREE.MeshBasicMaterial({
                 color: 0x7af0ff,
-                emissive: 0x39d6ff,
-                emissiveIntensity: 1.2,
                 transparent: true,
-                opacity: 0.9,
+                opacity: 0.95,
             });
             const ring = new THREE.Mesh(
                 new THREE.TorusGeometry(Math.min(width, height) * 0.42, 0.045, 10, 28),
@@ -327,15 +326,18 @@ class PortalPlane {
             new THREE.MeshBasicMaterial({
                 color: 0x3ee0c5,
                 transparent: true,
-                opacity: 0.18,
+                opacity: 0.72,
                 side: THREE.DoubleSide,
                 depthWrite: false,
+                depthTest: false,
             }),
         );
+        this.windowPreview.renderOrder = 8;
         const edges = new THREE.LineSegments(
             new THREE.EdgesGeometry(new THREE.PlaneGeometry(width, height)),
-            new THREE.LineBasicMaterial({ color: 0x7af0ff }),
+            new THREE.LineBasicMaterial({ color: 0xe8ffff, depthTest: false }),
         );
+        edges.renderOrder = 9;
         this.windowPreview.add(edges);
         this.windowPreview.visible = false;
         this.group.add(this.windowPreview);
@@ -383,7 +385,7 @@ class PortalPlane {
         if (this.fxMeshes[1]) this.fxMeshes[1].rotation.z -= delta * 1.2;
         if (this.particleMesh) this.particleMesh.rotation.z += delta * 0.8;
         if (this.ringMesh?.material) {
-            this.ringMesh.material.emissiveIntensity = 1.1 + Math.sin(age * 4) * 0.25;
+            this.ringMesh.material.opacity = 0.75 + Math.sin(age * 4) * 0.2;
         }
     }
 
@@ -463,7 +465,7 @@ class PortalPlane {
             this.windowMesh.visible = this.definition.mode === 'barrier' ? this.open : amount > 0.05;
         }
         if (this.doorMesh) {
-            this.doorMesh.visible = amount < 0.98;
+            this.doorMesh.visible = amount < 0.98 && !this.group.userData.editorPreview;
             this.doorMesh.material.transparent = true;
             this.doorMesh.material.opacity = 1 - amount;
             this.doorMesh.scale.set(1 - amount * 0.15, 1 - amount, 1);
@@ -475,7 +477,7 @@ class PortalPlane {
                 this.badgeMesh.material.opacity = 1 - amount;
             }
         }
-        if (this.frameMesh) this.frameMesh.visible = !this.definition.hostKhetId;
+        if (this.frameMesh) this.frameMesh.visible = !this.definition.hostKhetId && !this.group.userData.editorPreview;
         if (this.windowPreview) this.windowPreview.visible = Boolean(this.group.userData.editorPreview);
     }
 
@@ -560,6 +562,8 @@ export class PortalManager {
 
     addPortal(definition, { persist = true } = {}) {
         const portal = new PortalPlane(definition);
+        portal.group.userData.editorPreview = Boolean(this.editorDebug);
+        portal.syncVisuals();
         this.portals.set(portal.id, portal);
         if (this.scene) this.scene.add(portal.group);
         if (persist) this.persist();
@@ -1093,14 +1097,18 @@ export const portalRuntime = {
         if (!camera || !this.gunView) return;
         const firstPerson = !avatar || camera.position.distanceTo(avatar.getWorldPosition(new THREE.Vector3())) < 1.15;
         if (this.gunView.parent !== camera) camera.add(this.gunView);
-        this.gunView.position.set(0.22, -0.18, -0.42);
-        this.gunView.rotation.set(0.05, 0.08, 0);
+        this.gunView.position.set(0.28, -0.22, -0.55);
+        this.gunView.rotation.set(0.08, 0.12, 0);
+        this.gunView.scale.setScalar(1.35);
         this.gunView.visible = firstPerson || Boolean(this.modules?.viewerState?.renderer?.xr?.isPresenting);
+        this.gunView.traverse((child) => { child.visible = this.gunView.visible; });
         if (avatar && this.gunHand) {
             if (this.gunHand.parent !== avatar) avatar.add(this.gunHand);
-            this.gunHand.position.set(0.28, 0.85, 0.18);
+            this.gunHand.position.set(0.32, 0.95, 0.22);
             this.gunHand.rotation.set(-0.4, 0.2, 0.1);
+            this.gunHand.scale.setScalar(1.6);
             this.gunHand.visible = !this.gunView.visible;
+            this.gunHand.traverse((child) => { child.visible = this.gunHand.visible; });
         }
     },
 

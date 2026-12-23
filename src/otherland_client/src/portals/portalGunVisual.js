@@ -8,12 +8,8 @@ export function createPortalGunMesh() {
         metalness: 0.82,
         roughness: 0.28,
     });
-    const glow = new THREE.MeshStandardMaterial({
+    const glow = new THREE.MeshBasicMaterial({
         color: 0x7af0ff,
-        emissive: 0x39d6ff,
-        emissiveIntensity: 1.6,
-        metalness: 0.2,
-        roughness: 0.35,
     });
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.28), metal);
     const grip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.06), metal);

@@ -136,9 +136,14 @@ body.editor-mode-active #app-topbar {
 
 #game-menu #avatar-page label {
   display: grid;
-  grid-template-columns: 110px 1fr;
+  grid-template-columns: 132px 1fr;
   align-items: center;
   gap: 8px;
+}
+
+#game-menu #avatar-page label.avatar-file-label {
+  grid-template-columns: 1fr;
+  white-space: nowrap;
 }
 
 #game-menu #avatar-page select,

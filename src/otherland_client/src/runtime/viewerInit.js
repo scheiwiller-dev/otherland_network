@@ -47,6 +47,9 @@ export async function initViewer() {
 
     viewerState.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
     viewerState.camera.position.set(0, 1, -2.5);
+    viewerState.camera.near = 0.05;
+    viewerState.camera.updateProjectionMatrix();
+    viewerState.scene.add(viewerState.camera);
 
     viewerState.eventQueue = new RAPIER.EventQueue(true);
 
@@ -121,6 +124,10 @@ export async function initViewer() {
         const invite = document.getElementById("quick-connect-invitation");
         if (invite) invite.style.display = "block";
         const host = document.getElementById('treehouse-invite-host');
-        if (host) host.textContent = `Host peer ${online.remoteID}`;
+        if (host) {
+            const peerId = String(online.remoteID || '');
+            const shortId = peerId.length > 12 ? `${peerId.slice(0, 8)}…` : peerId;
+            host.textContent = shortId ? `Host peer ${shortId}` : 'A friend invited you to their TreeHouse.';
+        }
     }
 }

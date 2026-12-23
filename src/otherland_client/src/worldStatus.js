@@ -16,6 +16,16 @@ export function worldStatusLabel(status) {
  * Derive a display status from already-known local state.
  * Does not call canisters.
  */
+/** Home TreeHouse badge ignores the active user-node lifecycle. */
+export function treehouseBadgeStatus({ treehousePhase = 'live', nodePhase = 'live', viewingNode = false } = {}) {
+    return deriveWorldStatus({
+        kind: 'treehouse',
+        hostingOpen: true,
+        reachable: true,
+        phase: viewingNode ? treehousePhase : (treehousePhase || nodePhase),
+    });
+}
+
 export function deriveWorldStatus({
     kind = 'treehouse',
     hostingOpen = false,

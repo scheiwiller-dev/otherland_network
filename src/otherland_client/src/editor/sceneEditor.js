@@ -337,7 +337,8 @@ function refreshHud() {
         const portal = portalRuntime.manager?.getPortal(editor.selectedPortalId);
         if (label) {
             const mode = portal?.definition.mode || 'door';
-            label.textContent = `Portal ${mode} · ${editor.selectedPortalId}`;
+            const shortId = String(editor.selectedPortalId || '').replace(/^door-|^barrier-/, '').slice(0, 8);
+            label.textContent = `Portal ${mode === 'door' ? 'Door' : mode} · ${shortId}`;
         }
         if (portal) writeHudPose(portalPose(portal));
         writeScreenInspector(null);

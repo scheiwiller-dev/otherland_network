@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WORLD_STATUS, deriveWorldStatus, worldStatusLabel } from './worldStatus.js';
+import { WORLD_STATUS, deriveWorldStatus, treehouseBadgeStatus, worldStatusLabel } from './worldStatus.js';
 
 describe('world status', () => {
     it('marks a live open TreeHouse online and a closed host offline', () => {
@@ -15,6 +15,19 @@ describe('world status', () => {
 
     it('marks unreachable nodes offline', () => {
         expect(deriveWorldStatus({ kind: 'node', reachable: false, phase: 'live' })).toBe(WORLD_STATUS.OFFLINE);
+    });
+
+    it('keeps the Home TreeHouse badge independent of user-node maintenance', () => {
+        expect(treehouseBadgeStatus({
+            treehousePhase: 'live',
+            nodePhase: 'editing',
+            viewingNode: true,
+        })).toBe(WORLD_STATUS.ONLINE);
+        expect(deriveWorldStatus({
+            kind: 'treehouse',
+            hostingOpen: true,
+            phase: 'live',
+        })).toBe(WORLD_STATUS.ONLINE);
         expect(worldStatusLabel(WORLD_STATUS.OFFLINE)).toBe('Offline');
     });
 });

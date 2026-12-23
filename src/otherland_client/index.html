@@ -67,6 +67,18 @@
 
             <!-- TreeHouse first, network second -->
             <div id="otherland-tab" class="tab">
+                <div id="quick-connect-invitation" class="treehouse-invite-card">
+                    <div>
+                        <p class="treehouse-invite-kicker">TreeHouse Invite</p>
+                        <p id="treehouse-invite-host">A friend invited you to their TreeHouse.</p>
+                        <p id="treehouse-invite-status"><span class="world-status-badge is-online">Online</span></p>
+                        <div id="quickconnect-buttons">
+                            <button id="join-quick-connect">Enter TreeHouse</button>
+                            <button id="dismiss-treehouse-invite" type="button">Dismiss</button>
+                            <button id="enter-friends-treehouse">Enter Friend's TreeHouse</button>
+                        </div>
+                    </div>
+                </div>
                 <h1>TreeHouse <span id="treehouse-status-badge" class="world-status-badge is-offline">Offline</span></h1>
                 <p id="treehouse-lead">Free on this device. Walk and compose without Cardinal or a sign-in.</p>
 
@@ -88,6 +100,7 @@
                             <th><p>Owner</p></th>
                             <th><p>Cycles</p></th>
                             <th><p>Status</p></th>
+                            <th><p>Connect</p></th>
                         </tr>
                     </table>
                 </div>
@@ -106,18 +119,6 @@
                     <button id="request-node-access-btn" type="button">Request node access</button>
                 </div>
                 
-                <div id="quick-connect-invitation" class="treehouse-invite-card">
-                    <div>
-                        <p class="treehouse-invite-kicker">TreeHouse Invite</p>
-                        <p id="treehouse-invite-host">A friend invited you to their TreeHouse.</p>
-                        <p id="treehouse-invite-status"><span class="world-status-badge is-online">Online</span></p>
-                        <div id="quickconnect-buttons">
-                            <button id="join-quick-connect">Enter TreeHouse</button>
-                            <button id="dismiss-treehouse-invite" type="button">Dismiss</button>
-                            <button id="enter-friends-treehouse">Enter Friend's TreeHouse</button>
-                        </div>
-                    </div>
-                </div>
             </div>
 
             <!-- Profile -->
@@ -929,7 +930,7 @@
             <label>Accent <input type="color" id="avatar-color-accent" value="#ffd27a"></label>
             <label>Name <input type="text" id="avatar-display-name" maxlength="32" placeholder="Nametag"></label>
             <label><input type="checkbox" id="avatar-nametag" checked> Show nametag</label>
-            <label>Custom GLB / VRM <input type="file" id="avatar-custom-file" accept=".glb,.vrm,model/gltf-binary"></label>
+            <label class="avatar-file-label">Custom GLB / VRM <input type="file" id="avatar-custom-file" accept=".glb,.vrm,model/gltf-binary"></label>
             <p id="avatar-custom-status" role="status"></p>
             <div id="avatar-container"></div>
             <button id="back-avatar-btn">Back</button>

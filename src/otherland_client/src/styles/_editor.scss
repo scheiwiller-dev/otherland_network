@@ -431,6 +431,13 @@ body.editor-mode-active {
   }
 
   #scene-editor-behavior-text,
+  #scene-editor-material-tint,
+  #scene-editor-material-emissive,
+  #scene-editor-texture-library {
+    background: #1a1f24;
+    color: $secondary-color;
+  }
+
   #scene-editor-material-file,
   #avatar-custom-file {
     background: #1a1f24;

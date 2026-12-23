@@ -73,6 +73,26 @@ export function liveJoinBlockMessage(lifecycle) {
     return '';
 }
 
+export function formatGraceDuration(minutes, overrideSeconds = 0) {
+    const seconds = Number(overrideSeconds);
+    if (Number.isFinite(seconds) && seconds > 0) {
+        const whole = Math.round(seconds);
+        return `${whole} second${whole === 1 ? '' : 's'}`;
+    }
+    const value = Number(minutes) || 0;
+    return `${value} minute${value === 1 ? '' : 's'}`;
+}
+
+/** What a live visitor should do after a lifecycle poll or PeerJS update. Hosts stay to edit. */
+export function visitorMaintenanceAction(lifecycle, { inWorld = false, canStay = false, now = Date.now() } = {}) {
+    if (!inWorld || canStay) return 'stay';
+    const state = normalizeLifecycle(lifecycle);
+    if (state.phase === WORLD_PHASE.EDITING) return 'eject';
+    if (state.phase === WORLD_PHASE.EJECTING && remainingMs(state, now) <= 0) return 'eject';
+    if (state.phase === WORLD_PHASE.EJECTING) return 'countdown';
+    return 'stay';
+}
+
 export function formatCountdown(ms) {
     const total = Math.max(0, Math.ceil(ms / 1000));
     const minutes = Math.floor(total / 60);

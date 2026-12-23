@@ -113,6 +113,13 @@
     background: rgba(6, 12, 18, 0.96);
   }
 
+  &.is-maintenance #app-dialog-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+
   #app-dialog-select {
     width: 100%;
     margin: 0 0 16px;

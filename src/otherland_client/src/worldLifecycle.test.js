@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
     GRACE_MINUTES,
     formatCountdown,
+    formatGraceDuration,
     graceMs,
+    visitorMaintenanceAction,
     liveJoinAllowed,
     liveJoinBlockMessage,
     normalizeLifecycle,
@@ -33,5 +35,27 @@ describe('world lifecycle', () => {
         expect(remainingMs(ejecting, now)).toBe(5_000);
         expect(formatCountdown(65_000)).toBe('1:05');
         expect(normalizeLifecycle({ phase: { editing: null }, ejectAt: 0 }).phase).toBe('editing');
+    });
+
+    it('formats the e2e grace override and ejects live visitors after polling', () => {
+        expect(formatGraceDuration(1, 5)).toBe('5 seconds');
+        expect(formatGraceDuration('1', 0)).toBe('1 minute');
+        const now = 1_000;
+        expect(visitorMaintenanceAction(
+            { phase: 'ejecting', ejectAt: now + 4_000 },
+            { inWorld: true, canStay: false, now },
+        )).toBe('countdown');
+        expect(visitorMaintenanceAction(
+            { phase: 'ejecting', ejectAt: now },
+            { inWorld: true, canStay: false, now },
+        )).toBe('eject');
+        expect(visitorMaintenanceAction(
+            { phase: 'editing', ejectAt: 0 },
+            { inWorld: true, canStay: false, now },
+        )).toBe('eject');
+        expect(visitorMaintenanceAction(
+            { phase: 'editing', ejectAt: 0 },
+            { inWorld: true, canStay: true, now },
+        )).toBe('stay');
     });
 });

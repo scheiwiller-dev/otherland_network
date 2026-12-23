@@ -2,6 +2,7 @@
 import { nodeSettings } from '../runtime/nodeState.js';
 import { user } from '../runtime/userState.js';
 import { currentLifecycle } from '../worldRuntime.js';
+import { loadTreehouseLifecycle } from '../storage/treehouseStore.js';
 import { applyStatusBadge, deriveWorldStatus } from '../worldStatus.js';
 import { nodeHeading } from '../nodeListLabel.js';
 
@@ -24,6 +25,7 @@ function activeWorldName() {
     if (type === 1) return nodeSettings.nodeOwner ? `TreeHouse of ${nodeSettings.nodeOwner}` : 'Friend TreeHouse';
     const match = (nodeSettings.availableNodes || []).find((node) => node.canisterId === nodeSettings.nodeId);
     if (match) return nodeHeading(match);
+    if (nodeSettings.nodeTitle) return nodeSettings.nodeTitle;
     if (type === 2) return 'My Node';
     if (type === 3) return nodeSettings.nodeOwnerPrincipal || nodeSettings.nodeId || 'User Node';
     return 'Otherland';
@@ -33,9 +35,10 @@ export function currentWorldStatus() {
     const type = nodeSettings.nodeType;
     const phase = currentLifecycle().phase;
     if (type === 0 || type === 1) {
+        const ownerInsideOwnTreehouse = type === 0 && liveMode();
         return deriveWorldStatus({
             kind: 'treehouse',
-            hostingOpen: type === 1 ? true : Boolean(nodeSettings.peerNetworkAllowed),
+            hostingOpen: type === 1 || ownerInsideOwnTreehouse || Boolean(nodeSettings.peerNetworkAllowed),
             reachable: true,
             phase,
         });
@@ -61,16 +64,22 @@ export function refreshAppTopbar({ guest = null } = {}) {
     if (name) name.textContent = liveMode() || nodeSettings.nodeType ? activeWorldName() : 'Otherland';
     const status = currentWorldStatus();
     applyStatusBadge(document.getElementById('app-topbar-status'), status);
+    const treehousePhase = (nodeSettings.nodeType === 0 || nodeSettings.nodeType === 1)
+        ? currentLifecycle().phase
+        : loadTreehouseLifecycle().phase;
     applyStatusBadge(document.getElementById('treehouse-status-badge'), deriveWorldStatus({
         kind: 'treehouse',
-        hostingOpen: Boolean(nodeSettings.peerNetworkAllowed),
+        hostingOpen: Boolean(nodeSettings.peerNetworkAllowed) || (nodeSettings.nodeType === 0 && liveMode()),
         reachable: true,
-        phase: currentLifecycle().phase,
+        phase: treehousePhase,
     }));
+    const nodePhase = (nodeSettings.nodeType === 2 || nodeSettings.nodeType === 3)
+        ? currentLifecycle().phase
+        : 'live';
     applyStatusBadge(document.getElementById('node-settings-status-badge'), deriveWorldStatus({
         kind: 'node',
         reachable: Boolean(nodeSettings.userOwnedNodes?.[0] || nodeSettings.nodeId),
-        phase: currentLifecycle().phase,
+        phase: nodePhase,
     }));
 
     const identity = document.getElementById('app-topbar-user');

@@ -122,6 +122,28 @@
   }
 }
 
+#main-menu input[type='file'],
+#wasm-file-input,
+#avatar-custom-file,
+#scene-editor-material-file {
+  background: #1a1f24;
+  color: #e8fff8;
+  border: 1px solid #3ee0c5;
+  border-radius: 5px;
+  padding: 6px;
+}
+
+#main-menu input[type='file']::file-selector-button,
+#wasm-file-input::file-selector-button,
+#avatar-custom-file::file-selector-button,
+#scene-editor-material-file::file-selector-button {
+  background: #111;
+  color: #e8fff8;
+  border: 1px solid #3ee0c5;
+  border-radius: 4px;
+  margin-right: 8px;
+}
+
 #main-menu input[type='text'],
 #main-menu input[type='number'],
 #main-menu input[type='url'],

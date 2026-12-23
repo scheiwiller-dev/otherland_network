@@ -5,7 +5,9 @@ import { openLockedFeature } from './lockedFeature.js';
 import {
     GRACE_MINUTES,
     WORLD_PHASE,
+    formatGraceDuration,
 } from '../worldLifecycle.js';
+import { localE2eGraceSeconds } from '../localDevOverrides.js';
 import {
     assertLiveJoinAllowed,
     beginWorldEject,
@@ -67,6 +69,7 @@ export async function requestEditWorld() {
     if (liveCount <= 0) {
         try {
             await flagWorldEditing();
+            import('../nodeManager.js').then(({ refreshNodeDirectoryStatuses }) => refreshNodeDirectoryStatuses()).catch(() => {});
         } catch (error) {
             if (!canManageWorld()) {
                 log.warn('Builder entering edit on an empty world without flag permission', error);
@@ -96,12 +99,13 @@ export async function requestEditWorld() {
     if (!grace) return false;
     try {
         await beginWorldEject(Number(grace));
+        import('../nodeManager.js').then(({ refreshNodeDirectoryStatuses }) => refreshNodeDirectoryStatuses()).catch(() => {});
         if (currentLifecycle().phase === WORLD_PHASE.EDITING) {
             return enterEditModeNow();
         }
         await showNoticeDialog({
             title: 'Entering Maintenance',
-            message: `Live visitors have ${grace} minute${grace === '1' ? '' : 's'} to leave. Maintenance starts when the timer ends or the last live user leaves.`,
+            message: `Live visitors have ${formatGraceDuration(grace, localE2eGraceSeconds())} to leave. Maintenance starts when the timer ends or the last live user leaves.`,
         });
         return false;
     } catch (error) {
@@ -126,6 +130,7 @@ export async function requestFlagLive() {
             message: 'Live visitors can join this world again.',
         });
         refreshWorldLifecycleButtons();
+        import('../nodeManager.js').then(({ refreshNodeDirectoryStatuses }) => refreshNodeDirectoryStatuses()).catch(() => {});
     } catch (error) {
         await showNoticeDialog({
             title: 'Bring Online',
