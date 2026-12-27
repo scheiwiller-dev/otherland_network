@@ -18,9 +18,12 @@ export function buildTreehouseEntries({
         peerId: null,
         label: ownLabel,
         host: 'You',
+        ownerPrincipal: '',
+        ownerUsername: '',
         owned: true,
         invite: false,
         canForget: false,
+        friend: false,
     }];
 
     const inviteId = String(invitePeerId || '').trim();
@@ -31,25 +34,33 @@ export function buildTreehouseEntries({
             peerId: inviteId,
             label: String(inviteLabel || '').trim() || shortPeerLabel(inviteId),
             host: inviteId,
+            ownerPrincipal: '',
+            ownerUsername: '',
             owned: false,
             invite: true,
             canForget: false,
+            friend: false,
         });
     }
 
     for (const item of Array.isArray(visited) ? visited : []) {
         const peerId = String(item?.peerId || '').trim();
         if (!peerId || peerId === inviteId) continue;
+        const ownerUsername = String(item.ownerUsername || '').trim();
+        const ownerPrincipal = String(item.ownerPrincipal || '').trim();
         entries.push({
             id: `visited:${peerId}`,
             kind: 'visited',
             peerId,
             label: String(item.label || '').trim() || shortPeerLabel(peerId),
-            host: peerId,
+            host: ownerUsername || ownerPrincipal || peerId,
+            ownerPrincipal,
+            ownerUsername,
             owned: false,
             invite: false,
             canForget: true,
             lastVisitedAt: item.lastVisitedAt || 0,
+            friend: false,
         });
     }
 

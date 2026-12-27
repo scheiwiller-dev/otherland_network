@@ -95,11 +95,9 @@
 
 .avatar-policy-panel,
 .standard-avatar-panel,
-.profile-avatar-panel {
+.profile-avatar-panel,
+.profile-avatar-section {
   margin: 16px 0;
-  padding: 12px;
-  border: 1px solid rgba($primary-color, 0.35);
-  border-radius: 8px;
 
   select,
   input[type='text'] {
@@ -113,6 +111,14 @@
   button {
     @include button-style;
   }
+}
+
+.avatar-policy-panel,
+.standard-avatar-panel,
+.profile-avatar-panel {
+  padding: 12px;
+  border: 1px solid rgba($primary-color, 0.35);
+  border-radius: 8px;
 }
 
 .standard-avatar-preview {

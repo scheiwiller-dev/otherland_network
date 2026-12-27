@@ -147,7 +147,7 @@ function bindDocument(doc) {
 
 function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger, choices }) {
     const doc = currentDocument();
-    const emptyResult = mode === 'confirm' ? false : (mode === 'pick' || mode === 'select') ? null : undefined;
+    const emptyResult = mode === 'confirm' ? false : (mode === 'pick' || mode === 'select' || mode === 'checkbox') ? null : undefined;
     if (!doc || typeof doc.getElementById !== 'function') {
         return Promise.resolve(emptyResult);
     }
@@ -195,9 +195,14 @@ function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger, c
                 finish(select ? select.value : null);
                 return;
             }
+            if (mode === 'checkbox') {
+                const boxes = optionsEl?.querySelectorAll?.('input[type="checkbox"]') || [];
+                finish([...boxes].filter((box) => box.checked && !box.disabled).map((box) => box.value));
+                return;
+            }
             finish(mode === 'confirm' ? true : undefined);
         };
-        const onCancel = () => finish(mode === 'confirm' ? false : (mode === 'pick' || mode === 'select') ? null : undefined);
+        const onCancel = () => finish(mode === 'confirm' ? false : (mode === 'pick' || mode === 'select' || mode === 'checkbox') ? null : undefined);
         const onModalClick = (event) => {
             if (event.target === modal) onCancel();
         };
@@ -219,6 +224,30 @@ function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger, c
                 select.appendChild(option);
             }
             optionsEl.appendChild(select);
+        }
+
+        if (mode === 'checkbox' && optionsEl && Array.isArray(choices)) {
+            optionsEl.classList.remove('hidden');
+            for (const choice of choices) {
+                const row = doc.createElement('label');
+                row.className = 'app-dialog-check';
+                const input = doc.createElement('input');
+                input.type = 'checkbox';
+                input.value = choice.id;
+                input.checked = Boolean(choice.checked);
+                input.disabled = Boolean(choice.disabled);
+                const text = doc.createElement('span');
+                text.textContent = choice.label;
+                row.appendChild(input);
+                row.appendChild(text);
+                if (choice.hint) {
+                    const hint = doc.createElement('small');
+                    hint.className = 'app-dialog-check-hint';
+                    hint.textContent = choice.hint;
+                    row.appendChild(hint);
+                }
+                optionsEl.appendChild(row);
+            }
         }
 
         if (mode === 'pick' && optionsEl && Array.isArray(choices)) {
@@ -314,6 +343,25 @@ export function showSelectDialog({
 } = {}) {
     return enqueue(() => openDialog({
         mode: 'select',
+        title,
+        message,
+        confirmLabel,
+        cancelLabel,
+        danger: false,
+        choices,
+    }));
+}
+
+/** Multi-select checkboxes. Resolves selected ids, or null on cancel. */
+export function showCheckboxDialog({
+    title = 'Choose',
+    message = '',
+    choices = [],
+    confirmLabel = 'Save',
+    cancelLabel = 'Cancel',
+} = {}) {
+    return enqueue(() => openDialog({
+        mode: 'checkbox',
         title,
         message,
         confirmLabel,

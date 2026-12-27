@@ -4,15 +4,19 @@ import { getAccessibleCanisters, getAdministratorActor, nodeSettings } from './n
 import { ADMINISTRATOR_CALL_TIMEOUT_MS, ADMINISTRATOR_UNREACHABLE, withTimeout } from './network.js';
 import { reportAdministratorUnavailable } from './networkStatus.js';
 import { lookupPersonLabel, renderPerson } from './principalLabel.js';
-import { showConfirmDialog, showNoticeDialog, showPickerDialog } from './ui/dialogs.js';
+import { showCheckboxDialog, showConfirmDialog, showNoticeDialog } from './ui/dialogs.js';
 import { user } from './runtime/userState.js';
 import {
     inviteNodePlan,
     listOwnedNodes,
-    nodePickerLabel,
-    nodeShareLink,
     visitNodeState,
 } from './friendNodes.js';
+import { accessDiff, nodeAccessState } from './friendAccess.js';
+import { friendWorldLabel } from './friendWorld.js';
+import { applyListFilter, getListFilter } from './listFilters.js';
+import { paginateList } from './listPagination.js';
+import { refreshFilterButtons, showListFilterDialog } from './ui/listFilterDialog.js';
+import { inviteCopyText } from './inviteLinks.js';
 import { formatInviteExpiry, invitationRecord, invitationToken, invitePath } from './inviteLinks.js';
 import { refreshBlockedUsers } from './personalBlocks.js';
 import {
@@ -25,6 +29,8 @@ import { createLogger } from './utils/logger.js';
 
 const log = createLogger('friends');
 let friendsListInflight = null;
+let friendsPage = 1;
+let friendsFilterBound = false;
 
 function setPendingBadge(count) {
     const badge = document.getElementById('profile-pending-badge');
@@ -80,32 +86,19 @@ async function visitFriendNode(friendPrincipal, friendLabel) {
     log.info('Visiting node for', friendLabel, state.node.canisterId);
 }
 
-async function grantFriendNodeAccess(friendPrincipal, friendLabel, node) {
-    const confirmed = await showConfirmDialog({
-        title: 'Invite to my node',
-        message: `Grant ${friendLabel} access to ${nodePickerLabel(node)}?`,
-        confirmLabel: 'Invite',
-        cancelLabel: 'Cancel',
-    });
-    if (!confirmed) return;
-
-    const actor = await getAdministratorActor();
-    const result = await actor.addAllowedUser(
-        Principal.fromText(node.canisterId),
-        friendPrincipal,
-    );
-    if (result && typeof result === 'object' && 'err' in result) {
-        await showNoticeDialog({ title: 'Invite to my node', message: 'Error: ' + result.err });
-        return;
+async function allowedUsersForNode(actor, node) {
+    const owner = node?.owner || user.getUserPrincipal();
+    if (typeof actor.getAllowedUsersFor === 'function' && owner) {
+        try {
+            return await actor.getAllowedUsersFor(Principal.fromText(owner));
+        } catch {
+            // Fall back to the caller's allow-list.
+        }
     }
-
-    const link = typeof window !== 'undefined'
-        ? nodeShareLink(window.location.origin, node.canisterId)
-        : node.canisterId;
-    await showNoticeDialog({
-        title: 'Invite to my node',
-        message: `${friendLabel} can now visit ${nodePickerLabel(node)}. Node link: ${link}`,
-    });
+    if (typeof actor.getAllowedUsers === 'function') {
+        return actor.getAllowedUsers();
+    }
+    return [];
 }
 
 async function inviteFriendToNode(friendPrincipal, friendLabel) {
@@ -122,21 +115,64 @@ async function inviteFriendToNode(friendPrincipal, friendLabel) {
         return;
     }
 
-    let chosen = plan.nodes[0];
-    if (plan.kind === 'pick') {
-        const picked = await showPickerDialog({
-            title: 'Invite to my node',
-            message: `Choose which node ${friendLabel} may visit.`,
-            choices: plan.nodes.map((node) => ({
-                id: node.canisterId,
-                label: nodePickerLabel(node),
-            })),
+    const actor = await getAdministratorActor();
+    const choices = [];
+    const previouslyInvited = [];
+    for (const node of plan.nodes) {
+        const allowed = await allowedUsersForNode(actor, node);
+        const state = nodeAccessState(node, friendPrincipal, allowed);
+        if (state.invited) previouslyInvited.push(node.canisterId);
+        choices.push({
+            id: node.canisterId,
+            label: state.title,
+            hint: [state.label, node.canisterId !== state.title ? node.canisterId : ''].filter(Boolean).join(' · '),
+            checked: state.hasAccess,
+            disabled: state.isPublic,
         });
-        if (!picked) return;
-        chosen = plan.nodes.find((node) => node.canisterId === picked) || chosen;
     }
 
-    await grantFriendNodeAccess(friendPrincipal, friendLabel, chosen);
+    const selected = await showCheckboxDialog({
+        title: 'Invite to my node',
+        message: `Choose which nodes ${friendLabel} may visit. Uncheck a node to revoke access.`,
+        choices,
+        confirmLabel: 'Save',
+        cancelLabel: 'Cancel',
+    });
+    if (!selected) return;
+
+    const nextInvited = selected.filter((id) => {
+        const node = plan.nodes.find((entry) => entry.canisterId === id);
+        return node && !node.isPublic;
+    });
+    const diff = accessDiff(previouslyInvited, nextInvited);
+    const errors = [];
+    for (const canisterId of diff.grant) {
+        const result = await actor.addAllowedUser(Principal.fromText(canisterId), friendPrincipal);
+        const message = canisterError(result);
+        if (message) errors.push(message);
+    }
+    for (const canisterId of diff.revoke) {
+        const node = plan.nodes.find((entry) => entry.canisterId === canisterId);
+        if (node?.isPublic) continue;
+        const result = typeof actor.removeAllowedUser === 'function'
+            ? await actor.removeAllowedUser(Principal.fromText(canisterId), friendPrincipal)
+            : await actor.removeAllowed(friendPrincipal);
+        const message = canisterError(result);
+        if (message) errors.push(message);
+    }
+    if (errors.length) {
+        await showNoticeDialog({ title: 'Invite to my node', message: 'Error: ' + errors[0] });
+        return;
+    }
+    const granted = diff.grant.length;
+    const revoked = diff.revoke.length;
+    const summary = granted || revoked
+        ? `${friendLabel} access updated${granted ? ` · invited to ${granted}` : ''}${revoked ? ` · revoked ${revoked}` : ''}.`
+        : `${friendLabel} already has the selected access.`;
+    await showNoticeDialog({
+        title: 'Invite to my node',
+        message: summary,
+    });
 }
 
 async function confirmRemoveFriend(principal, label) {
@@ -213,11 +249,72 @@ export async function updateFriendsList() {
     return friendsListInflight;
 }
 
+function bindFriendsFilter() {
+    if (friendsFilterBound || typeof document === 'undefined') return;
+    const button = document.getElementById('friends-filter-btn');
+    if (!button) return;
+    friendsFilterBound = true;
+    button.addEventListener('click', async () => {
+        const next = await showListFilterDialog('friends', { title: 'Filter Friends' });
+        if (!next) return;
+        friendsPage = 1;
+        updateFriendsList();
+    });
+    refreshFilterButtons();
+}
+
+function renderFriendsPager(page) {
+    const host = document.getElementById('friends-pagination');
+    if (!host) return;
+    host.innerHTML = '';
+    if (!page.paginated) {
+        host.classList.add('hidden');
+        return;
+    }
+    host.classList.remove('hidden');
+    const prev = document.createElement('button');
+    prev.type = 'button';
+    prev.textContent = 'Previous';
+    prev.disabled = !page.hasPrevious;
+    prev.addEventListener('click', () => {
+        friendsPage = page.page - 1;
+        updateFriendsList();
+    });
+    const label = document.createElement('span');
+    label.className = 'list-page-label';
+    label.textContent = page.label;
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.textContent = 'Next';
+    next.disabled = !page.hasNext;
+    next.addEventListener('click', () => {
+        friendsPage = page.page + 1;
+        updateFriendsList();
+    });
+    host.append(prev, label, next);
+}
+
 async function loadFriendsList() {
+    bindFriendsFilter();
     const actor = await getAdministratorActor();
     if (!actor) {
         log.error("Not connected to Administrator canister");
         return;
+    }
+    try {
+        const { ensureAdministratorUsername } = await import('./usernameSync.js');
+        const { Principal } = await import('@icp-sdk/core/principal');
+        const principalText = user.getUserPrincipal();
+        if (principalText) {
+            await ensureAdministratorUsername({
+                administrator: actor,
+                principal: Principal.fromText(principalText),
+                storage: typeof localStorage === 'undefined' ? null : localStorage,
+                username: user.getUserName(),
+            });
+        }
+    } catch (error) {
+        log.warn('Could not ensure username registration:', error);
     }
     const friends = await withTimeout(actor.getFriends(), ADMINISTRATOR_CALL_TIMEOUT_MS, ADMINISTRATOR_UNREACHABLE);
     try {
@@ -377,7 +474,20 @@ async function loadFriendsList() {
                 const row = document.createElement('div');
                 const text = document.createElement('span');
                 text.className = 'principal-id';
-                text.textContent = `${invitePath(token)} · ${formatInviteExpiry(invitation.expiration)}`;
+                const inviteUrl = typeof window !== 'undefined'
+                    ? `${window.location.origin}${invitePath(token)}`
+                    : invitePath(token);
+                text.textContent = `${inviteUrl} · ${formatInviteExpiry(invitation.expiration)}`;
+                const copyBtn = document.createElement('button');
+                copyBtn.textContent = 'Copy link';
+                copyBtn.style.margin = '5px';
+                copyBtn.addEventListener('click', async () => {
+                    try {
+                        await navigator.clipboard.writeText(inviteCopyText(text.textContent, inviteUrl));
+                    } catch (error) {
+                        log.warn('Could not copy invite link:', error);
+                    }
+                });
                 const cancelBtn = document.createElement('button');
                 cancelBtn.textContent = 'Cancel';
                 cancelBtn.style.margin = '5px';
@@ -390,6 +500,7 @@ async function loadFriendsList() {
                     await updateFriendsList();
                 });
                 row.appendChild(text);
+                row.appendChild(copyBtn);
                 row.appendChild(cancelBtn);
                 outgoingDiv.appendChild(row);
             });
@@ -415,10 +526,35 @@ async function loadFriendsList() {
     table.appendChild(headerRow);
 
     const hudEntries = [];
+    const friendRows = [];
+    const accessibleNodeIds = (availableNodes || []).map((node) => node.canisterId).filter(Boolean);
+    const accessibleOwners = (availableNodes || []).map((node) => node.owner).filter(Boolean);
     for (const principal of friends) {
         const label = await lookupPersonLabel(actor, principal);
-        const status = presenceByPrincipal.get(principal.toText()) || presenceFor(principal.toText()).status;
+        const presence = presenceRows.find((row) => row.principal === principal.toText()) || presenceFor(principal.toText());
+        const status = presenceByPrincipal.get(principal.toText()) || presence.status;
+        const worldLabel = friendWorldLabel(presence.world, { accessibleNodeIds, accessibleOwners });
         hudEntries.push({ label: label.primary, principal: principal.toText(), status });
+        friendRows.push({
+            principal,
+            label,
+            status,
+            worldLabel,
+            name: label.primary,
+            owned: false,
+        });
+    }
+    const filteredFriends = applyListFilter(friendRows, getListFilter('friends'), {
+        nameOf: (entry) => entry.name,
+        statusOf: (entry) => entry.status,
+        ownedOf: () => false,
+        searchOf: (entry) => [entry.name, entry.principal.toText(), entry.worldLabel],
+    });
+    const page = paginateList(filteredFriends, friendsPage);
+    friendsPage = page.page;
+
+    for (const entry of page.items) {
+        const { principal, label, status, worldLabel } = entry;
         const row = document.createElement('tr');
         
         const cellPrincipal = document.createElement('td');
@@ -427,6 +563,12 @@ async function loadFriendsList() {
         badge.className = `presence-badge is-${status}`;
         badge.textContent = presenceBadgeLabel(status);
         cellPrincipal.appendChild(badge);
+        if (worldLabel) {
+            const world = document.createElement('div');
+            world.className = 'friend-world';
+            world.textContent = worldLabel;
+            cellPrincipal.appendChild(world);
+        }
 
         const cellActions = document.createElement('td');
 
@@ -478,7 +620,9 @@ async function loadFriendsList() {
         table.appendChild(row);
     }
     friendsList.appendChild(table);
+    renderFriendsPager(page);
     renderFriendsHud(hudEntries);
+    refreshFilterButtons();
 
     const blockedDiv = document.getElementById('blocked-users');
     if (blockedDiv) {
@@ -552,6 +696,22 @@ export async function handleInvitation() {
             const actor = await getAdministratorActor();
             const result = await actor.acceptFriendInvitation(inviteToken);
             if ('ok' in result) {
+                try {
+                    const { ensureAdministratorUsername } = await import('./usernameSync.js');
+                    const { invalidateUsernameCache } = await import('./principalLabel.js');
+                    const principalText = user.getUserPrincipal();
+                    if (principalText) {
+                        await ensureAdministratorUsername({
+                            administrator: actor,
+                            principal: Principal.fromText(principalText),
+                            storage: typeof localStorage === 'undefined' ? null : localStorage,
+                            username: user.getUserName(),
+                        });
+                        invalidateUsernameCache();
+                    }
+                } catch (error) {
+                    log.warn('Could not register username after invite accept:', error);
+                }
                 await showNoticeDialog({ title: 'Friends', message: 'Friend request accepted' });
                 window.history.replaceState({}, document.title, window.location.pathname);
                 await updateFriendsList(); // Refresh list after accepting invitation

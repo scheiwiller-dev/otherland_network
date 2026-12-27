@@ -193,6 +193,10 @@ module {
     canReadPositions(owner, allowedReaders, players, caller)
   };
 
+  public func sharePresenceWorld(isNode : Bool, viewerCanAccess : Bool) : Bool {
+    if (isNode) { viewerCanAccess } else { true }
+  };
+
   public func presenceStatus(lastSeen : Int, now : Int) : Types.PresenceStatus {
     if (lastSeen <= 0) { return #offline };
     let age = Int.abs(now - lastSeen);

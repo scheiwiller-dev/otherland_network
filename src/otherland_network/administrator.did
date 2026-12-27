@@ -13,6 +13,19 @@ type Result =
    err: text;
    ok;
  };
+type PresenceWorldKind = 
+ variant {
+   menu;
+   node;
+   treehouse;
+ };
+type PresenceWorld = 
+ record {
+   kind: PresenceWorldKind;
+   nodeId: opt principal;
+   owner: opt principal;
+   title: text;
+ };
 type PresenceStatus = 
  variant {
    away;
@@ -61,6 +74,7 @@ type FriendPresence =
    friend: principal;
    lastSeen: int;
    status: PresenceStatus;
+   world: opt PresenceWorld;
  };
 type DirectoryNode = 
  record {
@@ -167,6 +181,7 @@ service : {
   isUsernameTaken: (name: text) -> (bool) query;
   listNodes: () -> (vec DirectoryNode) query;
   recordHeartbeat: () -> ();
+  recordPresence: (world: PresenceWorld) -> ();
   registerUsername: (name: text, user: principal) -> (Result);
   removeAllowed: (allowed: principal) -> (Result);
   removeFriend: (friend: principal) -> ();

@@ -27,7 +27,9 @@ export async function lookupPersonLabel(actor, principal) {
     try {
         const nameOpt = await actor.getUsername(principal);
         const label = personLabel(principalText, nameOpt);
-        usernameCache.set(principalText, { at: Date.now(), label });
+        if (label.secondary) {
+            usernameCache.set(principalText, { at: Date.now(), label });
+        }
         return label;
     } catch (error) {
         log.error('Failed to look up username:', error);

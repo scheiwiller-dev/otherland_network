@@ -522,6 +522,18 @@ export const online = {
                         this.khetLoadingGoal = data.value.totalSize;
                         this.nodeConfig = data.value;
                         nodeSettings.importNodeConfig(data.value);
+                        if (nodeSettings.nodeType === 1 && this.remoteID) {
+                            import('./visitedTreehouses.js').then(({ rememberVisitedTreehouse }) => {
+                                rememberVisitedTreehouse({
+                                    peerId: this.remoteID,
+                                    label: data.value.ownerUsername
+                                        ? `${data.value.ownerUsername}'s TreeHouse`
+                                        : (nodeSettings.remoteTreehouseLabel || undefined),
+                                    ownerPrincipal: data.value.ownerPrincipal || '',
+                                    ownerUsername: data.value.ownerUsername || '',
+                                });
+                            }).catch(() => {});
+                        }
                         document.getElementById('download-container').style.display = 'block';
                         this.send("request-khetlist", "", peerId);
                         this.send("request-screenlist", "", peerId);

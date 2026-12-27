@@ -28,6 +28,7 @@ describe('friend node helpers', () => {
         expect(inviteNodePlan([]).reason).toMatch(/Create a node first/);
         expect(inviteNodePlan([ownedA]).kind).toBe('single');
         expect(inviteNodePlan([ownedA, ownedB]).kind).toBe('pick');
+        expect(inviteNodePlan([ownedA, ownedB]).nodes.map((node) => node.title || node.canisterId)).toEqual(['Dock', 'bbbbb-bb']);
         expect(nodeShareLink('https://otherland.example', 'aaaaa-aa')).toBe('https://otherland.example/?node=aaaaa-aa');
     });
 

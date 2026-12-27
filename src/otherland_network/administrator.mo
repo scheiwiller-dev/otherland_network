@@ -86,6 +86,7 @@ actor Administrator {
   var nodeAccessRequestsEntries : [(Principal, [NodeAccessRequest])] = [];
   var nodeRolesEntries : [(Principal, [(Principal, StoredNodeRole)])] = [];
   var lastSeenEntries : [(Principal, Int)] = [];
+  var presenceWorldEntries : [(Principal, Types.PresenceWorld)] = [];
 
   // In-memory HashMaps reconstructed from stable data
   transient var registry = Map.fromIter<Principal, Principal>(
@@ -150,6 +151,10 @@ actor Administrator {
     lastSeenEntries.values(),
     principalCompare
   );
+  transient var presenceWorlds = Map.fromIter<Principal, Types.PresenceWorld>(
+    presenceWorldEntries.values(),
+    principalCompare
+  );
   
   // Upgrade hooks to save and restore HashMap data
   system func preupgrade() {
@@ -188,6 +193,7 @@ actor Administrator {
       )
     );
     lastSeenEntries := lastSeen.entries().toArray();
+    presenceWorldEntries := presenceWorlds.entries().toArray();
   };
 
   system func postupgrade() {
@@ -254,6 +260,10 @@ actor Administrator {
     );
     lastSeen := Map.fromIter<Principal, Int>(
       lastSeenEntries.values(),
+      principalCompare
+    );
+    presenceWorlds := Map.fromIter<Principal, Types.PresenceWorld>(
+      presenceWorldEntries.values(),
       principalCompare
     );
   };
@@ -1516,6 +1526,48 @@ actor Administrator {
     };
   };
 
+  public shared({ caller }) func recordPresence(world : Types.PresenceWorld) : async () {
+    if (caller.isAnonymous()) { return };
+    lastSeen.add(principalCompare, caller, Time.now());
+    presenceWorlds.add(principalCompare, caller, world);
+    if (lastSeen.size() > Presence.PRESENCE_PRUNE_WATERMARK) {
+      persistLastSeen();
+    };
+  };
+
+  func visiblePresenceWorld(viewer : Principal, friend : Principal) : ?Types.PresenceWorld {
+    switch (presenceWorlds.get(principalCompare, friend)) {
+      case null { null };
+      case (?world) {
+        switch (world.kind) {
+          case (#menu) { null };
+          case (#treehouse) { ?world };
+          case (#node) {
+            let owner = switch (world.owner) {
+              case (?value) { value };
+              case null {
+                switch (world.nodeId) {
+                  case (?canisterId) {
+                    var found : ?Principal = null;
+                    for ((registeredOwner, registeredId) in registry.entries()) {
+                      if (registeredId == canisterId) { found := ?registeredOwner };
+                    };
+                    switch (found) {
+                      case (?value) { value };
+                      case null { return null };
+                    }
+                  };
+                  case null { return null };
+                }
+              };
+            };
+            if (Presence.sharePresenceWorld(true, canAccessNode(viewer, owner))) { ?world } else { null }
+          };
+        }
+      };
+    }
+  };
+
   public query({ caller }) func getFriendPresence() : async [FriendPresence] {
     let now = Time.now();
     let friends = switch (friendLists.get(principalCompare, caller)) {
@@ -1528,6 +1580,7 @@ actor Administrator {
         friend;
         lastSeen = seen;
         status = Presence.presenceStatus(seen, now);
+        world = visiblePresenceWorld(caller, friend);
       }
     })
   };

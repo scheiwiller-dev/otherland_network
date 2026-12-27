@@ -153,6 +153,7 @@ export function renderDirectorySettings() {
         'directory-active-status',
         `Active directory: ${directoryLabel(active)}${active.canisterId ? ` (${active.canisterId})` : ''}`,
     );
+    setStatus('nodes-directory-active', directoryLabel(active));
     setStatus('directory-add-status', '');
 }
 

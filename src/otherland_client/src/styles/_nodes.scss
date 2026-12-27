@@ -28,6 +28,14 @@
         table tr td button {
           margin: 0 8px 0 0;
           width: 125px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          text-align: center;
+        }
+
+        table tr td button.connect-btn {
+          width: 125px;
         }
 
         table tr td.row-actions {
@@ -45,7 +53,8 @@
       }
 
       .owner-pill,
-      .invite-pill {
+      .invite-pill,
+      .friend-pill {
         display: inline-flex;
         align-items: center;
         margin-left: 8px;
@@ -67,7 +76,14 @@
         color: #3ee0c5;
       }
 
-      .list-pagination {
+      .friend-pill {
+        border: 1px solid #c9a227;
+        color: #f3d27a;
+        background: rgba(201, 162, 39, 0.12);
+      }
+
+      .list-pagination,
+      #friends-pagination {
         display: flex;
         align-items: center;
         gap: 12px;
@@ -107,24 +123,64 @@
         line-height: 1.4;
       }
 
+      .list-action-row,
+      #treehouse-list-actions,
+      #friends-action-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 12px;
+      }
+
       #nodes-directory-row {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        flex: 0 0 auto;
+
+        label {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip: rect(0 0 0 0);
+        }
+
+        #nodes-directory-active {
+          color: #c5ced6;
+        }
+
+        select {
+          width: 180px;
+          min-width: 180px;
+          padding: 8px;
+          flex-shrink: 0;
+        }
+      }
+
+      #treehouse-buttons,
+      #node-buttons,
+      #treehouse-list-actions {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 8px;
         margin: 0 0 12px;
 
-        select {
-          min-width: min(280px, 100%);
-          padding: 8px;
+        button {
+          margin: 0;
+          flex-shrink: 0;
+          white-space: nowrap;
+          width: auto;
         }
       }
 
-      #treehouse-buttons,
-      #node-buttons {
-        display: flex;
-        flex-wrap: wrap;
-        margin: 0 0 12px;
+      button.is-filter-active {
+        border-color: #3ee0c5;
+        color: #3ee0c5;
       }
       #node-buttons {
         #enter-node-btn {
@@ -165,6 +221,22 @@
     }
 
     #profile-tab {
+      #friends-pagination {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 12px 0 24px;
+
+        &.hidden {
+          display: none;
+        }
+
+        button {
+          margin: 0;
+          width: auto;
+        }
+      }
+
       #user-profile {
         .profile-row {
           display: flex;
@@ -229,17 +301,67 @@
         }
       }
 
-      #add-friend-row {
-        margin-bottom: 10px;
+      #friends-action-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 12px;
+
+        button {
+          margin: 0;
+          flex-shrink: 0;
+          white-space: nowrap;
+          width: auto;
+        }
 
         input {
-          margin-right: 10px;
+          flex-shrink: 0;
+        }
+      }
+
+      #add-friend-row,
+      #block-user-row {
+        display: inline-flex;
+        flex: 0 0 auto;
+        width: max-content;
+        max-width: 100%;
+      }
+
+      #friends-action-row button.is-filter-active {
+        border-color: #3ee0c5;
+        color: #3ee0c5;
+      }
+
+      #add-friend-row,
+      #block-user-row {
+        display: inline-flex;
+        flex-wrap: nowrap;
+        gap: 8px;
+        align-items: center;
+        margin: 0;
+        width: max-content;
+        max-width: 100%;
+
+        input {
+          width: 220px;
+          min-width: 180px;
           padding: 8px;
           background: #222;
           color: $secondary-color;
           border: 1px solid $primary-color;
           border-radius: 5px;
         }
+
+        button {
+          min-width: 7.5rem;
+        }
+      }
+
+      .friend-world {
+        color: #9aa3ad;
+        font-size: 12px;
+        margin-top: 4px;
       }
 
       .friends-table {

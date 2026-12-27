@@ -23,6 +23,7 @@ import {
     createOpenDirectoryActor,
     fetchDirectoryInfo,
     listDirectoryNodes,
+    optionalText,
 } from './openDirectory.js';
 
 const log = createLogger('nodeManager');
@@ -264,7 +265,7 @@ export async function getAccessibleCanisters() {
                     isPublic: details.isPublic,
                     username: details.username,
                     cycles: details.cycles,
-                    title: Array.isArray(details.title) && details.title.length ? String(details.title[0]) : '',
+                    title: optionalText(details.title),
                 }));
             }
 
@@ -511,6 +512,8 @@ nodeSettings.exportNodeConfig = async function exportNodeConfig() {
     return {
         type: 1,
         owner: online.ownID,
+        ownerPrincipal: user.getUserPrincipal() || '',
+        ownerUsername: user.getUserName() || '',
         totalSize: totalSize,
         peerNetworkAllowed: this.peerNetworkAllowed,
         freeAvatarChoice: this.freeAvatarChoice,

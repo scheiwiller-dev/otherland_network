@@ -260,10 +260,24 @@ module {
     #offline;
   };
 
+  public type PresenceWorldKind = {
+    #treehouse;
+    #node;
+    #menu;
+  };
+
+  public type PresenceWorld = {
+    kind   : PresenceWorldKind;
+    nodeId : ?Principal;
+    owner  : ?Principal;
+    title  : Text;
+  };
+
   public type FriendPresence = {
     friend   : Principal;
     lastSeen : Int;
     status   : PresenceStatus;
+    world    : ?PresenceWorld;
   };
 
   public type SessionPlayer = {

@@ -98,6 +98,72 @@
   }
 }
 
+#list-filter-modal {
+  @include flex-center;
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  background: $background-semi;
+
+  &.hidden {
+    display: none;
+  }
+
+  #list-filter-card {
+    background: $background-dark;
+    color: $secondary-color;
+    width: min(420px, calc(100vw - 32px));
+    padding: 28px 24px;
+    border-radius: 12px;
+    border: 1px solid $primary-color;
+    box-shadow: 0 0 30px rgba($primary-color, 0.3);
+    display: grid;
+    gap: 12px;
+    box-sizing: border-box;
+
+    h2 {
+      color: $primary-color;
+      margin: 0;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      text-align: left;
+    }
+
+    .list-filter-owned {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      &.hidden {
+        display: none;
+      }
+    }
+
+    input[type='search'],
+    select {
+      padding: 8px;
+      background: #1a1f24;
+      color: $secondary-color;
+      border: 1px solid $primary-color;
+    }
+
+    #list-filter-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      @include button-style;
+      margin: 0;
+    }
+  }
+}
+
 #app-dialog-modal {
   @include flex-center;
   position: fixed;
@@ -159,6 +225,20 @@
     p {
       margin: 0 0 20px;
       line-height: 1.5;
+    }
+
+    .app-dialog-check {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 4px 8px;
+      text-align: left;
+      align-items: center;
+    }
+
+    .app-dialog-check-hint {
+      grid-column: 2;
+      color: #9aa3ad;
+      font-size: 12px;
     }
 
     #app-dialog-options {
