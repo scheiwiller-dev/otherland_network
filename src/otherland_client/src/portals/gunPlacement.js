@@ -83,6 +83,23 @@ export function normalizePortalWindow(raw = {}, fallback = {}) {
     };
 }
 
+/** Place a mobile portal from the active camera, not the player rig. */
+export function computeMobilePortalPlacement({
+    cameraPosition = [0, 1, -2.5],
+    forward = [0, 0, -1],
+    groundY = 0,
+    hit = null,
+    height = DEFAULT_WINDOW_HEIGHT,
+} = {}) {
+    return placePortalGunShot({
+        hit,
+        playerPosition: cameraPosition,
+        forward,
+        groundY,
+        height,
+    });
+}
+
 export function portalWindowWorldPosition(definition = {}) {
     const position = vec(definition.position);
     const offset = vec(definition.windowOffset);

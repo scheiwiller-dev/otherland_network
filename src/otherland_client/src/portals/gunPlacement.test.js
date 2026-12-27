@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    computeMobilePortalPlacement,
     facingUserRotation,
     normalizePortalWindow,
     placePortalGunShot,
@@ -30,6 +31,20 @@ describe('portal gun placement', () => {
         });
         expect(placed.mode).toBe('air');
         expect(placed.position[1]).toBeCloseTo(1.1);
+    });
+
+    it('places an open-air portal in front of the camera when the rig is still at the origin', () => {
+        const placed = computeMobilePortalPlacement({
+            cameraPosition: [0, 1, -2.5],
+            forward: [0, 0, -1],
+            groundY: 0,
+            hit: null,
+            height: 2.2,
+        });
+        expect(placed.mode).toBe('air');
+        expect(placed.position[2]).toBeLessThan(-2.5);
+        expect(placed.position[2]).toBeCloseTo(-4.7);
+        expect(placed.position[2]).not.toBeCloseTo(0);
     });
 
     it('falls back to a ground-snapped portal facing the user beyond 2m', () => {

@@ -1152,8 +1152,7 @@ export const portalRuntime = {
         if (!camera || !scene) return { hit: null, forward: [0, 0, -1], origin: [0, 1.6, 0] };
         const forward = new THREE.Vector3();
         camera.getWorldDirection(forward);
-        const pose = readPlayerPoseSync(this.modules.viewerState, this.modules.avatarState);
-        const origin = new THREE.Vector3(pose.position.x, pose.position.y + 1.5, pose.position.z);
+        const origin = camera.getWorldPosition(new THREE.Vector3());
         const raycaster = new THREE.Raycaster(origin, forward.clone(), 0, 2);
         const targets = [];
         scene.traverse((obj) => {
@@ -1175,7 +1174,7 @@ export const portalRuntime = {
                 normal: hit.face.normal.clone().transformDirection(hit.object.matrixWorld).toArray(),
             } : null,
             forward: [forward.x, forward.y, forward.z],
-            origin: [camera.position.x, camera.position.y, camera.position.z],
+            origin: [origin.x, origin.y, origin.z],
         };
     },
 
@@ -1237,7 +1236,7 @@ export const portalRuntime = {
     async firePortalGun() {
         const modules = await this.ensureModules();
         const { canDeployMobilePortal, mobileExpiresAt, DEFAULT_MOBILE_MS } = await import('../portals/directory.js');
-        const { placePortalGunShot } = await import('../portals/gunPlacement.js');
+        const { computeMobilePortalPlacement } = await import('../portals/gunPlacement.js');
         const { user } = await import('./userState.js');
         const guest = user.getUserPrincipal?.() === '2vxsx-fae';
         if (!canDeployMobilePortal({ canInteract: modules.nodeSettings.canInteract && !guest })) {
@@ -1260,20 +1259,25 @@ export const portalRuntime = {
         }
         await this.closeNearbyMobilePortal();
         const pose = readPlayerPoseSync(modules.viewerState, modules.avatarState);
+        const camera = modules.viewerState.camera;
+        const cameraPosition = camera
+            ? camera.getWorldPosition(new THREE.Vector3()).toArray()
+            : [pose.position.x, pose.position.y + 1, pose.position.z];
         const aim = this.raycastGunShot();
-        const provisional = placePortalGunShot({
+        const floorY = Number.isFinite(pose.position.y) ? pose.position.y : (cameraPosition[1] - 1);
+        const provisional = computeMobilePortalPlacement({
             hit: aim.hit,
-            playerPosition: [pose.position.x, pose.position.y, pose.position.z],
+            cameraPosition,
             forward: aim.forward,
-            groundY: pose.position.y,
+            groundY: floorY,
             height: 2.2,
         });
         const groundY = provisional.mode === 'air'
-            ? this.groundHeightAt(provisional.position[0], provisional.position[2], pose.position.y)
-            : pose.position.y;
-        const placed = placePortalGunShot({
+            ? this.groundHeightAt(provisional.position[0], provisional.position[2], floorY)
+            : floorY;
+        const placed = computeMobilePortalPlacement({
             hit: aim.hit,
-            playerPosition: [pose.position.x, pose.position.y, pose.position.z],
+            cameraPosition,
             forward: aim.forward,
             groundY,
             height: 2.2,
