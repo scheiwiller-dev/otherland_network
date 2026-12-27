@@ -1,5 +1,6 @@
 /** Pose helpers for khet position, Euler rotation, and scale. */
 import { normalizeTexturesForCanister } from '../materials/materialConfig.js';
+import { applyKhetLabelDefaults } from './label.js';
 
 export const DEFAULT_POSITION = [0, 0, 0];
 export const DEFAULT_ROTATION = [0, 0, 0];
@@ -79,6 +80,7 @@ export function applyKhetPoseDefaults(khet) {
     khet.rotation = normalizeRotation(khet.rotation);
     khet.scale = normalizeScale(khet.scale);
     khet.colliderMode = normalizeColliderMode(khet.colliderMode);
+    applyKhetLabelDefaults(khet);
     return khet;
 }
 

@@ -506,11 +506,13 @@ body.editor-mode-active {
 
 #scene-editor-outliner-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin: 0 0 10px;
 
   button {
-    width: 100%;
+    width: auto;
+    flex: 1 1 42%;
     text-align: center;
     font-weight: 600;
   }
@@ -588,10 +590,72 @@ body.editor-mode-active {
     margin-bottom: 4px;
   }
 
+  summary.is-active {
+    text-decoration: underline;
+  }
+
   ul {
     list-style: none;
     margin: 0;
     padding: 0;
+  }
+
+  .scene-outliner-user-root {
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(62, 224, 197, 0.25);
+  }
+
+  .scene-outliner-user-heading {
+    color: $primary-color;
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+
+  .scene-outliner-user-folder {
+    margin-left: 8px;
+  }
+
+  .scene-outliner-rename {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 4px;
+    padding: 4px 6px;
+    background: #111;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+
+  .is-drop-target {
+    outline: 1px dashed $primary-color;
+    background: rgba(62, 224, 197, 0.08);
+  }
+}
+
+#scene-editor-object-properties {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  input,
+  select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    background: #111;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 6px;
   }
 }
 

@@ -106,6 +106,13 @@ type PortalMetadata =
    windowOffset: Position;
    windowWidth: float64;
  };
+type OutlinerFolder = 
+ record {
+   collapsed: bool;
+   folderId: text;
+   name: text;
+   parentId: text;
+ };
 type ObjectBehavior = 
  record {
    autoCloseMs: float64;
@@ -127,6 +134,12 @@ type Message =
    sender: text;
    "text": text;
    timestamp: int;
+ };
+type KhetSceneMeta = 
+ record {
+   customLabel: text;
+   folderId: text;
+   khetId: text;
  };
 type KhetMetadata = 
  record {
@@ -210,12 +223,14 @@ service : {
   getChatHistory: () -> (vec Message) query;
   getCyclesBalance: () -> (nat) query;
   getKhet: (khetId: text) -> (opt KhetMetadata) query;
+  getKhetSceneMeta: () -> (vec KhetSceneMeta) query;
   getKhetsByType: (khetType: text, _includePrivate: bool) ->
    (vec KhetMetadata) query;
   getLivePlayerCount: () -> (nat) query;
   getMutedUsers: () -> (vec principal) query;
   getNearbyPlayers: (count: nat) -> (vec principal) query;
   getObjectBehaviors: () -> (vec ObjectBehavior) query;
+  getOutlinerFolders: () -> (vec OutlinerFolder) query;
   getPortals: () -> (vec PortalMetadata) query;
   getSceneObjectKhets: () -> (vec KhetMetadata) query;
   getSessionPlayers: () -> (vec SessionPlayer) query;
@@ -250,8 +265,10 @@ service : {
   setAtmosphere: (config: AtmosphereConfig) -> (Result);
   setAvatarPolicy: (policy: AvatarPolicy) -> (Result);
   setGuest: (user: principal, enabled: bool) -> ();
+  setKhetSceneMeta: (entries: vec KhetSceneMeta) -> (Result);
   setModerator: (user: principal, enabled: bool) -> ();
   setObjectBehaviors: (behaviors: vec ObjectBehavior) -> (Result);
+  setOutlinerFolders: (folders: vec OutlinerFolder) -> (Result);
   setPortals: (portals: vec PortalMetadata) -> (Result);
   setScreens: (screens: vec ScreenMetadata) -> (Result);
   setStandardAvatars: (avatars: vec StandardAvatar) -> (Result);

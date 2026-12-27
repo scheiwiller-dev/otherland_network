@@ -9,6 +9,7 @@ const LIGHTS_KEY = 'treehouseLights';
 const BEHAVIORS_KEY = 'treehouseBehaviors';
 const AVATAR_POLICY_KEY = 'treehouseAvatarPolicy';
 const STANDARD_AVATARS_KEY = 'treehouseStandardAvatars';
+const OUTLINER_FOLDERS_KEY = 'treehouseOutlinerFolders';
 
 /** Read TreeHouse khet metadata from localStorage. */
 export function loadLocalKhets(storage = globalThis.localStorage) {
@@ -183,4 +184,23 @@ export function loadTreehouseStandardAvatars(storage = globalThis.localStorage) 
 export function saveTreehouseStandardAvatars(avatars, storage = globalThis.localStorage) {
     if (!storage || typeof storage.setItem !== 'function') return;
     storage.setItem(STANDARD_AVATARS_KEY, JSON.stringify(Array.isArray(avatars) ? avatars : []));
+}
+
+/** Read TreeHouse Scene Outliner folder definitions. Missing key means no folders. */
+export function loadTreehouseOutlinerFolders(storage = globalThis.localStorage) {
+    if (!storage || typeof storage.getItem !== 'function') return [];
+    const saved = storage.getItem(OUTLINER_FOLDERS_KEY);
+    if (!saved) return [];
+    try {
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+/** Persist TreeHouse Scene Outliner folder definitions. */
+export function saveTreehouseOutlinerFolders(folders, storage = globalThis.localStorage) {
+    if (!storage || typeof storage.setItem !== 'function') return;
+    storage.setItem(OUTLINER_FOLDERS_KEY, JSON.stringify(Array.isArray(folders) ? folders : []));
 }

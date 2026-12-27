@@ -93,6 +93,26 @@ Test.suite("User Node Canister Tests", func() {
     assert (light.kind == "point");
   });
 
+  Test.test("Types - outliner folders and scene labels stay backwards compatible", func() {
+    let folder : Types.OutlinerFolder = {
+      folderId = "folder-1";
+      name = "Cozy Room";
+      parentId = "";
+      collapsed = false;
+    };
+    assert (Types.outlinerFolderAllowed(folder));
+    assert (not Types.outlinerFolderAllowed({ folder with name = "" }));
+    assert (not Types.outlinerFolderAllowed({ folder with parentId = "folder-1" }));
+    let meta : Types.KhetSceneMeta = {
+      khetId = "khet-1";
+      customLabel = "Sofa";
+      folderId = "folder-1";
+    };
+    assert (Types.khetSceneMetaAllowed(meta));
+    assert (Types.khetSceneMetaAllowed({ meta with customLabel = ""; folderId = "" }));
+    assert (not Types.khetSceneMetaAllowed({ meta with khetId = "" }));
+  });
+
   Test.test("Types - should create valid ScreenMetadata", func() {
     let screen : Types.ScreenMetadata = {
       screenId = "screen-1";

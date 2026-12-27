@@ -150,6 +150,8 @@ export const online = {
     khets: {},
     screens: [],
     lights: [],
+    outlinerFolders: [],
+    khetSceneMeta: [],
     atmosphere: null,
     nodeConfig: null,
     behaviors: [],
@@ -440,6 +442,14 @@ export const online = {
         conn.send({ type: "screenlist", value: this.hostScreenList() });
         conn.send({ type: 'atmosphere', value: viewerState.environment || null });
         conn.send({ type: 'lightlist', value: (await import('./runtime/worldLights.js')).worldLightRuntime.definitions() });
+        conn.send({
+            type: 'outlinerfolders',
+            value: (await import('./editor/outlinerPersist.js')).currentOutlinerFolders(),
+        });
+        conn.send({
+            type: 'khetscenemeta',
+            value: (await import('./editor/outlinerPersist.js')).currentKhetSceneMeta(),
+        });
         const portals = await import('./runtime/portals.js');
         conn.send({ type: 'portallist', value: portals.portalRuntime.manager?.definitions?.().filter((item) => !item.mobile) || [] });
         const behaviors = await import('./runtime/behaviors.js');
@@ -732,6 +742,27 @@ export const online = {
                         this.lights = Array.isArray(data.value) ? data.value : [];
                         import('./runtime/worldLights.js').then(({ worldLightRuntime }) => {
                             worldLightRuntime.ensure().replaceAll(this.lights);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "outlinerfolders":
+                    if (this.isJoined) {
+                        this.outlinerFolders = Array.isArray(data.value) ? data.value : [];
+                        import('./editor/outlinerPersist.js').then(({ setCachedOutlinerFolders }) => {
+                            setCachedOutlinerFolders(this.outlinerFolders);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "khetscenemeta":
+                    if (this.isJoined) {
+                        this.khetSceneMeta = Array.isArray(data.value) ? data.value : [];
+                        import('./editor/outlinerPersist.js').then(({ applyLoadedSceneState, currentOutlinerFolders }) => {
+                            applyLoadedSceneState(this.khets, {
+                                folders: currentOutlinerFolders(),
+                                sceneMeta: this.khetSceneMeta,
+                            });
                         }).catch(() => {});
                     }
                     break;

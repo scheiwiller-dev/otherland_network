@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { showConfirmDialog, showNoticeDialog, showPickerDialog } from './dialogs.js';
+import { showConfirmDialog, showNoticeDialog, showPickerDialog, showPromptDialog } from './dialogs.js';
 
 function createClassList(initial = []) {
     const classes = new Set(initial);
@@ -188,6 +188,25 @@ describe('in-app dialogs', () => {
         const cancelled = showPickerDialog({
             choices: [{ id: 'aaaaa-aa', label: 'Dock' }],
         });
+        await flushOpen();
+        await env.nodes['app-dialog-cancel'].click();
+        await expect(cancelled).resolves.toBeNull();
+    });
+
+    it('resolves an in-app prompt value or null on cancel', async () => {
+        const pending = showPromptDialog({
+            title: 'Rename folder',
+            message: 'Choose a new folder name.',
+            defaultValue: 'Folder',
+        });
+        await flushOpen();
+        const input = env.nodes['app-dialog-options'].children.find((child) => child.id === 'app-dialog-prompt');
+        expect(input).toBeTruthy();
+        input.value = 'Gallery';
+        await env.nodes['app-dialog-confirm'].click();
+        await expect(pending).resolves.toBe('Gallery');
+
+        const cancelled = showPromptDialog({ defaultValue: 'Keep' });
         await flushOpen();
         await env.nodes['app-dialog-cancel'].click();
         await expect(cancelled).resolves.toBeNull();

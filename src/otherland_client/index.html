@@ -697,6 +697,10 @@
                 <div id="scene-outliner" data-left-panel="outliner">
                     <div class="scene-panel-title">Scene Outliner</div>
                     <div id="scene-editor-outliner-actions">
+                        <button type="button" id="scene-editor-outliner-new-folder" title="Create a folder">New Folder</button>
+                        <button type="button" id="scene-editor-outliner-rename-folder" title="Rename the selected folder">Rename Folder</button>
+                        <button type="button" id="scene-editor-outliner-delete-folder" title="Delete the selected folder and keep its objects">Delete Folder</button>
+                        <button type="button" id="scene-editor-outliner-rename" title="Rename the selected object">Rename</button>
                         <button type="button" id="scene-editor-outliner-delete" disabled title="Select an object to delete">Delete</button>
                     </div>
                     <div id="scene-outliner-folders"></div>
@@ -830,6 +834,18 @@
                     <label><input type="checkbox" id="scene-editor-uv-autotile"> Auto-tile by world scale</label>
                     <button type="button" id="scene-editor-material-reset">Reset Material</button>
                 </details>
+                <div id="scene-editor-object-properties" class="environment-panel hidden" data-right-panel="properties">
+                    <div class="scene-panel-title">Object</div>
+                    <label>Label
+                        <input type="text" id="scene-editor-object-label" maxlength="80" placeholder="Custom label" autocomplete="off">
+                    </label>
+                    <label>Folder
+                        <select id="scene-editor-object-folder">
+                            <option value="">Ungrouped</option>
+                        </select>
+                    </label>
+                    <button type="button" id="scene-editor-object-label-apply">Apply Label</button>
+                </div>
                 <div id="scene-editor-screen" class="environment-panel hidden" data-right-panel="properties">
                     <div class="scene-panel-title">Screen / Portal</div>
                     <label>URL <input type="url" id="scene-editor-screen-url" placeholder="https://" autocomplete="off" spellcheck="false"></label>
