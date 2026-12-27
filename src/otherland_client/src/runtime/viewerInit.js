@@ -93,7 +93,7 @@ export async function initViewer() {
 
     const miniMapCanvas = document.getElementById('mini-map-canvas');
     viewerState.miniMapRenderer = new THREE.WebGLRenderer({ canvas: miniMapCanvas, antialias: true });
-    viewerState.miniMapRenderer.setSize(250, 250);
+    viewerState.miniMapRenderer.setSize(200, 200);
 
     const zoom = 25;
     viewerState.miniMapCamera = new THREE.OrthographicCamera(-zoom, zoom, zoom, -zoom, 0.1, 200);

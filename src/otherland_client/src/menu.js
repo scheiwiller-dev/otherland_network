@@ -25,6 +25,8 @@ import { portalRuntime } from './runtime/portals.js';
 import { screenRuntime } from './runtime/screens.js';
 import { initScreenVisitorHud } from './ui/screenVisitor.js';
 import { initPresenceRadar } from './ui/presenceRadar.js';
+import { initLiveControls } from './input/liveControls.js';
+import { initMinimapHud } from './ui/minimap.js';
 import { startPresenceHeartbeat } from './friendsPresence.js';
 import { peerSync } from './runtime/peerSync.js';
 import { initAdminWasm } from './ui/adminWasm.js';
@@ -51,6 +53,7 @@ initKeys({
 });
 initProfile();
 initGameMenu();
+initLiveControls();
 
 document.addEventListener('DOMContentLoaded', async () => {
     viewerState.ready = initViewer().then(() => Promise.all([
@@ -72,6 +75,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initWorldLifecycleUi();
     initScreenVisitorHud();
     initPresenceRadar();
+    initMinimapHud();
     peerSync.bind();
     initAdminWasm();
     initAdminPanel();

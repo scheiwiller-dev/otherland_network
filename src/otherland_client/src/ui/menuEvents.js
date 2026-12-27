@@ -5,6 +5,17 @@ let escapeHandler = () => {};
 let showLoggedInUIHandler = () => {};
 
 export let userIsInWorld = false;
+let keepHudOnUnlock = false;
+
+export function markKeepHudOnUnlock() {
+    keepHudOnUnlock = true;
+}
+
+export function consumeKeepHudOnUnlock() {
+    const keep = keepHudOnUnlock;
+    keepHudOnUnlock = false;
+    return keep;
+}
 
 export function registerEscapeHandler(handler) {
     escapeHandler = typeof handler === 'function' ? handler : () => {};

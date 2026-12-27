@@ -784,6 +784,7 @@ button.is-unavailable:hover {
   #friends-list-hud,
   #map,
   #interactionHint,
+  #live-key-legend,
   #mobile-portal-btn,
   #portal-gun-chip,
   #portal-gun-fire,
@@ -798,7 +799,7 @@ button.is-unavailable:hover {
     pointer-events: none;
   }
 
-  #chat, #friends-list-hud, #map, #interactionHint {
+  #chat, #friends-list-hud, #map, #interactionHint, #live-key-legend {
     position: fixed;
     background: $background-dark;
     color: $secondary-color;
@@ -1004,24 +1005,51 @@ button.is-unavailable:hover {
     #interactionHint {
       display: none;
       position: fixed;
-      bottom: 84px;
+      bottom: 72px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 1400;
+      padding: 8px 14px;
+      font-size: 14px;
+      letter-spacing: 0.02em;
+      pointer-events: none;
 
       &.is-visible {
         display: block;
+      }
+    }
+
+    #live-key-legend {
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      padding: 6px 12px;
+      font-size: 11px;
+      color: rgba($secondary-color, 0.86);
+      pointer-events: none;
+      white-space: nowrap;
+
+      &.hidden {
+        display: none;
       }
     }
     
     #map {
       bottom: 20px;
       right: 20px;
-      width: 250px;
-      height: 280px;
+      width: 230px;
+      height: auto;
       position: fixed;
 
+      #map-stage {
+        position: relative;
+        width: 200px;
+        height: 200px;
+      }
+
       #mini-map-canvas {
+          display: block;
           width: 200px;
           height: 200px;
           border: 2px solid black;
@@ -1030,10 +1058,10 @@ button.is-unavailable:hover {
 
       #presence-radar-canvas {
         position: absolute;
-        right: 18px;
-        bottom: 18px;
-        width: 120px;
-        height: 120px;
+        left: 0;
+        top: 0;
+        width: 200px;
+        height: 200px;
         border-radius: 50%;
         pointer-events: none;
       }
@@ -1044,6 +1072,22 @@ button.is-unavailable:hover {
         gap: 6px;
         font-size: 11px;
         margin-bottom: 6px;
+      }
+
+      #map-zoom-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+        margin-top: 6px;
+        width: 200px;
+        font-size: 11px;
+        color: rgba($secondary-color, 0.86);
+        white-space: nowrap;
+      }
+
+      #map-zoom-hint {
+        color: $primary-color;
       }
 
       .legend-friend { color: #ff4fd8; }

@@ -7,9 +7,10 @@ import { lookState } from '../runtime/cameraController.js';
 import { viewerState } from '../runtime/sceneContext.js';
 import { avatarState } from '../avatar.js';
 
-export const DEFAULT_RADAR_RANGE = 40;
+export const DEFAULT_RADAR_RANGE = 25;
 export const DEFAULT_RADAR_RADIUS_PX = 72;
 export const RADAR_STORAGE_KEY = 'otherland.radar.visible';
+export const MINIMAP_OVERLAY_SIZE = 200;
 
 const KIND_STYLE = {
     user: { color: '#3ee0ff', shape: 'dot' },
@@ -60,6 +61,26 @@ export function projectToRadar(playerPos, playerYaw, targetPos, maxRange = DEFAU
         visible: distance <= range,
         right,
         forward,
+    };
+}
+
+/** Center a circular radar overlay on the square minimap canvas. */
+export function radarOverlayLayout({
+    mapSize = MINIMAP_OVERLAY_SIZE,
+    padding = 0,
+} = {}) {
+    const size = Math.max(1, Number(mapSize) || MINIMAP_OVERLAY_SIZE);
+    const inset = Math.max(0, Number(padding) || 0);
+    const diameter = Math.max(1, size - inset * 2);
+    const offset = (size - diameter) / 2;
+    return {
+        left: offset,
+        top: offset,
+        width: diameter,
+        height: diameter,
+        centerX: size / 2,
+        centerY: size / 2,
+        radius: diameter / 2,
     };
 }
 
@@ -118,6 +139,7 @@ export function setRadarVisible(visible) {
     if (overlay) {
         overlay.classList.toggle('hidden', !show);
         overlay.style.display = show ? 'block' : 'none';
+        syncRadarOverlayLayout(overlay);
     }
     const toggle = typeof document === 'undefined' ? null : document.getElementById('toggle-radar');
     if (toggle) toggle.checked = radarVisible;
@@ -195,6 +217,21 @@ export async function collectRadarEntities() {
     return entities;
 }
 
+function syncRadarOverlayLayout(canvas = radarCanvas()) {
+    if (!canvas) return radarOverlayLayout();
+    const mapCanvas = typeof document === 'undefined' ? null : document.getElementById('mini-map-canvas');
+    const mapSize = mapCanvas?.clientWidth || MINIMAP_OVERLAY_SIZE;
+    const layout = radarOverlayLayout({ mapSize });
+    canvas.style.left = `${layout.left}px`;
+    canvas.style.top = `${layout.top}px`;
+    canvas.style.width = `${layout.width}px`;
+    canvas.style.height = `${layout.height}px`;
+    const buffer = Math.max(64, Math.round(layout.width));
+    if (canvas.width !== buffer) canvas.width = buffer;
+    if (canvas.height !== buffer) canvas.height = buffer;
+    return layout;
+}
+
 function drawShape(ctx, shape, x, y, color) {
     ctx.fillStyle = color;
     ctx.beginPath();
@@ -229,6 +266,7 @@ export function drawRadar(entities, {
     canvas = radarCanvas(),
 } = {}) {
     if (!canvas || typeof canvas.getContext !== 'function') return;
+    syncRadarOverlayLayout(canvas);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const size = canvas.width;
@@ -237,7 +275,7 @@ export function drawRadar(entities, {
     const cy = canvas.height / 2;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = 'rgba(6, 14, 18, 0.72)';
+    ctx.fillStyle = 'rgba(6, 14, 18, 0.28)';
     ctx.beginPath();
     ctx.arc(cx, cy, radius + 4, 0, Math.PI * 2);
     ctx.fill();
@@ -249,11 +287,14 @@ export function drawRadar(entities, {
     ctx.strokeStyle = 'rgba(0, 212, 255, 0.22)';
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(232, 255, 248, 0.85)';
+    ctx.fillStyle = 'rgba(232, 255, 248, 0.9)';
     ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx, cy - 10);
-    ctx.stroke();
+    ctx.moveTo(cx, cy - 14);
+    ctx.lineTo(cx + 6, cy + 4);
+    ctx.lineTo(cx, cy + 1);
+    ctx.lineTo(cx - 6, cy + 4);
+    ctx.closePath();
+    ctx.fill();
     ctx.fillStyle = '#e8fff8';
     ctx.beginPath();
     ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
@@ -270,6 +311,7 @@ export function drawRadar(entities, {
 export async function updatePresenceRadar() {
     setRadarVisible(radarVisible);
     if (!radarVisible || !inWorldHud()) return;
+    syncRadarOverlayLayout();
     const pose = localPlayerPose();
     const entities = await collectRadarEntities();
     drawRadar(entities, { playerPos: pose.position, playerYaw: pose.yaw, maxRange: radarRange });

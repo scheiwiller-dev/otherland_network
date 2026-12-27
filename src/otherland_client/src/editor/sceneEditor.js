@@ -1058,6 +1058,7 @@ function isTypingTarget(target) {
 
 function onKeyDown(event) {
     if (!editor.active || isTypingTarget(event.target)) return;
+    if (typeof event.key !== 'string') return;
     const key = event.key.toLowerCase();
     if (key === 'escape') {
         event.preventDefault();

@@ -15,14 +15,9 @@ import { worldLightRuntime } from './worldLights.js';
 const INTERACT_DISTANCE = 3.2;
 
 function showToast(message) {
-    const hint = document.getElementById('interactionHint');
-    if (!hint) return;
-    hint.textContent = message;
-    hint.style.display = 'block';
-    clearTimeout(showToast.timer);
-    showToast.timer = setTimeout(() => {
-        if (hint.textContent === message) hint.style.display = 'none';
-    }, 2200);
+    import('../ui/actionHints.js').then(({ showActionToast }) => {
+        showActionToast(message);
+    }).catch(() => {});
 }
 
 function findKhetMesh(khetId) {
@@ -258,13 +253,26 @@ class BehaviorRuntime {
         return null;
     }
 
+    nearbyBehavior() {
+        const avatar = avatarState.avatarMesh?.position || viewerState.camera?.position;
+        if (!avatar) return null;
+        let best = null;
+        let bestDist = INTERACT_DISTANCE;
+        for (const behavior of this.behaviors.values()) {
+            if (!behavior || behavior.type === 'none') continue;
+            const mesh = findKhetMesh(behavior.khetId);
+            if (!mesh) continue;
+            const dist = avatar.distanceTo(mesh.position);
+            if (dist <= bestDist) {
+                best = behavior.khetId;
+                bestDist = dist;
+            }
+        }
+        return best;
+    }
+
     updateFromViewer() {
         if (viewerState.sceneEditorActive) return;
-        const aimed = this.aimedBehavior();
-        if (aimed) {
-            const behavior = this.behaviors.get(aimed);
-            showToast(`Press E to use ${behavior?.type?.replace('_', ' ') || 'object'}`);
-        }
         const avatar = avatarState.avatarMesh?.position;
         if (!avatar) return;
         for (const behavior of this.behaviors.values()) {
@@ -292,11 +300,13 @@ class BehaviorRuntime {
         this.bound = true;
         window.addEventListener('keydown', (event) => {
             if (viewerState.sceneEditorActive) return;
-            if (this.seatedKhetId && ['w', 'a', 's', 'd', ' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(event.key.toLowerCase())) {
+            if (typeof event.key !== 'string') return;
+            const key = event.key.toLowerCase();
+            if (this.seatedKhetId && ['w', 'a', 's', 'd', ' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
                 this.stand();
             }
-            if (event.key.toLowerCase() === 'e') {
-                const khetId = this.aimedBehavior();
+            if (key === 'e') {
+                const khetId = this.aimedBehavior() || this.nearbyBehavior();
                 if (khetId) this.trigger(khetId, { source: 'key' });
             }
         });

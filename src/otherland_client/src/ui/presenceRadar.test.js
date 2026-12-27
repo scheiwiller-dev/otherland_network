@@ -3,6 +3,7 @@ import {
     DEFAULT_RADAR_RANGE,
     filterRadarEntities,
     projectToRadar,
+    radarOverlayLayout,
 } from './presenceRadar.js';
 
 describe('presence radar math', () => {
@@ -66,4 +67,16 @@ describe('presence radar math', () => {
         ], player, DEFAULT_RADAR_RANGE);
         expect(filtered.map((entry) => entry.kind)).toEqual(['friend', 'user']);
     });
+
+    it('centers the radar overlay on the minimap canvas', () => {
+        const layout = radarOverlayLayout({ mapSize: 200 });
+        expect(layout.left).toBe(0);
+        expect(layout.top).toBe(0);
+        expect(layout.width).toBe(200);
+        expect(layout.height).toBe(200);
+        expect(layout.centerX).toBe(100);
+        expect(layout.centerY).toBe(100);
+        expect(layout.radius).toBe(100);
+    });
 });
+

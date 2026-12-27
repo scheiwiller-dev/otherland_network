@@ -376,9 +376,19 @@ export function initChat() {
     }
 
     if (chatInput) {
-        chatInput.addEventListener('keypress', (e) => {
+        chatInput.addEventListener('keydown', (e) => {
+            if (!e || typeof e.key !== 'string') return;
             if (e.key === 'Enter') {
-                sendFromInput();
+                e.preventDefault();
+                sendFromInput().finally(() => {
+                    import('./input/keys.js').then(({ keys }) => keys.clear()).catch(() => {});
+                });
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                chatInput.blur();
+                import('./input/keys.js').then(({ keys }) => keys.clear()).catch(() => {});
             }
         });
         chatInput.addEventListener('input', () => {
@@ -404,7 +414,7 @@ export function initChat() {
     }
 
     document.addEventListener('keydown', (event) => {
-        if (!event || event.key !== 'Enter') return;
+        if (!event || typeof event.key !== 'string' || event.key !== 'Enter') return;
         const target = event.target;
         const tag = target && target.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || (target && target.isContentEditable)) return;

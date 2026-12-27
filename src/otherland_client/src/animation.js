@@ -280,6 +280,7 @@ export const animator = {
         replicantRuntime.updateFromViewer(delta);
         peerSync.tick();
         updatePresenceRadar();
+        import('./ui/actionHints.js').then(({ updateActionHints }) => updateActionHints()).catch(() => {});
         updateNameTags();
 
         // Render main scene - use XR camera in VR for correct viewpoint
