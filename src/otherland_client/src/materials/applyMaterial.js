@@ -101,6 +101,38 @@ function eachMaterial(mesh, fn) {
     }
 }
 
+function firstMaterial(material) {
+    if (!material) return null;
+    return Array.isArray(material) ? material[0] || null : material;
+}
+
+const ACCENT_NAME_RE = /(glass|canvas|glow|orb|bulb|book|leaf|trim|frame|art-|picture|spine|accent|emissive|holo|screen|door-panel|handle)/i;
+
+export function isAccentSubmesh(mesh) {
+    if (!mesh?.isMesh) return false;
+    if (mesh.userData?.imageCanvas || mesh.userData?.preserveMaterial) return true;
+    const material = firstMaterial(mesh.userData?.otherlandOriginalMaterial || mesh.material);
+    const names = `${mesh.name || ''} ${material?.name || ''}`;
+    if (ACCENT_NAME_RE.test(names)) return true;
+    if (material?.transparent && (material.opacity ?? 1) < 0.95) return true;
+    const emissive = material?.emissive;
+    if (emissive && (material.emissiveIntensity ?? 0) > 0.05 && (emissive.r + emissive.g + emissive.b) > 0.05) {
+        return true;
+    }
+    return false;
+}
+
+function shouldPaintMesh(mesh, config) {
+    if (!isAccentSubmesh(mesh)) return true;
+    const material = firstMaterial(mesh.userData?.otherlandOriginalMaterial || mesh.material);
+    const names = `${mesh.name || ''} ${material?.name || ''}`.toLowerCase();
+    if (config?.preset === 'glass' && (material?.transparent || names.includes('glass'))) return true;
+    if (config?.preset === 'neon' && ((material?.emissiveIntensity ?? 0) > 0.05 || /glow|orb|neon|holo|screen/.test(names))) {
+        return true;
+    }
+    return false;
+}
+
 function paintMaterial(material, config, maps, extras) {
     material.color = hexColor(config.tint, 0xffffff);
     if ('roughness' in material) material.roughness = config.roughness;
@@ -184,7 +216,9 @@ export async function applyMaterialConfig(root, config, {
             || String(child.name || '').toLowerCase() === 'canvas'
             || String(material?.name || '').toLowerCase() === 'canvas';
     });
-    const targets = normalized.customImage && canvasMeshes.length ? canvasMeshes : meshes;
+    const targets = normalized.customImage && canvasMeshes.length
+        ? canvasMeshes
+        : meshes.filter((child) => shouldPaintMesh(child, normalized));
     targets.forEach((child, index) => {
         cloneMeshMaterial(child);
         const last = index === targets.length - 1;

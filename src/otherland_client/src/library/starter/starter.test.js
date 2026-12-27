@@ -52,6 +52,8 @@ describe('Starter Kit catalogue', () => {
         }
         expect(getStarterItem('wall-doorway-4x3').colliderMode).toBe('trimesh');
         expect(getStarterItem('straight-stairs').colliderMode).toBe('trimesh');
+        expect(getStarterItem('low-rise-stairs').colliderMode).toBe('trimesh');
+        expect(getStarterItem('low-rise-ramp').colliderMode).toBe('trimesh');
         expect(getStarterItem('archway-4x3').colliderMode).toBe('trimesh');
         expect(getStarterItem('solid-wall-4x3').colliderMode).toBe('box');
     });

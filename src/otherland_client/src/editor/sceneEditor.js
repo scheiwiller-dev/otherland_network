@@ -680,8 +680,16 @@ async function applyHistoryCommand(command, direction) {
             for (const khetId of command.khetIds || []) {
                 worldController.unloadKhet(khetId, viewerState.scene, viewerState.world);
             }
+            for (const light of command.lights || []) {
+                worldLightRuntime.manager?.removeLight(light.lightId);
+            }
+            if (command.lights?.length) await worldLightRuntime.persist();
         } else {
             await restoreSpawnedKhets(command.snapshots || []);
+            for (const light of command.lights || []) {
+                worldLightRuntime.manager?.addLight(light);
+            }
+            if (command.lights?.length) await worldLightRuntime.persist();
         }
         await refreshLoadedWorld();
         return;
@@ -1960,9 +1968,11 @@ async function spawnTemplateInEditor(templateId) {
     const status = document.getElementById('scene-quick-library-status')
         || document.getElementById('scene-editor-status');
     const originPose = cameraFrontPose();
+    const origin = [originPose.position[0], 0, originPose.position[2]];
     const { spawnRoomTemplate, snapshotSpawnedKhets } = await import('../library/starter/spawnRoom.js');
+    const { getRoomTemplate, roomTemplateViewPose: viewPose } = await import('../library/starter/roomTemplates.js');
     const result = await spawnRoomTemplate(templateId, {
-        origin: [originPose.position[0], 0, originPose.position[2]],
+        origin,
         onProgress: ({ text }) => {
             if (status) status.textContent = text || '';
         },
@@ -1974,10 +1984,26 @@ async function spawnTemplateInEditor(templateId) {
             label: result.template?.name || templateId,
             khetIds: result.khets.map((khet) => khet.khetId),
             snapshots: snapshotSpawnedKhets(result.khets),
+            lights: (result.lights || []).map((entry) => {
+                const { group, ...meta } = entry;
+                return meta;
+            }),
         });
         updateHistoryButtons();
     }
     await afterQuickPlace(true);
+    const template = result.template || getRoomTemplate(templateId);
+    if (template) {
+        const pose = viewPose(template, origin);
+        if (viewerState.camera) {
+            viewerState.camera.position.set(...pose.position);
+            viewerState.camera.lookAt(...pose.target);
+        }
+        if (editor.orbit) {
+            editor.orbit.target.set(...pose.target);
+            editor.orbit.update();
+        }
+    }
     const editorStatus = document.getElementById('scene-editor-status');
     if (editorStatus) editorStatus.textContent = result.message;
 }

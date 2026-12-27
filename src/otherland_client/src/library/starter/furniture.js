@@ -99,10 +99,10 @@ export function generateSofa() {
         width: 2, height: 0.55, depth: 0.18, material: fabric, name: 'back', y: 0.46, z: -0.36,
     });
     placeBox(group, {
-        width: 0.16, height: 0.42, depth: 0.9, material: fabric, name: 'arm-left', x: -0.92, y: 0.18,
+        width: 0.18, height: 0.58, depth: 0.9, material: fabric, name: 'arm-left', x: -0.91, y: 0.18,
     });
     placeBox(group, {
-        width: 0.16, height: 0.42, depth: 0.9, material: fabric, name: 'arm-right', x: 0.92, y: 0.18,
+        width: 0.18, height: 0.58, depth: 0.9, material: fabric, name: 'arm-right', x: 0.91, y: 0.18,
     });
     addLegs(group, { width: 1.9, depth: 0.8, height: 0.18, inset: 0.08, material: wood, thickness: 0.07 });
     return finish(group);
@@ -126,16 +126,24 @@ export function generateBookshelf() {
         });
     }
     const books = [
-        { x: -0.28, y: 0.05, h: 0.28, c: STARTER_MATERIALS.clay() },
-        { x: -0.16, y: 0.05, h: 0.32, c: STARTER_MATERIALS.sofa() },
-        { x: 0.1, y: 0.53, h: 0.26, c: STARTER_MATERIALS.moss() },
-        { x: 0.24, y: 1.01, h: 0.3, c: STARTER_MATERIALS.rug() },
+        { x: -0.32, y: 0.05, h: 0.28, c: STARTER_MATERIALS.clay() },
+        { x: -0.22, y: 0.05, h: 0.32, c: STARTER_MATERIALS.sofa() },
+        { x: -0.12, y: 0.05, h: 0.24, c: STARTER_MATERIALS.moss() },
+        { x: -0.02, y: 0.05, h: 0.3, c: STARTER_MATERIALS.rug() },
+        { x: 0.1, y: 0.53, h: 0.26, c: STARTER_MATERIALS.clay() },
+        { x: 0.2, y: 0.53, h: 0.3, c: STARTER_MATERIALS.sofa() },
+        { x: 0.3, y: 0.53, h: 0.22, c: STARTER_MATERIALS.moss() },
+        { x: -0.28, y: 1.01, h: 0.28, c: STARTER_MATERIALS.rug() },
+        { x: -0.18, y: 1.01, h: 0.32, c: STARTER_MATERIALS.clay() },
+        { x: 0.22, y: 1.49, h: 0.26, c: STARTER_MATERIALS.sofa() },
+        { x: 0.32, y: 1.49, h: 0.3, c: STARTER_MATERIALS.moss() },
     ];
     books.forEach((book, index) => {
-        placeBox(group, {
+        const mesh = placeBox(group, {
             width: 0.08, height: book.h, depth: 0.22, material: book.c, name: `book-${index + 1}`,
             x: book.x, y: book.y, z: 0.02,
         });
+        mesh.userData.preserveMaterial = true;
     });
     return finish(group);
 }
@@ -155,10 +163,31 @@ export function generatePedestal() {
     return finish(group);
 }
 
-export function generatePictureFrame() {
+const ART_PALETTES = {
+    dawn: [0xe07a5f, 0xf2cc8f, 0x3d5a80, 0x81b29a],
+    grove: [0x2d6a4f, 0x95d5b2, 0x1b4332, 0xd8f3dc],
+    tide: [0x1d3557, 0x457b9d, 0xa8dadc, 0xf1faee],
+    ember: [0x9b2226, 0xee9b00, 0xca6702, 0x005f73],
+    violet: [0x5a189a, 0x9d4edd, 0xffc6ff, 0x240046],
+    slate: [0x264653, 0x2a9d8f, 0xe9c46a, 0xe76f51],
+};
+
+function artMaterial(color, name) {
+    return starterArtMaterial(color, name);
+}
+
+function starterArtMaterial(color, name) {
+    const material = STARTER_MATERIALS.canvas().clone();
+    material.color.setHex(color);
+    material.name = name;
+    return material;
+}
+
+export function generatePictureFrame(palette = 'dawn') {
     const group = starterGroup('picture-frame');
     const wood = STARTER_MATERIALS.darkWood();
     const canvas = STARTER_MATERIALS.canvas();
+    const colors = ART_PALETTES[palette] || ART_PALETTES.dawn;
     placeBox(group, {
         width: 1.2, height: 0.08, depth: 0.06, material: wood, name: 'bottom-rail',
     });
@@ -175,6 +204,35 @@ export function generatePictureFrame() {
         width: 1.04, height: 0.74, depth: 0.02, material: canvas, name: 'canvas', y: 0.08, z: 0.01,
     });
     face.userData.imageCanvas = true;
+    face.userData.preserveMaterial = true;
+    const bands = [
+        { y: 0.12, h: 0.22, c: colors[0] },
+        { y: 0.34, h: 0.2, c: colors[1] },
+        { y: 0.54, h: 0.22, c: colors[2] },
+    ];
+    bands.forEach((band, index) => {
+        const art = placeBox(group, {
+            width: 0.92,
+            height: band.h,
+            depth: 0.012,
+            material: artMaterial(band.c, `art-${index + 1}`),
+            name: `art-${index + 1}`,
+            y: band.y,
+            z: 0.024,
+        });
+        art.userData.preserveMaterial = true;
+    });
+    const accent = placeBox(group, {
+        width: 0.28,
+        height: 0.28,
+        depth: 0.014,
+        material: artMaterial(colors[3], 'art-accent'),
+        name: 'art-accent',
+        x: 0.22,
+        y: 0.38,
+        z: 0.03,
+    });
+    accent.userData.preserveMaterial = true;
     return finish(group);
 }
 
@@ -182,6 +240,17 @@ export function generateRug() {
     const group = starterGroup('rug');
     placeBox(group, {
         width: 2.5, height: 0.03, depth: 1.6, material: STARTER_MATERIALS.rug(), name: 'rug',
+    });
+    return finish(group);
+}
+
+export function generateLargeRug() {
+    const group = starterGroup('large-rug');
+    placeBox(group, {
+        width: 3.4, height: 0.03, depth: 2.4, material: STARTER_MATERIALS.rug(), name: 'rug',
+    });
+    placeBox(group, {
+        width: 3.1, height: 0.01, depth: 2.1, material: STARTER_MATERIALS.fabric(), name: 'rug-border', y: 0.03,
     });
     return finish(group);
 }
@@ -196,7 +265,95 @@ export function generateLampPost() {
     });
     const orb = sphereMesh(0.16, STARTER_MATERIALS.glow(), 'orb', 16);
     orb.position.y = 2.34;
+    orb.userData.preserveMaterial = true;
     group.add(orb);
+    return finish(group);
+}
+
+export function generateLantern() {
+    const group = starterGroup('lantern');
+    placeCylinder(group, {
+        radius: 0.12, height: 0.06, material: STARTER_MATERIALS.metal(), name: 'base',
+    });
+    placeCylinder(group, {
+        radius: 0.035, height: 1.35, material: STARTER_MATERIALS.metal(), name: 'pole', y: 0.06,
+    });
+    placeBox(group, {
+        width: 0.28, height: 0.08, depth: 0.28, material: STARTER_MATERIALS.darkWood(), name: 'cap', y: 1.62,
+    });
+    const glow = sphereMesh(0.12, STARTER_MATERIALS.glow(), 'orb', 12);
+    glow.position.y = 1.5;
+    glow.userData.preserveMaterial = true;
+    group.add(glow);
+    return finish(group);
+}
+
+export function generateSculpture(kind = 'stack') {
+    const group = starterGroup('sculpture');
+    const stone = STARTER_MATERIALS.slab();
+    const accent = STARTER_MATERIALS.clay();
+    if (kind === 'orb') {
+        placeCylinder(group, {
+            radius: 0.16, height: 0.08, material: stone, name: 'plinth',
+        });
+        const orb = sphereMesh(0.22, accent, 'art-orb', 14);
+        orb.position.y = 0.3;
+        orb.userData.preserveMaterial = true;
+        group.add(orb);
+    } else if (kind === 'twist') {
+        placeBox(group, {
+            width: 0.28, height: 0.18, depth: 0.28, material: stone, name: 'base',
+        });
+        const shaft = placeBox(group, {
+            width: 0.16, height: 0.55, depth: 0.16, material: accent, name: 'art-shaft', y: 0.18,
+        });
+        shaft.rotation.y = Math.PI / 5;
+        shaft.userData.preserveMaterial = true;
+        placeBox(group, {
+            width: 0.34, height: 0.1, depth: 0.18, material: stone, name: 'art-cap', y: 0.73,
+        });
+    } else if (kind === 'arch') {
+        placeBox(group, {
+            width: 0.12, height: 0.55, depth: 0.12, material: stone, name: 'left', x: -0.16,
+        });
+        placeBox(group, {
+            width: 0.12, height: 0.55, depth: 0.12, material: stone, name: 'right', x: 0.16,
+        });
+        placeBox(group, {
+            width: 0.44, height: 0.1, depth: 0.14, material: accent, name: 'art-lintel', y: 0.55,
+        });
+    } else {
+        placeBox(group, {
+            width: 0.36, height: 0.12, depth: 0.36, material: stone, name: 'base',
+        });
+        placeBox(group, {
+            width: 0.26, height: 0.22, depth: 0.26, material: accent, name: 'art-mid', y: 0.12,
+        });
+        const top = sphereMesh(0.14, STARTER_MATERIALS.sofa(), 'art-top', 12);
+        top.position.y = 0.48;
+        top.userData.preserveMaterial = true;
+        group.add(top);
+    }
+    return finish(group);
+}
+
+export function generateConsole() {
+    const group = starterGroup('console');
+    const metal = STARTER_MATERIALS.metal();
+    placeBox(group, {
+        width: 0.72, height: 0.06, depth: 0.18, material: metal, name: 'base',
+    });
+    placeBox(group, {
+        width: 0.08, height: 0.28, depth: 0.08, material: metal, name: 'stand', y: 0.06,
+    });
+    const screen = placeBox(group, {
+        width: 0.78, height: 0.46, depth: 0.04, material: STARTER_MATERIALS.glow(), name: 'holo-screen', y: 0.34,
+    });
+    screen.userData.preserveMaterial = true;
+    const bezel = placeBox(group, {
+        width: 0.84, height: 0.52, depth: 0.03, material: metal, name: 'frame', y: 0.31, z: -0.02,
+    });
+    bezel.userData.preserveMaterial = true;
     return finish(group);
 }
 
