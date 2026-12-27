@@ -1,6 +1,6 @@
 /**
  * Library tab: local catalogue, 3D upload, URL source, and preview.
- * Guest and TreeHouse use this without Cardinal or a user node.
+ * Guest and TreeHouse use this without Administrator or a user node.
  * Uploaded models are converted to GLB, then stored in OtherlandLibrary.
  */
 import { fetchRemoteGlb } from '../library/remote.js';

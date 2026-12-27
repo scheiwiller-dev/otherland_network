@@ -32,6 +32,7 @@ import { peerSync } from './runtime/peerSync.js';
 import { initAdminWasm } from './ui/adminWasm.js';
 import { initAdminPanel } from './ui/adminPanel.js';
 import { initAppTopbar } from './ui/appTopbar.js';
+import { initDirectorySettings } from './ui/directorySettings.js';
 import { initProfileAvatars } from './ui/profileAvatars.js';
 import { initStandardAvatarsPanel } from './ui/standardAvatarsPanel.js';
 import { bindAvatarPolicyForm } from './ui/avatarPolicyForm.js';
@@ -90,6 +91,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initAdminWasm();
     initAdminPanel();
     initAppTopbar();
+    initDirectorySettings();
     import('./ui/worldLists.js').then(({ renderWorldLists }) => renderWorldLists()).catch(() => {});
 
     await initAuthScreens();

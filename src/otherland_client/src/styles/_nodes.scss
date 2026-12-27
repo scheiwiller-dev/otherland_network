@@ -99,11 +99,25 @@
         line-height: 1.4;
       }
 
-      #network-status {
+      #network-status,
+      #directory-feature-note {
         color: #c5ced6;
         margin: 0 0 12px;
         min-height: 1.2em;
         line-height: 1.4;
+      }
+
+      #nodes-directory-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 12px;
+
+        select {
+          min-width: min(280px, 100%);
+          padding: 8px;
+        }
       }
 
       #treehouse-buttons,

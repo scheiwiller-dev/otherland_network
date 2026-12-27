@@ -1,4 +1,4 @@
-// Pure helpers for Cardinal social, invite, access, and audit-log rules.
+// Pure helpers for Administrator social, invite, access, and audit-log rules.
 // Kept free of actor state so Motoko tests can cover the new endpoints' logic.
 
 import Text "mo:core/Text";

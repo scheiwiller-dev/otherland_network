@@ -100,7 +100,7 @@ export default defineConfig({
   define: {
     'process.env.ICP_CLI_NETWORK': JSON.stringify(process.env.ICP_CLI_NETWORK || 'local'),
     'process.env.ICP_CLI_CID_USER_NODE': JSON.stringify(process.env.ICP_CLI_CID_USER_NODE || ''),
-    'process.env.ICP_CLI_CID_CARDINAL': JSON.stringify(process.env.ICP_CLI_CID_CARDINAL || ''),
+    'process.env.ICP_CLI_CID_ADMINISTRATOR': JSON.stringify(process.env.ICP_CLI_CID_ADMINISTRATOR || ''),
     'process.env.ICP_CLI_CID_OTHERLAND_CLIENT': JSON.stringify(process.env.ICP_CLI_CID_OTHERLAND_CLIENT || ''),
   },
   resolve: {

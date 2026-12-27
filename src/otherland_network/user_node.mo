@@ -20,7 +20,7 @@ import Presence "presence";
 actor UserNode {
 
     // Set on init() to the factory canister that created this node.
-    var cardinalId : Principal = Principal.fromText("aaaaa-aa");
+    var administratorId : Principal = Principal.fromText("aaaaa-aa");
 
     // Types
     type Position     = Types.Position;
@@ -159,16 +159,16 @@ actor UserNode {
         players := Map.fromIter<Principal, PlayerData>(kept.values(), principalCompare);
     };
 
-    func cardinalAllows(caller : Principal) : async Bool {
+    func administratorAllows(caller : Principal) : async Bool {
         switch (owner) {
             case null { false };
             case (?own) {
-                if (cardinalId == Principal.fromText("aaaaa-aa")) { return false };
-                let cardinal = actor(cardinalId.toText()) : actor {
+                if (administratorId == Principal.fromText("aaaaa-aa")) { return false };
+                let administrator = actor(administratorId.toText()) : actor {
                     canPrincipalAccessNode : (Principal, Principal) -> async Bool;
                 };
                 try {
-                    await cardinal.canPrincipalAccessNode(caller, own)
+                    await administrator.canPrincipalAccessNode(caller, own)
                 } catch (_) {
                     false
                 }
@@ -176,36 +176,36 @@ actor UserNode {
         }
     };
 
-    // **Initialization by Cardinal**
+    // **Initialization by Administrator**
     public shared ({ caller }) func init(ownerPrincipal : Principal) : async () {
         assert (Option.isNull(owner));  // Prevent re-initialization
-        // First initializer is treated as the factory (Cardinal). Prefer canister callers.
+        // First initializer is treated as the factory (Administrator). Prefer canister callers.
         assert (caller.isCanister());
-        cardinalId := caller;
+        administratorId := caller;
         owner := ?ownerPrincipal;
         allowedReaders.add(principalCompare, ownerPrincipal, ()); // Owner is always allowed
         allowedWriters.add(principalCompare, ownerPrincipal, ());
     };
 
-    // Allow redeployed Cardinal to reclaim the factory link (owner or current cardinal only).
-    public shared ({ caller }) func setCardinalId(newCardinal : Principal) : async Result.Result<(), Text> {
+    // Allow redeployed Administrator to reclaim the factory link (owner or current administrator only).
+    public shared ({ caller }) func setAdministratorId(newAdministrator : Principal) : async Result.Result<(), Text> {
         switch (owner) {
             case (?own) {
-                if (caller != own and caller != cardinalId) {
+                if (caller != own and caller != administratorId) {
                     return #err("Unauthorized");
                 };
             };
             case null {
-                if (caller != cardinalId) {
+                if (caller != administratorId) {
                     return #err("Unauthorized");
                 };
             };
         };
-        cardinalId := newCardinal;
+        administratorId := newAdministrator;
         #ok(())
     };
 
-    // Accept cycles sent from Cardinal top-ups
+    // Accept cycles sent from Administrator top-ups
     public shared func acceptCycles() : async () {
         ignore Cycles.accept<system>(Cycles.available());
     };
@@ -222,7 +222,7 @@ actor UserNode {
     public shared({ caller }) func grantWriteAccess(user: Principal) : async () {
         switch (owner) {
             case (?own) {
-                if (caller == own or caller == cardinalId) {
+                if (caller == own or caller == administratorId) {
                     allowedWriters.add(principalCompare, user, ());
                     allowedReaders.add(principalCompare, user, ());
                 };
@@ -234,7 +234,7 @@ actor UserNode {
     public shared({ caller }) func revokeWriteAccess(user: Principal) : async () {
         switch (owner) {
             case (?own) {
-                if ((caller == own or caller == cardinalId) and user != own) {
+                if ((caller == own or caller == administratorId) and user != own) {
                     allowedWriters.remove(principalCompare, user);
                 };
             };
@@ -242,11 +242,11 @@ actor UserNode {
         };
     };
 
-    // Cardinal or the owner records Admin (legacy Moderator) so kick/ban/mute can be enforced locally.
+    // Administrator or the owner records Admin (legacy Moderator) so kick/ban/mute can be enforced locally.
     public shared({ caller }) func setModerator(user : Principal, enabled : Bool) : async () {
         switch (owner) {
             case (?own) {
-                if (caller != own and caller != cardinalId) { return };
+                if (caller != own and caller != administratorId) { return };
                 if (user == own) { return };
                 if (enabled) {
                     if (moderators.size() >= Presence.MAX_ADMINS and Option.isNull(moderators.get(principalCompare, user))) {
@@ -266,7 +266,7 @@ actor UserNode {
     public shared({ caller }) func setGuest(user : Principal, enabled : Bool) : async () {
         switch (owner) {
             case (?own) {
-                if (caller != own and caller != cardinalId) { return };
+                if (caller != own and caller != administratorId) { return };
                 if (user == own) { return };
                 if (enabled) {
                     if (guests.size() >= Presence.MAX_GUESTS and Option.isNull(guests.get(principalCompare, user))) {
@@ -421,7 +421,7 @@ actor UserNode {
     public shared({ caller }) func addReader(reader: Principal) : async () {
         switch (owner) {
             case (?own) {
-                if (caller == own or caller == cardinalId) {
+                if (caller == own or caller == administratorId) {
                     allowedReaders.add(principalCompare, reader, ());
                 } else {
                     assert (false); // Unauthorized
@@ -436,7 +436,7 @@ actor UserNode {
     public shared({ caller }) func addReaders(readers: [Principal]) : async () {
         switch (owner) {
             case (?own) {
-                if (caller != own and caller != cardinalId) {
+                if (caller != own and caller != administratorId) {
                     assert (false);
                 };
                 if (readers.size() > 50) { return };
@@ -576,9 +576,9 @@ actor UserNode {
         pruneStaleSessions();
         // Local allow-list / owner checks avoid an inter-canister hop when the answer is already here.
         let locallyAllowed = Access.isOwner(owner, caller) or Access.isReader(owner, allowedReaders, caller);
-        let allowedByCardinal = if (locallyAllowed) { false } else { await cardinalAllows(caller) };
+        let allowedByAdministrator = if (locallyAllowed) { false } else { await administratorAllows(caller) };
         assert (liveJoinAllowed());
-        assert (Presence.canJoinSession(owner, bannedUsers, allowedReaders, caller, allowedByCardinal or locallyAllowed));
+        assert (Presence.canJoinSession(owner, bannedUsers, allowedReaders, caller, allowedByAdministrator or locallyAllowed));
         let playerData = {
             principal = caller;
             position = (0.0, 0.0, 0.0);
@@ -820,8 +820,8 @@ actor UserNode {
 
         if (caller != own) return #err("Only owner can set username");
 
-        // Call Cardinal to check uniqueness
-        let cardinal = actor(cardinalId.toText()) : actor {
+        // Call Administrator to check uniqueness
+        let administrator = actor(administratorId.toText()) : actor {
             isUsernameTaken : (Text) -> async Bool;
             registerUsername : (Text, Principal) -> async Result.Result<(), Text>;
         };
@@ -830,13 +830,13 @@ actor UserNode {
             case null { false };
         };
         if (not sameName) {
-            let taken = await cardinal.isUsernameTaken(newName);
+            let taken = await administrator.isUsernameTaken(newName);
             if (taken) {
                 return #err("Username already taken");
             };
         };
 
-        switch (await cardinal.registerUsername(newName, own)) {
+        switch (await administrator.registerUsername(newName, own)) {
             case (#ok(())) {
                 username := ?newName;
                 #ok(())

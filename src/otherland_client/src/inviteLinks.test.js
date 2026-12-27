@@ -20,7 +20,7 @@ describe('invite link helpers', () => {
         expect(isLegacyInviteToken('a1b2c3d4')).toBe(false);
     });
 
-    it('reads tuple invitation entries from Cardinal', () => {
+    it('reads tuple invitation entries from Administrator', () => {
         const entry = ['tok', { inviter: 'aaaaa-aa', expiration: 9 }];
         expect(invitationToken(entry)).toBe('tok');
         expect(invitationRecord(entry).expiration).toBe(9);

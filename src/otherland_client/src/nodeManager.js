@@ -1,18 +1,29 @@
 import { Actor, HttpAgent } from '@icp-sdk/core/agent';
-import { idlFactory as cardinalIdlFactory } from './bindings/cardinal/cardinal.did.js';
+import { idlFactory as administratorIdlFactory } from './bindings/administrator/administrator.did.js';
 import { idlFactory as userNodeIdlFactory } from './bindings/user_node/user_node.did.js';
 import { isCanisterId } from './canisterId.js';
 import { user, authState, getIdentity } from './runtime/userState.js';
 import { nodeSettings } from './runtime/nodeState.js';
 import { syncPendingUsername } from './usernameSync.js';
 import { CANISTER_IDS } from './canisterIds.js';
-import { CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE, httpAgentOptions, withTimeout } from './network.js';
-import { clearNetworkStatus, reportCardinalUnavailable } from './networkStatus.js';
+import { ADMINISTRATOR_CALL_TIMEOUT_MS, ADMINISTRATOR_UNREACHABLE, httpAgentOptions, withTimeout } from './network.js';
+import { clearNetworkStatus, reportAdministratorUnavailable } from './networkStatus.js';
 import { ownedCanisterIds } from './ownedNodes.js';
 import { nodeDirectoryRow } from './nodeDirectory.js';
 import { showNoticeDialog } from './ui/dialogs.js';
 import { createLogger } from './utils/logger.js';
 import { CANISTER_CACHE_TTL_MS, createTtlCache } from './cycleGuards.js';
+import {
+    activeDirectoryCanisterId,
+    getActiveDirectory,
+    isBuiltinDirectoryActive,
+    updateCustomDirectory,
+} from './directoryRegistry.js';
+import {
+    createOpenDirectoryActor,
+    fetchDirectoryInfo,
+    listDirectoryNodes,
+} from './openDirectory.js';
 
 const log = createLogger('nodeManager');
 const accessibleCanistersCache = createTtlCache(CANISTER_CACHE_TTL_MS);
@@ -28,10 +39,10 @@ async function refreshKhetTable() {
     await updateKhetTable();
 }
 
-let cardinalAgentInstance = null;
-let cardinalActor = null;
-let cardinalAgentPrincipal = null;
-let cardinalAgentReady = null;
+let administratorAgentInstance = null;
+let administratorActor = null;
+let administratorAgentPrincipal = null;
+let administratorAgentReady = null;
 
 let userNodeAgentInstance = null;
 let userNodeActor = null;
@@ -45,10 +56,10 @@ let ownNodeActorPrincipal = null;
 
 /** Drop cached agents/actors so the next get*Actor() rebuilds with current identity/node. */
 export function invalidateActors() {
-    cardinalAgentInstance = null;
-    cardinalActor = null;
-    cardinalAgentPrincipal = null;
-    cardinalAgentReady = null;
+    administratorAgentInstance = null;
+    administratorActor = null;
+    administratorAgentPrincipal = null;
+    administratorAgentReady = null;
     userNodeAgentInstance = null;
     userNodeActor = null;
     userNodeAgentPrincipal = null;
@@ -64,7 +75,7 @@ async function createAgent(identity) {
     const options = httpAgentOptions(identity);
     // HttpAgent.create waits for a local root-key fetch when the cookie has none.
     const agent = options.shouldFetchRootKey
-        ? await withTimeout(HttpAgent.create(options), CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE)
+        ? await withTimeout(HttpAgent.create(options), ADMINISTRATOR_CALL_TIMEOUT_MS, ADMINISTRATOR_UNREACHABLE)
         : await HttpAgent.create(options);
     if (options.shouldFetchRootKey) {
         log.info('Root key fetched successfully');
@@ -77,45 +88,45 @@ function currentPrincipalText() {
     return identity ? identity.getPrincipal().toText() : null;
 }
 
-// Initialize cardinal agent actor with user identity
-export async function getCardinalActor() {
+// Initialize administrator agent actor with user identity
+export async function getAdministratorActor() {
     await authState.ready;
 
-    if (!CANISTER_IDS.CARDINAL) {
-        throw new Error(CARDINAL_UNREACHABLE);
+    if (!CANISTER_IDS.ADMINISTRATOR) {
+        throw new Error(ADMINISTRATOR_UNREACHABLE);
     }
 
     const principalText = currentPrincipalText();
-    if (cardinalAgentInstance && cardinalAgentPrincipal !== principalText) {
+    if (administratorAgentInstance && administratorAgentPrincipal !== principalText) {
         invalidateActors();
     }
 
     // Create the agent once, and make concurrent callers wait until its root key is ready.
-    if (!cardinalAgentReady) {
+    if (!administratorAgentReady) {
         const identity = getIdentity();
-        cardinalAgentPrincipal = principalText;
-        cardinalAgentReady = createAgent(identity).then(agent => {
-            cardinalAgentInstance = agent;
+        administratorAgentPrincipal = principalText;
+        administratorAgentReady = createAgent(identity).then(agent => {
+            administratorAgentInstance = agent;
             return agent;
         }).catch(err => {
-            cardinalAgentReady = null;
-            cardinalAgentPrincipal = null;
+            administratorAgentReady = null;
+            administratorAgentPrincipal = null;
             throw err;
         });
     }
-    if (!cardinalAgentInstance) {
-        await cardinalAgentReady;
+    if (!administratorAgentInstance) {
+        await administratorAgentReady;
     }
 
-    // Create actor for the cardinal canister
-    if (!cardinalActor) {
-        cardinalActor = Actor.createActor(cardinalIdlFactory, {
-            agent: cardinalAgentInstance,
-            canisterId: CANISTER_IDS.CARDINAL
+    // Create actor for the administrator canister
+    if (!administratorActor) {
+        administratorActor = Actor.createActor(administratorIdlFactory, {
+            agent: administratorAgentInstance,
+            canisterId: CANISTER_IDS.ADMINISTRATOR
         });
     }
 
-    return cardinalActor;
+    return administratorActor;
 }
 
 export async function queryUserNodeLifecycle(canisterId) {
@@ -230,20 +241,43 @@ export async function getOwnUserNodeActor() {
 export async function getAccessibleCanisters() {
     try {
         const accessibleList = await accessibleCanistersCache.load(async () => {
-            const actor = await getCardinalActor();
-            const accessibleCanisters = await withTimeout(
-                actor.getAccessibleCanistersWithDetails(),
-                CARDINAL_CALL_TIMEOUT_MS,
-                CARDINAL_UNREACHABLE,
-            );
-            return accessibleCanisters.map(details => ({
-                canisterId: details.canisterId.toText(),
-                owner: details.owner.toText(),
-                isPublic: details.isPublic,
-                username: details.username,
-                cycles: details.cycles,
-                title: Array.isArray(details.title) && details.title.length ? String(details.title[0]) : '',
-            }));
+            const active = getActiveDirectory();
+            if (active?.builtIn || isBuiltinDirectoryActive()) {
+                const actor = await getAdministratorActor();
+                try {
+                    const info = await fetchDirectoryInfo(actor, 'Otherland');
+                    if (info?.name) {
+                        const { setActiveRegistryName } = await import('./registryDisplay.js');
+                        setActiveRegistryName(info.name);
+                    }
+                } catch {
+                    // Administrator listing still works if metadata is unavailable.
+                }
+                const accessibleCanisters = await withTimeout(
+                    actor.getAccessibleCanistersWithDetails(),
+                    ADMINISTRATOR_CALL_TIMEOUT_MS,
+                    ADMINISTRATOR_UNREACHABLE,
+                );
+                return accessibleCanisters.map(details => ({
+                    canisterId: details.canisterId.toText(),
+                    owner: details.owner.toText(),
+                    isPublic: details.isPublic,
+                    username: details.username,
+                    cycles: details.cycles,
+                    title: Array.isArray(details.title) && details.title.length ? String(details.title[0]) : '',
+                }));
+            }
+
+            const canisterId = activeDirectoryCanisterId();
+            const actor = await createOpenDirectoryActor(canisterId);
+            const info = await fetchDirectoryInfo(actor, active?.label || active?.name || '');
+            updateCustomDirectory(canisterId, {
+                name: info.name || active?.name,
+                description: info.description || active?.description,
+                capabilities: info.capabilities,
+                standard: info.standard !== false,
+            });
+            return listDirectoryNodes(actor);
         });
 
         nodeSettings.userOwnedNodes = ownedCanisterIds(accessibleList, user.getUserPrincipal());
@@ -251,7 +285,7 @@ export async function getAccessibleCanisters() {
         clearNetworkStatus();
         return accessibleList;
     } catch (error) {
-        reportCardinalUnavailable(error);
+        reportAdministratorUnavailable(error);
         return [];
     }
 }
@@ -315,7 +349,7 @@ async function syncUsernameForNode(canisterId) {
     }
 }
 
-// Request new canister creation by Cardinal
+// Request new canister creation by Administrator
 function showNodeRequestError(message) {
     const el = document.getElementById('node-request-error');
     if (el) el.textContent = message || '';
@@ -323,10 +357,16 @@ function showNodeRequestError(message) {
 
 export async function requestNewCanister() {
     try {
-        // Get Cardinal Actor
-        const actor = await getCardinalActor();
+        const active = getActiveDirectory();
+        if (!active?.builtIn && !active?.capabilities?.provisioning) {
+            const { guardAdministratorFeature } = await import('./ui/directorySettings.js');
+            await guardAdministratorFeature('Creating a node');
+            return;
+        }
+        // Get Administrator Actor
+        const actor = await getAdministratorActor();
         
-        // Call the cardinal canister’s requestCanister function
+        // Call the administrator canister’s requestCanister function
         const result = await actor.requestCanister();
         
         // Assuming the response contains the canister ID
@@ -350,7 +390,7 @@ export async function requestNewCanister() {
     }
 }
 
-// Get own canister ID from cache or Cardinal
+// Get own canister ID from cache or Administrator
 export async function getUserCanisterId() {
     const canisterId = nodeSettings.userOwnedNodes[0] || null;
     if (!canisterId) {

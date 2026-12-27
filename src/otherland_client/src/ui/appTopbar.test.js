@@ -26,12 +26,12 @@ vi.mock('../storage/treehouseStore.js', () => ({
     loadTreehouseLifecycle: () => ({ phase: 'live' }),
 }));
 vi.mock('../networkStatus.js', () => ({
-    isCardinalReachable: vi.fn(() => true),
-    onCardinalReachabilityChange: vi.fn(),
+    isDirectoryReachable: vi.fn(() => true),
+    onDirectoryReachabilityChange: vi.fn(),
 }));
 
 import { nodeSettings } from '../runtime/nodeState.js';
-import { isCardinalReachable } from '../networkStatus.js';
+import { isDirectoryReachable } from '../networkStatus.js';
 import { currentTopbarTitle, currentWorldStatus } from './appTopbar.js';
 import { WORLD_STATUS } from '../worldStatus.js';
 import { setActiveRegistryName, DEFAULT_REGISTRY_NAME } from '../registryDisplay.js';
@@ -40,20 +40,20 @@ describe('app top bar registry identity', () => {
     beforeEach(() => {
         nodeSettings.worldConnected = false;
         nodeSettings.nodeType = 0;
-        isCardinalReachable.mockReturnValue(true);
+        isDirectoryReachable.mockReturnValue(true);
         setActiveRegistryName(DEFAULT_REGISTRY_NAME);
         globalThis.document = {
             getElementById: () => null,
         };
     });
 
-    it('shows Registry: Otherland when idle and Cardinal is reachable', () => {
+    it('shows Registry: Otherland when idle and the directory is reachable', () => {
         expect(currentTopbarTitle()).toBe('Registry: Otherland');
         expect(currentWorldStatus()).toBe(WORLD_STATUS.ONLINE);
     });
 
-    it('shows Registry: Not connected when Cardinal is unreachable', () => {
-        isCardinalReachable.mockReturnValue(false);
+    it('shows Registry: Not connected when the directory is unreachable', () => {
+        isDirectoryReachable.mockReturnValue(false);
         expect(currentTopbarTitle()).toBe('Registry: Not connected');
         expect(currentWorldStatus()).toBe(WORLD_STATUS.OFFLINE);
     });

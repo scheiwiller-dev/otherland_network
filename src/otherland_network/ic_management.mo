@@ -1,4 +1,4 @@
-// Typed view of the IC management canister used by Cardinal
+// Typed view of the IC management canister used by Administrator
 import Principal "mo:core/Principal";
 import Blob "mo:core/Blob";
 

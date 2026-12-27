@@ -23,8 +23,9 @@ import Compare "compare";
 import IcManagement "ic_management";
 import Social "social";
 import Presence "presence";
+import OpenDirectory "openDirectory";
 
-actor Cardinal {
+actor Administrator {
 
   // Types
   type Position       = Types.Position;
@@ -43,6 +44,8 @@ actor Cardinal {
   type NodeRole        = Types.NodeRole;
   type StoredNodeRole  = Types.StoredNodeRole;
   type FriendPresence  = Types.FriendPresence;
+  type DirectoryInfo   = OpenDirectory.DirectoryInfo;
+  type DirectoryNode   = OpenDirectory.DirectoryNode;
 
   transient let principalCompare = Compare.principalCompare;
 
@@ -558,7 +561,7 @@ actor Cardinal {
     if (_adminIsSet or Option.isSome(_setupToken)) return;
     let token = blobToHex(entropy);
     _setupToken := ?token;
-    Debug.print("Cardinal one-time admin setup token: " # token);
+    Debug.print("Administrator one-time admin setup token: " # token);
   };
 
   ignore Timer.setTimer<system>(#seconds 0, publishSetupToken);
@@ -585,7 +588,7 @@ actor Cardinal {
     };
     switch (_setupToken) {
       case null {
-        #err("Setup token is not ready yet. Read `icp canister logs cardinal` and try again.")
+        #err("Setup token is not ready yet. Read `icp canister logs administrator` and try again.")
       };
       case (?expected) {
         if (token != expected) {
@@ -1040,6 +1043,46 @@ actor Cardinal {
     };
   };
 
+  func directoryNodeFor(owner : Principal, canisterId : Principal) : DirectoryNode {
+    let username = switch (usernameFor(owner)) {
+      case (?name) { name };
+      case null { owner.toText() };
+    };
+    {
+      canisterId;
+      owner;
+      isPublic = Social.isPublicMode(accessModeFor(owner));
+      username;
+      title = nodeTitles.get(principalCompare, owner);
+    }
+  };
+
+  // Open Directory Standard: metadata for this directory. Query, 0 cycles.
+  public query func getDirectoryInfo() : async DirectoryInfo {
+    OpenDirectory.otherlandDirectoryInfo()
+  };
+
+  // Open Directory Standard: nodes the caller can see. Query, 0 cycles.
+  public query({ caller }) func listNodes() : async [DirectoryNode] {
+    let buf = List.empty<DirectoryNode>();
+    for ((owner, canisterId) in registry.entries()) {
+      if (canAccessNode(caller, owner)) {
+        buf.add(directoryNodeFor(owner, canisterId));
+      }
+    };
+    buf.toArray()
+  };
+
+  // Open Directory Standard: inspect one registered node. Query, 0 cycles.
+  public query({ caller }) func getNode(canisterId : Principal) : async ?DirectoryNode {
+    for ((owner, registeredId) in registry.entries()) {
+      if (registeredId == canisterId and canAccessNode(caller, owner)) {
+        return ?directoryNodeFor(owner, registeredId);
+      }
+    };
+    null
+  };
+
   // Get List of all Canisters with Access
   public query({ caller }) func getAccessibleCanisters() : async [(Principal, Principal, Bool)] {
     let buf = List.empty<(Principal, Principal, Bool)>();
@@ -1100,9 +1143,9 @@ actor Cardinal {
       };
       case null {
 
-        // Guard against cardinal running out of cycles
+        // Guard against administrator running out of cycles
         if (Cycles.balance() < 2_500_000_000_000) {
-          return #err("Cardinal canister has insufficient cycles. Top it up with: icp canister top-up cardinal --amount 20T");
+          return #err("Administrator canister has insufficient cycles. Top it up with: icp canister top-up administrator --amount 20T");
         };
 
         Debug.print("=== requestCanister start - balance: " # Cycles.balance().toText());
@@ -1184,7 +1227,7 @@ actor Cardinal {
       };
   };
 
-  // Batch allow-list grant: one Cardinal update and one user_node hop.
+  // Batch allow-list grant: one Administrator update and one user_node hop.
   public shared({ caller }) func addAllowedUsers(nodeId: Principal, users: [Principal]) : async Result.Result<Nat, Text> {
       if (not signedIn(caller)) {
           return #err("Log in first");

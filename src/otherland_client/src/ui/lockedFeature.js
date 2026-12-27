@@ -4,10 +4,6 @@ export const LOCKED_FEATURES = {
         title: 'Wallet',
         message: 'Wallet stays locked until you sign in with Internet Identity. A later update can also require a payment or cycles balance.',
     },
-    'settings-btn': {
-        title: 'Settings',
-        message: 'Settings stays locked until you sign in with Internet Identity. More options can be added after that.',
-    },
     'request-new-canister': {
         title: 'Create new Node',
         message: 'Creating a node stays locked until you sign in with Internet Identity and pay for cycles. Your TreeHouse does not need a node.',

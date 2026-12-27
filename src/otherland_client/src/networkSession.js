@@ -73,8 +73,8 @@ export async function refreshNodeRole() {
     nodeSettings.canInteract = true;
     if (!isNetworkNodeType()) return nodeSettings;
     try {
-        const { getCardinalActor } = await import('./nodeManager.js');
-        const actor = await getCardinalActor();
+        const { getAdministratorActor } = await import('./nodeManager.js');
+        const actor = await getAdministratorActor();
         const owner = nodeSettings.nodeOwnerPrincipal
             || (nodeSettings.availableNodes || []).find((node) => node.canisterId === nodeSettings.nodeId)?.owner;
         if (!owner || !actor.getMyNodeRole) {

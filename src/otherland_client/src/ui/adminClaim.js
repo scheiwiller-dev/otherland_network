@@ -1,13 +1,13 @@
-/** Copy and result handling for the one-time Cardinal admin claim. */
+/** Copy and result handling for the one-time Administrator admin claim. */
 
 export const ADMIN_CLAIM_TEXT = {
-    title: 'Claim Cardinal admin',
-    offer: 'Cardinal has no admin yet. Paste the one-time setup token printed by `icp canister logs cardinal`. The first logged-in principal that submits it becomes admin.',
-    success: 'This Internet Identity is now the Cardinal admin.',
+    title: 'Claim Administrator admin',
+    offer: 'Administrator has no admin yet. Paste the one-time setup token printed by `icp canister logs administrator`. The first logged-in principal that submits it becomes admin.',
+    success: 'This Internet Identity is now the Administrator admin.',
     empty: 'Paste the setup token first.',
-    unreachable: 'Cardinal is unreachable. Check that the local network is running, then try again.',
-    rowOffer: 'No Cardinal admin yet',
-    rowUnreachable: 'Cardinal unreachable',
+    unreachable: 'Administrator is unreachable. Check that the local network is running, then try again.',
+    rowOffer: 'No Administrator admin yet',
+    rowUnreachable: 'Administrator unreachable',
 };
 
 const DEFAULT_STATUS_TIMEOUT_MS = 8000;
@@ -15,7 +15,7 @@ const DEFAULT_STATUS_TIMEOUT_MS = 8000;
 /**
  * Whether a logged-in user should see the claim entry.
  * Guests stay hidden. The entry is hidden once an admin exists.
- * `retry` means Cardinal did not answer, so the user can try the check again.
+ * `retry` means Administrator did not answer, so the user can try the check again.
  */
 export function adminClaimVisibility({ anonymous, reachable, configured }) {
     if (anonymous || (reachable && configured)) return 'hidden';
@@ -24,7 +24,7 @@ export function adminClaimVisibility({ anonymous, reachable, configured }) {
 }
 
 /**
- * Read `isAdminConfigured` without hanging login if Cardinal does not answer.
+ * Read `isAdminConfigured` without hanging login if Administrator does not answer.
  * A timeout or throw is unreachable, not "an admin already exists".
  */
 export function loadAdminClaimStatus(getActor, timeoutMs = DEFAULT_STATUS_TIMEOUT_MS) {

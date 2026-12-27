@@ -151,13 +151,13 @@ module {
     banned : Map.Map<Principal, ()>,
     allowedReaders : Map.Map<Principal, ()>,
     caller : Principal,
-    cardinalAllows : Bool,
+    administratorAllows : Bool,
   ) : Bool {
     if (isBanned(banned, caller)) { return false };
     if (Access.isOwner(owner, caller)) { return true };
     if (Access.isReader(owner, allowedReaders, caller)) { return true };
-    // Public nodes (cardinalAllows) admit anonymous guests. Private/allowlist stay closed.
-    cardinalAllows
+    // Public nodes (administratorAllows) admit anonymous guests. Private/allowlist stay closed.
+    administratorAllows
   };
 
   public func canReadPositions(

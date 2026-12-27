@@ -1,7 +1,7 @@
-import { getAccessibleCanisters, getCardinalActor, invalidateAccessibleCanistersCache, nodeSettings, requestNewCanister } from '../nodeManager.js';
+import { getAccessibleCanisters, getAdministratorActor, invalidateAccessibleCanistersCache, nodeSettings, requestNewCanister } from '../nodeManager.js';
 import { getIdentity } from '../user.js';
-import { CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE } from '../network.js';
-import { reportCardinalUnavailable } from '../networkStatus.js';
+import { ADMINISTRATOR_CALL_TIMEOUT_MS, ADMINISTRATOR_UNREACHABLE } from '../network.js';
+import { reportAdministratorUnavailable } from '../networkStatus.js';
 import { loadAdminClaimStatus } from './adminClaim.js';
 import { initAdminClaimDialog, promptAdminClaim, refreshAdminClaimEntry } from './adminClaimDialog.js';
 import { refreshAdminAccess } from './adminPanel.js';
@@ -10,7 +10,7 @@ import { createLogger } from '../utils/logger.js';
 const log = createLogger('ui/adminWasm');
 
 /**
- * Ask the logged-in principal to claim admin while Cardinal is still unclaimed.
+ * Ask the logged-in principal to claim admin while Administrator is still unclaimed.
  * The Internet Identity window leaves this tab in the background, and Chrome
  * drops `window.prompt` there without showing it, so the claim uses an in-app dialog.
  * A timeout is unreachable, not "an admin already exists".
@@ -20,11 +20,11 @@ export async function claimAdminIfNeeded() {
     if (!identity || identity.getPrincipal().isAnonymous()) return false;
 
     const status = await loadAdminClaimStatus(
-        () => getCardinalActor(),
-        CARDINAL_CALL_TIMEOUT_MS,
+        () => getAdministratorActor(),
+        ADMINISTRATOR_CALL_TIMEOUT_MS,
     );
     if (!status.reachable) {
-        reportCardinalUnavailable(new Error(CARDINAL_UNREACHABLE));
+        reportAdministratorUnavailable(new Error(ADMINISTRATOR_UNREACHABLE));
     }
     if (status.reachable && status.configured) {
         await refreshAdminClaimEntry();
@@ -55,7 +55,7 @@ function setAdminNodeStatus(message) {
     if (status) status.textContent = message;
 }
 
-const NO_NODE_MESSAGE = 'This account does not have a node canister yet. Upload user_node.wasm to Cardinal, then click Create my node. Upgrade my node only works after that node exists.';
+const NO_NODE_MESSAGE = 'This account does not have a node canister yet. Upload user_node.wasm to Administrator, then click Create my node. Upgrade my node only works after that node exists.';
 
 /** Show whether the signed-in admin already has a user-node canister. */
 export async function refreshAdminNodeStatus() {
@@ -84,7 +84,7 @@ export async function refreshAdminNodeStatus() {
 export function describeUpgradeError(message) {
     if (message === 'No canister found for this user.') return NO_NODE_MESSAGE;
     if (message === 'WASM module not available.') {
-        return 'Upload user_node.wasm to Cardinal before creating or upgrading a node.';
+        return 'Upload user_node.wasm to Administrator before creating or upgrading a node.';
     }
     return message;
 }
@@ -129,7 +129,7 @@ export function initAdminWasm() {
                     setWasmStatus(NO_NODE_MESSAGE);
                     return;
                 }
-                const actor = await getCardinalActor();
+                const actor = await getAdministratorActor();
                 const result = await actor.upgradeCanister();
                 if (result && 'err' in result) {
                     setWasmStatus(describeUpgradeError(result.err));
@@ -162,13 +162,13 @@ export function initAdminWasm() {
                     setWasmStatus('Admin claim was not completed.');
                     return;
                 }
-                const actor = await getCardinalActor();
+                const actor = await getAdministratorActor();
                 const result = await actor.uploadWasmModule(wasmBlob);
                 if (result && 'err' in result) {
                     setWasmStatus(result.err);
                     return;
                 }
-                setWasmStatus('WASM module uploaded to Cardinal. Create my node if this account has none, or Upgrade my node to install it.');
+                setWasmStatus('WASM module uploaded to Administrator. Create my node if this account has none, or Upgrade my node to install it.');
                 await refreshAdminNodeStatus();
             } catch (error) {
                 log.error('Error uploading WASM module:', error);

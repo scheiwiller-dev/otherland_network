@@ -13,9 +13,9 @@ moc = "2.3.1"
 # the next upgrade traps with a memory-incompatible program upgrade.
 args = ["-A", "M0270"]
 
-[canisters.cardinal]
-main = "src/otherland_network/cardinal.mo"
-candid = "src/otherland_network/cardinal.did"
+[canisters.administrator]
+main = "src/otherland_network/administrator.mo"
+candid = "src/otherland_network/administrator.did"
 
 [canisters.user_node]
 main = "src/otherland_network/user_node.mo"

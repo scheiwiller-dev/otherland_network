@@ -5,7 +5,7 @@ import { syncPendingUsername } from './usernameSync.js';
 import { authClientOptions } from './network.js';
 import { updateFriendsList, handleInvitation } from './friends.js';
 import { showLoggedInUI } from './ui/menuEvents.js';
-import { reportCardinalUnavailable } from './networkStatus.js';
+import { reportAdministratorUnavailable } from './networkStatus.js';
 import { showSignInScreen } from './ui/guestEntry.js';
 import { showNoticeDialog } from './ui/dialogs.js';
 import { createLogger } from './utils/logger.js';
@@ -82,7 +82,7 @@ export async function login() {
             const { claimAdminIfNeeded } = await import('./ui/adminWasm.js');
             await claimAdminIfNeeded();
         } catch (error) {
-            reportCardinalUnavailable(error);
+            reportAdministratorUnavailable(error);
         }
 
         try {

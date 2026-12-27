@@ -5,8 +5,9 @@ import Int "mo:core/Int";
 import Types "../src/otherland_network/types";
 import Social "../src/otherland_network/social";
 import Presence "../src/otherland_network/presence";
+import OpenDirectory "../src/otherland_network/openDirectory";
 
-Test.suite("Cardinal Canister Tests", func() {
+Test.suite("Administrator Canister Tests", func() {
 
   Test.test("Types - should define Position type", func() {
     let position : Types.Position = (1.0, 2.0, 3.0);
@@ -175,6 +176,19 @@ Test.suite("Cardinal Canister Tests", func() {
     assert (settled.phase == #editing);
     let emptied = Presence.settledWorldLifecycle(ejecting, 10, 0);
     assert (emptied.phase == #editing);
+  });
+
+  Test.test("Open Directory Standard - Otherland metadata uses query-friendly defaults", func() {
+    let info = OpenDirectory.otherlandDirectoryInfo();
+    assert (info.name == "Otherland");
+    assert (info.protocolVersion == OpenDirectory.PROTOCOL_VERSION);
+    assert (info.capabilities.provisioning);
+    assert (info.capabilities.wasmRegistry);
+    assert (info.capabilities.adminManagement);
+    let minimal = OpenDirectory.minimalCapabilities();
+    assert (not minimal.provisioning);
+    assert (not minimal.wasmRegistry);
+    assert (not minimal.adminManagement);
   });
 
   Test.test("Principal operations - should work with principals", func() {
