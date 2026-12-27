@@ -57,6 +57,8 @@ describe('portal manager', () => {
         expect(custom.width).toBe(1.2);
         expect(custom.windowOffset).toEqual([0.1, 0.2, -0.04]);
         expect(custom.hostKhetId).toBe('door-khet');
+        expect(normalizePortalDefinition({ targetPortalId: 'exit-2' }).targetPortalId).toBe('exit-2');
+        expect(normalizePortalDefinition({}).targetPortalId).toBe(null);
         expect(normalizePortalDefinition({ mode: 'barrier', openRange: 12, closeRange: 9 }).closeRange).toBe(12);
     });
 

@@ -390,5 +390,6 @@ export function bindOutlinerChrome({ onDuplicate, onDelete, onToggleLibrary } = 
     };
     bind('scene-editor-duplicate', () => { if (onDuplicate) onDuplicate(); });
     bind('scene-editor-delete', () => { if (onDelete) onDelete(); });
+    bind('scene-editor-outliner-delete', () => { if (onDelete) onDelete(); });
     bind('scene-quick-library-toggle', () => { if (onToggleLibrary) onToggleLibrary(); });
 }

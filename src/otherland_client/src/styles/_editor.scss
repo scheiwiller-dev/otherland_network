@@ -504,6 +504,35 @@ body.editor-mode-active {
   }
 }
 
+#scene-editor-outliner-actions {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 10px;
+
+  button {
+    width: 100%;
+    text-align: center;
+    font-weight: 600;
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+#scene-editor-delete:disabled,
+#scene-editor-outliner-delete:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#scene-editor-portal-exit-status {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 #scene-quick-library {
   #scene-quick-library-empty,
   #scene-quick-library-status {

@@ -97,6 +97,7 @@ export function normalizePortalDefinition(raw = {}) {
         closeRange,
         linkedPortalId: raw.linkedPortalId || null,
         targetNodeId: raw.targetNodeId || null,
+        targetPortalId: raw.targetPortalId || null,
         targetPose: raw.targetPose || null,
         destinationLabel: raw.destinationLabel || (mode === 'door' ? 'Destination' : 'Realm'),
         destinationMode: normalizeDestinationMode(raw.destinationMode),
@@ -834,14 +835,24 @@ export class PortalManager {
                 const { nodeSettings } = await import('./nodeState.js');
                 const { enterWorld } = await import('../ui/treehouseControls.js');
                 const targetId = portal.definition.targetNodeId;
+                portalRuntime.pendingArrival = {
+                    targetNodeId: targetId,
+                    targetPortalId: portal.definition.targetPortalId || null,
+                };
                 if (targetId === 'TreeHouse') {
                     await nodeSettings.changeNode({ type: 0, id: 'TreeHouse' });
                 } else {
                     await nodeSettings.changeNode({ type: 3, id: targetId });
                 }
-                await enterWorld({ lockPointer: false });
+                const entered = await enterWorld({ lockPointer: false });
+                if (!entered) {
+                    portalRuntime.pendingArrival = null;
+                    return false;
+                }
+                await portalRuntime.applyPendingArrival();
                 return true;
             } catch (error) {
+                portalRuntime.pendingArrival = null;
                 log.error('Portal node entry failed:', error);
                 const { showNoticeDialog } = await import('../ui/dialogs.js');
                 await showNoticeDialog({
@@ -930,6 +941,7 @@ export const portalRuntime = {
     manager: null,
     modules: null,
     crossingBusy: false,
+    pendingArrival: null,
 
     async ensureModules() {
         if (!this.modules) this.modules = await runtimeModules();
@@ -978,7 +990,32 @@ export const portalRuntime = {
         });
         manager.load(list);
         this.bindLiveInput();
+        await this.applyPendingArrival();
         return manager;
+    },
+
+    async applyPendingArrival() {
+        const pending = this.pendingArrival;
+        if (!pending?.targetPortalId) {
+            this.pendingArrival = null;
+            return false;
+        }
+        const modules = await this.ensureModules();
+        const manager = this.ensure();
+        const { resolveExitPortal, exitPortalSpawnPose } = await import('../portals/linking.js');
+        const exit = resolveExitPortal(manager.definitions(), pending.targetPortalId);
+        this.pendingArrival = null;
+        if (!exit) return false;
+        const pose = readPlayerPoseSync(modules.viewerState, modules.avatarState);
+        const spawn = exitPortalSpawnPose(exit, { playerY: pose.position?.y });
+        applyPlayerTeleportSync({
+            position: spawn.position,
+            quaternion: spawn.quaternion,
+            velocity: null,
+        }, modules);
+        manager.crossingTracker.noteArrival(exit.id, 1, manager.now());
+        manager.prevPlayerPos = spawn.position.clone();
+        return true;
     },
 
     bindLiveInput() {

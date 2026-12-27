@@ -131,6 +131,18 @@ export async function getAdministratorActor() {
     return administratorActor;
 }
 
+export async function queryUserNodePortals(canisterId) {
+    if (!isCanisterId(canisterId)) return null;
+    try {
+        const actor = await createUserNodeActor(canisterId);
+        if (!actor?.getPortals) return null;
+        return await actor.getPortals();
+    } catch (error) {
+        log.warn('Could not query node portals', error);
+        return null;
+    }
+}
+
 export async function queryUserNodeLifecycle(canisterId) {
     if (!isCanisterId(canisterId)) return null;
     try {

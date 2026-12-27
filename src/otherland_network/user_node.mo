@@ -1076,6 +1076,10 @@ actor UserNode {
             if (portal.portalId.size() == 0 or portal.portalId.size() > 80) { return #err("Invalid portal") };
             if (portal.mode != "door" and portal.mode != "barrier") { return #err("Invalid portal mode") };
             if (portal.destinationMode != "fixed" and portal.destinationMode != "dialable") { return #err("Invalid destination mode") };
+            switch (portal.targetPortalId) {
+                case (?id) { if (id.size() > 80) { return #err("Invalid portal") } };
+                case null {};
+            };
         };
         portalStore := portals;
         #ok(())
