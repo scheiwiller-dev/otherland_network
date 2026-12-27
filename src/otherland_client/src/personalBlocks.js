@@ -1,5 +1,5 @@
-import { getCardinalActor } from './nodeManager.js';
-import { CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE, withTimeout } from './network.js';
+import { getAdministratorActor } from './nodeManager.js';
+import { ADMINISTRATOR_CALL_TIMEOUT_MS, ADMINISTRATOR_UNREACHABLE, withTimeout } from './network.js';
 
 let blocked = new Set();
 
@@ -22,15 +22,15 @@ export function currentBlockedUsers() {
 
 export async function refreshBlockedUsers() {
     try {
-        const actor = await getCardinalActor();
+        const actor = await getAdministratorActor();
         if (!actor || typeof actor.getBlockedUsers !== 'function') {
             blocked = new Set();
             return blocked;
         }
         const users = await withTimeout(
             actor.getBlockedUsers(),
-            CARDINAL_CALL_TIMEOUT_MS,
-            CARDINAL_UNREACHABLE,
+            ADMINISTRATOR_CALL_TIMEOUT_MS,
+            ADMINISTRATOR_UNREACHABLE,
         );
         blocked = blockedPrincipalSet(users);
         return blocked;

@@ -62,6 +62,27 @@ type FriendPresence =
    lastSeen: int;
    status: PresenceStatus;
  };
+type DirectoryNode = 
+ record {
+   canisterId: principal;
+   isPublic: bool;
+   owner: principal;
+   title: opt text;
+   username: text;
+ };
+type DirectoryInfo = 
+ record {
+   capabilities: DirectoryCapabilities;
+   description: text;
+   name: text;
+   protocolVersion: text;
+ };
+type DirectoryCapabilities = 
+ record {
+   adminManagement: bool;
+   provisioning: bool;
+   wasmRegistry: bool;
+ };
 type CanisterDetails = 
  record {
    canisterId: principal;
@@ -112,9 +133,11 @@ service : {
   getBlockedUsers: () -> (vec principal) query;
   getCanisterId: (user: principal) -> (opt principal) query;
   getCyclesBalance: () -> (opt nat) query;
+  getDirectoryInfo: () -> (DirectoryInfo) query;
   getFriendPresence: () -> (vec FriendPresence) query;
   getFriends: () -> (vec principal) query;
   getMyNodeRole: (owner: principal) -> (NodeRole) query;
+  getNode: (canisterId: principal) -> (opt DirectoryNode) query;
   getNodeAccessMode: () -> (opt NodeAccessMode) query;
   getNodeAccessModeFor: (owner: principal) -> (opt NodeAccessMode) query;
   getNodeAccessRequests: () -> (vec NodeAccessRequest) query;
@@ -142,6 +165,7 @@ service : {
   isBlocked: (user: principal) -> (bool) query;
   isFriendWith: (userA: principal, userB: principal) -> (bool) query;
   isUsernameTaken: (name: text) -> (bool) query;
+  listNodes: () -> (vec DirectoryNode) query;
   recordHeartbeat: () -> ();
   registerUsername: (name: text, user: principal) -> (Result);
   removeAllowed: (allowed: principal) -> (Result);

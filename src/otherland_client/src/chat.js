@@ -4,7 +4,7 @@ import { online, setChatHandler, setPeerPresenceHandler, setDmHandler } from './
 import { formatDmTargetLabel, isDirectMessage } from './directMessages.js';
 import { showConfirmDialog, showNoticeDialog } from './ui/dialogs.js';
 import { nodeSettings } from './runtime/nodeState.js';
-import { getCardinalActor, getUserNodeActor } from './nodeManager.js';
+import { getAdministratorActor, getUserNodeActor } from './nodeManager.js';
 import { user } from './runtime/userState.js';
 import { lookupPersonLabel } from './principalLabel.js';
 import {
@@ -131,7 +131,7 @@ function scrollChatToLatest() {
 async function rememberName(principalText) {
     if (!looksLikePrincipal(principalText) || nameCache[principalText]) return nameCache[principalText] || '';
     try {
-        const actor = await getCardinalActor();
+        const actor = await getAdministratorActor();
         const label = await lookupPersonLabel(actor, Principal.fromText(principalText));
         if (label.secondary) nameCache[principalText] = label.primary;
     } catch (error) {

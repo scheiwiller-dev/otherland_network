@@ -22,7 +22,7 @@ https://www.youtube.com/@Otherland_Network
 
 `Current Functionality`
 
-- **Decentralized Nodes & Local TreeHouse:** Loads environments, Khet assets, and entity metadata from ICP canisters (`cardinal` / `user_node`) or the local offline TreeHouse, with hash-validated IndexedDB caching (`KhetCache`) and chunked asset uploads.
+- **Decentralized Nodes & Local TreeHouse:** Loads environments, Khet assets, and entity metadata from ICP canisters (`administrator` / `user_node`) or the local offline TreeHouse, with hash-validated IndexedDB caching (`KhetCache`) and chunked asset uploads. The built-in **Otherland** directory is the `administrator` canister. Settings can add alternative directories that implement the Open Directory Standard.
 - **Asset Library & Format Pipeline:** Local IndexedDB Library with folders, tags, search/filter, drag-and-drop upload, storage usage stats, portable backup export/import, in-browser conversion of `.gltf`, `.obj`, `.fbx`, `.stl`, `.ply`, `.dae`, and `.usdz` into `.glb`, plus pluggable free online 3D sources (Khronos glTF Sample Assets, Poly Haven CC0, and optional-key Poly Pizza). A built-in **Starter Kit** generates grid-aligned floors, walls, stairs, furniture, and props as compact GLB bytes in the browser, then places them through the same Library pipeline. **Room Templates** spawn a furnished Cozy Room, Gallery Hall, Courtyard Pavilion, or Sci-Fi Deck in one click from those same blocks and procedural materials.
 - **Live 3D Scene Editor & Large-World Foundations:** In-world **Edit in 3D** mode with raycast selection, Three.js `TransformControls` (Move/Rotate/Scale/Snap) backed by persisted Euler rotation metadata, live Rapier collider rebuild and per-object collider modes (`auto`, `trimesh`, `box`, `sphere`, `none`), undo/redo history, grouped Scene Outliner, Quick Library placement drawer with a Starter Kit tab, persistable sky/lighting/fog presets, open ground + toggleable edit grid, and proximity visibility streaming / `THREE.LOD` / `InstancedMesh` helpers. A **Material & Texture** inspector styles any placed object with tileable procedural PBR presets or a compressed custom image, including UV repeat/offset/rotation and auto-tile by world scale. Copy/paste materials, apply a copied look to similar objects, drop furniture to the floor, snap to a neighbouring edge, and reuse uploaded textures from a local library.
 - **VR Spatial UI & Multi-Headset Input:** Semantic WebXR input action layer (Meta Quest Touch primary + HTC Vive touchpad fallback), room-scale XZ head-offset sync to the Rapier avatar and PeerJS pose, smooth + snap-turn locomotion comfort, Canvas-backed floating 3D Spatial Menu (laser-pointer hover/click and thumbstick scrolling), direct controller grab and two-handed scaling in 3D Edit Mode, 3D Library preview turntable, and a compact left-wrist HUD.
@@ -44,6 +44,7 @@ https://www.youtube.com/@Otherland_Network
 - Live LLM-controlled Replicants via persistent external agent bridges
 - Automated large-world streaming pipelines (KTX2/Draco compression, automatic LOD generation, horizon shells)
 - Standalone user-hosted nodes and pre-recorded movement/gesture macros
+- Autonomous world-stewardship system reserved under the name `cardinal`
 
 `Setup`
 
@@ -96,26 +97,30 @@ You can also test the offline TreeHouse, 3D Scene Editor, Library, Portals, Rada
 
 `First admin`
 
-Cardinal has no admin until someone claims it. On first boot it generates one setup token and writes it to the controller-only log:
+Administrator has no admin until someone claims it. On first boot it generates one setup token and writes it to the controller-only log:
 
 ```bash
-icp canister logs cardinal
+icp canister logs administrator
 ```
 
 A guest goes straight into TreeHouse. The sign-in screen stays hidden on that first load. Log out, or open an invite link (`?peerId=`), and the login buttons are shown again.
 
-Log in with Internet Identity from those buttons or from the account card. If Cardinal still has no admin, the app opens a dialog (not a browser prompt) that shows your principal — the same value listed under Profile → Identity and printed in the browser console as `Logged in with principal:` — and a field for that token. Paste the token and choose Claim admin. The first logged-in principal that submits a valid token becomes admin, and the token is then deleted. A wrong token, a token that was already used, or a Cardinal outage is reported in that dialog. If you close it, Profile → Identity keeps a Claim admin button until an admin exists. Guests are not asked. `icp identity principal` is the deployer identity, not this Internet Identity principal.
+Log in with Internet Identity from those buttons or from the account card. If Administrator still has no admin, the app opens a dialog (not a browser prompt) that shows your principal — the same value listed under Profile → Identity and printed in the browser console as `Logged in with principal:` — and a field for that token. Paste the token and choose Claim admin. The first logged-in principal that submits a valid token becomes admin, and the token is then deleted. A wrong token, a token that was already used, or an Administrator outage is reported in that dialog. If you close it, Profile → Identity keeps a Claim admin button until an admin exists. Guests are not asked. `icp identity principal` is the deployer identity, not this Internet Identity principal.
 
 `Cycles`
 
-Creating a user node draws cycles from Cardinal and is refused while Cardinal holds less than 2.5T. The local network seeds the deployer identity with cycles. Move some of that balance onto Cardinal:
+Creating a user node draws cycles from Administrator and is refused while Administrator holds less than 2.5T. The local network seeds the deployer identity with cycles. Move some of that balance onto Administrator:
 
 ```bash
 icp cycles balance
-icp canister top-up cardinal --amount 20T
+icp canister top-up administrator --amount 20T
 ```
 
-`icp canister status cardinal` prints the canister balance afterward. Repeat the top-up whenever creating another node reports that Cardinal is short on cycles.
+`icp canister status administrator` prints the canister balance afterward. Repeat the top-up whenever creating another node reports that Administrator is short on cycles.
+
+`Directories`
+
+The default registry is the Otherland directory served by `administrator`. Open Settings to add another directory by canister ID. The client reads `getDirectoryInfo()` when that canister is reachable and lists nodes from the active directory. Node provisioning and Administrator admin tools stay available on the built-in Otherland directory. The name `cardinal` is reserved for a future autonomous world-stewardship system.
 
 `Restart the local network`
 

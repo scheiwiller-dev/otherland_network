@@ -5,7 +5,7 @@ vi.mock('../friends.js', () => ({ updateFriendsList: vi.fn() }));
 vi.mock('../user.js', () => ({ updateProfileDisplay: vi.fn() }));
 vi.mock('../library.js', () => ({ loadLibraryObjects: vi.fn() }));
 vi.mock('./adminPanel.js', () => ({
-    refreshCardinalCycles: vi.fn(),
+    refreshAdministratorCycles: vi.fn(),
     refreshAdminDirectory: vi.fn(),
     refreshAuditLog: vi.fn(),
 }));
@@ -22,7 +22,7 @@ vi.hoisted(() => {
 import { showTab } from './tabs.js';
 import { refreshNodeList } from '../nodeManager.js';
 import { updateFriendsList } from '../friends.js';
-import { refreshAdminDirectory, refreshAuditLog, refreshCardinalCycles } from './adminPanel.js';
+import { refreshAdminDirectory, refreshAuditLog, refreshAdministratorCycles } from './adminPanel.js';
 
 describe('showTab network refresh', () => {
     beforeEach(() => {
@@ -30,7 +30,7 @@ describe('showTab network refresh', () => {
         updateFriendsList.mockClear();
         refreshAdminDirectory.mockClear();
         refreshAuditLog.mockClear();
-        refreshCardinalCycles.mockClear();
+        refreshAdministratorCycles.mockClear();
     });
 
     it('loads nodes when the network tab is opened', () => {
@@ -39,7 +39,7 @@ describe('showTab network refresh', () => {
         expect(updateFriendsList).toHaveBeenCalledOnce();
     });
 
-    it('can show the TreeHouse menu without contacting Cardinal', () => {
+    it('can show the TreeHouse menu without contacting Administrator', () => {
         showTab('otherland-tab', { refreshNetwork: false });
         expect(refreshNodeList).not.toHaveBeenCalled();
         expect(updateFriendsList).not.toHaveBeenCalled();
@@ -50,7 +50,7 @@ describe('showTab network refresh', () => {
         expect(refreshAdminDirectory).not.toHaveBeenCalled();
         expect(refreshAuditLog).not.toHaveBeenCalled();
         showTab('admin-tab');
-        expect(refreshCardinalCycles).toHaveBeenCalledOnce();
+        expect(refreshAdministratorCycles).toHaveBeenCalledOnce();
         expect(refreshAdminDirectory).toHaveBeenCalledOnce();
         expect(refreshAuditLog).toHaveBeenCalledOnce();
     });

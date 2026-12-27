@@ -245,9 +245,9 @@ service : {
   revokeWriteAccess: (user: principal) -> ();
   sendChatMessage: (message: Message) -> ();
   sendSignalingMessage: (to: principal, message: text) -> ();
+  setAdministratorId: (newAdministrator: principal) -> (Result);
   setAtmosphere: (config: AtmosphereConfig) -> (Result);
   setAvatarPolicy: (policy: AvatarPolicy) -> (Result);
-  setCardinalId: (newCardinal: principal) -> (Result);
   setGuest: (user: principal, enabled: bool) -> ();
   setModerator: (user: principal, enabled: bool) -> ();
   setObjectBehaviors: (behaviors: vec ObjectBehavior) -> (Result);

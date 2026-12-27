@@ -4,7 +4,7 @@ document.getElementById('main-menu').style.display = 'none';
 document.getElementById('username-screen').style.display = 'none';
 
 import './menu.js';
-import { reportCardinalUnavailable } from './networkStatus.js';
+import { reportAdministratorUnavailable } from './networkStatus.js';
 import { registerPwa } from './runtime/pwa.js';
 
 registerPwa();
@@ -14,9 +14,10 @@ window.addEventListener('unhandledrejection', event => {
     if (
         message.includes('TrustError')
         || message.includes('Certificate verification')
-        || message.includes('Cardinal is unreachable')
+        || message.includes('Administrator is unreachable')
+        || message.includes('Directory is unreachable')
     ) {
         event.preventDefault();
-        reportCardinalUnavailable(event.reason);
+        reportAdministratorUnavailable(event.reason);
     }
 });

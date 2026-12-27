@@ -20,7 +20,7 @@ describe('admin claim visibility', () => {
         })).toBe('hidden');
     });
 
-    it('offers a claim only when Cardinal reports no admin', () => {
+    it('offers a claim only when Administrator reports no admin', () => {
         expect(adminClaimVisibility({
             anonymous: false,
             reachable: true,
@@ -28,7 +28,7 @@ describe('admin claim visibility', () => {
         })).toBe('offer');
     });
 
-    it('keeps a retry when Cardinal cannot be reached', () => {
+    it('keeps a retry when Administrator cannot be reached', () => {
         expect(adminClaimVisibility({
             anonymous: false,
             reachable: false,
@@ -42,7 +42,7 @@ describe('loadAdminClaimStatus', () => {
         vi.useRealTimers();
     });
 
-    it('reports the actor when Cardinal answers', async () => {
+    it('reports the actor when Administrator answers', async () => {
         const actor = { isAdminConfigured: async () => false };
         await expect(loadAdminClaimStatus(async () => actor)).resolves.toEqual({
             reachable: true,
@@ -51,7 +51,7 @@ describe('loadAdminClaimStatus', () => {
         });
     });
 
-    it('treats the caller as configured when Cardinal reports this principal as admin', async () => {
+    it('treats the caller as configured when Administrator reports this principal as admin', async () => {
         const actor = {
             isAdminConfigured: async () => false,
             callerIsAdmin: async () => true,
@@ -103,7 +103,7 @@ describe('submitAdminClaim', () => {
         const claimed = { claimAdmin: async () => ({ err: 'Admin has already been claimed' }) };
         const notReady = {
             claimAdmin: async () => ({
-                err: 'Setup token is not ready yet. Read `icp canister logs cardinal` and try again.',
+                err: 'Setup token is not ready yet. Read `icp canister logs administrator` and try again.',
             }),
         };
 
@@ -123,7 +123,7 @@ describe('submitAdminClaim', () => {
         });
     });
 
-    it('reports Cardinal unreachable when the call throws', async () => {
+    it('reports Administrator unreachable when the call throws', async () => {
         const actor = { claimAdmin: async () => { throw new Error('offline'); } };
         await expect(submitAdminClaim(actor, 'token')).resolves.toEqual({
             ok: false,

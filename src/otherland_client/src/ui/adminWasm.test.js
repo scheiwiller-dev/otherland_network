@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../nodeManager.js', () => ({
-    getCardinalActor: vi.fn(),
+    getAdministratorActor: vi.fn(),
 }));
 
 vi.mock('../user.js', () => ({
@@ -9,7 +9,7 @@ vi.mock('../user.js', () => ({
 }));
 
 vi.mock('../networkStatus.js', () => ({
-    reportCardinalUnavailable: vi.fn(),
+    reportAdministratorUnavailable: vi.fn(),
 }));
 
 vi.mock('./adminClaimDialog.js', () => ({
@@ -22,9 +22,9 @@ vi.mock('./adminPanel.js', () => ({
     refreshAdminAccess: vi.fn(async () => {}),
 }));
 
-import { getCardinalActor } from '../nodeManager.js';
+import { getAdministratorActor } from '../nodeManager.js';
 import { getIdentity } from '../user.js';
-import { reportCardinalUnavailable } from '../networkStatus.js';
+import { reportAdministratorUnavailable } from '../networkStatus.js';
 import { promptAdminClaim } from './adminClaimDialog.js';
 import { claimAdminIfNeeded, describeUpgradeError } from './adminWasm.js';
 
@@ -41,33 +41,33 @@ function identity(text, anonymous = false) {
 
 describe('claimAdminIfNeeded', () => {
     beforeEach(() => {
-        getCardinalActor.mockReset();
+        getAdministratorActor.mockReset();
         getIdentity.mockReset();
         promptAdminClaim.mockReset();
-        reportCardinalUnavailable.mockReset();
+        reportAdministratorUnavailable.mockReset();
         globalThis.window = { prompt: vi.fn(), alert: vi.fn() };
     });
 
-    it('does not prompt a guest or call Cardinal', async () => {
+    it('does not prompt a guest or call Administrator', async () => {
         getIdentity.mockReturnValue(identity('2vxsx-fae', true));
         await expect(claimAdminIfNeeded()).resolves.toBe(false);
-        expect(getCardinalActor).not.toHaveBeenCalled();
+        expect(getAdministratorActor).not.toHaveBeenCalled();
         expect(promptAdminClaim).not.toHaveBeenCalled();
         expect(window.prompt).not.toHaveBeenCalled();
     });
 
     it('skips the dialog when an admin already exists', async () => {
         getIdentity.mockReturnValue(identity('pid-from-ii'));
-        getCardinalActor.mockResolvedValue({ isAdminConfigured: async () => true });
+        getAdministratorActor.mockResolvedValue({ isAdminConfigured: async () => true });
         await expect(claimAdminIfNeeded()).resolves.toBe(true);
         expect(promptAdminClaim).not.toHaveBeenCalled();
         expect(window.prompt).not.toHaveBeenCalled();
     });
 
-    it('opens the in-app dialog when Cardinal has no admin', async () => {
+    it('opens the in-app dialog when Administrator has no admin', async () => {
         getIdentity.mockReturnValue(identity('pid-from-ii'));
         const actor = { isAdminConfigured: async () => false };
-        getCardinalActor.mockResolvedValue(actor);
+        getAdministratorActor.mockResolvedValue(actor);
         promptAdminClaim.mockResolvedValue(true);
         await expect(claimAdminIfNeeded()).resolves.toBe(true);
         expect(promptAdminClaim).toHaveBeenCalledWith({
@@ -79,14 +79,14 @@ describe('claimAdminIfNeeded', () => {
 
     it('opens the unreachable dialog when the admin check fails', async () => {
         getIdentity.mockReturnValue(identity('pid-from-ii'));
-        getCardinalActor.mockRejectedValue(new Error('network down'));
+        getAdministratorActor.mockRejectedValue(new Error('network down'));
         promptAdminClaim.mockResolvedValue(false);
         await expect(claimAdminIfNeeded()).resolves.toBe(false);
         expect(promptAdminClaim).toHaveBeenCalledWith({
             principal: 'pid-from-ii',
             status: { reachable: false, configured: false, actor: null },
         });
-        expect(reportCardinalUnavailable).toHaveBeenCalled();
+        expect(reportAdministratorUnavailable).toHaveBeenCalled();
         expect(window.prompt).not.toHaveBeenCalled();
         expect(window.alert).not.toHaveBeenCalled();
     });

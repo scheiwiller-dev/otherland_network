@@ -1,8 +1,8 @@
 // Friends management functions
 import { Principal } from '@icp-sdk/core/principal';
-import { getAccessibleCanisters, getCardinalActor, nodeSettings } from './nodeManager.js';
-import { CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE, withTimeout } from './network.js';
-import { reportCardinalUnavailable } from './networkStatus.js';
+import { getAccessibleCanisters, getAdministratorActor, nodeSettings } from './nodeManager.js';
+import { ADMINISTRATOR_CALL_TIMEOUT_MS, ADMINISTRATOR_UNREACHABLE, withTimeout } from './network.js';
+import { reportAdministratorUnavailable } from './networkStatus.js';
 import { lookupPersonLabel, renderPerson } from './principalLabel.js';
 import { showConfirmDialog, showNoticeDialog, showPickerDialog } from './ui/dialogs.js';
 import { user } from './runtime/userState.js';
@@ -64,7 +64,7 @@ async function visitFriendNode(friendPrincipal, friendLabel) {
             cancelLabel: 'Close',
         });
         if (!request) return;
-        const actor = await getCardinalActor();
+        const actor = await getAdministratorActor();
         const result = await actor.requestNodeAccess(friendPrincipal.toText());
         const message = canisterError(result);
         await showNoticeDialog({
@@ -89,7 +89,7 @@ async function grantFriendNodeAccess(friendPrincipal, friendLabel, node) {
     });
     if (!confirmed) return;
 
-    const actor = await getCardinalActor();
+    const actor = await getAdministratorActor();
     const result = await actor.addAllowedUser(
         Principal.fromText(node.canisterId),
         friendPrincipal,
@@ -148,7 +148,7 @@ async function confirmRemoveFriend(principal, label) {
         danger: true,
     });
     if (!confirmed) return;
-    const actor = await getCardinalActor();
+    const actor = await getAdministratorActor();
     await actor.removeFriend(principal);
     await updateFriendsList();
 }
@@ -162,7 +162,7 @@ async function confirmBlockUser(principal, label) {
         danger: true,
     });
     if (!confirmed) return;
-    const actor = await getCardinalActor();
+    const actor = await getAdministratorActor();
     const result = await actor.blockPersonalUser(principal);
     const message = canisterError(result);
     if (message) {
@@ -205,7 +205,7 @@ export async function updateFriendsList() {
         try {
             await loadFriendsList();
         } catch (error) {
-            reportCardinalUnavailable(error);
+            reportAdministratorUnavailable(error);
         } finally {
             friendsListInflight = null;
         }
@@ -214,12 +214,12 @@ export async function updateFriendsList() {
 }
 
 async function loadFriendsList() {
-    const actor = await getCardinalActor();
+    const actor = await getAdministratorActor();
     if (!actor) {
-        log.error("Not connected to Cardinal canister");
+        log.error("Not connected to Administrator canister");
         return;
     }
-    const friends = await withTimeout(actor.getFriends(), CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE);
+    const friends = await withTimeout(actor.getFriends(), ADMINISTRATOR_CALL_TIMEOUT_MS, ADMINISTRATOR_UNREACHABLE);
     try {
         const { online } = await import('./peermesh.js');
         online.friendPrincipals = new Set((friends || []).map((principal) => principal.toText()));
@@ -228,14 +228,14 @@ async function loadFriendsList() {
     }
     const pendingRequests = await withTimeout(
         actor.getPendingFriendRequests(),
-        CARDINAL_CALL_TIMEOUT_MS,
-        CARDINAL_UNREACHABLE,
+        ADMINISTRATOR_CALL_TIMEOUT_MS,
+        ADMINISTRATOR_UNREACHABLE,
     );
     const outgoingRequests = typeof actor.getOutgoingFriendRequests === 'function'
-        ? await withTimeout(actor.getOutgoingFriendRequests(), CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE)
+        ? await withTimeout(actor.getOutgoingFriendRequests(), ADMINISTRATOR_CALL_TIMEOUT_MS, ADMINISTRATOR_UNREACHABLE)
         : [];
     const blockedUsers = typeof actor.getBlockedUsers === 'function'
-        ? await withTimeout(actor.getBlockedUsers(), CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE)
+        ? await withTimeout(actor.getBlockedUsers(), ADMINISTRATOR_CALL_TIMEOUT_MS, ADMINISTRATOR_UNREACHABLE)
         : [];
     await refreshBlockedUsers();
     const presenceRows = await fetchFriendPresence();
@@ -364,8 +364,8 @@ async function loadFriendsList() {
         outgoingDiv.innerHTML = '';
         const outgoing = await withTimeout(
             actor.getPendingInvitations(),
-            CARDINAL_CALL_TIMEOUT_MS,
-            CARDINAL_UNREACHABLE,
+            ADMINISTRATOR_CALL_TIMEOUT_MS,
+            ADMINISTRATOR_UNREACHABLE,
         );
         if (outgoing.length > 0) {
             const outgoingTitle = document.createElement('h3');
@@ -549,7 +549,7 @@ export async function handleInvitation() {
             cancelLabel: 'Not now',
         });
         if (confirmAccept) {
-            const actor = await getCardinalActor();
+            const actor = await getAdministratorActor();
             const result = await actor.acceptFriendInvitation(inviteToken);
             if ('ok' in result) {
                 await showNoticeDialog({ title: 'Friends', message: 'Friend request accepted' });

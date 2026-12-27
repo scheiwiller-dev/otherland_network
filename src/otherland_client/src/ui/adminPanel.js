@@ -1,5 +1,5 @@
 import { Principal } from '@icp-sdk/core/principal';
-import { getCardinalActor } from '../nodeManager.js';
+import { getAdministratorActor } from '../nodeManager.js';
 import { getIdentity } from '../user.js';
 import { lookupPersonLabel, renderPerson } from '../principalLabel.js';
 import { showConfirmDialog, showNoticeDialog } from './dialogs.js';
@@ -30,7 +30,7 @@ function setAdminActionStatus(message) {
     if (status) status.textContent = message || '';
 }
 
-/** Show the Admin sidebar entry only for the Cardinal admin. */
+/** Show the Admin sidebar entry only for the Administrator admin. */
 export async function refreshAdminAccess() {
     const button = document.getElementById('admin-btn');
     if (!button) return;
@@ -42,7 +42,7 @@ export async function refreshAdminAccess() {
     }
 
     try {
-        const actor = await getCardinalActor();
+        const actor = await getAdministratorActor();
         const isAdmin = await actor.callerIsAdmin();
         button.classList.toggle('hidden', !isAdmin);
     } catch (error) {
@@ -51,19 +51,19 @@ export async function refreshAdminAccess() {
     }
 }
 
-/** Read Cardinal's cycle balance into the admin tab. */
-export async function refreshCardinalCycles() {
-    const balanceEl = document.getElementById('cardinal-cycles-balance');
+/** Read Administrator's cycle balance into the admin tab. */
+export async function refreshAdministratorCycles() {
+    const balanceEl = document.getElementById('administrator-cycles-balance');
     if (!balanceEl) return;
 
     try {
-        const actor = await getCardinalActor();
+        const actor = await getAdministratorActor();
         const balance = await actor.getCyclesBalance();
         balanceEl.textContent = balance && balance.length > 0
             ? formatCycles(balance[0])
             : 'Unavailable';
     } catch (error) {
-        log.error('Failed to read Cardinal cycles:', error);
+        log.error('Failed to read Administrator cycles:', error);
         balanceEl.textContent = 'Unavailable';
     }
 }
@@ -74,7 +74,7 @@ export async function refreshAdminDirectory() {
     if (!list) return;
     list.innerHTML = '';
     try {
-        const actor = await getCardinalActor();
+        const actor = await getAdministratorActor();
         const rows = registeredUserRows(await actor.getAllRegisteredUsers());
         if (!rows.length) {
             list.textContent = 'No registered users.';
@@ -120,7 +120,7 @@ async function lookupNodeStatus() {
         return;
     }
     try {
-        const actor = await getCardinalActor();
+        const actor = await getAdministratorActor();
         const status = await actor.getNodeStatus(parsed.principal);
         const value = Array.isArray(status) ? status[0] : status;
         if (resultEl) resultEl.textContent = formatNodeStatus(value || null);
@@ -152,7 +152,7 @@ async function topUpNode() {
     });
     if (!confirmed) return;
     try {
-        const actor = await getCardinalActor();
+        const actor = await getAdministratorActor();
         await actor.topUpNodeCycles(parsedPrincipal.principal, parsedAmount.amount);
         setAdminActionStatus(`Topped up ${parsedAmount.amount.toString()} cycles for ${parsedPrincipal.text}.`);
         await showNoticeDialog({
@@ -181,7 +181,7 @@ async function setBlocked(block) {
     });
     if (!confirmed) return;
     try {
-        const actor = await getCardinalActor();
+        const actor = await getAdministratorActor();
         await actor.blockUser(parsed.principal, block);
         setAdminActionStatus(`${block ? 'Blocked' : 'Unblocked'} ${parsed.text}.`);
         await showNoticeDialog({
@@ -210,12 +210,12 @@ async function transferAdmin() {
     });
     if (!confirmed) return;
     try {
-        const actor = await getCardinalActor();
+        const actor = await getAdministratorActor();
         await actor.setAdmin(parsed.principal);
         setAdminActionStatus(`Admin is now ${parsed.text}.`);
         await showNoticeDialog({
             title: 'Set admin',
-            message: `Cardinal admin is now ${parsed.text}.`,
+            message: `Administrator admin is now ${parsed.text}.`,
         });
         await refreshAdminAccess();
     } catch (error) {
@@ -226,7 +226,7 @@ async function transferAdmin() {
 
 let auditOffset = 0;
 
-/** Load the Cardinal audit log only when the Admin tab is opened or refreshed. */
+/** Load the Administrator audit log only when the Admin tab is opened or refreshed. */
 export async function refreshAuditLog({ reset = true } = {}) {
     const list = document.getElementById('admin-audit-log');
     if (!list) return;
@@ -235,7 +235,7 @@ export async function refreshAuditLog({ reset = true } = {}) {
         list.innerHTML = '';
     }
     try {
-        const actor = await getCardinalActor();
+        const actor = await getAdministratorActor();
         if (!actor.getAuditLog) {
             list.textContent = 'Audit log is unavailable.';
             return;
@@ -276,10 +276,10 @@ export async function refreshAuditLog({ reset = true } = {}) {
 }
 
 export function initAdminPanel() {
-    const refreshBtn = document.getElementById('refresh-cardinal-cycles-btn');
+    const refreshBtn = document.getElementById('refresh-administrator-cycles-btn');
     if (refreshBtn) {
         refreshBtn.addEventListener('click', () => {
-            refreshCardinalCycles();
+            refreshAdministratorCycles();
         });
     }
     const refreshUsersBtn = document.getElementById('refresh-admin-users-btn');

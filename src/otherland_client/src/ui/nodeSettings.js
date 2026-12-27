@@ -1,5 +1,5 @@
 import { Principal } from '@icp-sdk/core/principal';
-import { nodeSettings, getCardinalActor, getUserNodeActor, refreshNodeList, invalidateAccessibleCanistersCache } from '../nodeManager.js';
+import { nodeSettings, getAdministratorActor, getUserNodeActor, refreshNodeList, invalidateAccessibleCanistersCache } from '../nodeManager.js';
 import { user } from '../user.js';
 import { showTab } from './tabs.js';
 import { lookupPersonLabel, renderPerson } from '../principalLabel.js';
@@ -71,15 +71,15 @@ async function loadAccessMode(actor) {
     return isPublic ? 'public' : 'allowlist';
 }
 
-async function renderNodeRoles(cardinal, allowedUsers) {
+async function renderNodeRoles(administrator, allowedUsers) {
     const host = document.getElementById('node-roles-list');
     if (!host) return;
     host.innerHTML = '';
     const ownerPrincipal = user.getUserPrincipal();
     const actorRole = nodeSettings.nodeType === 2 ? 'owner' : (nodeSettings.nodeRole || 'user');
-    const roles = nodeSettings.nodeType === 3 && typeof cardinal.getNodeRolesFor === 'function' && nodeSettings.nodeOwnerPrincipal
-        ? await cardinal.getNodeRolesFor((await import('@icp-sdk/core/principal')).Principal.fromText(nodeSettings.nodeOwnerPrincipal))
-        : (typeof cardinal.getNodeRoles === 'function' ? await cardinal.getNodeRoles() : []);
+    const roles = nodeSettings.nodeType === 3 && typeof administrator.getNodeRolesFor === 'function' && nodeSettings.nodeOwnerPrincipal
+        ? await administrator.getNodeRolesFor((await import('@icp-sdk/core/principal')).Principal.fromText(nodeSettings.nodeOwnerPrincipal))
+        : (typeof administrator.getNodeRoles === 'function' ? await administrator.getNodeRoles() : []);
     const roleByUser = new Map((roles || []).map(([principal, role]) => [principal.toText(), roleKey(role)]));
     const users = (allowedUsers || []).filter((principal) => principal.toText() !== ownerPrincipal);
     const assignable = assignableRolesFor(actorRole);
@@ -90,7 +90,7 @@ async function renderNodeRoles(cardinal, allowedUsers) {
     for (const principal of users) {
         const row = document.createElement('div');
         row.className = 'node-role-row';
-        renderPerson(row, await lookupPersonLabel(cardinal, principal));
+        renderPerson(row, await lookupPersonLabel(administrator, principal));
         const current = roleByUser.get(principal.toText()) || 'user';
         const select = document.createElement('select');
         select.setAttribute('aria-label', `Role for ${principal.toText()}`);
@@ -121,12 +121,12 @@ async function renderNodeRoles(cardinal, allowedUsers) {
                 return;
             }
             await commitNodeAccessChange(() => {
-                if (nodeSettings.nodeType === 3 && cardinal.setNodeRoleFor && nodeSettings.nodeOwnerPrincipal) {
+                if (nodeSettings.nodeType === 3 && administrator.setNodeRoleFor && nodeSettings.nodeOwnerPrincipal) {
                     return import('@icp-sdk/core/principal').then(({ Principal }) => (
-                        cardinal.setNodeRoleFor(Principal.fromText(nodeSettings.nodeOwnerPrincipal), principal, roleVariant(next))
+                        administrator.setNodeRoleFor(Principal.fromText(nodeSettings.nodeOwnerPrincipal), principal, roleVariant(next))
                     ));
                 }
-                return cardinal.setNodeRole(principal, roleVariant(next));
+                return administrator.setNodeRole(principal, roleVariant(next));
             });
         });
         row.appendChild(select);
@@ -140,7 +140,7 @@ async function renderSessionPlayers() {
     host.innerHTML = '';
     try {
         const actor = await getUserNodeActor();
-        const cardinal = await getCardinalActor();
+        const administrator = await getAdministratorActor();
         if (!actor?.getSessionPlayers) {
             host.textContent = 'Live session list is unavailable on this node.';
             return;
@@ -156,7 +156,7 @@ async function renderSessionPlayers() {
             if (!principal) continue;
             if (principal.toText() === user.getUserPrincipal()) continue;
             const item = document.createElement('li');
-            const label = await lookupPersonLabel(cardinal, principal);
+            const label = await lookupPersonLabel(administrator, principal);
             renderPerson(item, label);
             const kickBtn = document.createElement('button');
             kickBtn.textContent = 'Kick';
@@ -213,7 +213,7 @@ async function renderBannedUsers() {
     host.innerHTML = '';
     try {
         const actor = await getUserNodeActor();
-        const cardinal = await getCardinalActor();
+        const administrator = await getAdministratorActor();
         if (!actor?.getBannedUsers) {
             host.textContent = 'Ban list is unavailable on this node.';
             return;
@@ -226,7 +226,7 @@ async function renderBannedUsers() {
         const list = document.createElement('ul');
         for (const principal of banned) {
             const item = document.createElement('li');
-            const label = await lookupPersonLabel(cardinal, principal);
+            const label = await lookupPersonLabel(administrator, principal);
             renderPerson(item, label);
             const unbanBtn = document.createElement('button');
             unbanBtn.textContent = 'Unban';
@@ -268,7 +268,7 @@ export function initNodeSettings() {
                     save: 'node-avatar-policy-save',
                 }).catch(() => {});
                 import('./standardAvatarsPanel.js').then(({ initStandardAvatarsPanel }) => initStandardAvatarsPanel()).catch(() => {});
-                const actor = await getCardinalActor();
+                const actor = await getAdministratorActor();
                 const titleInput = document.getElementById('node-title-input');
                 const titleError = document.getElementById('node-title-error');
                 if (titleError) titleError.textContent = '';
@@ -374,7 +374,7 @@ export function initNodeSettings() {
             if (error) error.textContent = '';
             const title = input.value.trim();
             try {
-                const actor = await getCardinalActor();
+                const actor = await getAdministratorActor();
                 const message = canisterErrorText(await actor.setNodeTitle(title));
                 if (message) {
                     if (error) error.textContent = message;
@@ -399,7 +399,7 @@ export function initNodeSettings() {
         modeSelect.addEventListener('change', async (e) => {
             if (applyingMode) return;
             const previous = e.target.dataset.previous || 'allowlist';
-            const actor = await getCardinalActor();
+            const actor = await getAdministratorActor();
             const next = e.target.value;
             const ok = await commitNodeAccessChange(() => {
                 if (actor.setNodeAccessMode) {
@@ -429,7 +429,7 @@ export function initNodeSettings() {
         publicToggle.addEventListener('change', async (e) => {
             if (applyingVisibility) return;
             const previous = !e.target.checked;
-            const actor = await getCardinalActor();
+            const actor = await getAdministratorActor();
             const ok = await commitNodeAccessChange(() => actor.setNodeVisibility(e.target.checked));
             if (!ok) {
                 applyingVisibility = true;
@@ -448,7 +448,7 @@ export function initNodeSettings() {
                 await showNoticeDialog({ title: 'Node', message: 'Error: Not connected to a node' });
                 return;
             }
-            const actor = await getCardinalActor();
+            const actor = await getAdministratorActor();
             await commitNodeAccessChange(() => {
                 const nodeId = Principal.fromText(nodeSettings.nodeId);
                 const friendPrincipal = Principal.fromText(friendPrincipalText);
@@ -467,7 +467,7 @@ export function initNodeSettings() {
                 await showNoticeDialog({ title: 'Node', message: 'Error: Not connected to a node' });
                 return;
             }
-            const actor = await getCardinalActor();
+            const actor = await getAdministratorActor();
             const principal = await resolveAllowlistPrincipal(actor, identifier);
             if (!principal) {
                 await showNoticeDialog({ title: 'Node', message: 'Username not found or invalid principal.' });
@@ -488,7 +488,7 @@ export function initNodeSettings() {
                 await showNoticeDialog({ title: 'Node', message: 'Error: Not connected to a node' });
                 return;
             }
-            const actor = await getCardinalActor();
+            const actor = await getAdministratorActor();
             const friends = await actor.getFriends();
             const allowedUsers = await actor.getAllowedUsers();
             const missing = friendsMissingAccess(friends, allowedUsers, user.getUserPrincipal());
@@ -538,7 +538,7 @@ export function initNodeSettings() {
             const identifier = input && input.value.trim();
             if (!identifier) return;
             try {
-                const actor = await getCardinalActor();
+                const actor = await getAdministratorActor();
                 const result = await actor.requestNodeAccess(identifier);
                 const message = canisterErrorText(result);
                 await showNoticeDialog({

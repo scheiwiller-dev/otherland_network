@@ -29,7 +29,7 @@ vi.mock('../khet.js', () => {
 
 vi.mock('../nodeManager.js', () => ({
     nodeSettings: { nodeId: 'aaaaa-aa', nodeType: 2, localKhets: {}, saveLocalKhets: vi.fn() },
-    getCardinalActor: vi.fn(),
+    getAdministratorActor: vi.fn(),
     getUserNodeActor: vi.fn(),
     refreshNodeList: vi.fn(),
     invalidateAccessibleCanistersCache: vi.fn(),
@@ -48,7 +48,7 @@ vi.mock('./dialogs.js', () => ({
 
 import { initNodeAssets } from './nodeAssets.js';
 import { initNodeSettings } from './nodeSettings.js';
-import { getCardinalActor, getUserNodeActor, nodeSettings, refreshNodeList } from '../nodeManager.js';
+import { getAdministratorActor, getUserNodeActor, nodeSettings, refreshNodeList } from '../nodeManager.js';
 import * as khetApi from '../khet.js';
 import { showNoticeDialog } from './dialogs.js';
 
@@ -186,8 +186,8 @@ describe('node settings access', () => {
             resolveUsername: vi.fn(async () => [friendPrincipal]),
             requestNodeAccess: vi.fn(async () => ({ ok: null })),
         };
-        getCardinalActor.mockReset();
-        getCardinalActor.mockResolvedValue(actor);
+        getAdministratorActor.mockReset();
+        getAdministratorActor.mockResolvedValue(actor);
         initNodeAssets();
         initNodeSettings();
     });

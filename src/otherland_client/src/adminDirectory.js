@@ -42,7 +42,7 @@ export function formatNodeStatus(status) {
 }
 
 export function topUpConfirmMessage(principalText, amount) {
-    return `Send ${amount.toString()} cycles from Cardinal to the node owned by ${principalText}? This spends Cardinal cycles.`;
+    return `Send ${amount.toString()} cycles from Administrator to the node owned by ${principalText}? This spends Administrator cycles.`;
 }
 
 export function blockConfirmMessage(principalText, block) {
@@ -52,5 +52,5 @@ export function blockConfirmMessage(principalText, block) {
 }
 
 export function setAdminConfirmMessage(principalText) {
-    return `Transfer Cardinal admin rights to ${principalText}? The current admin account will lose admin access unless it is the same principal.`;
+    return `Transfer Administrator admin rights to ${principalText}? The current admin account will lose admin access unless it is the same principal.`;
 }

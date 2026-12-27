@@ -3,14 +3,14 @@ import { updateFriendsList } from '../friends.js';
 import { updateProfileDisplay } from '../user.js';
 import { setLibraryActive } from './libraryPanel.js';
 import { refreshLibraryPlace } from './libraryPlace.js';
-import { refreshAdminDirectory, refreshAuditLog, refreshCardinalCycles } from './adminPanel.js';
+import { refreshAdminDirectory, refreshAuditLog, refreshAdministratorCycles } from './adminPanel.js';
 import { refreshAdminNodeStatus } from './adminWasm.js';
 
 const tabs = document.querySelectorAll('.tab');
 
 /**
  * Show a main-menu tab and refresh tab-specific data.
- * Pass `{ refreshNetwork: false }` to show TreeHouse controls without contacting Cardinal.
+ * Pass `{ refreshNetwork: false }` to show TreeHouse controls without contacting Administrator.
  */
 export function showTab(tabId, options = {}) {
     const refreshNetwork = options.refreshNetwork !== false;
@@ -33,8 +33,11 @@ export function showTab(tabId, options = {}) {
         case 'assets-tab':
             refreshLibraryPlace();
             break;
+        case 'settings-tab':
+            import('./directorySettings.js').then(({ renderDirectorySettings }) => renderDirectorySettings()).catch(() => {});
+            break;
         case 'admin-tab':
-            refreshCardinalCycles();
+            refreshAdministratorCycles();
             refreshAdminNodeStatus();
             refreshAdminDirectory();
             refreshAuditLog();

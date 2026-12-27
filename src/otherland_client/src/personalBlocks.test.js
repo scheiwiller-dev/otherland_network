@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { Principal } from '@icp-sdk/core/principal';
 
 vi.mock('./nodeManager.js', () => ({
-    getCardinalActor: vi.fn(),
+    getAdministratorActor: vi.fn(),
 }));
 
-import { getCardinalActor } from './nodeManager.js';
+import { getAdministratorActor } from './nodeManager.js';
 import {
     blockedPrincipalSet,
     isPersonallyBlocked,
@@ -20,9 +20,9 @@ describe('personal block helpers', () => {
         expect(isPersonallyBlocked('someone-else', set)).toBe(false);
     });
 
-    it('loads blocked users from Cardinal', async () => {
+    it('loads blocked users from Administrator', async () => {
         const blocked = Principal.selfAuthenticating(new Uint8Array(32).fill(4));
-        getCardinalActor.mockResolvedValue({
+        getAdministratorActor.mockResolvedValue({
             getBlockedUsers: vi.fn(async () => [blocked]),
         });
         const set = await refreshBlockedUsers();

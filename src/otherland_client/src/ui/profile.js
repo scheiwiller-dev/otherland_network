@@ -1,4 +1,4 @@
-import { getCardinalActor, getOwnUserNodeActor } from '../nodeManager.js';
+import { getAdministratorActor, getOwnUserNodeActor } from '../nodeManager.js';
 import { user, updateAccountSwitcher, updateProfileDisplay } from '../user.js';
 import { online } from '../peermesh.js';
 import { applyUsername } from '../usernameSync.js';
@@ -25,7 +25,7 @@ async function copyWithFeedback(btn, text) {
 
 /** Generate a friend invitation link and show it in #invitation-link. */
 export async function generateFriendInviteLink() {
-    const actor = await getCardinalActor();
+    const actor = await getAdministratorActor();
     const token = await actor.generateFriendInvitation();
     if (!token) {
         await showNoticeDialog({
@@ -89,7 +89,7 @@ export function initProfile() {
             const identifier = document.getElementById('friend-identifier-input').value.trim();
             if (!identifier) return;
 
-            const actor = await getCardinalActor();
+            const actor = await getAdministratorActor();
             const result = await actor.sendFriendRequest(identifier);
             if ('ok' in result) {
                 await showNoticeDialog({ title: 'Friends', message: 'Friend request sent!' });
@@ -201,7 +201,7 @@ export function initProfile() {
         blockUserBtn.addEventListener('click', async () => {
             const identifier = document.getElementById('block-user-input')?.value.trim();
             if (!identifier) return;
-            const actor = await getCardinalActor();
+            const actor = await getAdministratorActor();
             let principal = null;
             try {
                 principal = Principal.fromText(identifier);

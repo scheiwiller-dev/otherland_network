@@ -6,7 +6,7 @@
   "scripts": {
     "setup": "npm i && npm run network:start --prefix ../.. && npm run deploy --prefix ../..",
     "start": "vite --port 3000",
-    "generate": "icp-bindgen --did-file ../otherland_network/cardinal.did --out-dir src/bindings/cardinal --declarations-flat --actor-disabled --force && icp-bindgen --did-file ../otherland_network/user_node.did --out-dir src/bindings/user_node --declarations-flat --actor-disabled --force",
+    "generate": "icp-bindgen --did-file ../otherland_network/administrator.did --out-dir src/bindings/administrator --declarations-flat --actor-disabled --force && icp-bindgen --did-file ../otherland_network/user_node.did --out-dir src/bindings/user_node --declarations-flat --actor-disabled --force",
     "prebuild": "npm run generate --prefix ../..",
     "build": "tsc && vite build",
     "test": "vitest run",

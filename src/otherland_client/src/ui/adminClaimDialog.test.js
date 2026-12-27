@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../nodeManager.js', () => ({
-    getCardinalActor: vi.fn(),
+    getAdministratorActor: vi.fn(),
 }));
 
 vi.mock('../user.js', () => ({
@@ -12,7 +12,7 @@ vi.mock('./adminPanel.js', () => ({
     refreshAdminAccess: vi.fn(async () => {}),
 }));
 
-import { getCardinalActor } from '../nodeManager.js';
+import { getAdministratorActor } from '../nodeManager.js';
 import { getIdentity } from '../user.js';
 import { refreshAdminAccess } from './adminPanel.js';
 import { ADMIN_CLAIM_TEXT } from './adminClaim.js';
@@ -105,7 +105,7 @@ describe('admin claim dialog', () => {
 
     beforeEach(() => {
         nodes = installDocument();
-        getCardinalActor.mockReset();
+        getAdministratorActor.mockReset();
         getIdentity.mockReset();
         refreshAdminAccess.mockClear();
         resetAdminClaimState();
@@ -127,7 +127,7 @@ describe('admin claim dialog', () => {
         await expect(pending).resolves.toBe(false);
     });
 
-    it('shows an empty-token error without calling Cardinal', async () => {
+    it('shows an empty-token error without calling Administrator', async () => {
         const actor = { claimAdmin: vi.fn() };
         const pending = promptAdminClaim({
             principal: 'pid-from-ii',
@@ -156,7 +156,7 @@ describe('admin claim dialog', () => {
         expect(refreshAdminAccess).toHaveBeenCalled();
         expect(nodes['claim-admin-row'].classList.contains('hidden')).toBe(true);
         expect(nodes['claim-admin-btn'].classList.contains('hidden')).toBe(true);
-        getCardinalActor.mockResolvedValue({ isAdminConfigured: async () => false });
+        getAdministratorActor.mockResolvedValue({ isAdminConfigured: async () => false });
         await refreshAdminClaimEntry();
         expect(nodes['claim-admin-row'].classList.contains('hidden')).toBe(true);
         await nodes['admin-claim-dismiss'].click();
@@ -188,12 +188,12 @@ describe('admin claim dialog', () => {
         await expect(pending).resolves.toBe(false);
     });
 
-    it('explains when Cardinal is unreachable and can retry into the form', async () => {
+    it('explains when Administrator is unreachable and can retry into the form', async () => {
         const actor = {
             isAdminConfigured: vi.fn(async () => false),
             claimAdmin: vi.fn(),
         };
-        getCardinalActor.mockResolvedValue(actor);
+        getAdministratorActor.mockResolvedValue(actor);
         const pending = promptAdminClaim({
             principal: 'pid-from-ii',
             status: { reachable: false, configured: false, actor: null },
@@ -212,16 +212,16 @@ describe('admin claim dialog', () => {
     it('keeps the profile entry hidden for guests and shows it only while no admin exists', async () => {
         getIdentity.mockReturnValue(identity('2vxsx-fae', true));
         await refreshAdminClaimEntry();
-        expect(getCardinalActor).not.toHaveBeenCalled();
+        expect(getAdministratorActor).not.toHaveBeenCalled();
         expect(nodes['claim-admin-row'].classList.contains('hidden')).toBe(true);
 
         getIdentity.mockReturnValue(identity('pid-from-ii', false));
-        getCardinalActor.mockResolvedValue({ isAdminConfigured: async () => false });
+        getAdministratorActor.mockResolvedValue({ isAdminConfigured: async () => false });
         await refreshAdminClaimEntry();
         expect(nodes['claim-admin-row'].classList.contains('hidden')).toBe(false);
         expect(nodes['claim-admin-status'].textContent).toBe(ADMIN_CLAIM_TEXT.rowOffer);
 
-        getCardinalActor.mockResolvedValue({ isAdminConfigured: async () => true });
+        getAdministratorActor.mockResolvedValue({ isAdminConfigured: async () => true });
         await refreshAdminClaimEntry();
         expect(nodes['claim-admin-row'].classList.contains('hidden')).toBe(true);
     });
@@ -231,7 +231,7 @@ describe('admin claim dialog', () => {
             isAdminConfigured: async () => false,
             claimAdmin: vi.fn(async () => ({ ok: null })),
         };
-        getCardinalActor.mockResolvedValue(actor);
+        getAdministratorActor.mockResolvedValue(actor);
         const pending = nodes['claim-admin-btn'].click();
         await vi.waitFor(() => {
             expect(nodes['admin-claim-modal'].classList.contains('hidden')).toBe(false);
@@ -246,7 +246,7 @@ describe('admin claim dialog', () => {
     });
 
     it('does not open the dialog from profile once an admin exists', async () => {
-        getCardinalActor.mockResolvedValue({ isAdminConfigured: async () => true });
+        getAdministratorActor.mockResolvedValue({ isAdminConfigured: async () => true });
         await expect(openAdminClaimFromProfile()).resolves.toBe(false);
         expect(nodes['admin-claim-modal'].classList.contains('hidden')).toBe(true);
         expect(nodes['claim-admin-row'].classList.contains('hidden')).toBe(true);

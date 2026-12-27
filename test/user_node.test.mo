@@ -303,7 +303,7 @@ Test.suite("User Node Canister Tests", func() {
     assert (Presence.boundSignalingMessages(messages).size() == Presence.MAX_SIGNALING_MESSAGES);
   });
 
-  Test.test("joinSession can skip the Cardinal hop when the caller is already a reader", func() {
+  Test.test("joinSession can skip the Administrator hop when the caller is already a reader", func() {
     let owner = Principal.fromText("aaaaa-aa");
     let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
     let banned = Map.empty<Principal, ()>();

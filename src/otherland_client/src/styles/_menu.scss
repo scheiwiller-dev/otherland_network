@@ -121,5 +121,48 @@
       margin-top: 20%;
     }
 
+    #settings-tab {
+      #directory-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin: 16px 0;
+      }
+
+      .directory-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px;
+        border: 1px solid $primary-color;
+        border-radius: 8px;
+      }
+
+      .directory-row.is-active {
+        box-shadow: inset 3px 0 0 #3ee0c5;
+      }
+
+      .directory-meta p,
+      #directory-active-status,
+      #directory-add-status {
+        margin: 4px 0 0;
+        color: #c5ced6;
+      }
+
+      .directory-actions,
+      .directory-add-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .directory-add-row input {
+        min-width: min(240px, 100%);
+        padding: 8px;
+      }
+    }
+
   }
 }

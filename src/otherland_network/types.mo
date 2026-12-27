@@ -1,5 +1,5 @@
 // types.mo - Shared types for Otherland Network
-// Import this in both cardinal.mo and user_node.mo to avoid duplication
+// Import this in both administrator.mo and user_node.mo to avoid duplication
 
 import Principal "mo:core/Principal";
 import Text "mo:core/Text";

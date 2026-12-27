@@ -26,9 +26,11 @@ export function identityProvider() {
   };
 }
 
-/** Bound Cardinal calls so an unreachable replica cannot stall the client. */
-export const CARDINAL_CALL_TIMEOUT_MS = 4000;
-export const CARDINAL_UNREACHABLE = 'Cardinal is unreachable';
+/** Bound Administrator calls so an unreachable replica cannot stall the client. */
+export const ADMINISTRATOR_CALL_TIMEOUT_MS = 4000;
+export const ADMINISTRATOR_UNREACHABLE = 'Administrator is unreachable';
+export const DIRECTORY_CALL_TIMEOUT_MS = ADMINISTRATOR_CALL_TIMEOUT_MS;
+export const DIRECTORY_UNREACHABLE = 'Directory is unreachable';
 
 export function withTimeout(promise, ms, message) {
   return new Promise((resolve, reject) => {

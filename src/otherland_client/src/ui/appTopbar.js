@@ -6,7 +6,7 @@ import { loadTreehouseLifecycle } from '../storage/treehouseStore.js';
 import { applyStatusBadge, deriveWorldStatus, WORLD_STATUS } from '../worldStatus.js';
 import { nodeHeading } from '../nodeListLabel.js';
 import { formatTopbarIdentity, getActiveRegistryName } from '../registryDisplay.js';
-import { isCardinalReachable, onCardinalReachabilityChange } from '../networkStatus.js';
+import { isDirectoryReachable, onDirectoryReachabilityChange } from '../networkStatus.js';
 
 function startScreenVisible() {
     const start = document.getElementById('start-screen');
@@ -39,7 +39,7 @@ function activeWorldName() {
 
 export function currentWorldStatus() {
     if (!nodeSettings.worldConnected && !liveMode()) {
-        return isCardinalReachable() ? WORLD_STATUS.ONLINE : WORLD_STATUS.OFFLINE;
+        return isDirectoryReachable() ? WORLD_STATUS.ONLINE : WORLD_STATUS.OFFLINE;
     }
     const type = nodeSettings.nodeType;
     const phase = currentLifecycle().phase;
@@ -64,7 +64,7 @@ export function currentTopbarTitle() {
     return formatTopbarIdentity({
         worldConnected,
         worldTitle: activeWorldName(),
-        registryReachable: isCardinalReachable(),
+        registryReachable: isDirectoryReachable(),
         registryName: getActiveRegistryName(),
     }).title;
 }
@@ -126,7 +126,7 @@ export function initAppTopbar() {
         return;
     }
     bar.dataset.bound = '1';
-    onCardinalReachabilityChange(() => refreshAppTopbar());
+    onDirectoryReachabilityChange(() => refreshAppTopbar());
     document.getElementById('app-topbar-profile')?.addEventListener('click', () => {
         document.getElementById('profile-btn')?.click();
         document.getElementById('main-menu') && (document.getElementById('main-menu').style.display = 'flex');

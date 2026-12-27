@@ -3,32 +3,35 @@ import { CANISTER_IDS } from './canisterIds.js';
 
 const log = createLogger('networkStatus');
 
-/** Calm copy for the Nodes tab when Cardinal cannot be reached. TreeHouse stays usable. */
-export const CARDINAL_OFFLINE_STATUS =
-    'Network features are offline. TreeHouse still works without Cardinal.';
+/** Calm copy for the Nodes tab when the active directory cannot be reached. TreeHouse stays usable. */
+export const DIRECTORY_OFFLINE_STATUS =
+    'Network features are offline. TreeHouse still works without the directory.';
 
-let cardinalReachable = Boolean(CANISTER_IDS.CARDINAL);
+/** @deprecated Use DIRECTORY_OFFLINE_STATUS. Kept so Administrator call sites stay readable. */
+export const ADMINISTRATOR_OFFLINE_STATUS = DIRECTORY_OFFLINE_STATUS;
+
+let directoryReachable = Boolean(CANISTER_IDS.ADMINISTRATOR);
 const reachabilityListeners = new Set();
 
 function emitReachability() {
     for (const listener of reachabilityListeners) {
-        try { listener(cardinalReachable); } catch { /* ignore listener errors */ }
+        try { listener(directoryReachable); } catch { /* ignore listener errors */ }
     }
 }
 
-export function isCardinalReachable() {
-    return Boolean(cardinalReachable);
+export function isDirectoryReachable() {
+    return Boolean(directoryReachable);
 }
 
-export function setCardinalReachable(reachable) {
+export function setDirectoryReachable(reachable) {
     const next = Boolean(reachable);
-    if (cardinalReachable === next) return cardinalReachable;
-    cardinalReachable = next;
+    if (directoryReachable === next) return directoryReachable;
+    directoryReachable = next;
     emitReachability();
-    return cardinalReachable;
+    return directoryReachable;
 }
 
-export function onCardinalReachabilityChange(listener) {
+export function onDirectoryReachabilityChange(listener) {
     if (typeof listener === 'function') reachabilityListeners.add(listener);
     return () => reachabilityListeners.delete(listener);
 }
@@ -40,11 +43,16 @@ export function setNetworkStatus(message) {
 
 export function clearNetworkStatus() {
     setNetworkStatus('');
-    setCardinalReachable(true);
+    setDirectoryReachable(true);
 }
 
-export function reportCardinalUnavailable(error) {
-    log.warn(CARDINAL_OFFLINE_STATUS, error);
-    setNetworkStatus(CARDINAL_OFFLINE_STATUS);
-    setCardinalReachable(false);
+export function reportDirectoryUnavailable(error) {
+    log.warn(DIRECTORY_OFFLINE_STATUS, error);
+    setNetworkStatus(DIRECTORY_OFFLINE_STATUS);
+    setDirectoryReachable(false);
 }
+
+export const isAdministratorReachable = isDirectoryReachable;
+export const setAdministratorReachable = setDirectoryReachable;
+export const onAdministratorReachabilityChange = onDirectoryReachabilityChange;
+export const reportAdministratorUnavailable = reportDirectoryUnavailable;

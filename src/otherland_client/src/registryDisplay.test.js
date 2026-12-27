@@ -29,7 +29,7 @@ describe('registry top-bar formatting', () => {
             .toBe('Registry: Federated Atlas');
     });
 
-    it('shows Registry: Not connected when Cardinal is unreachable', () => {
+    it('shows Registry: Not connected when the directory is unreachable', () => {
         const status = formatRegistryStatus({ reachable: false, registryName: 'Otherland' });
         expect(status.title).toBe('Registry: Not connected');
         expect(status.status).toBe('offline');

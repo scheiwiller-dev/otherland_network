@@ -1,4 +1,4 @@
-import { getCardinalActor } from '../nodeManager.js';
+import { getAdministratorActor } from '../nodeManager.js';
 import { getIdentity } from '../user.js';
 import { refreshAdminAccess } from './adminPanel.js';
 import {
@@ -20,7 +20,7 @@ export function markAdminClaimed() {
     adminClaimedThisSession = true;
     hideClaimRow();
     const label = byId('claim-admin-status');
-    if (label) label.textContent = 'Cardinal admin claimed';
+    if (label) label.textContent = 'Administrator admin claimed';
     const button = byId('claim-admin-btn');
     if (button) button.classList.add('hidden');
 }
@@ -162,7 +162,7 @@ async function onSubmit() {
         let actor = session.actor;
         if (!actor) {
             try {
-                actor = await getCardinalActor();
+                actor = await getAdministratorActor();
                 if (session) session.actor = actor;
             } catch {
                 actor = null;
@@ -207,7 +207,7 @@ async function onRetry() {
     if (!session || session.busy) return;
     session.busy = true;
     try {
-        const status = await loadAdminClaimStatus(() => getCardinalActor());
+        const status = await loadAdminClaimStatus(() => getAdministratorActor());
         if (!session) return;
         applyClaimRow(status);
         if (status.reachable && status.configured) {
@@ -316,13 +316,13 @@ export function promptAdminClaim({ principal, status } = {}) {
 /** Profile → Identity entry. No-op for guests, and hidden once an admin exists. */
 export async function openAdminClaimFromProfile() {
     if (isAnonymous()) return false;
-    const status = await loadAdminClaimStatus(() => getCardinalActor());
+    const status = await loadAdminClaimStatus(() => getAdministratorActor());
     applyClaimRow(status);
     if (status.reachable && status.configured) return false;
     return promptAdminClaim({ principal: currentPrincipal(), status });
 }
 
-/** Show or hide the Profile claim row from a fresh Cardinal check. */
+/** Show or hide the Profile claim row from a fresh Administrator check. */
 export async function refreshAdminClaimEntry() {
     const row = byId('claim-admin-row');
     if (!row) return;
@@ -330,7 +330,7 @@ export async function refreshAdminClaimEntry() {
         row.classList.add('hidden');
         return;
     }
-    const status = await loadAdminClaimStatus(() => getCardinalActor());
+    const status = await loadAdminClaimStatus(() => getAdministratorActor());
     if (adminClaimedThisSession) {
         status.reachable = true;
         status.configured = true;

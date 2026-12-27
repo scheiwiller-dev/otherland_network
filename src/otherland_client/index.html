@@ -59,7 +59,7 @@
                 <button id="profile-btn">Profile<span id="profile-pending-badge" class="nav-badge hidden" aria-hidden="true"></span></button>
                 <button id="library-btn">Library</button>
                 <button id="wallet-btn" class="future-update" type="button">Wallet</button>
-                <button id="settings-btn" class="future-update" type="button">Settings</button>
+                <button id="settings-btn" type="button">Settings</button>
                 <button id="admin-btn" class="hidden">Admin</button>
             </div>
         </div>
@@ -80,7 +80,7 @@
                     </div>
                 </div>
                 <h1>TreeHouse <span id="treehouse-status-badge" class="world-status-badge is-offline">Offline</span></h1>
-                <p id="treehouse-lead">Free on this device. Walk and compose without Cardinal or a sign-in.</p>
+                <p id="treehouse-lead">Free on this device. Walk and compose without Administrator or a sign-in.</p>
 
                 <div id="treehouse-buttons">
                     <button id="enter-treehouse-btn" class="highlighted">Enter TreeHouse</button>
@@ -104,6 +104,11 @@
 
                 <h1>Network Nodes</h1>
                 <p id="network-status"></p>
+                <div id="nodes-directory-row">
+                    <label for="nodes-directory-select">Directory</label>
+                    <select id="nodes-directory-select"></select>
+                </div>
+                <p id="directory-feature-note"></p>
                 <div id="node-buttons">
                     <button id="refresh-node-list-btn">Refresh Node List</button>
                     <button id="request-new-canister" type="button">Create new Node</button>
@@ -158,7 +163,7 @@
                     </div>
                     <div id="claim-admin-row" class="profile-row hidden">
                         <label>Admin:</label>
-                        <span id="claim-admin-status">No Cardinal admin yet</span>
+                        <span id="claim-admin-status">No Administrator admin yet</span>
                         <button id="claim-admin-btn" type="button">Claim admin</button>
                     </div>
                     <div class="profile-row">
@@ -595,19 +600,30 @@
             </div>
 
             <!-- Settings -->
-            <div id="settings-tab" class="tab future-update">
+            <div id="settings-tab" class="tab">
                 <h1>Settings</h1>
+                <h2>Directories / Registries</h2>
+                <p>The built-in Otherland directory is the Administrator canister. Add another directory by ICP canister ID if it implements the Open Directory Standard.</p>
+                <p id="directory-active-status"></p>
+                <div id="directory-list"></div>
+                <div class="directory-add-row">
+                    <input type="text" id="directory-canister-id" placeholder="Canister ID" autocomplete="off" spellcheck="false">
+                    <input type="text" id="directory-label" placeholder="Optional label" autocomplete="off" spellcheck="false">
+                    <button id="directory-add-btn" type="button">Add directory</button>
+                </div>
+                <p id="directory-add-status"></p>
             </div>
 
             <!-- Admin -->
             <div id="admin-tab" class="tab">
                 <h1>Admin</h1>
-                <p>Cardinal cycles</p>
-                <p id="cardinal-cycles-balance">—</p>
-                <button id="refresh-cardinal-cycles-btn" type="button">Refresh</button>
+                <p id="admin-directory-note" class="hidden"></p>
+                <p>Administrator cycles</p>
+                <p id="administrator-cycles-balance">—</p>
+                <button id="refresh-administrator-cycles-btn" type="button">Refresh</button>
                 <h2>User node module</h2>
                 <p id="admin-node-status">Checking whether this account has a node canister…</p>
-                <p>1. Upload <code>user_node.wasm</code> to Cardinal. 2. Create your node if this account does not have one yet. 3. Upgrade an existing node to install the uploaded module.</p>
+                <p>1. Upload <code>user_node.wasm</code> to Administrator. 2. Create your node if this account does not have one yet. 3. Upgrade an existing node to install the uploaded module.</p>
                 <input type="file" id="wasm-file-input" accept=".wasm" />
                 <button id="create-node-admin-btn" type="button">Create my node</button>
                 <button id="upgrade-node-btn" type="button">Upgrade my node</button>
@@ -1043,7 +1059,7 @@
 
     <div id="admin-claim-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="admin-claim-title" aria-describedby="admin-claim-message">
         <div id="admin-claim-card">
-            <h2 id="admin-claim-title">Claim Cardinal admin</h2>
+            <h2 id="admin-claim-title">Claim Administrator admin</h2>
             <p id="admin-claim-message"></p>
             <p id="admin-claim-principal-label">Your principal</p>
             <p id="admin-claim-principal"></p>
