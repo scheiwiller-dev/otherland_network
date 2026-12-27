@@ -280,6 +280,16 @@ module {
     world    : ?PresenceWorld;
   };
 
+  public type TreehouseHost = {
+    peerId : Text;
+    open   : Bool;
+  };
+
+  public type FriendTreehouse = {
+    friend : Principal;
+    host   : TreehouseHost;
+  };
+
   public type SessionPlayer = {
     principal  : Principal;
     position   : Position;

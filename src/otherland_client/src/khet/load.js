@@ -12,6 +12,15 @@ import { applyKhetMaterials } from '../materials/applyMaterial.js';
 
 const log = createLogger('khet/load');
 
+function gltfArrayBuffer(data) {
+    if (!data) return data;
+    if (data instanceof ArrayBuffer) return data;
+    if (ArrayBuffer.isView(data)) {
+        return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+    }
+    return data;
+}
+
 // Load Remote Avatar Mesh but no physics
 export async function loadKhetMeshOnly(khetId, scene) {
     const khet = khetController.getKhet(khetId);
@@ -21,7 +30,7 @@ export async function loadKhetMeshOnly(khetId, scene) {
     }
     const loader = new GLTFLoader();
     return new Promise((resolve) => {
-        loader.parse(khet.gltfData.buffer, '', (gltf) => {
+        loader.parse(gltfArrayBuffer(khet.gltfData), '', (gltf) => {
             const object = gltf.scene;
             applyKhetPoseDefaults(khet);
             const scale = normalizeScale(khet.scale);
@@ -76,7 +85,7 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
 
         const loader = new GLTFLoader();
         await new Promise((resolve) => {
-            loader.parse(khet.gltfData.buffer, '', async (gltf) => {
+            loader.parse(gltfArrayBuffer(khet.gltfData), '', async (gltf) => {
                 
                 try {
                     log.debug(`Parsing GLTF for Khet ${khetId}`);

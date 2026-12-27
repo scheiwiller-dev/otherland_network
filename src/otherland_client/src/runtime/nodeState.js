@@ -24,6 +24,7 @@ export const nodeSettings = {
     restoreTreehouseHosting() {
         this.peerNetworkAllowed = treehouseHostingOpen();
         this.syncHostingButtons();
+        import('../treehouseHostAd.js').then(({ advertiseTreehouseHost }) => advertiseTreehouseHost()).catch(() => {});
     },
 
     syncHostingButtons() {
@@ -83,6 +84,7 @@ export const nodeSettings = {
         this.displayNodeConfig();
         import('../ui/worldLists.js').then(({ renderWorldLists }) => renderWorldLists()).catch(() => {});
         import('../ui/appTopbar.js').then(({ refreshAppTopbar }) => refreshAppTopbar()).catch(() => {});
+        import('../treehouseHostAd.js').then(({ advertiseTreehouseHost }) => advertiseTreehouseHost()).catch(() => {});
     },
 
     displayNodeConfig() {

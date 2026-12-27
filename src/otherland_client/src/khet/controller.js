@@ -35,6 +35,9 @@ export const khetController = {
             
         } else if (nodeSettings.nodeType == 1) {// Friend's TreeHouse: Load from online.khets via PeerJS
             const { online } = await import('../peermesh.js');
+            if (!online.khetsAreLoaded && typeof online.waitForRemoteWorld === 'function') {
+                await online.waitForRemoteWorld();
+            }
             for (const [khetId, khet] of Object.entries(online.khets)) {
                 khetController.khets[khetId] = { ...khetController.khets[khetId], gltfData: khet.gltfData };
             }
@@ -161,6 +164,21 @@ export const khetController = {
             khet.textures = mergeCachedKhetAssets(khet, cachedKhet).textures;
             log.debug(`Loaded gltfData for Khet ${khetId} from cache`);
             return true;
+        }
+
+        if (nodeSettings.nodeType == 1) {
+            try {
+                const { online } = await import('../peermesh.js');
+                const fullKhet = await online.requestGltfData(khetId);
+                if (fullKhet?.gltfData) {
+                    khet.gltfData = fullKhet.gltfData;
+                    await saveToCache(khetId, khet);
+                    return true;
+                }
+            } catch (error) {
+                log.error(`Error fetching gltfData for Khet ${khetId} from peer:`, error);
+            }
+            return false;
         }
 
         // Fetch from node

@@ -119,6 +119,10 @@ export async function refreshLifecycle() {
         await enforceVisitorMaintenance();
         return currentLifecycle();
     }
+    if (nodeSettings.nodeType === 1) {
+        await enforceVisitorMaintenance();
+        return currentLifecycle();
+    }
     if (isNetworkNode()) {
         try {
             const { getUserNodeActor } = await import('./nodeManager.js');

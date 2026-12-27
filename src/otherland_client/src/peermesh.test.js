@@ -67,6 +67,12 @@ vi.mock('./storage/idbCache.js', () => ({
     saveToCache: vi.fn(async () => {}),
     getFromCache: vi.fn(async () => null),
 }));
+vi.mock('./runtime/environment.js', () => ({
+    applyEnvironmentSettings: vi.fn(),
+}));
+vi.mock('./ui/dialogs.js', () => ({
+    showNoticeDialog: vi.fn(async () => {}),
+}));
 
 import { online } from './peermesh.js';
 import { nodeSettings } from './runtime/nodeState.js';
@@ -143,6 +149,7 @@ describe('TreeHouse invite join handshake', () => {
         nodeSettings.nodeType = 0;
         nodeSettings.nodeId = 'TreeHouse';
         nodeSettings.nodeOwner = null;
+        nodeSettings.peerNetworkAllowed = true;
         nodeSettings.localKhets = {};
         nodeSettings.exportNodeConfig = async () => ({
             type: 1,
@@ -357,5 +364,85 @@ describe('TreeHouse invite join handshake', () => {
         expect(online.isHosting).toBe(true);
         expect(online.isJoined).toBe(false);
         expect(peer.outgoing).toHaveLength(0);
+    });
+
+    it('receives host init through the data channel after a single open event', async () => {
+        online.quickConnect = true;
+        online.remoteID = HOST_ID;
+        await openHomePeer();
+        nodeSettings.nodeType = 1;
+        online.joinRemoteTreehouse();
+        const peer = peers.at(-1);
+        const conn = peer.outgoing.at(-1);
+        expect(conn).toBeTruthy();
+        conn.emit('open');
+        await vi.waitFor(() => {
+            expect(conn.sent.some((msg) => msg.type === 'request-init')).toBe(true);
+        });
+
+        conn.emit('data', {
+            type: 'init',
+            value: { type: 1, owner: HOST_ID, totalSize: 0, ownerUsername: 'Ada' },
+        });
+        await vi.waitFor(() => {
+            expect(nodeSettings.nodeOwner).toBe('Ada');
+        });
+        expect(conn.sent).toContainEqual({ type: 'request-khetlist', value: '' });
+    });
+
+    it('loads host khets, screens, and atmosphere for a joining friend', async () => {
+        online.quickConnect = true;
+        online.remoteID = HOST_ID;
+        await openHomePeer();
+        nodeSettings.nodeType = 1;
+        online.joinRemoteTreehouse();
+        const peer = peers.at(-1);
+        const conn = await finishOutgoingJoin(peer);
+
+        await online.incomingData(HOST_ID, {
+            type: 'init',
+            value: {
+                type: 1,
+                owner: HOST_ID,
+                ownerUsername: 'Ada',
+                totalSize: 4,
+                avatarMode: 'allow_custom',
+            },
+        });
+        await online.incomingData(HOST_ID, {
+            type: 'khetlist',
+            value: {
+                'room-1': { khetId: 'room-1', khetType: 'SceneObject', gltfDataSize: 4 },
+            },
+        });
+        await online.incomingData(HOST_ID, {
+            type: 'screenlist',
+            value: [{ id: 'screen-1', url: 'https://example.com', mode: 'iframe', title: 'Board' }],
+        });
+        await online.incomingData(HOST_ID, {
+            type: 'atmosphere',
+            value: { skyPreset: 'day' },
+        });
+
+        expect(online.nodeConfig.ownerUsername).toBe('Ada');
+        expect(online.khets['room-1']).toBeTruthy();
+        expect(online.khetsAreLoaded).toBe(true);
+        expect(online.screens).toEqual([{ id: 'screen-1', url: 'https://example.com', mode: 'iframe', title: 'Board' }]);
+        expect(online.atmosphere).toEqual({ skyPreset: 'day' });
+        expect(conn.sent.some((msg) => msg.type === 'request-khetlist')).toBe(true);
+    });
+
+    it('rejects a visitor when the host TreeHouse is closed', async () => {
+        nodeSettings.nodeType = 0;
+        nodeSettings.peerNetworkAllowed = false;
+        await openHomePeer(HOST_ID);
+
+        const guest = createConn('guest-closed');
+        online.addConnection(guest);
+        guest.emit('open');
+        await vi.waitFor(() => {
+            expect(guest.sent.some((msg) => msg.type === 'join-rejected')).toBe(true);
+        });
+        expect(guest.sent.some((msg) => msg.type === 'init')).toBe(false);
     });
 });
