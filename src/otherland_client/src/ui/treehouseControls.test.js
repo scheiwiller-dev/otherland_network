@@ -12,6 +12,7 @@ vi.mock('../runtime/worldLoader.js', () => ({
 vi.mock('../nodeManager.js', () => ({
     nodeSettings: {
         nodeType: 0,
+        worldConnected: false,
         changeNode: vi.fn(async function changeNode(next) {
             this.nodeType = next.type;
         }),
@@ -24,6 +25,7 @@ vi.mock('../nodeManager.js', () => ({
 vi.mock('../peermesh.js', () => ({
     online: {
         ownID: 'guest-peer',
+        remoteID: 'host-peer',
         openPeer: vi.fn(),
         joinRemoteTreehouse: vi.fn(),
     },
@@ -35,20 +37,26 @@ vi.mock('./gameMenu.js', () => ({ enterViewer: vi.fn() }));
 vi.mock('../editor/sceneEditor.js', () => ({ refreshWorldEditButton: vi.fn() }));
 vi.mock('../user.js', () => ({ getIdentity: vi.fn() }));
 vi.mock('./dialogs.js', () => ({ showNoticeDialog: vi.fn() }));
+vi.mock('../worldConnectionRuntime.js', () => ({
+    connectRemoteTreehouseWorld: vi.fn(async () => {}),
+}));
 
 import { initTreehouseControls } from './treehouseControls.js';
 import { nodeSettings } from '../nodeManager.js';
 import { online } from '../peermesh.js';
+import { connectRemoteTreehouseWorld } from '../worldConnectionRuntime.js';
 
 describe('TreeHouse invite Connect button', () => {
     beforeEach(() => {
         nodeSettings.nodeType = 0;
+        nodeSettings.worldConnected = false;
         nodeSettings.changeNode.mockClear();
         online.joinRemoteTreehouse.mockClear();
         online.openPeer.mockClear();
+        connectRemoteTreehouseWorld.mockClear();
     });
 
-    it('switches to friend TreeHouse and starts the guest handshake', async () => {
+    it('connects to the invited TreeHouse without entering the 3D viewport', async () => {
         const listeners = [];
         globalThis.document = {
             getElementById(id) {
@@ -64,9 +72,7 @@ describe('TreeHouse invite Connect button', () => {
         initTreehouseControls();
         await listeners[0]();
 
-        expect(nodeSettings.changeNode).toHaveBeenCalledWith({ type: 1, id: 'TreeHouse' });
-        expect(online.joinRemoteTreehouse).toHaveBeenCalledTimes(1);
+        expect(connectRemoteTreehouseWorld).toHaveBeenCalledWith('host-peer');
         expect(online.openPeer).not.toHaveBeenCalled();
-        expect(nodeSettings.nodeType).toBe(1);
     });
 });

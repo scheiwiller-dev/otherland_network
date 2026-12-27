@@ -8,7 +8,6 @@ import { syncPendingUsername } from './usernameSync.js';
 import { CANISTER_IDS } from './canisterIds.js';
 import { CARDINAL_CALL_TIMEOUT_MS, CARDINAL_UNREACHABLE, httpAgentOptions, withTimeout } from './network.js';
 import { clearNetworkStatus, reportCardinalUnavailable } from './networkStatus.js';
-import { nodeHeading, ownerLine } from './nodeListLabel.js';
 import { ownedCanisterIds } from './ownedNodes.js';
 import { nodeDirectoryRow } from './nodeDirectory.js';
 import { showNoticeDialog } from './ui/dialogs.js';
@@ -265,96 +264,14 @@ export async function refreshNodeList() {
     nodeSettings.availableNodes = await getAccessibleCanisters()
     log.info(nodeSettings.availableNodes);
 
-    // Select the table
-    const table = document.querySelector('#node-table');
-
-    // Clear existing data rows (keep the header row)
-    const rows = table.querySelectorAll('tr');
-    for (let i = 1; i < rows.length; i++) {
-        rows[i].remove();
-    }
-
-    // Get the user's principal
-    const userPrincipal = user.getUserPrincipal();
-
-    // Populate the table with Node data
     const nodes = nodeSettings.availableNodes;
-    const { knownNodeLifecycle, currentLifecycle, rememberNodeLifecycle } = await import('./worldRuntime.js');
+    const { rememberNodeLifecycle } = await import('./worldRuntime.js');
     await Promise.all((nodes || []).map(async (node) => {
         const lifecycle = await queryUserNodeLifecycle(node.canisterId);
         if (lifecycle) rememberNodeLifecycle(node.canisterId, lifecycle);
     }));
-    if (nodes.length > 0) {
-        document.getElementById("node-table").style.display = "block";
-        for (const node of nodes) {
-            const tr = document.createElement('tr');
-            tr.dataset.canisterId = node.canisterId;
-
-            // Highlight the row if the owner is the current user
-            const owned = node.owner === userPrincipal
-                || (nodeSettings.userOwnedNodes || []).includes(node.canisterId);
-            if (owned) {
-                tr.style.color = "#00d4ff";
-            }
-
-            const tdId = document.createElement('td');
-            const heading = nodeHeading(node);
-            tdId.textContent = heading;
-            if (heading === node.canisterId) tdId.className = 'principal-id';
-            tr.appendChild(tdId);
-
-            const tdOwner = document.createElement('td');
-            tdOwner.textContent = ownerLine(node);
-            tr.appendChild(tdOwner);
-
-            const known = knownNodeLifecycle(node.canisterId);
-            const currentPhase = node.canisterId === nodeSettings.nodeId
-                ? currentLifecycle().phase
-                : known?.phase;
-            const row = nodeDirectoryRow(node, {
-                phase: currentPhase || known?.phase || 'live',
-                reachable: node.cycles !== null,
-            });
-
-            // Cycles column
-            const tdCycles = document.createElement('td');
-            tdCycles.textContent = row.cycles;
-            tr.appendChild(tdCycles);
-
-            const tdStatus = document.createElement('td');
-            const status = document.createElement('span');
-            status.className = `world-status-badge is-${row.statusKey}`;
-            status.textContent = row.status;
-            tdStatus.appendChild(status);
-            tr.appendChild(tdStatus);
-
-            // Connect column
-            const tdConnect = document.createElement('td');
-            const connectNodeBtn = document.createElement('button');
-            connectNodeBtn.textContent = "Connect";
-            connectNodeBtn.addEventListener('click', async () => {
-                document.getElementById("enter-node-btn").style.display = "block";
-                const ownedNow = node.owner === userPrincipal
-                    || (nodeSettings.userOwnedNodes || []).includes(node.canisterId);
-                await nodeSettings.changeNode({
-                    type: ownedNow ? 2 : 3,
-                    id: node.canisterId,
-                    owner: node.owner,
-                    title: node.title,
-                });
-                const { refreshWorldLifecycleButtons } = await import('./ui/worldLifecycleUi.js');
-                refreshWorldLifecycleButtons();
-            });
-            tdConnect.appendChild(connectNodeBtn);
-            tr.appendChild(tdConnect);
-
-            // Append the row to the table
-            table.appendChild(tr);
-        }
-    } else {
-        document.getElementById("node-table").style.display = "none";
-    }
-    document.getElementById("node-list").style.display = "block";
+    const { renderWorldLists } = await import('./ui/worldLists.js');
+    renderWorldLists();
     return;
 }
 
@@ -472,6 +389,7 @@ nodeSettings.changeNode = async function changeNode(newNode) {
     }
     this.nodeType = newNode.type;
     this.nodeId = newNode.id;
+    this.worldConnected = true;
     this.nodeOwnerPrincipal = newNode.owner || this.nodeOwnerPrincipal || null;
     const listed = (this.availableNodes || []).find((node) => node.canisterId === newNode.id);
     if (listed) {
@@ -483,9 +401,12 @@ nodeSettings.changeNode = async function changeNode(newNode) {
 
     this.displayNodeConfig();
 
-    document.getElementById("edit-node-btn").style.display = "none";
-    document.getElementById("node-settings-btn").style.display = "none";
-    document.getElementById("enter-friends-treehouse").style.display = "none";
+    const editNodeBtn = document.getElementById("edit-node-btn");
+    const nodeSettingsBtn = document.getElementById("node-settings-btn");
+    const enterFriendsBtn = document.getElementById("enter-friends-treehouse");
+    if (editNodeBtn) editNodeBtn.style.display = "none";
+    if (nodeSettingsBtn) nodeSettingsBtn.style.display = "none";
+    if (enterFriendsBtn) enterFriendsBtn.style.display = "none";
 
     switch (this.nodeType) {
     case 0: // My TreeHouse
@@ -494,7 +415,7 @@ nodeSettings.changeNode = async function changeNode(newNode) {
     case 1: // Friend's TreeHouse
         this.nodeOwner = null;
         this.displayNodeConfig();
-        document.getElementById("enter-friends-treehouse").style.display = "block";
+        if (enterFriendsBtn) enterFriendsBtn.style.display = "block";
         break;
     case 2: // Own Otherland Node
         await syncUsernameForNode(this.nodeId);
@@ -503,18 +424,18 @@ nodeSettings.changeNode = async function changeNode(newNode) {
             const { refreshNodeRole } = await import('./networkSession.js');
             await refreshNodeRole();
         }
-        document.getElementById("edit-node-btn").style.display = "block";
-        document.getElementById("node-settings-btn").style.display = "block";
+        if (editNodeBtn) editNodeBtn.style.display = "block";
+        if (nodeSettingsBtn) nodeSettingsBtn.style.display = "block";
         break;
     case 3: // Otherland Node
         {
             const { refreshNodeRole } = await import('./networkSession.js');
             await refreshNodeRole();
-            if (this.canBuild) {
-                document.getElementById("edit-node-btn").style.display = "block";
+            if (this.canBuild && editNodeBtn) {
+                editNodeBtn.style.display = "block";
             }
-            if (this.canManageWorld) {
-                document.getElementById("node-settings-btn").style.display = "block";
+            if (this.canManageWorld && nodeSettingsBtn) {
+                nodeSettingsBtn.style.display = "block";
             }
         }
         break;

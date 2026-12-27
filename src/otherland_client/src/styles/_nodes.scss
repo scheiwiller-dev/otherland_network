@@ -4,9 +4,13 @@
   #tab-content {
     #otherland-tab {
 
+      #treehouse-list,
       #node-list {
         display: none;
 
+        table {
+          width: 100%;
+        }
         table tr th {
           text-align: left;
         }
@@ -22,10 +26,74 @@
         }
 
         table tr td button {
-          margin: 0;
+          margin: 0 8px 0 0;
           width: 125px;
         }
+
+        table tr td.row-actions {
+          white-space: nowrap;
+        }
+
+        table tr.is-owner-row {
+          background: rgba(0, 212, 255, 0.08);
+          box-shadow: inset 3px 0 0 #00d4ff;
+        }
+
+        table tr.is-connected-row td:first-child {
+          color: #3ee0c5;
+        }
       }
+
+      .owner-pill,
+      .invite-pill {
+        display: inline-flex;
+        align-items: center;
+        margin-left: 8px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .owner-pill {
+        border: 1px solid #00d4ff;
+        color: #00d4ff;
+        background: rgba(0, 212, 255, 0.12);
+      }
+
+      .invite-pill {
+        border: 1px solid #3ee0c5;
+        color: #3ee0c5;
+      }
+
+      .list-pagination {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0 0 24px;
+
+        &.hidden {
+          display: none;
+        }
+
+        button {
+          margin: 0;
+          width: auto;
+        }
+
+        .list-page-label {
+          color: #c5ced6;
+        }
+      }
+      h1 {
+        margin-top: 28px;
+      }
+
+      h1:first-of-type {
+        margin-top: 0;
+      }
+
       #treehouse-lead {
         margin: 0 0 8px;
         line-height: 1.4;
@@ -38,9 +106,13 @@
         line-height: 1.4;
       }
 
+      #treehouse-buttons,
       #node-buttons {
         display: flex;
         flex-wrap: wrap;
+        margin: 0 0 12px;
+      }
+      #node-buttons {
         #enter-node-btn {
           display: none;
         }
@@ -57,8 +129,6 @@
         min-height: 0;
       }
       #treehouse-buttons {
-        display: flex;
-        flex-wrap: wrap;
         #peer-info {
           display: none;
         }

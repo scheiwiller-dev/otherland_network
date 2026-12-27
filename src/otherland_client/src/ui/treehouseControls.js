@@ -109,6 +109,13 @@ export function initTreehouseControls() {
     const enterNodeBtn = document.getElementById('enter-node-btn');
     if (enterNodeBtn) {
         enterNodeBtn.addEventListener('click', async () => {
+            if (!nodeSettings.worldConnected) {
+                await showNoticeDialog({
+                    title: 'Enter Node',
+                    message: 'Connect to a node first, then enter it.',
+                });
+                return;
+            }
             if (nodeSettings.nodeType == 2 || nodeSettings.nodeType == 3) {
                 enterWorld();
             }
@@ -135,8 +142,12 @@ export function initTreehouseControls() {
     const enterTreehouseBtn = document.getElementById('enter-treehouse-btn');
     if (enterTreehouseBtn) {
         enterTreehouseBtn.addEventListener('click', async () => {
-            if (nodeSettings.nodeType !== 0) {
-                await nodeSettings.changeNode({ type: 0, id: 'TreeHouse' });
+            if (!nodeSettings.worldConnected || (nodeSettings.nodeType !== 0 && nodeSettings.nodeType !== 1)) {
+                await showNoticeDialog({
+                    title: 'Enter TreeHouse',
+                    message: 'Connect to a TreeHouse first, then enter it.',
+                });
+                return;
             }
             enterWorld();
         });
@@ -145,9 +156,8 @@ export function initTreehouseControls() {
     const joinQuickConnectBtn = document.getElementById('join-quick-connect');
     if (joinQuickConnectBtn) {
         joinQuickConnectBtn.addEventListener('click', async () => {
-            await nodeSettings.changeNode({ type: 1, id: 'TreeHouse' });
-            online.joinRemoteTreehouse();
-            await enterWorld();
+            const { connectRemoteTreehouseWorld } = await import('../worldConnectionRuntime.js');
+            await connectRemoteTreehouseWorld(online.remoteID);
         });
     }
 
@@ -161,12 +171,20 @@ export function initTreehouseControls() {
             const url = new URL(window.location.href);
             url.searchParams.delete('peerId');
             window.history.replaceState({}, document.title, url.pathname + url.search);
+            import('./worldLists.js').then(({ renderWorldLists }) => renderWorldLists()).catch(() => {});
         });
     }
 
     const enterFriendsTreehouseBtn = document.getElementById('enter-friends-treehouse');
     if (enterFriendsTreehouseBtn) {
         enterFriendsTreehouseBtn.addEventListener('click', async () => {
+            if (!nodeSettings.worldConnected || nodeSettings.nodeType !== 1) {
+                await showNoticeDialog({
+                    title: 'Enter TreeHouse',
+                    message: 'Connect to the invited TreeHouse first, then enter it.',
+                });
+                return;
+            }
             enterWorld();
         });
     }

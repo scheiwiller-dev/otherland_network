@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CARDINAL_OFFLINE_STATUS, clearNetworkStatus, reportCardinalUnavailable, setNetworkStatus } from './networkStatus.js';
+import {
+    CARDINAL_OFFLINE_STATUS,
+    clearNetworkStatus,
+    isCardinalReachable,
+    reportCardinalUnavailable,
+    setCardinalReachable,
+    setNetworkStatus,
+} from './networkStatus.js';
 import { CARDINAL_UNREACHABLE, withTimeout } from './network.js';
 
 describe('Cardinal offline status', () => {
@@ -17,6 +24,15 @@ describe('Cardinal offline status', () => {
 
         setNetworkStatus('Node list ready');
         expect(el.textContent).toBe('Node list ready');
+    });
+
+    it('tracks Cardinal reachability for the registry top bar', () => {
+        setCardinalReachable(true);
+        expect(isCardinalReachable()).toBe(true);
+        reportCardinalUnavailable(new Error('down'));
+        expect(isCardinalReachable()).toBe(false);
+        clearNetworkStatus();
+        expect(isCardinalReachable()).toBe(true);
     });
 });
 

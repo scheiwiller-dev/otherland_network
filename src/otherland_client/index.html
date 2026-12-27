@@ -67,13 +67,13 @@
 
             <!-- TreeHouse first, network second -->
             <div id="otherland-tab" class="tab">
-                <div id="quick-connect-invitation" class="treehouse-invite-card">
+                <div id="quick-connect-invitation" class="treehouse-invite-card hidden">
                     <div>
                         <p class="treehouse-invite-kicker">TreeHouse Invite</p>
                         <p id="treehouse-invite-host">A friend invited you to their TreeHouse.</p>
                         <p id="treehouse-invite-status"><span class="world-status-badge is-online">Online</span></p>
                         <div id="quickconnect-buttons">
-                            <button id="join-quick-connect">Enter TreeHouse</button>
+                            <button id="join-quick-connect">Connect</button>
                             <button id="dismiss-treehouse-invite" type="button">Dismiss</button>
                             <button id="enter-friends-treehouse">Enter Friend's TreeHouse</button>
                         </div>
@@ -90,9 +90,28 @@
                     <button id="flag-treehouse-live-btn" type="button" class="hidden">Bring Online</button>
                     <button id="node-config-btn" type="button">Settings</button>
                 </div>
+                <div id="treehouse-list">
+                    <table id="treehouse-table">
+                        <tr>
+                            <th><p>TreeHouse</p></th>
+                            <th><p>Host</p></th>
+                            <th><p>Status</p></th>
+                            <th><p>Connect</p></th>
+                        </tr>
+                    </table>
+                </div>
+                <div id="treehouse-pagination" class="list-pagination hidden"></div>
 
-                <h1>Network</h1>
+                <h1>Network Nodes</h1>
                 <p id="network-status"></p>
+                <div id="node-buttons">
+                    <button id="refresh-node-list-btn">Refresh Node List</button>
+                    <button id="request-new-canister" type="button">Create new Node</button>
+                    <button id="enter-node-btn" class="highlighted">Enter Node</button>
+                    <button id="edit-node-btn">Put in Maintenance</button>
+                    <button id="flag-node-live-btn" type="button" class="hidden">Bring Online</button>
+                    <button id="node-settings-btn">Settings</button>
+                </div>
                 <div id="node-list">
                     <table id="node-table">
                         <tr>
@@ -104,14 +123,7 @@
                         </tr>
                     </table>
                 </div>
-                <div id="node-buttons">
-                    <button id="refresh-node-list-btn">Refresh Node List</button>
-                    <button id="request-new-canister" type="button">Create new Node</button>
-                    <button id="enter-node-btn" class="highlighted">Enter Node</button>
-                    <button id="edit-node-btn">Put in Maintenance</button>
-                    <button id="flag-node-live-btn" type="button" class="hidden">Bring Online</button>
-                    <button id="node-settings-btn">Settings</button>
-                </div>
+                <div id="node-pagination" class="list-pagination hidden"></div>
 
                 <p id="node-request-error"></p>
                 <div id="request-node-access-row">

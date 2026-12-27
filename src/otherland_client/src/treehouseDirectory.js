@@ -1,0 +1,63 @@
+/** Build the unified TreeHouse list: own house, invite, then visited remotes. */
+
+export function shortPeerLabel(peerId) {
+    const id = String(peerId || '').trim();
+    if (!id) return 'Friend TreeHouse';
+    return id.length > 12 ? `TreeHouse ${id.slice(0, 8)}…` : `TreeHouse ${id}`;
+}
+
+export function buildTreehouseEntries({
+    ownLabel = 'My TreeHouse',
+    invitePeerId = '',
+    inviteLabel = '',
+    visited = [],
+} = {}) {
+    const entries = [{
+        id: 'own',
+        kind: 'own',
+        peerId: null,
+        label: ownLabel,
+        host: 'You',
+        owned: true,
+        invite: false,
+        canForget: false,
+    }];
+
+    const inviteId = String(invitePeerId || '').trim();
+    if (inviteId) {
+        entries.push({
+            id: `invite:${inviteId}`,
+            kind: 'invite',
+            peerId: inviteId,
+            label: String(inviteLabel || '').trim() || shortPeerLabel(inviteId),
+            host: inviteId,
+            owned: false,
+            invite: true,
+            canForget: false,
+        });
+    }
+
+    for (const item of Array.isArray(visited) ? visited : []) {
+        const peerId = String(item?.peerId || '').trim();
+        if (!peerId || peerId === inviteId) continue;
+        entries.push({
+            id: `visited:${peerId}`,
+            kind: 'visited',
+            peerId,
+            label: String(item.label || '').trim() || shortPeerLabel(peerId),
+            host: peerId,
+            owned: false,
+            invite: false,
+            canForget: true,
+            lastVisitedAt: item.lastVisitedAt || 0,
+        });
+    }
+
+    return entries;
+}
+
+export function treehouseEntryConnected(entry, connection) {
+    if (!entry || !connection?.worldConnected) return false;
+    if (entry.kind === 'own') return connection.nodeType === 0;
+    return connection.nodeType === 1 && String(connection.peerId || '') === String(entry.peerId || '');
+}

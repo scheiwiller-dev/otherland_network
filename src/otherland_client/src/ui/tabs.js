@@ -20,6 +20,7 @@ export function showTab(tabId, options = {}) {
     setLibraryActive(tabId === 'library-tab');
     switch (tabId) {
         case 'otherland-tab':
+            import('./worldLists.js').then(({ renderWorldLists }) => renderWorldLists()).catch(() => {});
             if (refreshNetwork) {
                 refreshNodeList();
                 updateFriendsList();

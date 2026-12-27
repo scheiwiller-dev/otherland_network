@@ -32,6 +32,9 @@ export const nodeSettings = {
 
     nodeId: null,
     nodeType: NODE_TYPE.OWN_TREEHOUSE,
+    worldConnected: false,
+    remotePeerId: null,
+    remoteTreehouseLabel: null,
     nodeOwnerPrincipal: null,
     nodeRole: 'user',
     canBuild: false,
