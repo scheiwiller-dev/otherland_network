@@ -60,6 +60,26 @@ describe('portal manager', () => {
         expect(normalizePortalDefinition({ mode: 'barrier', openRange: 12, closeRange: 9 }).closeRange).toBe(12);
     });
 
+    it('attaches a deployed mobile portal to the live scene and keeps its pane visible', () => {
+        const scene = new THREE.Scene();
+        const manager = new PortalManager({ scene, persist: false });
+        const portal = manager.addPortal({
+            mode: 'door',
+            mobile: true,
+            position: [0, 1.1, -2.2],
+            rotation: [0, 0, 0],
+            width: 1.2,
+            height: 2.2,
+            destinationLabel: 'Plaza',
+        }, { persist: false });
+        expect(portal.group.parent).toBe(scene);
+        expect(portal.group.visible).toBe(true);
+        expect(portal.windowMesh.visible).toBe(true);
+        expect(portal.definition.width).toBe(1.2);
+        expect(portal.definition.height).toBe(2.2);
+        expect(portal.windowMesh.material.side).toBe(THREE.DoubleSide);
+    });
+
     it('keeps a node door closed and preview-inactive outside closeRange', () => {
         const scene = new THREE.Scene();
         const manager = new PortalManager({ scene, persist: false });

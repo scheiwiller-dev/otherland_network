@@ -341,22 +341,43 @@ export async function finishEject() {
     return currentLifecycle();
 }
 
+export function cleanMenuAfterWorldExit(doc = typeof document !== 'undefined' ? document : null) {
+    if (!doc) return;
+    const mainMenu = doc.getElementById('main-menu');
+    const gameMenu = doc.getElementById('game-menu');
+    const guiLayer = doc.getElementById('guiLayer');
+    const banner = doc.getElementById('world-lifecycle-banner');
+    const walkPrompt = doc.getElementById('walk-prompt');
+    const hint = doc.getElementById('interactionHint');
+    if (gameMenu) gameMenu.style.display = 'none';
+    if (guiLayer) guiLayer.style.display = 'none';
+    if (mainMenu) mainMenu.style.display = 'flex';
+    doc.body?.classList.add('main-menu-open');
+    if (banner) {
+        banner.classList.add('hidden');
+        banner.style.display = 'none';
+        banner.textContent = '';
+    }
+    if (walkPrompt) walkPrompt.classList.add('hidden');
+    if (hint) hint.classList.remove('is-visible');
+}
+
 export async function returnLiveUserToMenu(message) {
     const { showNoticeDialog } = await import('./ui/dialogs.js');
     try {
         const { leaveNetworkSession } = await import('./networkSession.js');
         await leaveNetworkSession();
     } catch { /* ignore */ }
-    const mainMenu = typeof document !== 'undefined' ? document.getElementById('main-menu') : null;
-    const gameMenu = typeof document !== 'undefined' ? document.getElementById('game-menu') : null;
-    const guiLayer = typeof document !== 'undefined' ? document.getElementById('guiLayer') : null;
-    if (gameMenu) gameMenu.style.display = 'none';
-    if (guiLayer) guiLayer.style.display = 'none';
-    if (mainMenu) mainMenu.style.display = 'flex';
+    cleanMenuAfterWorldExit();
     const { animator } = await import('./animation.js');
     animator.stop();
     const { setUserIsInWorld } = await import('./ui/menuEvents.js');
     setUserIsInWorld(false);
+    try {
+        const { refreshAppTopbar } = await import('./ui/appTopbar.js');
+        refreshAppTopbar();
+    } catch { /* ignore */ }
+    updateBanner();
     if (message) {
         await showNoticeDialog({ title: 'World closed', message });
     }

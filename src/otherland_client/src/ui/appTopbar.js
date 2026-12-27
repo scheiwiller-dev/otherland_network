@@ -23,9 +23,9 @@ function activeWorldName() {
     const type = nodeSettings.nodeType;
     if (type === 0) return 'My TreeHouse';
     if (type === 1) return nodeSettings.nodeOwner ? `TreeHouse of ${nodeSettings.nodeOwner}` : 'Friend TreeHouse';
+    if (nodeSettings.nodeTitle) return nodeSettings.nodeTitle;
     const match = (nodeSettings.availableNodes || []).find((node) => node.canisterId === nodeSettings.nodeId);
     if (match) return nodeHeading(match);
-    if (nodeSettings.nodeTitle) return nodeSettings.nodeTitle;
     if (type === 2) return 'My Node';
     if (type === 3) return nodeSettings.nodeOwnerPrincipal || nodeSettings.nodeId || 'User Node';
     return 'Otherland';

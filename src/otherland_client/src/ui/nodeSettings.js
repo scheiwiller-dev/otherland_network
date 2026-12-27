@@ -373,7 +373,13 @@ export function initNodeSettings() {
                     if (error) error.textContent = message;
                     return;
                 }
+                const { applySavedNodeTitle } = await import('../nodeTitleState.js');
+                applySavedNodeTitle(nodeSettings, title);
+                const { refreshAppTopbar } = await import('./appTopbar.js');
+                refreshAppTopbar();
                 await refreshNodeList();
+                applySavedNodeTitle(nodeSettings, title);
+                refreshAppTopbar();
             } catch (err) {
                 if (error) error.textContent = err && err.message ? err.message : String(err);
             }

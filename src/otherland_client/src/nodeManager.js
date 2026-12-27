@@ -119,6 +119,19 @@ export async function getCardinalActor() {
     return cardinalActor;
 }
 
+export async function queryUserNodeLifecycle(canisterId) {
+    if (!isCanisterId(canisterId)) return null;
+    try {
+        const actor = await createUserNodeActor(canisterId);
+        if (!actor?.getWorldLifecycle) return null;
+        const { lifecycleFromCanister } = await import('./worldLifecycle.js');
+        return lifecycleFromCanister(await actor.getWorldLifecycle());
+    } catch (error) {
+        log.warn('Could not query node lifecycle', error);
+        return null;
+    }
+}
+
 async function createUserNodeActor(canisterId) {
     await authState.ready;
     const identity = getIdentity();
@@ -266,7 +279,11 @@ export async function refreshNodeList() {
 
     // Populate the table with Node data
     const nodes = nodeSettings.availableNodes;
-    const { knownNodeLifecycle, currentLifecycle } = await import('./worldRuntime.js');
+    const { knownNodeLifecycle, currentLifecycle, rememberNodeLifecycle } = await import('./worldRuntime.js');
+    await Promise.all((nodes || []).map(async (node) => {
+        const lifecycle = await queryUserNodeLifecycle(node.canisterId);
+        if (lifecycle) rememberNodeLifecycle(node.canisterId, lifecycle);
+    }));
     if (nodes.length > 0) {
         document.getElementById("node-table").style.display = "block";
         for (const node of nodes) {

@@ -115,9 +115,15 @@
 
   &.is-maintenance #app-dialog-actions {
     display: flex;
+    flex-direction: row;
     gap: 10px;
     justify-content: flex-end;
     flex-wrap: nowrap;
+  }
+
+  &.is-maintenance #app-dialog-actions button {
+    width: auto;
+    display: inline-flex;
   }
 
   #app-dialog-select {

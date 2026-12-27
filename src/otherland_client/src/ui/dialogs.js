@@ -171,7 +171,16 @@ function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger, c
     confirmBtn.textContent = confirmLabel;
     confirmBtn.classList.toggle('danger', Boolean(danger) && mode === 'confirm');
     confirmBtn.classList.toggle('hidden', mode === 'pick');
-    modal.classList.toggle('is-maintenance', /maintenance/i.test(title || ''));
+    const maintenance = /maintenance/i.test(title || '');
+    modal.classList.toggle('is-maintenance', maintenance);
+    const actions = doc.getElementById('app-dialog-actions');
+    if (actions) {
+        actions.style.display = 'flex';
+        actions.style.flexDirection = maintenance ? 'row' : '';
+        actions.style.flexWrap = maintenance ? 'nowrap' : '';
+        actions.style.justifyContent = maintenance ? 'flex-end' : '';
+        actions.style.gap = maintenance ? '10px' : '';
+    }
     if (cancelBtn) {
         cancelBtn.textContent = cancelLabel;
         cancelBtn.classList.toggle('hidden', mode === 'notice');

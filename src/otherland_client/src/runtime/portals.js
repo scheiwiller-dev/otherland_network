@@ -288,6 +288,7 @@ class PortalPlane {
         this.group.add(this.windowMesh);
 
         if (this.definition.mobile) {
+            this.group.visible = true;
             const ringMat = new THREE.MeshBasicMaterial({
                 color: 0x7af0ff,
                 transparent: true,
@@ -353,6 +354,14 @@ class PortalPlane {
             );
             this.doorMesh.position.z = 0.02;
             this.group.add(this.doorMesh);
+            if (this.definition.mobile && this.windowMesh) {
+                this.windowMesh.material = new THREE.MeshBasicMaterial({
+                    color: 0x3ee0c5,
+                    transparent: true,
+                    opacity: 0.82,
+                    side: THREE.DoubleSide,
+                });
+            }
 
             const badgeTex = makeBadgeTexture(this.definition.destinationLabel);
             this.badgeMesh = new THREE.Mesh(
@@ -462,16 +471,19 @@ class PortalPlane {
     syncVisuals() {
         const amount = this.definition.mode === 'barrier' ? (this.open ? 1 : 0) : this.openAmount;
         if (this.windowMesh) {
-            this.windowMesh.visible = this.definition.mode === 'barrier' ? this.open : amount > 0.05;
+            this.windowMesh.visible = this.definition.mobile
+                ? true
+                : (this.definition.mode === 'barrier' ? this.open : amount > 0.05);
         }
         if (this.doorMesh) {
-            this.doorMesh.visible = amount < 0.98 && !this.group.userData.editorPreview;
+            const mobileOpen = this.definition.mobile;
+            this.doorMesh.visible = !mobileOpen && amount < 0.98 && !this.group.userData.editorPreview;
             this.doorMesh.material.transparent = true;
             this.doorMesh.material.opacity = 1 - amount;
             this.doorMesh.scale.set(1 - amount * 0.15, 1 - amount, 1);
         }
         if (this.badgeMesh) {
-            this.badgeMesh.visible = amount < 0.85;
+            this.badgeMesh.visible = !this.definition.mobile && amount < 0.85;
             if (this.badgeMesh.material) {
                 this.badgeMesh.material.transparent = true;
                 this.badgeMesh.material.opacity = 1 - amount;
@@ -563,6 +575,7 @@ export class PortalManager {
     addPortal(definition, { persist = true } = {}) {
         const portal = new PortalPlane(definition);
         portal.group.userData.editorPreview = Boolean(this.editorDebug);
+        portal.group.visible = true;
         portal.syncVisuals();
         this.portals.set(portal.id, portal);
         if (this.scene) this.scene.add(portal.group);
@@ -1075,12 +1088,14 @@ export const portalRuntime = {
         const avatar = modules?.avatarState?.avatarMesh;
         if (!scene || !camera) return;
         if (!this.gun().equipped) {
-            this.gunView?.parent?.remove(this.gunView);
-            this.gunHand?.parent?.remove(this.gunHand);
+            this.hideGunVisuals();
             return;
         }
         if (!this.gunView) {
+            if (this.gunLoading) return;
+            this.gunLoading = true;
             import('../portals/portalGunVisual.js').then(({ createPortalGunMesh }) => {
+                this.gunLoading = false;
                 if (!this.gun().equipped) return;
                 this.gunView = createPortalGunMesh();
                 this.gunHand = createPortalGunMesh();
@@ -1089,6 +1104,25 @@ export const portalRuntime = {
             return;
         }
         this.placeGunVisuals();
+    },
+
+    hideGunVisuals() {
+        const roots = [this.gunView, this.gunHand];
+        const camera = this.modules?.viewerState?.camera;
+        const avatar = this.modules?.avatarState?.avatarMesh;
+        for (const parent of [camera, avatar]) {
+            parent?.traverse?.((child) => {
+                if (child?.userData?.isPortalGun || child?.name === 'portal-gun') roots.push(child);
+            });
+        }
+        for (const root of roots) {
+            if (!root) continue;
+            root.visible = false;
+            root.traverse?.((child) => { child.visible = false; });
+            root.parent?.remove(root);
+        }
+        this.gunView = null;
+        this.gunHand = null;
     },
 
     placeGunVisuals() {
@@ -1217,6 +1251,13 @@ export const portalRuntime = {
             if (!this.gun().destination?.id) return null;
         }
         const manager = this.ensure();
+        if (modules.viewerState?.scene) {
+            manager.attach({
+                renderer: modules.viewerState.renderer,
+                scene: modules.viewerState.scene,
+                getCamera: () => modules.viewerState.camera,
+            });
+        }
         await this.closeNearbyMobilePortal();
         const pose = readPlayerPoseSync(modules.viewerState, modules.avatarState);
         const aim = this.raycastGunShot();
@@ -1256,6 +1297,10 @@ export const portalRuntime = {
             durationMs: DEFAULT_MOBILE_MS,
             confirmEntry: true,
         }, { persist: false });
+        portal.group.visible = true;
+        portal.group.scale.setScalar(1);
+        if (manager.scene && portal.group.parent !== manager.scene) manager.scene.add(portal.group);
+        portal.syncVisuals();
         const { online } = await import('../peermesh.js');
         online?.send?.('mobile-portal', { action: 'spawn', portal: serializePortal(portal) });
         return portal;

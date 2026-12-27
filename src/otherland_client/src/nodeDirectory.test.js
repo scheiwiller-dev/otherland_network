@@ -34,4 +34,16 @@ describe('node directory rows', () => {
         expect(live.status).toBe('Online');
         expect(maintenance.status).toBe('Maintenance');
     });
+
+    it('shows Maintenance for a visitor row once the queried lifecycle is editing', () => {
+        const visitorRow = nodeDirectoryRow({
+            canisterId: 'ccccc-cc',
+            title: 'Otherland E2E Plaza',
+            owner: 'owner-1',
+            isPublic: true,
+            cycles: 2_000_000n,
+        }, { phase: 'editing' });
+        expect(visitorRow.status).toBe('Maintenance');
+        expect(visitorRow.node).toBe('Otherland E2E Plaza');
+    });
 });
