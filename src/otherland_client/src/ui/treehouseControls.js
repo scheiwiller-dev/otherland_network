@@ -47,6 +47,12 @@ export async function enterWorld({ lockPointer = true, editMode = false } = {}) 
         await refreshNodeRole();
     }
 
+    if (!editMode) {
+        const { promptJoinAvatar } = await import('./avatarPicker.js');
+        const pick = await promptJoinAvatar();
+        if (!pick) return false;
+    }
+
     const params = { scene: viewerState.scene, world: viewerState.world, sceneObjects, animationMixers, khetState };
     await worldController.loadScene(params, nodeSettings);
 

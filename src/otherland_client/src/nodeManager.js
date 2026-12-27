@@ -538,12 +538,24 @@ nodeSettings.exportNodeConfig = async function exportNodeConfig() {
         }
     }
 
+    const { loadWorldAvatarConfig } = await import('./avatars/persist.js');
+    const { policyToPeerConfig } = await import('./avatars/policy.js');
+    const avatarConfig = await loadWorldAvatarConfig({ nodeType: this.nodeType });
+    const peerPolicy = policyToPeerConfig(avatarConfig.policy);
+    this.avatarMode = peerPolicy.avatarMode;
+    this.allowViewerOnly = peerPolicy.allowViewerOnly;
+    this.freeAvatarChoice = peerPolicy.freeAvatarChoice;
+    this.standardAvatars = avatarConfig.standardAvatars;
+
     return {
         type: 1,
         owner: online.ownID,
         totalSize: totalSize,
         peerNetworkAllowed: this.peerNetworkAllowed,
         freeAvatarChoice: this.freeAvatarChoice,
-        standardAccessMode: this.standardAccessMode
+        standardAccessMode: this.standardAccessMode,
+        avatarMode: this.avatarMode,
+        allowViewerOnly: this.allowViewerOnly,
+        standardAvatars: this.standardAvatars,
     };
 };

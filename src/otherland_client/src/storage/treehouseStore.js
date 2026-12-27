@@ -7,6 +7,8 @@ const SCREENS_KEY = 'treehouseScreens';
 const LIFECYCLE_KEY = 'treehouseWorldLifecycle';
 const LIGHTS_KEY = 'treehouseLights';
 const BEHAVIORS_KEY = 'treehouseBehaviors';
+const AVATAR_POLICY_KEY = 'treehouseAvatarPolicy';
+const STANDARD_AVATARS_KEY = 'treehouseStandardAvatars';
 
 /** Read TreeHouse khet metadata from localStorage. */
 export function loadLocalKhets(storage = globalThis.localStorage) {
@@ -143,4 +145,42 @@ export function loadTreehouseBehaviors(storage = globalThis.localStorage) {
 export function saveTreehouseBehaviors(behaviors, storage = globalThis.localStorage) {
     if (!storage || typeof storage.setItem !== 'function') return;
     storage.setItem(BEHAVIORS_KEY, JSON.stringify(Array.isArray(behaviors) ? behaviors : []));
+}
+
+/** Read TreeHouse avatar policy. Missing values use allow_custom + viewer-only. */
+export function loadTreehouseAvatarPolicy(storage = globalThis.localStorage) {
+    if (!storage || typeof storage.getItem !== 'function') return null;
+    const saved = storage.getItem(AVATAR_POLICY_KEY);
+    if (!saved) return null;
+    try {
+        const parsed = JSON.parse(saved);
+        return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+/** Persist TreeHouse avatar policy. */
+export function saveTreehouseAvatarPolicy(policy, storage = globalThis.localStorage) {
+    if (!storage || typeof storage.setItem !== 'function') return;
+    storage.setItem(AVATAR_POLICY_KEY, JSON.stringify(policy || {}));
+}
+
+/** Read TreeHouse standard avatar list. */
+export function loadTreehouseStandardAvatars(storage = globalThis.localStorage) {
+    if (!storage || typeof storage.getItem !== 'function') return [];
+    const saved = storage.getItem(STANDARD_AVATARS_KEY);
+    if (!saved) return [];
+    try {
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+/** Persist TreeHouse standard avatar list. */
+export function saveTreehouseStandardAvatars(avatars, storage = globalThis.localStorage) {
+    if (!storage || typeof storage.setItem !== 'function') return;
+    storage.setItem(STANDARD_AVATARS_KEY, JSON.stringify(Array.isArray(avatars) ? avatars : []));
 }

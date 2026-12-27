@@ -448,6 +448,22 @@ export function applyPlayerMovement(delta) {
                 if (keys.has(' ')) viewerState.camera.position.y += moveSpeed;
                 if (keys.has('control')) viewerState.camera.position.y -= moveSpeed;
             }
+
+            if (avatarState.viewerOnly && online.connectedPeers.size > 0 && performance.now() - online.lastSendTime > 50) {
+                const camera = viewerState.camera;
+                if (camera) {
+                    online.send('position', {
+                        position: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+                        quaternion: {
+                            x: camera.quaternion.x,
+                            y: camera.quaternion.y,
+                            z: camera.quaternion.z,
+                            w: camera.quaternion.w,
+                        },
+                    });
+                    online.lastSendTime = performance.now();
+                }
+            }
         }
     }
 }

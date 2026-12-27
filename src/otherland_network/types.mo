@@ -281,4 +281,37 @@ module {
     title      : ?Text; // Owner-chosen name, null when unset
   };
 
+  public type AvatarPolicy = {
+    mode : Text;
+    allowViewerOnly : Bool;
+  };
+
+  public type StandardAvatar = {
+    avatarId : Text;
+    name : Text;
+    libraryId : Text;
+    hash : Text;
+    khetId : Text;
+  };
+
+  public func defaultAvatarPolicy() : AvatarPolicy {
+    { mode = "allow_custom"; allowViewerOnly = true }
+  };
+
+  public func avatarModeAllowed(mode : Text) : Bool {
+    mode == "allow_custom" or mode == "world_only"
+  };
+
+  public func avatarPolicyAllowed(policy : AvatarPolicy) : Bool {
+    avatarModeAllowed(policy.mode)
+  };
+
+  public func standardAvatarAllowed(avatar : StandardAvatar) : Bool {
+    avatar.avatarId.size() > 0 and avatar.avatarId.size() <= 80
+      and avatar.name.size() <= 48
+      and avatar.libraryId.size() <= 80
+      and avatar.hash.size() <= 128
+      and avatar.khetId.size() <= 80
+  };
+
 };

@@ -25,6 +25,14 @@ type WorldLifecycle =
    ejectAt: int;
    phase: WorldPhase;
  };
+type StandardAvatar = 
+ record {
+   avatarId: text;
+   hash: text;
+   khetId: text;
+   libraryId: text;
+   name: text;
+ };
 type Size = 
  record {
    float64;
@@ -141,6 +149,11 @@ type KhetMetadata =
                        blob;
                      };
  };
+type AvatarPolicy = 
+ record {
+   allowViewerOnly: bool;
+   mode: text;
+ };
 type AtmosphereConfig = 
  record {
    ambientColor: text;
@@ -189,6 +202,7 @@ service : {
                                     }) query;
   getAllScreens: () -> (vec ScreenMetadata) query;
   getAtmosphere: () -> (opt AtmosphereConfig) query;
+  getAvatarPolicy: () -> (AvatarPolicy) query;
   getBannedUsers: () -> (vec principal) query;
   getBlobChunk: (blobId: text, chunkIndex: nat) -> (opt blob) query;
   getBlobSize: (blobId: text) -> (opt nat) query;
@@ -208,6 +222,7 @@ service : {
                                      principal;
                                      text;
                                    }) query;
+  getStandardAvatars: () -> (vec StandardAvatar) query;
   getStorageUsage: () -> (nat) query;
   getUsername: () -> (opt text) query;
   getWorldLifecycle: () -> (WorldLifecycle) query;
@@ -231,12 +246,14 @@ service : {
   sendChatMessage: (message: Message) -> ();
   sendSignalingMessage: (to: principal, message: text) -> ();
   setAtmosphere: (config: AtmosphereConfig) -> (Result);
+  setAvatarPolicy: (policy: AvatarPolicy) -> (Result);
   setCardinalId: (newCardinal: principal) -> (Result);
   setGuest: (user: principal, enabled: bool) -> ();
   setModerator: (user: principal, enabled: bool) -> ();
   setObjectBehaviors: (behaviors: vec ObjectBehavior) -> (Result);
   setPortals: (portals: vec PortalMetadata) -> (Result);
   setScreens: (screens: vec ScreenMetadata) -> (Result);
+  setStandardAvatars: (avatars: vec StandardAvatar) -> (Result);
   setUsername: (newName: text) -> (Result);
   setWorldLights: (lights: vec WorldLight) -> (Result);
   storeBlobChunk: (blobId: text, chunkIndex: nat, chunkData: blob) -> ();

@@ -4,6 +4,13 @@ import { avatarState } from '../avatar.js';
 import { online } from '../peermesh.js';
 import { nodeSettings } from './nodeState.js';
 import { createLogger } from '../utils/logger.js';
+import { avatarSession } from '../avatars/session.js';
+import { VIEWER_AVATAR_ID, isCustomAvatarSyncId, customIdFromSyncId } from '../avatars/policy.js';
+import { resolveRememberedPick, buildJoinPickerOptions } from '../avatars/picker.js';
+import { loadCustomAvatars } from '../avatars/customStore.js';
+import { ensureCustomAvatarKhet } from '../avatars/customLoad.js';
+import { applyViewerOnlyState, clearViewerOnlyState } from '../avatars/viewerOnly.js';
+import { loadWorldAvatarConfig } from '../avatars/persist.js';
 import { animationMixers, khetState, sceneObjects, viewerState } from './sceneContext.js';
 import { applySkyDome, createOpenGround } from './environment.js';
 import { boundingRadiusOf, worldStreaming } from './largeWorld.js';
@@ -164,6 +171,16 @@ export const worldController = {
             await this.loadFallbackGround(nodeSettings);
         }
 
+        const worldConfig = await loadWorldAvatarConfig({
+            nodeType: nodeSettings.nodeType,
+            peerConfig: online.nodeConfig || online.avatarConfig || null,
+            getActor: async () => {
+                const { getUserNodeActor } = await import('../nodeManager.js');
+                return getUserNodeActor();
+            },
+        });
+        avatarSession.setWorldConfig(worldConfig);
+
         await this.loadAvatarObject(params);
 
         await online.loadRemoteAvatars();
@@ -196,6 +213,7 @@ export const worldController = {
         }
         const { mesh, body, isAvatar } = await this.loadKhet(newAvatarId, params);
         if (isAvatar && mesh) {
+            clearViewerOnlyState(avatarState);
             avatarState.setSelectedAvatarId(newAvatarId);
             avatarState.setAvatarBody(body);
             avatarState.setAvatarMesh(mesh);
@@ -205,29 +223,50 @@ export const worldController = {
         }
     },
 
-    async loadAvatarObject({ scene, sceneObjects, world, animationMixers, khetState }) {
-        const avatarId = avatarState.getSelectedAvatarId();
-        log.debug("Avatar ID: " + avatarId);
-        if (avatarId) {
-            await worldController.setAvatar(avatarId, { scene, sceneObjects, world, animationMixers, khetState });
-        } else {
-            log.debug("Avatar gets selected automatically");
-            const avatars = khetController.getAvatars();
-            if (avatars.length > 0) {
-                const avatarId = avatars[0].khetId;
-                avatarState.setSelectedAvatarId(avatarId);
+    async applyJoinPick(params) {
+        const pick = avatarSession.pick;
+        if (!pick || pick.kind === 'viewer' || pick.id === VIEWER_AVATAR_ID) {
+            applyViewerOnlyState(avatarState);
+            if (online.connected) online.send('avatar', VIEWER_AVATAR_ID);
+            return;
+        }
+        if (pick.kind === 'custom') {
+            const custom = loadCustomAvatars().avatars.find((item) => item.id === pick.id);
+            const prepared = custom ? await ensureCustomAvatarKhet(custom) : { ok: false };
+            if (!prepared.ok) {
+                applyViewerOnlyState(avatarState);
+                return;
+            }
+            await worldController.setAvatar(prepared.khetId, params);
+            if (online.connected) online.send('avatar', prepared.khetId);
+            return;
+        }
+        const standard = avatarSession.standardAvatars.find((item) => item.id === pick.id || item.khetId === pick.id);
+        const khetId = standard?.khetId || pick.id;
+        await worldController.setAvatar(khetId, params);
+        if (online.connected) online.send('avatar', khetId);
+    },
 
-                if (online.connected) {
-                    online.send("avatar", avatarId);
-                }
-
-                await worldController.setAvatar(avatarId, { scene, sceneObjects, world, animationMixers, khetState });
+    async loadAvatarObject(params) {
+        if (!avatarSession.pick) {
+            const built = buildJoinPickerOptions({
+                policy: avatarSession.policy,
+                standardAvatars: avatarSession.standardAvatars,
+                customState: loadCustomAvatars(),
+                worldKhets: khetController.khets,
+            });
+            avatarSession.setPick(resolveRememberedPick(null, built.options, loadCustomAvatars()));
+        }
+        const selected = avatarState.getSelectedAvatarId();
+        if (!avatarSession.pick && selected && selected !== VIEWER_AVATAR_ID) {
+            if (isCustomAvatarSyncId(selected)) {
+                avatarSession.setPick({ kind: 'custom', id: customIdFromSyncId(selected) });
             } else {
-                log.warn("No avatars available to select automatically.");
-                avatarState.setAvatarBody(null);
-                avatarState.setAvatarMesh(null);
+                avatarSession.setPick({ kind: 'standard', id: selected });
             }
         }
+        log.debug('Avatar pick: ' + JSON.stringify(avatarSession.pick));
+        await this.applyJoinPick(params);
     },
 
     async loadFallbackGround(nodeSettings) {

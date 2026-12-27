@@ -7,6 +7,7 @@ import { showConfirmDialog, showNoticeDialog } from './dialogs.js';
 import { friendHasAccess, friendsMissingAccess, principalKey } from '../friendNodes.js';
 import { accessModeKey, accessModeLabel, accessModeVariant } from '../nodeAccess.js';
 import { assignableRolesFor, roleCanAssignAdmin, roleKey, roleLabel, roleVariant } from '../nodeRoles.js';
+import { refreshAvatarPolicyForm } from './avatarPolicyForm.js';
 
 async function updateNodeSettings() {
     const nodeSettingsBtn = document.getElementById('node-settings-btn');
@@ -261,6 +262,12 @@ export function initNodeSettings() {
         nodeSettingsBtn.addEventListener('click', async () => {
             if (nodeSettings.nodeType == 2 || (nodeSettings.nodeType == 3 && nodeSettings.canManageWorld)) {
                 showTab('node-settings-tab');
+                refreshAvatarPolicyForm({
+                    mode: 'node-avatar-mode',
+                    viewer: 'node-allow-viewer',
+                    save: 'node-avatar-policy-save',
+                }).catch(() => {});
+                import('./standardAvatarsPanel.js').then(({ initStandardAvatarsPanel }) => initStandardAvatarsPanel()).catch(() => {});
                 const actor = await getCardinalActor();
                 const titleInput = document.getElementById('node-title-input');
                 const titleError = document.getElementById('node-title-error');

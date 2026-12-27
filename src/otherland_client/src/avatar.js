@@ -9,6 +9,7 @@ export const avatarState = {
     avatarBody: null,
     avatarMesh: null,
     selectedAvatarId: null,
+    viewerOnly: false,
     hasObjectPickedUp: false,
     collidingWithGround: new Set(), // remove?
 
@@ -42,23 +43,33 @@ export const avatarState = {
     }
 };
 
-// Populate avatar selection buttons
-export function populateAvatarButtons() {
-    const avatars = khetController.getAvatars();
+// Populate avatar selection buttons from the current world's allowed picks.
+export async function populateAvatarButtons() {
     const avatarButtonsContainer = document.getElementById("avatar-container");
-    avatarButtonsContainer.innerHTML = ""; // Clear existing buttons
-    avatars.forEach((avatar, index) => {
+    if (!avatarButtonsContainer) return;
+    avatarButtonsContainer.innerHTML = "";
+    const { avatarSession } = await import('./avatars/session.js');
+    const { loadCustomAvatars } = await import('./avatars/customStore.js');
+    const { buildJoinPickerOptions, pickSyncId } = await import('./avatars/picker.js');
+    const built = buildJoinPickerOptions({
+        policy: avatarSession.policy,
+        standardAvatars: avatarSession.standardAvatars,
+        customState: loadCustomAvatars(),
+        worldKhets: khetController.khets,
+    });
+    for (const option of built.options) {
         const button = document.createElement('button');
-        button.textContent = `Avatar ${avatar.khetId}`;
-        button.setAttribute('data-avatar', avatar.khetId);
+        button.textContent = option.name;
+        button.setAttribute('data-avatar', option.id);
         button.addEventListener('click', async () => {
-            log.info(`Selected Avatar ${avatar.khetId}`);
-
-            // Load Avatar
+            log.info(`Selected Avatar ${option.name}`);
+            avatarSession.setPick({ kind: option.kind, id: option.id });
             const { worldController } = await import('./runtime/worldLoader.js');
-            await worldController.setAvatar(avatar.khetId, { sceneObjects, animationMixers, khetState });
-            log.info(`Avatar loaded sucessfully`);
+            await worldController.applyJoinPick({ sceneObjects, animationMixers, khetState });
+            const syncId = pickSyncId(avatarSession.pick);
+            const { online } = await import('./peermesh.js');
+            if (online.connected && syncId) online.send('avatar', syncId);
         });
         avatarButtonsContainer.appendChild(button);
-    });
+    }
 }
