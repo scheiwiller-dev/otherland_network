@@ -153,9 +153,18 @@
       .directory-actions,
       .directory-add-row {
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         gap: 8px;
         align-items: center;
+        justify-content: flex-end;
+      }
+
+      .directory-actions button,
+      .directory-add-row button {
+        width: auto;
+        white-space: nowrap;
+        flex-shrink: 0;
+        margin: 0;
       }
 
       .directory-add-row input {

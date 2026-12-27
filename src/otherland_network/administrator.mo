@@ -24,6 +24,7 @@ import IcManagement "ic_management";
 import Social "social";
 import Presence "presence";
 import OpenDirectory "openDirectory";
+import Identity "identity";
 
 actor Administrator {
 
@@ -564,6 +565,25 @@ actor Administrator {
     }
   };
 
+  func resolveFriendIdentifier(identifier : Text) : ?Principal {
+    switch (lookupUsername(identifier)) {
+      case (?principal) { ?principal };
+      case null { Identity.principalFromTextSafe(identifier) };
+    }
+  };
+
+  func resolveNodeOwnerIdentifier(identifier : Text) : ?Principal {
+    switch (ownerForUsername(identifier)) {
+      case (?owner) { ?owner };
+      case null {
+        switch (Identity.principalFromTextSafe(identifier)) {
+          case (?principal) { ownerForPrincipal(principal) };
+          case null { null };
+        };
+      };
+    }
+  };
+
   // One token, printed to the controller-only canister log. Claiming it clears it.
   func publishSetupToken() : async () {
     if (_adminIsSet or Option.isSome(_setupToken)) return;
@@ -705,11 +725,7 @@ actor Administrator {
     if (Text.size(identifier) == 0 or Text.size(identifier) > 128) {
       return #err("Username not found or invalid principal");
     };
-    let resolved : ?Principal = try {
-      ?Principal.fromText(identifier)
-    } catch (_) {
-      lookupUsername(identifier)
-    };
+    let resolved : ?Principal = resolveFriendIdentifier(identifier);
     switch (resolved) {
       case null { #err("Username not found or invalid principal") };
       case (?targetPrincipal) {
@@ -897,6 +913,15 @@ actor Administrator {
     }));
   };
 
+  public query func lookupInvitation(token : Text) : async ?Invitation {
+    switch (invitations.get(Text.compare, token)) {
+      case (?invitation) {
+        if (invitation.expiration < Time.now()) { null } else { ?invitation };
+      };
+      case null { null };
+    };
+  };
+
   // Internal helper
   private func _logAudit(user: Principal, action: Text, details: Text) {
     let oldLog = auditLog;
@@ -951,11 +976,7 @@ actor Administrator {
     if (Text.size(identifier) == 0 or Text.size(identifier) > 128) {
       return #err("Node not found");
     };
-    let resolved : ?Principal = try {
-      ownerForPrincipal(Principal.fromText(identifier))
-    } catch (_) {
-      ownerForUsername(identifier)
-    };
+    let resolved : ?Principal = resolveNodeOwnerIdentifier(identifier);
     switch (resolved) {
       case null { #err("Node not found") };
       case (?owner) {
@@ -1285,18 +1306,22 @@ actor Administrator {
     switch (registry.get(principalCompare, caller)) {
       case (?nodeId) {
         switch (accessControl.get(principalCompare, caller)) {
-          case (?allowedMap) {
-            allowedMap.remove(principalCompare, allowed);
-          };
           case null {
             return #err("No access control entry for this user.");
           };
+          case (?allowedMap) {
+            let userNodeActor = actor (nodeId.toText()) : actor {
+              removeReader : (Principal) -> async ();
+            };
+            try {
+              await userNodeActor.removeReader(allowed);
+            } catch (_) {
+              return #err("Could not revoke node access");
+            };
+            allowedMap.remove(principalCompare, allowed);
+            return #ok(());
+          };
         };
-        let userNodeActor = actor (nodeId.toText()) : actor {
-          removeReader : (Principal) -> async ();
-        };
-        await userNodeActor.removeReader(allowed);
-        return #ok(());
       };
       case null {
         return #err("No canister found for this user.");

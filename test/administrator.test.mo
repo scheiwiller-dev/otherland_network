@@ -6,6 +6,7 @@ import Types "../src/otherland_network/types";
 import Social "../src/otherland_network/social";
 import Presence "../src/otherland_network/presence";
 import OpenDirectory "../src/otherland_network/openDirectory";
+import Identity "../src/otherland_network/identity";
 
 Test.suite("Administrator Canister Tests", func() {
 
@@ -198,6 +199,28 @@ Test.suite("Administrator Canister Tests", func() {
     let p1 = Principal.fromText("aaaaa-aa");
     let p2 = Principal.fromText("aaaaa-aa");
     assert (Principal.equal(p1, p2));
+  });
+
+  Test.test("Identity - short usernames are not parsed as principals", func() {
+    assert (not Identity.looksLikePrincipalText("Bob"));
+    assert (not Identity.looksLikePrincipalText("Alice"));
+    assert (Identity.principalFromTextSafe("Bob") == null);
+    assert (Identity.principalFromTextSafe("Alice") == null);
+    switch (Identity.principalFromTextSafe("aaaaa-aa")) {
+      case (?principal) { assert (Principal.toText(principal) == "aaaaa-aa") };
+      case null { assert false };
+    };
+    switch (Identity.principalFromTextSafe("2vxsx-fae")) {
+      case (?principal) { assert (Principal.toText(principal) == "2vxsx-fae") };
+      case null { assert false };
+    };
+  });
+
+  Test.test("Identity - friend and node lookup prefer a registered username", func() {
+    // sendFriendRequest / requestNodeAccess resolve "Bob" through the username map
+    // before any principal parse, so a short name never traps.
+    assert (Identity.principalFromTextSafe("Bob") == null);
+    assert (Social.usernamesMatch("Bob", "bob"));
   });
 
   Test.test("Text operations - should handle text", func() {

@@ -213,7 +213,10 @@ body.editor-mode-active {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 160px;
+  min-width: 0;
+  max-width: min(42vw, 420px);
+  flex: 0 1 auto;
+  overflow: hidden;
 }
 
 #scene-editor-title {
@@ -237,6 +240,12 @@ body.editor-mode-active {
   margin-left: 8px;
   color: #9ad;
   font-size: 12px;
+  min-width: 0;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 0 1 auto;
 }
 
 #scene-editor-mode-badge {
@@ -253,9 +262,11 @@ body.editor-mode-active {
   display: flex;
   flex-wrap: nowrap;
   gap: 4px;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
+  position: relative;
+  z-index: 1;
 }
 
 #scene-editor-topbar button,

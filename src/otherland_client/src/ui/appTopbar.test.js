@@ -29,9 +29,14 @@ vi.mock('../networkStatus.js', () => ({
     isDirectoryReachable: vi.fn(() => true),
     onDirectoryReachabilityChange: vi.fn(),
 }));
+vi.mock('../directoryRegistry.js', () => ({
+    getActiveDirectory: vi.fn(() => ({ builtIn: true, label: 'Otherland', name: 'Otherland' })),
+    onActiveDirectoryChange: vi.fn(),
+}));
 
 import { nodeSettings } from '../runtime/nodeState.js';
 import { isDirectoryReachable } from '../networkStatus.js';
+import { getActiveDirectory } from '../directoryRegistry.js';
 import { currentTopbarTitle, currentWorldStatus } from './appTopbar.js';
 import { WORLD_STATUS } from '../worldStatus.js';
 import { setActiveRegistryName, DEFAULT_REGISTRY_NAME } from '../registryDisplay.js';
@@ -42,6 +47,7 @@ describe('app top bar registry identity', () => {
         nodeSettings.nodeType = 0;
         isDirectoryReachable.mockReturnValue(true);
         setActiveRegistryName(DEFAULT_REGISTRY_NAME);
+        getActiveDirectory.mockReturnValue({ builtIn: true, label: 'Otherland', name: 'Otherland' });
         globalThis.document = {
             getElementById: () => null,
         };
@@ -66,7 +72,25 @@ describe('app top bar registry identity', () => {
 
     it('uses a custom registry name while idle', () => {
         setActiveRegistryName('North Hub');
+        getActiveDirectory.mockReturnValue({
+            builtIn: false,
+            label: 'North Hub',
+            name: 'North Hub',
+        });
         expect(currentTopbarTitle()).toBe('Registry: North Hub');
+    });
+
+    it('shows the active custom directory name on switch and after reload', () => {
+        getActiveDirectory.mockReturnValue({
+            builtIn: false,
+            label: 'Community Directory',
+            name: 'Community Directory',
+        });
+        expect(currentTopbarTitle()).toBe('Registry: Community Directory');
+        setActiveRegistryName(DEFAULT_REGISTRY_NAME);
+        expect(currentTopbarTitle()).toBe('Registry: Community Directory');
+        isDirectoryReachable.mockReturnValue(false);
+        expect(currentTopbarTitle()).toBe('Registry: Not connected');
     });
 
     it('shows a visited TreeHouse label after connecting remotely', () => {

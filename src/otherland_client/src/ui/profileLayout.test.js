@@ -22,6 +22,9 @@ describe('live-testing layout polish', () => {
         expect(html).not.toContain('Play with friends');
         expect(html).toContain('id="friends-filter-btn"');
         expect(html).toContain('id="friends-pagination"');
+        expect(html.indexOf('id="treehouse-filter-btn"')).toBeGreaterThan(html.indexOf('id="treehouse-buttons"'));
+        expect(html.indexOf('id="treehouse-filter-btn"')).toBeLessThan(html.indexOf('id="treehouse-list"'));
+        expect(html).toContain('id="invitation-link" class="hidden"');
     });
 
     it('renders Custom Avatars as a normal Profile section', () => {

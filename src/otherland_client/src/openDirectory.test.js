@@ -5,6 +5,7 @@ import {
     listDirectoryNodes,
     normalizeDirectoryInfo,
     normalizeDirectoryNodes,
+    optionalNat,
 } from './openDirectory.js';
 
 describe('Open Directory Standard client service', () => {
@@ -78,5 +79,17 @@ describe('Open Directory Standard client service', () => {
     it('normalizes mixed node rows without throwing', () => {
         expect(normalizeDirectoryNodes(null)).toEqual([]);
         expect(administratorOnlyFeatureMessage('Creating a node')).toMatch(/Open Directory Standard/);
+    });
+
+    it('treats Candid optional cycles as missing instead of zero', () => {
+        expect(optionalNat([])).toBeNull();
+        expect(optionalNat([12n])).toBe(12n);
+        expect(normalizeDirectoryNodes([{
+            canisterId: { toText: () => 'aaaaa-aa' },
+            owner: { toText: () => '2vxsx-fae' },
+            isPublic: true,
+            username: 'ada',
+            cycles: [],
+        }])[0].cycles).toBeNull();
     });
 });

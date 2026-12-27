@@ -66,6 +66,9 @@ describe('custom directory persistence and switching', () => {
         expect(active.name).toBe('North Hub');
         expect(getActiveRegistryName()).toBe('North Hub');
         expect(isBuiltinDirectoryActive(storage)).toBe(false);
+
+        const reloaded = getActiveDirectory(storage);
+        expect(reloaded.label || reloaded.name).toBe('North Hub');
     });
 
     it('refuses to remove the built-in directory and restores Otherland after removing a custom one', () => {

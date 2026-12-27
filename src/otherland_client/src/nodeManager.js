@@ -23,6 +23,7 @@ import {
     createOpenDirectoryActor,
     fetchDirectoryInfo,
     listDirectoryNodes,
+    optionalNat,
     optionalText,
 } from './openDirectory.js';
 
@@ -264,7 +265,7 @@ export async function getAccessibleCanisters() {
                     owner: details.owner.toText(),
                     isPublic: details.isPublic,
                     username: details.username,
-                    cycles: details.cycles,
+                    cycles: optionalNat(details.cycles),
                     title: optionalText(details.title),
                 }));
             }
@@ -320,7 +321,7 @@ export async function refreshNodeDirectoryStatuses() {
         if (!node) continue;
         const known = knownNodeLifecycle(canisterId);
         const phase = canisterId === nodeSettings.nodeId ? currentLifecycle().phase : (known?.phase || 'live');
-        const view = nodeDirectoryRow(node, { phase, reachable: node.cycles !== null });
+        const view = nodeDirectoryRow(node, { phase, reachable: true });
         const badge = row.querySelector('.world-status-badge');
         if (!badge) continue;
         badge.className = `world-status-badge is-${view.statusKey}`;

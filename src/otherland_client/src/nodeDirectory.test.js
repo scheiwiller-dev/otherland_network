@@ -46,4 +46,22 @@ describe('node directory rows', () => {
         expect(visitorRow.status).toBe('Maintenance');
         expect(visitorRow.node).toBe('Otherland E2E Plaza');
     });
+
+    it('shows an em dash when Administrator omits cycles for a non-owned node', () => {
+        const hidden = nodeDirectoryRow({
+            canisterId: 'ddddd-dd',
+            owner: 'someone-else',
+            isPublic: true,
+            cycles: null,
+        });
+        const candidNone = nodeDirectoryRow({
+            canisterId: 'eeeee-ee',
+            owner: 'someone-else',
+            isPublic: true,
+            cycles: [],
+        });
+        expect(hidden.cycles).toBe('—');
+        expect(candidNone.cycles).toBe('—');
+        expect(hidden.cycles).not.toBe('0 M');
+    });
 });
