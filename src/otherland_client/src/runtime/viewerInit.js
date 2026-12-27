@@ -122,12 +122,13 @@ export async function initViewer() {
         log.debug('Found, Remote ID:', online.remoteID);
         online.quickConnect = true;
         const invite = document.getElementById("quick-connect-invitation");
-        if (invite) invite.style.display = "block";
+        if (invite) invite.style.display = "none";
         const host = document.getElementById('treehouse-invite-host');
         if (host) {
             const peerId = String(online.remoteID || '');
             const shortId = peerId.length > 12 ? `${peerId.slice(0, 8)}…` : peerId;
             host.textContent = shortId ? `Host peer ${shortId}` : 'A friend invited you to their TreeHouse.';
         }
+        import('../ui/worldLists.js').then(({ renderWorldLists }) => renderWorldLists()).catch(() => {});
     }
 }

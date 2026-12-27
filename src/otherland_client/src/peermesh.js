@@ -968,7 +968,8 @@ export const online = {
         if (allLoaded && this.khetsAreLoaded) {
             log.debug("All khets including gltfData are loaded");
             updateDownloadBar(100);
-            document.getElementById('enter-treehouse-btn').disabled = false;
+            const enterBtn = document.getElementById('enter-treehouse-btn');
+            if (enterBtn) enterBtn.disabled = false;
             setTimeout(() => {
                 document.getElementById('download-container').style.display = 'none';
             }, 2000);

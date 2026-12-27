@@ -1,0 +1,78 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../runtime/nodeState.js', () => ({
+    nodeSettings: {
+        nodeType: 0,
+        nodeId: 'TreeHouse',
+        nodeTitle: '',
+        nodeOwner: null,
+        remoteTreehouseLabel: null,
+        nodeOwnerPrincipal: null,
+        availableNodes: [],
+        worldConnected: false,
+        peerNetworkAllowed: false,
+    },
+}));
+vi.mock('../runtime/userState.js', () => ({
+    user: {
+        getUserName: () => '',
+        getUserPrincipal: () => '2vxsx-fae',
+    },
+}));
+vi.mock('../worldRuntime.js', () => ({
+    currentLifecycle: () => ({ phase: 'live' }),
+}));
+vi.mock('../storage/treehouseStore.js', () => ({
+    loadTreehouseLifecycle: () => ({ phase: 'live' }),
+}));
+vi.mock('../networkStatus.js', () => ({
+    isCardinalReachable: vi.fn(() => true),
+    onCardinalReachabilityChange: vi.fn(),
+}));
+
+import { nodeSettings } from '../runtime/nodeState.js';
+import { isCardinalReachable } from '../networkStatus.js';
+import { currentTopbarTitle, currentWorldStatus } from './appTopbar.js';
+import { WORLD_STATUS } from '../worldStatus.js';
+import { setActiveRegistryName, DEFAULT_REGISTRY_NAME } from '../registryDisplay.js';
+
+describe('app top bar registry identity', () => {
+    beforeEach(() => {
+        nodeSettings.worldConnected = false;
+        nodeSettings.nodeType = 0;
+        isCardinalReachable.mockReturnValue(true);
+        setActiveRegistryName(DEFAULT_REGISTRY_NAME);
+        globalThis.document = {
+            getElementById: () => null,
+        };
+    });
+
+    it('shows Registry: Otherland when idle and Cardinal is reachable', () => {
+        expect(currentTopbarTitle()).toBe('Registry: Otherland');
+        expect(currentWorldStatus()).toBe(WORLD_STATUS.ONLINE);
+    });
+
+    it('shows Registry: Not connected when Cardinal is unreachable', () => {
+        isCardinalReachable.mockReturnValue(false);
+        expect(currentTopbarTitle()).toBe('Registry: Not connected');
+        expect(currentWorldStatus()).toBe(WORLD_STATUS.OFFLINE);
+    });
+
+    it('shows the connected TreeHouse title instead of the registry', () => {
+        nodeSettings.worldConnected = true;
+        nodeSettings.nodeType = 0;
+        expect(currentTopbarTitle()).toBe('My TreeHouse');
+    });
+
+    it('uses a custom registry name while idle', () => {
+        setActiveRegistryName('North Hub');
+        expect(currentTopbarTitle()).toBe('Registry: North Hub');
+    });
+
+    it('shows a visited TreeHouse label after connecting remotely', () => {
+        nodeSettings.worldConnected = true;
+        nodeSettings.nodeType = 1;
+        nodeSettings.remoteTreehouseLabel = 'Visited 0';
+        expect(currentTopbarTitle()).toBe('Visited 0');
+    });
+});

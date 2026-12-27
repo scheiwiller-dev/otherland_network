@@ -80,6 +80,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initAdminWasm();
     initAdminPanel();
     initAppTopbar();
+    import('./ui/worldLists.js').then(({ renderWorldLists }) => renderWorldLists()).catch(() => {});
 
     await initAuthScreens();
 

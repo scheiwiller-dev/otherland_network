@@ -55,6 +55,13 @@ async function enterEditModeNow() {
 }
 
 export async function requestEditWorld() {
+    if (!nodeSettings.worldConnected) {
+        await showNoticeDialog({
+            title: 'Put in Maintenance',
+            message: 'Connect to a TreeHouse or node first.',
+        });
+        return false;
+    }
     await refreshNodeRole();
     await refreshLifecycle();
     if (!canEditWorld()) {
@@ -154,11 +161,13 @@ export function refreshWorldLifecycleButtons() {
     const editing = currentLifecycle().phase === WORLD_PHASE.EDITING;
     if (editTreehouse) {
         editTreehouse.textContent = editing ? 'Open Editor' : 'Put in Maintenance';
-        setButtonLocked(editTreehouse, nodeSettings.nodeType === 0 ? false : !canEditWorld());
+        const ownTreehouseConnected = nodeSettings.worldConnected && nodeSettings.nodeType === 0;
+        setButtonLocked(editTreehouse, !ownTreehouseConnected);
     }
     if (editNode) {
         editNode.textContent = editing ? 'Open Editor' : 'Put in Maintenance';
-        const visible = nodeSettings.nodeType === 2 || (nodeSettings.nodeType === 3 && canEditWorld());
+        const visible = nodeSettings.worldConnected
+            && (nodeSettings.nodeType === 2 || (nodeSettings.nodeType === 3 && canEditWorld()));
         editNode.style.display = visible ? 'block' : 'none';
         setButtonLocked(editNode, visible && !canEditWorld());
     }
@@ -166,8 +175,8 @@ export function refreshWorldLifecycleButtons() {
         if (!button) continue;
         const show = editing && canManageWorld() && (
             button.id === 'flag-treehouse-live-btn'
-                ? nodeSettings.nodeType === 0
-                : nodeSettings.nodeType === 2 || nodeSettings.nodeType === 3
+                ? nodeSettings.worldConnected && nodeSettings.nodeType === 0
+                : nodeSettings.worldConnected && (nodeSettings.nodeType === 2 || nodeSettings.nodeType === 3)
         );
         button.textContent = 'Bring Online';
         button.style.display = show ? 'block' : 'none';

@@ -3,8 +3,10 @@ import { nodeSettings } from '../runtime/nodeState.js';
 import { user } from '../runtime/userState.js';
 import { currentLifecycle } from '../worldRuntime.js';
 import { loadTreehouseLifecycle } from '../storage/treehouseStore.js';
-import { applyStatusBadge, deriveWorldStatus } from '../worldStatus.js';
+import { applyStatusBadge, deriveWorldStatus, WORLD_STATUS } from '../worldStatus.js';
 import { nodeHeading } from '../nodeListLabel.js';
+import { formatTopbarIdentity, getActiveRegistryName } from '../registryDisplay.js';
+import { isCardinalReachable, onCardinalReachabilityChange } from '../networkStatus.js';
 
 function startScreenVisible() {
     const start = document.getElementById('start-screen');
@@ -22,7 +24,11 @@ function liveMode() {
 function activeWorldName() {
     const type = nodeSettings.nodeType;
     if (type === 0) return 'My TreeHouse';
-    if (type === 1) return nodeSettings.nodeOwner ? `TreeHouse of ${nodeSettings.nodeOwner}` : 'Friend TreeHouse';
+    if (type === 1) {
+        if (nodeSettings.nodeOwner) return `TreeHouse of ${nodeSettings.nodeOwner}`;
+        if (nodeSettings.remoteTreehouseLabel) return nodeSettings.remoteTreehouseLabel;
+        return 'Friend TreeHouse';
+    }
     if (nodeSettings.nodeTitle) return nodeSettings.nodeTitle;
     const match = (nodeSettings.availableNodes || []).find((node) => node.canisterId === nodeSettings.nodeId);
     if (match) return nodeHeading(match);
@@ -32,6 +38,9 @@ function activeWorldName() {
 }
 
 export function currentWorldStatus() {
+    if (!nodeSettings.worldConnected && !liveMode()) {
+        return isCardinalReachable() ? WORLD_STATUS.ONLINE : WORLD_STATUS.OFFLINE;
+    }
     const type = nodeSettings.nodeType;
     const phase = currentLifecycle().phase;
     if (type === 0 || type === 1) {
@@ -50,6 +59,16 @@ export function currentWorldStatus() {
     });
 }
 
+export function currentTopbarTitle() {
+    const worldConnected = Boolean(nodeSettings.worldConnected) || liveMode();
+    return formatTopbarIdentity({
+        worldConnected,
+        worldTitle: activeWorldName(),
+        registryReachable: isCardinalReachable(),
+        registryName: getActiveRegistryName(),
+    }).title;
+}
+
 export function refreshAppTopbar({ guest = null } = {}) {
     if (typeof document === 'undefined') return;
     const bar = document.getElementById('app-topbar');
@@ -61,7 +80,7 @@ export function refreshAppTopbar({ guest = null } = {}) {
     bar.classList.toggle('is-menu', !hide && !liveMode());
 
     const name = document.getElementById('app-topbar-world');
-    if (name) name.textContent = liveMode() || nodeSettings.nodeType ? activeWorldName() : 'Otherland';
+    if (name) name.textContent = currentTopbarTitle();
     const status = currentWorldStatus();
     applyStatusBadge(document.getElementById('app-topbar-status'), status);
     const treehousePhase = (nodeSettings.nodeType === 0 || nodeSettings.nodeType === 1)
@@ -69,7 +88,9 @@ export function refreshAppTopbar({ guest = null } = {}) {
         : loadTreehouseLifecycle().phase;
     applyStatusBadge(document.getElementById('treehouse-status-badge'), deriveWorldStatus({
         kind: 'treehouse',
-        hostingOpen: Boolean(nodeSettings.peerNetworkAllowed) || (nodeSettings.nodeType === 0 && liveMode()),
+        hostingOpen: Boolean(nodeSettings.peerNetworkAllowed)
+            || (nodeSettings.worldConnected && nodeSettings.nodeType === 1)
+            || (nodeSettings.nodeType === 0 && liveMode()),
         reachable: true,
         phase: treehousePhase,
     }));
@@ -105,6 +126,7 @@ export function initAppTopbar() {
         return;
     }
     bar.dataset.bound = '1';
+    onCardinalReachabilityChange(() => refreshAppTopbar());
     document.getElementById('app-topbar-profile')?.addEventListener('click', () => {
         document.getElementById('profile-btn')?.click();
         document.getElementById('main-menu') && (document.getElementById('main-menu').style.display = 'flex');
