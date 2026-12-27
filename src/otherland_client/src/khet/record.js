@@ -14,11 +14,19 @@ export function assembleKhet({
     code = null,
     colliderMode = 'auto',
     name = '',
+    label = '',
+    folderId = '',
+    starterId = '',
 }) {
+    const resolvedName = String(name || label || '').trim();
+    const resolvedLabel = String(label || name || '').trim();
     return {
         khetId,
         khetType,
-        name: String(name || '').trim(),
+        name: resolvedName,
+        label: resolvedLabel,
+        folderId: String(folderId || '').trim(),
+        starterId: String(starterId || '').trim(),
         gltfData,
         gltfDataRef: [],
         gltfDataSize: gltfData.byteLength,

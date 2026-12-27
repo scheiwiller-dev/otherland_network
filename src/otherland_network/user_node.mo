@@ -34,6 +34,8 @@ actor UserNode {
     type WorldLifecycle = Types.WorldLifecycle;
     type AtmosphereConfig = Types.AtmosphereConfig;
     type WorldLight = Types.WorldLight;
+    type OutlinerFolder = Types.OutlinerFolder;
+    type KhetSceneMeta = Types.KhetSceneMeta;
     type ObjectBehavior = Types.ObjectBehavior;
     type PortalMetadata = Types.PortalMetadata;
     type AvatarPolicy = Types.AvatarPolicy;
@@ -69,6 +71,9 @@ actor UserNode {
     // Null policy means defaults so upgraded nodes stay enterable.
     var avatarPolicyStore : ?AvatarPolicy = null;
     var standardAvatarStore : [StandardAvatar] = [];
+    // Empty defaults keep existing worlds without folders or custom labels.
+    var outlinerFolderStore : [OutlinerFolder] = [];
+    var khetSceneMetaStore : [KhetSceneMeta] = [];
 
     // **In-Memory HashMaps**
     transient var allowedReaders = Map.fromIter<Principal, ()>(allowedReadersEntries.values(), principalCompare);
@@ -782,7 +787,8 @@ actor UserNode {
             case (?_own) { 
                 if (canBuild(caller)) { 
                     khets.remove(Text.compare, khetId); 
-                    pendingKhets.remove(Text.compare, khetId); 
+                    pendingKhets.remove(Text.compare, khetId);
+                    khetSceneMetaStore := Array.filter<KhetSceneMeta>(khetSceneMetaStore, func(meta) { meta.khetId != khetId }); 
                 }; 
             }; 
             case null {}; 
@@ -1008,6 +1014,36 @@ actor UserNode {
             if (not lightAllowed(light)) { return #err("Invalid light") };
         };
         lightStore := lights;
+        #ok(())
+    };
+
+    public query ({ caller }) func getOutlinerFolders() : async [OutlinerFolder] {
+        if (not canReadWorld(caller)) { return [] };
+        outlinerFolderStore
+    };
+
+    public shared ({ caller }) func setOutlinerFolders(folders : [OutlinerFolder]) : async Result.Result<(), Text> {
+        if (not canBuild(caller)) { return #err("Unauthorized") };
+        if (folders.size() > 128) { return #err("Too many folders") };
+        for (folder in folders.values()) {
+            if (not Types.outlinerFolderAllowed(folder)) { return #err("Invalid folder") };
+        };
+        outlinerFolderStore := folders;
+        #ok(())
+    };
+
+    public query ({ caller }) func getKhetSceneMeta() : async [KhetSceneMeta] {
+        if (not canReadWorld(caller)) { return [] };
+        khetSceneMetaStore
+    };
+
+    public shared ({ caller }) func setKhetSceneMeta(entries : [KhetSceneMeta]) : async Result.Result<(), Text> {
+        if (not canBuild(caller)) { return #err("Unauthorized") };
+        if (entries.size() > 512) { return #err("Too many scene labels") };
+        for (entry in entries.values()) {
+            if (not Types.khetSceneMetaAllowed(entry)) { return #err("Invalid scene label") };
+        };
+        khetSceneMetaStore := entries;
         #ok(())
     };
 

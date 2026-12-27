@@ -36,6 +36,20 @@ export const worldController = {
             log.debug(`Node Type is ${nodeSettings.nodeType}`);
 
             await khetController.loadAllKhets();
+            try {
+                const { loadOutlinerStateForNode, applyLoadedSceneState } = await import('../editor/outlinerPersist.js');
+                const loaded = await loadOutlinerStateForNode({
+                    peerFolders: online.outlinerFolders || [],
+                    peerSceneMeta: online.khetSceneMeta || [],
+                    getActor: async () => {
+                        const { getUserNodeActor } = await import('../nodeManager.js');
+                        return getUserNodeActor();
+                    },
+                });
+                applyLoadedSceneState(khetController.khets, loaded);
+            } catch (error) {
+                log.debug('Could not load outliner labels and folders:', error);
+            }
             const nodeKhetIds = new Set(Object.keys(khetController.khets));
             log.debug(`Target node has ${nodeKhetIds.size} Khets`);
 

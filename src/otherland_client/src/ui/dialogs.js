@@ -145,9 +145,9 @@ function bindDocument(doc) {
     boundDocument = doc;
 }
 
-function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger, choices }) {
+function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger, choices, defaultValue = '' }) {
     const doc = currentDocument();
-    const emptyResult = mode === 'confirm' ? false : (mode === 'pick' || mode === 'select' || mode === 'checkbox') ? null : undefined;
+    const emptyResult = mode === 'confirm' ? false : (mode === 'pick' || mode === 'select' || mode === 'checkbox' || mode === 'prompt') ? null : undefined;
     if (!doc || typeof doc.getElementById !== 'function') {
         return Promise.resolve(emptyResult);
     }
@@ -200,9 +200,15 @@ function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger, c
                 finish([...boxes].filter((box) => box.checked && !box.disabled).map((box) => box.value));
                 return;
             }
+            if (mode === 'prompt') {
+                const input = optionsEl?.querySelector?.('#app-dialog-prompt')
+                    || optionsEl?.children?.find?.((child) => child.id === 'app-dialog-prompt');
+                finish(input ? String(input.value || '') : '');
+                return;
+            }
             finish(mode === 'confirm' ? true : undefined);
         };
-        const onCancel = () => finish(mode === 'confirm' ? false : (mode === 'pick' || mode === 'select' || mode === 'checkbox') ? null : undefined);
+        const onCancel = () => finish(mode === 'confirm' ? false : (mode === 'pick' || mode === 'select' || mode === 'checkbox' || mode === 'prompt') ? null : undefined);
         const onModalClick = (event) => {
             if (event.target === modal) onCancel();
         };
@@ -212,6 +218,17 @@ function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger, c
                 onCancel();
             }
         };
+
+        if (mode === 'prompt' && optionsEl) {
+            optionsEl.classList.remove('hidden');
+            const input = doc.createElement('input');
+            input.id = 'app-dialog-prompt';
+            input.type = 'text';
+            input.maxLength = 80;
+            input.value = defaultValue || '';
+            input.autocomplete = 'off';
+            optionsEl.appendChild(input);
+        }
 
         if (mode === 'select' && optionsEl && Array.isArray(choices)) {
             optionsEl.classList.remove('hidden');
@@ -282,9 +299,14 @@ function openDialog({ mode, title, message, confirmLabel, cancelLabel, danger, c
             doc.addEventListener('keydown', onKeyDown);
         }
         modal.classList.remove('hidden');
-        const focusTarget = mode === 'pick' && choiceButtons[0]
-            ? choiceButtons[0].button
-            : confirmBtn;
+        const promptInput = mode === 'prompt'
+            ? (optionsEl?.querySelector?.('#app-dialog-prompt')
+                || optionsEl?.children?.find?.((child) => child.id === 'app-dialog-prompt'))
+            : null;
+        const focusTarget = promptInput
+            || (mode === 'pick' && choiceButtons[0]
+                ? choiceButtons[0].button
+                : confirmBtn);
         if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus();
     });
 }
@@ -368,6 +390,25 @@ export function showCheckboxDialog({
         cancelLabel,
         danger: false,
         choices,
+    }));
+}
+
+/** Ask for a short text value. Resolves the string, or null on cancel. */
+export function showPromptDialog({
+    title = 'Rename',
+    message = '',
+    defaultValue = '',
+    confirmLabel = 'Save',
+    cancelLabel = 'Cancel',
+} = {}) {
+    return enqueue(() => openDialog({
+        mode: 'prompt',
+        title,
+        message,
+        confirmLabel,
+        cancelLabel,
+        danger: false,
+        defaultValue,
     }));
 }
 

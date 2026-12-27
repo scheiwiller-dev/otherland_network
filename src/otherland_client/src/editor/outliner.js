@@ -12,22 +12,19 @@ import {
     listQuickLibraryRows,
 } from '../library/starter/quickLibrary.js';
 import { LIGHT_FIXTURES } from '../lights/definition.js';
-import { getStarterItem, STARTER_ITEMS } from '../library/starter/catalog.js';
+import { displayKhetLabel } from '../khet/label.js';
+import {
+    childFolders,
+    itemsInFolder,
+    normalizeFolderList,
+    unfiledKhets,
+} from './outlinerFolders.js';
+import { currentOutlinerFolders } from './outlinerPersist.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function friendlyKhetLabel(khet = {}) {
-    const named = String(khet.name || khet.label || '').trim();
-    if (named && !UUID_RE.test(named)) return named;
-    const starter = getStarterItem(khet.starterId);
-    if (starter?.name) return starter.name;
-    const haystack = `${khet.khetId || ''} ${khet.hash || ''}`.toLowerCase();
-    const catalogHit = STARTER_ITEMS.find((item) => haystack.includes(item.id) || haystack.includes(item.name.toLowerCase()));
-    if (catalogHit) return catalogHit.name;
-    if (khet.khetType === 'InteractiveObject') return 'Interactive Object';
-    if (khet.khetType === 'MobileObject') return 'Mobile Object';
-    if (khet.khetType === 'Avatar') return 'Avatar';
-    return 'Scene Object';
+    return displayKhetLabel(khet);
 }
 
 export function friendlyLightLabel(light = {}) {
@@ -92,6 +89,152 @@ export function setOutlinerVisible(visible) {
     }
 }
 
+let selectedFolderId = '';
+let outlinerHandlers = {};
+
+export function getSelectedOutlinerFolderId() {
+    return selectedFolderId;
+}
+
+function startInlineRename(target, current, onCommit) {
+    if (!target || typeof document === 'undefined') return;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'scene-outliner-rename';
+    input.value = current || '';
+    input.maxLength = 80;
+    const finish = (commit) => {
+        const next = input.value;
+        input.replaceWith(target);
+        if (commit && typeof onCommit === 'function') onCommit(next);
+    };
+    input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            finish(true);
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            finish(false);
+        }
+    });
+    input.addEventListener('blur', () => finish(true));
+    target.replaceWith(input);
+    input.focus();
+    input.select();
+}
+
+function bindDropTarget(element, folderId) {
+    if (!element) return;
+    element.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        element.classList.add('is-drop-target');
+    });
+    element.addEventListener('dragleave', () => {
+        element.classList.remove('is-drop-target');
+    });
+    element.addEventListener('drop', (event) => {
+        event.preventDefault();
+        element.classList.remove('is-drop-target');
+        const khetId = event.dataTransfer?.getData('text/khet-id');
+        const draggedFolderId = event.dataTransfer?.getData('text/folder-id');
+        if (khetId && typeof outlinerHandlers.onMoveKhet === 'function') {
+            outlinerHandlers.onMoveKhet(khetId, folderId);
+        } else if (draggedFolderId && typeof outlinerHandlers.onNestFolder === 'function') {
+            outlinerHandlers.onNestFolder(draggedFolderId, folderId);
+        }
+    });
+}
+
+function renderKhetButton(khet, selectedKhetId, onSelect) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.draggable = true;
+    button.dataset.khetId = khet.khetId;
+    button.textContent = friendlyKhetLabel(khet);
+    button.classList.toggle('is-active', khet.khetId === selectedKhetId);
+    button.addEventListener('click', () => {
+        if (typeof onSelect === 'function') onSelect(khet.khetId);
+    });
+    button.addEventListener('dblclick', (event) => {
+        event.preventDefault();
+        startInlineRename(button, friendlyKhetLabel(khet), (next) => {
+            if (typeof outlinerHandlers.onRenameKhet === 'function') {
+                outlinerHandlers.onRenameKhet(khet.khetId, next);
+            }
+        });
+    });
+    button.addEventListener('dragstart', (event) => {
+        event.dataTransfer?.setData('text/khet-id', khet.khetId);
+        event.dataTransfer?.setData('text/plain', khet.khetId);
+    });
+    item.appendChild(button);
+    return item;
+}
+
+function renderUserFolder(folder, {
+    folders,
+    khets,
+    selectedKhetId,
+    onSelect,
+}) {
+    const section = document.createElement('details');
+    section.open = !folder.collapsed;
+    section.className = 'scene-outliner-folder scene-outliner-user-folder';
+    section.dataset.folderId = folder.folderId;
+    const summary = document.createElement('summary');
+    const items = itemsInFolder(khets, folder.folderId);
+    const nested = childFolders(folders, folder.folderId);
+    summary.textContent = `${folder.name} (${items.length + nested.length})`;
+    summary.draggable = true;
+    summary.classList.toggle('is-active', folder.folderId === selectedFolderId);
+    summary.addEventListener('click', () => {
+        selectedFolderId = folder.folderId;
+        if (typeof outlinerHandlers.onSelectFolder === 'function') {
+            outlinerHandlers.onSelectFolder(folder.folderId);
+        }
+    });
+    summary.addEventListener('dblclick', (event) => {
+        event.preventDefault();
+        startInlineRename(summary, folder.name, (next) => {
+            if (typeof outlinerHandlers.onRenameFolder === 'function') {
+                outlinerHandlers.onRenameFolder(folder.folderId, next);
+            }
+        });
+    });
+    summary.addEventListener('dragstart', (event) => {
+        event.dataTransfer?.setData('text/folder-id', folder.folderId);
+    });
+    section.dataset.ready = '0';
+    section.addEventListener('toggle', () => {
+        if (section.dataset.ready !== '1') return;
+        if (typeof outlinerHandlers.onToggleFolder === 'function') {
+            outlinerHandlers.onToggleFolder(folder.folderId, !section.open);
+        }
+    });
+    queueMicrotask(() => { section.dataset.ready = '1'; });
+    bindDropTarget(section, folder.folderId);
+    section.appendChild(summary);
+
+    if (!items.length && !nested.length) {
+        const empty = document.createElement('p');
+        empty.className = 'scene-outliner-empty';
+        empty.textContent = 'Empty';
+        section.appendChild(empty);
+    }
+    if (items.length) {
+        const list = document.createElement('ul');
+        for (const khet of items) {
+            list.appendChild(renderKhetButton(khet, selectedKhetId, onSelect));
+        }
+        section.appendChild(list);
+    }
+    for (const child of nested) {
+        section.appendChild(renderUserFolder(child, { folders, khets, selectedKhetId, onSelect }));
+    }
+    return section;
+}
+
 export function renderOutliner({
     selectedKhetId,
     selectedPortalId,
@@ -103,15 +246,51 @@ export function renderOutliner({
     onSelectScreen,
     onSelectLight,
     onSelectReplicant,
+    onRenameKhet,
+    onRenameFolder,
+    onMoveKhet,
+    onNestFolder,
+    onToggleFolder,
+    onSelectFolder,
     portals = [],
     screens = [],
     lights = [],
     replicants = [],
+    folders = currentOutlinerFolders(),
 } = {}) {
+    outlinerHandlers = {
+        onRenameKhet,
+        onRenameFolder,
+        onMoveKhet,
+        onNestFolder,
+        onToggleFolder,
+        onSelectFolder,
+    };
     const root = document.getElementById('scene-outliner-folders');
     if (!root) return;
     root.replaceChildren();
-    const groups = groupKhetsByFolder(Object.values(khetController.khets || {}));
+    const allKhets = Object.values(khetController.khets || {});
+    const userFolders = normalizeFolderList(folders);
+    const unfiled = unfiledKhets(allKhets, userFolders);
+    const groups = groupKhetsByFolder(unfiled);
+
+    const userRoot = document.createElement('div');
+    userRoot.id = 'scene-outliner-user-folders';
+    userRoot.className = 'scene-outliner-user-root';
+    bindDropTarget(userRoot, '');
+    const userHeading = document.createElement('div');
+    userHeading.className = 'scene-outliner-user-heading';
+    userHeading.textContent = userFolders.length ? 'Folders' : 'Folders · drop objects here after creating one';
+    userRoot.appendChild(userHeading);
+    for (const folder of childFolders(userFolders, '')) {
+        userRoot.appendChild(renderUserFolder(folder, {
+            folders: userFolders,
+            khets: allKhets,
+            selectedKhetId,
+            onSelect,
+        }));
+    }
+    root.appendChild(userRoot);
 
     for (const folder of OUTLINER_FOLDERS) {
         const items = groups[folder.id];
@@ -122,6 +301,7 @@ export function renderOutliner({
         const summary = document.createElement('summary');
         summary.textContent = `${folder.label} (${items.length + extra.length})`;
         section.appendChild(summary);
+        bindDropTarget(section, '');
 
         if (!items.length && !extra.length) {
             const empty = document.createElement('p');
@@ -131,16 +311,7 @@ export function renderOutliner({
         } else {
             const list = document.createElement('ul');
             for (const khet of items) {
-                const item = document.createElement('li');
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.textContent = friendlyKhetLabel(khet);
-                button.classList.toggle('is-active', khet.khetId === selectedKhetId);
-                button.addEventListener('click', () => {
-                    if (typeof onSelect === 'function') onSelect(khet.khetId);
-                });
-                item.appendChild(button);
-                list.appendChild(item);
+                list.appendChild(renderKhetButton(khet, selectedKhetId, onSelect));
             }
             section.appendChild(list);
         }
@@ -380,7 +551,15 @@ export async function renderQuickLibrary({ onPlace, onPlaceStarter, onSpawnTempl
     }
 }
 
-export function bindOutlinerChrome({ onDuplicate, onDelete, onToggleLibrary } = {}) {
+export function bindOutlinerChrome({
+    onDuplicate,
+    onDelete,
+    onToggleLibrary,
+    onCreateFolder,
+    onRenameFolder,
+    onDeleteFolder,
+    onRenameKhet,
+} = {}) {
     const bind = (id, handler) => {
         const el = document.getElementById(id);
         if (el && el.dataset.bound !== '1') {
@@ -392,4 +571,8 @@ export function bindOutlinerChrome({ onDuplicate, onDelete, onToggleLibrary } = 
     bind('scene-editor-delete', () => { if (onDelete) onDelete(); });
     bind('scene-editor-outliner-delete', () => { if (onDelete) onDelete(); });
     bind('scene-quick-library-toggle', () => { if (onToggleLibrary) onToggleLibrary(); });
+    bind('scene-editor-outliner-new-folder', () => { if (onCreateFolder) onCreateFolder(); });
+    bind('scene-editor-outliner-rename-folder', () => { if (onRenameFolder) onRenameFolder(); });
+    bind('scene-editor-outliner-delete-folder', () => { if (onDeleteFolder) onDeleteFolder(); });
+    bind('scene-editor-outliner-rename', () => { if (onRenameKhet) onRenameKhet(); });
 }

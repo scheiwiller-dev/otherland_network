@@ -114,6 +114,7 @@ function applyRightTab(tab) {
     const transform = document.getElementById('scene-editor-transform-panel');
     const material = document.getElementById('scene-editor-material');
     const properties = document.getElementById('scene-editor-screen');
+    const objectProperties = document.getElementById('scene-editor-object-properties');
     const atmosphere = document.getElementById('scene-editor-atmosphere-panel');
     const behaviors = document.getElementById('scene-editor-behaviors-panel');
     if (transform) transform.classList.toggle('hidden', rightTab !== 'transform');
@@ -126,6 +127,11 @@ function applyRightTab(tab) {
         const showProperties = rightTab === 'properties';
         properties.classList.toggle('hidden', !showProperties);
         properties.style.display = showProperties ? 'grid' : 'none';
+    }
+    if (objectProperties) {
+        const showObject = rightTab === 'properties' && objectProperties.dataset.available !== '0';
+        objectProperties.classList.toggle('hidden', !showObject);
+        objectProperties.style.display = showObject ? 'flex' : 'none';
     }
     if (atmosphere) {
         atmosphere.classList.toggle('hidden', rightTab !== 'atmosphere');

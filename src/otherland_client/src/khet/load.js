@@ -9,6 +9,7 @@ import { applyKhetPoseDefaults, normalizeColliderMode, normalizeRotation, normal
 import { syncKhetCollider } from './collider.js';
 import { createLogger } from '../utils/logger.js';
 import { applyKhetMaterials } from '../materials/applyMaterial.js';
+import { attachInteractionPoints } from './interactionPoints.js';
 
 const log = createLogger('khet/load');
 
@@ -255,36 +256,8 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                         khetState.executors.push(wrappedExecutor);
                     }
 
-                    // Interaction Points
-                    if (khet.khetId && !isAvatar) {
-                        khet.interactionPoints = [
-                            {
-                                position: [-1, 1, -1],
-                                type: 'edit',
-                                content: { property: 'color', value: 'red' },
-                                action: "editProperty"
-                            },
-                            {
-                                position: [1, 1, 1],
-                                type: 'pickup',
-                                content: null,
-                                action: "pickupObject"
-                            }
-                        ];
-                    }
-                    
-                    // Add visual markers for interaction points
-                    if (khet.interactionPoints) {
-                        khet.interactionPoints.forEach(point => {
-                            const markerGeometry = new THREE.SphereGeometry(0.1, 10, 10);
-                            const markerMaterial = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-                            const marker = new THREE.Mesh(markerGeometry, markerMaterial);
-                            marker.position.set(point.position[0], point.position[1], point.position[2]);
-                            marker.userData.skipCollider = true;
-                            object.add(marker); // Attach marker to the Khet object
-                        });
-                        object.userData.interactionPoints = khet.interactionPoints;
-                    }
+                    // Interaction points stay functional; visible red orbs are not added.
+                    attachInteractionPoints(object, khet, { isAvatar });
 
                     // Return Variables
                     result.mesh = object;

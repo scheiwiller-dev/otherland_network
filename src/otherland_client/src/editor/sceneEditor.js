@@ -30,14 +30,33 @@ import {
     bindOutlinerChrome,
     bindQuickLibraryChrome,
     friendlyKhetLabel,
+    getSelectedOutlinerFolderId,
     renderOutliner,
     renderQuickLibrary,
     setOutlinerVisible,
 } from './outliner.js';
+import {
+    assignItemFolder,
+    createFolder,
+    deleteFolderSafely,
+    nestFolder,
+    normalizeFolderList,
+    renameFolder,
+    setFolderCollapsed,
+    uniqueFolderName,
+} from './outlinerFolders.js';
+import {
+    applyLoadedSceneState,
+    currentOutlinerFolders,
+    loadOutlinerStateForNode,
+    persistOutlinerWorld,
+    setCachedOutlinerFolders,
+} from './outlinerPersist.js';
+import { displayKhetLabel, normalizeKhetLabel } from '../khet/label.js';
 import { applySkyDome, hideEditGrid, setEditGridVisible } from '../runtime/environment.js';
 import { bindEnvironmentForm, EDITOR_ENV_IDS, writeEnvironmentForm } from '../ui/environmentControls.js';
 import { normalizeColliderMode } from '../khet/pose.js';
-import { showConfirmDialog } from '../ui/dialogs.js';
+import { showConfirmDialog, showPromptDialog } from '../ui/dialogs.js';
 import { portalRuntime } from '../runtime/portals.js';
 import {
     hasEditorSelection,
@@ -283,6 +302,165 @@ function screenPose(screen) {
     };
 }
 
+function setObjectPropertiesVisible(visible) {
+    const panel = document.getElementById('scene-editor-object-properties');
+    if (!panel) return;
+    panel.dataset.available = visible ? '1' : '0';
+    const propertiesTab = document.querySelector('#scene-editor-right-tabs [data-right-tab="properties"]');
+    const tabActive = !propertiesTab || propertiesTab.classList.contains('is-active');
+    const show = Boolean(visible) && tabActive;
+    panel.classList.toggle('hidden', !show);
+    panel.style.display = show ? 'flex' : 'none';
+}
+
+function writeObjectInspector(khet) {
+    if (!khet) {
+        setObjectPropertiesVisible(false);
+        return;
+    }
+    setObjectPropertiesVisible(true);
+    const labelInput = document.getElementById('scene-editor-object-label');
+    if (labelInput) labelInput.value = displayKhetLabel(khet);
+    const folderSelect = document.getElementById('scene-editor-object-folder');
+    if (folderSelect) {
+        const folders = normalizeFolderList(currentOutlinerFolders());
+        folderSelect.replaceChildren();
+        const root = document.createElement('option');
+        root.value = '';
+        root.textContent = 'Ungrouped';
+        folderSelect.appendChild(root);
+        for (const folder of folders) {
+            const option = document.createElement('option');
+            option.value = folder.folderId;
+            option.textContent = folder.name;
+            folderSelect.appendChild(option);
+        }
+        folderSelect.value = khet.folderId || '';
+    }
+}
+
+async function persistSceneOrganization() {
+    if (nodeSettings.nodeType === 0) {
+        for (const khet of Object.values(khetController.khets || {})) {
+            if (!khet?.khetId || !nodeSettings.localKhets[khet.khetId]) continue;
+            nodeSettings.localKhets[khet.khetId] = {
+                ...nodeSettings.localKhets[khet.khetId],
+                label: khet.label || '',
+                folderId: khet.folderId || '',
+                name: khet.name || khet.label || '',
+                starterId: khet.starterId || nodeSettings.localKhets[khet.khetId].starterId || '',
+            };
+        }
+        nodeSettings.saveLocalKhets?.();
+        for (const khet of Object.values(khetController.khets || {})) {
+            if (khet?.khetId && khet.gltfData) await saveToCache(khet.khetId, khet);
+        }
+    } else {
+        for (const khet of Object.values(khetController.khets || {})) {
+            if (khet?.khetId && khet.gltfData) await saveToCache(khet.khetId, khet);
+        }
+    }
+    return persistOutlinerWorld(khetController.khets, currentOutlinerFolders(), {
+        getActor: async () => getUserNodeActor(),
+    });
+}
+
+async function applyKhetLabel(khetId, nextLabel) {
+    const khet = khetController.getKhet(khetId);
+    if (!khet) return;
+    const label = normalizeKhetLabel(nextLabel) || displayKhetLabel(khet);
+    khet.label = label;
+    khet.name = label;
+    await persistSceneOrganization();
+    refreshHud();
+    refreshEditorChrome();
+}
+
+async function applyKhetFolder(khetId, folderId) {
+    const khet = khetController.getKhet(khetId);
+    if (!khet) return;
+    assignItemFolder(khet, folderId, currentOutlinerFolders());
+    await persistSceneOrganization();
+    refreshHud();
+    refreshEditorChrome();
+}
+
+async function createOutlinerFolder() {
+    const parentId = getSelectedOutlinerFolderId();
+    const name = await showPromptDialog({
+        title: parentId ? 'New subfolder' : 'New folder',
+        message: parentId ? 'Name this subfolder.' : 'Name this folder.',
+        defaultValue: uniqueFolderName(currentOutlinerFolders(), 'Folder', parentId),
+        confirmLabel: 'Create',
+    });
+    if (name == null) return;
+    const created = createFolder(currentOutlinerFolders(), { name, parentId });
+    if (!created.ok) return;
+    setCachedOutlinerFolders(created.folders);
+    await persistSceneOrganization();
+    refreshEditorChrome();
+}
+
+async function renameSelectedOutlinerFolder() {
+    const folderId = getSelectedOutlinerFolderId();
+    const folder = currentOutlinerFolders().find((entry) => entry.folderId === folderId);
+    if (!folder) return;
+    const name = await showPromptDialog({
+        title: 'Rename folder',
+        message: 'Choose a new folder name.',
+        defaultValue: folder.name,
+        confirmLabel: 'Rename',
+    });
+    if (name == null) return;
+    await renameOutlinerFolder(folderId, name);
+}
+
+async function renameOutlinerFolder(folderId, name) {
+    const renamed = renameFolder(currentOutlinerFolders(), folderId, name);
+    if (!renamed.ok) return;
+    setCachedOutlinerFolders(renamed.folders);
+    await persistSceneOrganization();
+    refreshEditorChrome();
+}
+
+async function deleteSelectedOutlinerFolder() {
+    const folderId = getSelectedOutlinerFolderId();
+    const folder = currentOutlinerFolders().find((entry) => entry.folderId === folderId);
+    if (!folder) return;
+    const confirmed = await showConfirmDialog({
+        title: 'Delete folder',
+        message: `Delete “${folder.name}”? Objects and subfolders inside it will move up. Scene objects stay in the world.`,
+        confirmLabel: 'Delete folder',
+        danger: true,
+    });
+    if (!confirmed) return;
+    const result = deleteFolderSafely(currentOutlinerFolders(), folderId, khetController.khets);
+    if (!result.ok) return;
+    setCachedOutlinerFolders(result.folders);
+    for (const khet of result.khets) {
+        if (khet?.khetId && khetController.khets[khet.khetId]) {
+            khetController.khets[khet.khetId].folderId = khet.folderId || '';
+        }
+    }
+    await persistSceneOrganization();
+    refreshHud();
+    refreshEditorChrome();
+}
+
+async function renameSelectedKhetFromOutliner() {
+    if (!editor.selectedKhetId) return;
+    const khet = khetController.getKhet(editor.selectedKhetId);
+    if (!khet) return;
+    const name = await showPromptDialog({
+        title: 'Rename object',
+        message: 'Choose a custom label for this object.',
+        defaultValue: displayKhetLabel(khet),
+        confirmLabel: 'Rename',
+    });
+    if (name == null) return;
+    await applyKhetLabel(khet.khetId, name);
+}
+
 function setScreenInspectorVisible(visible) {
     const panel = document.getElementById('scene-editor-screen');
     if (!panel) return;
@@ -374,6 +552,7 @@ function refreshHud() {
         }
         if (portal) writeHudPose(portalPose(portal));
         writeScreenInspector(null);
+        writeObjectInspector(null);
         hideMaterialInspector();
         writeLightInspector(null);
         setEditorRightTab('properties');
@@ -393,6 +572,7 @@ function refreshHud() {
         }
         if (screen) writeHudPose(screenPose(screen));
         writeScreenInspector(screen);
+        writeObjectInspector(null);
         hideMaterialInspector();
         writeLightInspector(null);
         updateModeButtons();
@@ -409,6 +589,7 @@ function refreshHud() {
             });
         }
         writeScreenInspector(null);
+        writeObjectInspector(null);
         hideMaterialInspector();
         writeLightInspector(light?.meta || null);
         const screenPanel = document.getElementById('scene-editor-screen');
@@ -422,6 +603,7 @@ function refreshHud() {
     if (!editor.selectedMesh || !editor.selectedKhetId) {
         if (label) label.textContent = 'Click a placed object to select it';
         writeScreenInspector(null);
+        writeObjectInspector(null);
         hideMaterialInspector();
         writeBehaviorInspector(null);
         writePortalInspector(null);
@@ -429,6 +611,7 @@ function refreshHud() {
     }
     writeScreenInspector(null);
     const khet = khetController.getKhet(editor.selectedKhetId);
+    writeObjectInspector(khet);
     if (label) {
         const type = khet?.khetType || editor.selectedMesh.userData.khetType || 'Object';
         const friendly = friendlyKhetLabel(khet || { khetId: editor.selectedKhetId, khetType: type });
@@ -860,6 +1043,23 @@ function refreshEditorChrome() {
         onSelectLight: (lightId) => {
             const light = worldLightRuntime.manager?.getLight(lightId);
             if (light) selectLight(light.group);
+        },
+        folders: currentOutlinerFolders(),
+        onRenameKhet: (khetId, next) => { applyKhetLabel(khetId, next); },
+        onRenameFolder: (folderId, next) => { renameOutlinerFolder(folderId, next); },
+        onMoveKhet: (khetId, folderId) => { applyKhetFolder(khetId, folderId); },
+        onNestFolder: async (folderId, parentId) => {
+            const nested = nestFolder(currentOutlinerFolders(), folderId, parentId);
+            if (!nested.ok) return;
+            setCachedOutlinerFolders(nested.folders);
+            await persistSceneOrganization();
+            refreshEditorChrome();
+        },
+        onToggleFolder: async (folderId, collapsed) => {
+            const next = setFolderCollapsed(currentOutlinerFolders(), folderId, collapsed);
+            if (!next.ok) return;
+            setCachedOutlinerFolders(next.folders);
+            await persistSceneOrganization();
         },
     });
     updateHistoryButtons();
@@ -1407,6 +1607,13 @@ async function persistSelected() {
     khet.colliderMode = normalizeColliderMode(
         document.getElementById('scene-editor-collider')?.value || khet.colliderMode,
     );
+    const labelInput = document.getElementById('scene-editor-object-label');
+    if (labelInput && labelInput.value) {
+        khet.label = normalizeKhetLabel(labelInput.value) || khet.label;
+        khet.name = khet.label;
+    }
+    const folderSelect = document.getElementById('scene-editor-object-folder');
+    if (folderSelect) assignItemFolder(khet, folderSelect.value, currentOutlinerFolders());
     khetController.khets[khet.khetId] = khet;
 
     if (nodeSettings.nodeType === 0) {
@@ -1414,6 +1621,7 @@ async function persistSelected() {
         nodeSettings.saveLocalKhets();
         await saveToCache(khet.khetId, khet);
     }
+    await persistSceneOrganization();
 
     editor.selectedMesh.userData.loadMeshPosition = editor.selectedMesh.position.clone();
     editor.selectedMesh.userData.loadKhetPosition = [...pose.position];
@@ -1549,6 +1757,7 @@ async function duplicateSelected() {
         await uploadKhet(copy);
         khetController.khets[copy.khetId] = copy;
     }
+    await persistSceneOrganization();
 
     await refreshLoadedWorld();
     const mesh = findMeshByKhetId(copy.khetId);
@@ -2201,6 +2410,7 @@ async function deleteSelected() {
         clearSelection();
         await khetController.removeEntry(khetId);
         worldController.unloadKhet(khetId, viewerState.scene, viewerState.world);
+        await persistSceneOrganization();
         await portalRuntime.commitPortals();
         await refreshLoadedWorld();
         refreshDeleteButtons();
@@ -2324,6 +2534,12 @@ export async function enterSceneEditor() {
         if (viewerState.controls?.isLocked) viewerState.controls.unlock();
         if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
         await ensureWorldLoaded();
+        const loaded = await loadOutlinerStateForNode({
+            peerFolders: (await import('../peermesh.js')).online.outlinerFolders || [],
+            peerSceneMeta: (await import('../peermesh.js')).online.khetSceneMeta || [],
+            getActor: async () => getUserNodeActor(),
+        });
+        applyLoadedSceneState(khetController.khets, loaded);
         ensureControls();
         viewerState.editorFrameHook = editorFrame;
         portalRuntime.ensure().setEditorPreview(true);
@@ -2558,7 +2774,30 @@ function bindHud() {
         onDuplicate: () => { duplicateSelected(); },
         onDelete: () => { deleteSelected(); },
         onToggleLibrary: () => { toggleLibraryDrawer(); },
+        onCreateFolder: () => { createOutlinerFolder(); },
+        onRenameFolder: () => { renameSelectedOutlinerFolder(); },
+        onDeleteFolder: () => { deleteSelectedOutlinerFolder(); },
+        onRenameKhet: () => { renameSelectedKhetFromOutliner(); },
     });
+    bindClick('scene-editor-object-label-apply', () => {
+        if (editor.selectedKhetId) {
+            applyKhetLabel(editor.selectedKhetId, document.getElementById('scene-editor-object-label')?.value);
+        }
+    });
+    const folderSelect = document.getElementById('scene-editor-object-folder');
+    if (folderSelect && folderSelect.dataset.bound !== '1') {
+        folderSelect.dataset.bound = '1';
+        folderSelect.addEventListener('change', () => {
+            if (editor.selectedKhetId) applyKhetFolder(editor.selectedKhetId, folderSelect.value);
+        });
+    }
+    const labelInput = document.getElementById('scene-editor-object-label');
+    if (labelInput && labelInput.dataset.bound !== '1') {
+        labelInput.dataset.bound = '1';
+        labelInput.addEventListener('change', () => {
+            if (editor.selectedKhetId) applyKhetLabel(editor.selectedKhetId, labelInput.value);
+        });
+    }
 
     for (const id of [
         'scene-editor-pos-x', 'scene-editor-pos-y', 'scene-editor-pos-z',

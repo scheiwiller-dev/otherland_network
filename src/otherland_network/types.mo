@@ -141,6 +141,22 @@ module {
     hash           : Text;
   };
 
+  // Scene outliner folders. Empty parentId means a root folder.
+  public type OutlinerFolder = {
+    folderId  : Text;
+    name      : Text;
+    parentId  : Text;
+    collapsed : Bool;
+  };
+
+  // Per-khet editor label and folder assignment. Missing entries stay compatible
+  // with worlds saved before labels and folders existed.
+  public type KhetSceneMeta = {
+    khetId      : Text;
+    customLabel : Text;
+    folderId    : Text;
+  };
+
   public func rotationOrZero(rotation : ?Rotation) : Rotation {
     switch (rotation) {
       case (?value) { value };
@@ -338,6 +354,19 @@ module {
       and avatar.libraryId.size() <= 80
       and avatar.hash.size() <= 128
       and avatar.khetId.size() <= 80
+  };
+
+  public func outlinerFolderAllowed(folder : OutlinerFolder) : Bool {
+    folder.folderId.size() > 0 and folder.folderId.size() <= 80
+      and folder.name.size() > 0 and folder.name.size() <= 80
+      and folder.parentId.size() <= 80
+      and folder.parentId != folder.folderId
+  };
+
+  public func khetSceneMetaAllowed(meta : KhetSceneMeta) : Bool {
+    meta.khetId.size() > 0 and meta.khetId.size() <= 80
+      and meta.customLabel.size() <= 80
+      and meta.folderId.size() <= 80
   };
 
 };

@@ -16,6 +16,13 @@ import {
 } from './roomTemplates.js';
 import { showPickerDialog } from '../../ui/dialogs.js';
 import { createLogger } from '../../utils/logger.js';
+import { labelRoomPieces } from '../../khet/label.js';
+import { createFolder, uniqueFolderName } from '../../editor/outlinerFolders.js';
+import {
+    currentOutlinerFolders,
+    persistOutlinerWorld,
+    setCachedOutlinerFolders,
+} from '../../editor/outlinerPersist.js';
 
 const log = createLogger('library/starter/spawnRoom');
 
@@ -78,9 +85,13 @@ export async function spawnRoomTemplate(templateId, {
         }
     }
 
-    const pieces = offsetTemplatePieces(template.pieces, origin);
+    const pieces = labelRoomPieces(offsetTemplatePieces(template.pieces, origin));
     const placed = [];
     const { placeStarterResource } = await import('../../ui/libraryPlace.js');
+    const folderName = uniqueFolderName(currentOutlinerFolders(), template.name);
+    const createdFolder = createFolder(currentOutlinerFolders(), { name: folderName });
+    const roomFolderId = createdFolder.ok ? createdFolder.folder.folderId : '';
+    if (createdFolder.ok) setCachedOutlinerFolders(createdFolder.folders);
 
     for (let index = 0; index < pieces.length; index += 1) {
         const item = pieces[index];
@@ -108,6 +119,8 @@ export async function spawnRoomTemplate(templateId, {
                 scale: item.scale,
             },
             textures,
+            label: item.label || record.name,
+            folderId: roomFolderId,
             onMessage: () => {},
         });
         if (!khet) {
@@ -115,7 +128,31 @@ export async function spawnRoomTemplate(templateId, {
             report(onProgress, message, index, pieces.length);
             return { ok: false, cancelled: false, khets: placed, message };
         }
+        khet.label = item.label || record.name;
+        khet.folderId = roomFolderId;
+        khet.starterId = item.starterId;
         placed.push(khet);
+    }
+
+    try {
+        const { getUserNodeActor } = await import('../../nodeManager.js');
+        await persistOutlinerWorld(khetController.khets, currentOutlinerFolders(), {
+            getActor: async () => getUserNodeActor(),
+        });
+        if (nodeSettings.nodeType === 0) {
+            for (const khet of placed) {
+                nodeSettings.localKhets[khet.khetId] = {
+                    ...(nodeSettings.localKhets[khet.khetId] || {}),
+                    label: khet.label,
+                    folderId: khet.folderId,
+                    starterId: khet.starterId,
+                    name: khet.name || khet.label,
+                };
+            }
+            nodeSettings.saveLocalKhets?.();
+        }
+    } catch (error) {
+        log.debug('Could not persist room folder and labels:', error);
     }
 
     const lights = await placeTemplateLights(template, origin);
@@ -186,6 +223,10 @@ export function snapshotSpawnedKhets(khets = []) {
         originalSize: [...(khet.originalSize || [0, 0, 0])],
         textures: khet.textures,
         colliderMode: khet.colliderMode,
+        name: khet.name,
+        label: khet.label,
+        folderId: khet.folderId,
+        starterId: khet.starterId,
         gltfDataSize: khet.gltfDataSize,
         gltfDataRef: khet.gltfDataRef,
         animations: khet.animations,

@@ -98,6 +98,10 @@ export const khetController = {
                         if (cachedKhet.textures) {
                             khet.textures = mergeCachedKhetAssets(khet, cachedKhet).textures;
                         }
+                        if (!khet.label && cachedKhet.label) khet.label = cachedKhet.label;
+                        if (!khet.folderId && cachedKhet.folderId) khet.folderId = cachedKhet.folderId;
+                        if (!khet.name && cachedKhet.name) khet.name = cachedKhet.name;
+                        if (!khet.starterId && cachedKhet.starterId) khet.starterId = cachedKhet.starterId;
                         log.debug(`Loaded gltfData for Khet ${khet.khetId} from cache`);
 
                     } else { // Get 3D data from user_node
