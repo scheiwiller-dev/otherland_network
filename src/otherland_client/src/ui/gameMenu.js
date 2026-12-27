@@ -72,7 +72,7 @@ export function leaveViewer() {
 /** Escape key: show game menu / unlock pointer when not on main menu. */
 export function escButtonPress() {
     if (isSceneEditorActive()) {
-        exitSceneEditor();
+        import('../editor/sceneEditor.js').then(({ leaveEditMode }) => leaveEditMode());
         return;
     }
     const mainMenu = document.getElementById('main-menu');
@@ -101,6 +101,19 @@ function showPage(page, pages) {
 
 /** Pointer-lock, home/resume/settings/avatar pages, and HUD toggles. */
 export function initGameMenu() {
+    const guiLayer = document.getElementById('guiLayer');
+    if (guiLayer && guiLayer.dataset.hudUnlockBound !== '1') {
+        guiLayer.dataset.hudUnlockBound = '1';
+        guiLayer.addEventListener('pointerdown', (event) => {
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+            if (!target.closest('#chat, #map, #friends-list-hud, #mobile-portal-btn, #portal-gun-chip, #portal-gun-fire, #interactionHint, button, input, select, a')) {
+                return;
+            }
+            unlockPointerForChat();
+        });
+    }
+
     document.addEventListener('pointerlockchange', () => {
         if (!document.pointerLockElement) {
             if (isSceneEditorActive()) return;
@@ -124,6 +137,11 @@ export function initGameMenu() {
         homeBtn.addEventListener('click', () => {
             document.getElementById('game-menu').style.display = 'none';
             document.getElementById('main-menu').style.display = 'flex';
+            const guiLayer = document.getElementById('guiLayer');
+            if (guiLayer) guiLayer.style.display = 'none';
+            document.body?.classList.add('main-menu-open');
+            document.getElementById('interactionHint')?.classList.remove('is-visible');
+            import('./appTopbar.js').then(({ refreshAppTopbar }) => refreshAppTopbar()).catch(() => {});
 
             syncWorldPresence(false);
             animator.stop();
@@ -142,6 +160,7 @@ export function initGameMenu() {
         avatarBtn.addEventListener('click', () => {
             populateAvatarButtons();
             showPage(avatarPage, pages);
+            document.getElementById('interactionHint')?.classList.remove('is-visible');
         });
     }
 

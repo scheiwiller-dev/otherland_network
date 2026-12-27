@@ -2,6 +2,7 @@
  * Visitor HUD for nearby in-world screens: mute, pause, interact, open link.
  */
 import { screenRuntime } from '../runtime/screens.js';
+import { nodeSettings } from '../runtime/nodeState.js';
 
 export function initScreenVisitorHud(doc = globalThis.document) {
     if (!doc) return;
@@ -17,7 +18,10 @@ export function initScreenVisitorHud(doc = globalThis.document) {
     };
     bind('[data-screen-mute]', () => screenRuntime.toggleVisitorMute());
     bind('[data-screen-pause]', () => screenRuntime.toggleVisitorPause());
-    bind('[data-screen-interact]', () => screenRuntime.toggleVisitorInteract());
+    bind('[data-screen-interact]', () => {
+        if (nodeSettings.canInteract === false) return;
+        screenRuntime.toggleVisitorInteract();
+    });
     bind('[data-screen-open]', () => screenRuntime.openVisitorLink());
     bind('[data-screen-release]', () => screenRuntime.manager?.setInteractive(null, false));
 

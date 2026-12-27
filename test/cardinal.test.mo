@@ -139,13 +139,42 @@ Test.suite("Cardinal Canister Tests", func() {
     assert (Social.MAX_FRIEND_REQUESTS_PER_USER == 50);
   });
 
-  Test.test("Presence - node roles map to builder and moderator rights", func() {
-    assert (Presence.roleLabel(#visitor) == "visitor");
-    assert (not Presence.roleCanBuild(#visitor));
+  Test.test("Presence - node roles map to the 5-tier hierarchy", func() {
+    assert (Presence.roleLabel(#owner) == "owner");
+    assert (Presence.roleLabel(#admin) == "admin");
+    assert (Presence.roleLabel(#user) == "user");
+    assert (Presence.roleLabel(#guest) == "guest");
+    assert (Presence.roleCanBuild(#owner));
+    assert (Presence.roleCanBuild(#admin));
     assert (Presence.roleCanBuild(#builder));
-    assert (Presence.roleCanBuild(#moderator));
-    assert (Presence.roleCanModerate(#moderator));
+    assert (not Presence.roleCanBuild(#user));
+    assert (not Presence.roleCanBuild(#guest));
+    assert (Presence.roleCanModerate(#owner));
+    assert (Presence.roleCanModerate(#admin));
     assert (not Presence.roleCanModerate(#builder));
+    assert (Presence.roleCanAssignAdmin(#owner));
+    assert (not Presence.roleCanAssignAdmin(#admin));
+    assert (Presence.roleCanInteract(#user));
+    assert (not Presence.roleCanInteract(#guest));
+    assert (Types.migrateNodeRole(#visitor) == #user);
+    assert (Types.migrateNodeRole(#moderator) == #admin);
+    assert (Types.migrateNodeRole(#builder) == #builder);
+  });
+
+  Test.test("Presence - world lifecycle blocks live joins while ejecting or editing", func() {
+    let live = Types.defaultWorldLifecycle();
+    let ejecting : Types.WorldLifecycle = { phase = #ejecting; ejectAt = 100 };
+    let editing : Types.WorldLifecycle = { phase = #editing; ejectAt = 0 };
+    assert (Presence.worldAllowsLiveJoin(live, 0));
+    assert (not Presence.worldAllowsLiveJoin(ejecting, 50));
+    assert (not Presence.worldAllowsLiveJoin(editing, 50));
+    assert (Presence.ejectGraceAllowed(Presence.MIN_EJECT_GRACE_NS));
+    assert (Presence.ejectGraceAllowed(Presence.MAX_EJECT_GRACE_NS));
+    assert (not Presence.ejectGraceAllowed(1));
+    let settled = Presence.settledWorldLifecycle(ejecting, 100, 2);
+    assert (settled.phase == #editing);
+    let emptied = Presence.settledWorldLifecycle(ejecting, 10, 0);
+    assert (emptied.phase == #editing);
   });
 
   Test.test("Principal operations - should work with principals", func() {

@@ -12,6 +12,30 @@ export const LOCKED_FEATURES = {
         title: 'Create new Node',
         message: 'Creating a node stays locked until you sign in with Internet Identity and pay for cycles. Your TreeHouse does not need a node.',
     },
+    'edit-world': {
+        title: 'Put in Maintenance',
+        message: 'Put in Maintenance stays locked until you have Owner, Administrator, or Builder permission on this world.',
+    },
+    'edit-treehouse-btn': {
+        title: 'Put in Maintenance',
+        message: 'Put in Maintenance stays locked until you have Owner, Administrator, or Builder permission on this world.',
+    },
+    'edit-node-btn': {
+        title: 'Put in Maintenance',
+        message: 'Put in Maintenance stays locked until you have Owner, Administrator, or Builder permission on this world.',
+    },
+    'flag-live': {
+        title: 'Bring Online',
+        message: 'Only an Owner or Administrator can bring a world back Online.',
+    },
+    'flag-treehouse-live-btn': {
+        title: 'Bring Online',
+        message: 'Only an Owner or Administrator can bring a world back Online.',
+    },
+    'flag-node-live-btn': {
+        title: 'Bring Online',
+        message: 'Only an Owner or Administrator can bring a world back Online.',
+    },
 };
 
 export function lockedFeatureCopy(id) {

@@ -28,6 +28,7 @@ export async function createKhetFromBytes(gltfData, khetTypeStr, {
     code = null,
     khetId = crypto.randomUUID(),
     colliderMode = 'auto',
+    name = '',
 } = {}) {
     const bytes = gltfData instanceof Uint8Array ? gltfData : new Uint8Array(gltfData);
     const hash = await computeSHA256(bytes);
@@ -49,6 +50,7 @@ export async function createKhetFromBytes(gltfData, khetTypeStr, {
         textures,
         code,
         colliderMode: normalizeColliderMode(colliderMode),
+        name,
     });
 }
 

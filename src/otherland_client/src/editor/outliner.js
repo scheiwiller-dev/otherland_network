@@ -11,6 +11,38 @@ import {
     QUICK_LIBRARY_TEMPLATES,
     listQuickLibraryRows,
 } from '../library/starter/quickLibrary.js';
+import { LIGHT_FIXTURES } from '../lights/definition.js';
+import { getStarterItem, STARTER_ITEMS } from '../library/starter/catalog.js';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function friendlyKhetLabel(khet = {}) {
+    const named = String(khet.name || khet.label || '').trim();
+    if (named && !UUID_RE.test(named)) return named;
+    const starter = getStarterItem(khet.starterId);
+    if (starter?.name) return starter.name;
+    const haystack = `${khet.khetId || ''} ${khet.hash || ''}`.toLowerCase();
+    const catalogHit = STARTER_ITEMS.find((item) => haystack.includes(item.id) || haystack.includes(item.name.toLowerCase()));
+    if (catalogHit) return catalogHit.name;
+    if (khet.khetType === 'InteractiveObject') return 'Interactive Object';
+    if (khet.khetType === 'MobileObject') return 'Mobile Object';
+    if (khet.khetType === 'Avatar') return 'Avatar';
+    return 'Scene Object';
+}
+
+export function friendlyLightLabel(light = {}) {
+    const fixture = LIGHT_FIXTURES[light.fixture];
+    if (fixture?.label) return fixture.label;
+    if (light.kind === 'spot') return 'Spotlight';
+    return 'Light';
+}
+
+export function friendlyPortalLabel(portal = {}) {
+    if (portal.destinationLabel && !UUID_RE.test(portal.destinationLabel)) {
+        return `${portal.mode || 'door'} · ${portal.destinationLabel}`;
+    }
+    return portal.mode === 'barrier' ? 'Barrier' : 'Doorway';
+}
 
 export const OUTLINER_FOLDERS = [
     { id: 'Scene', label: 'Scene', types: ['SceneObject'] },
@@ -43,10 +75,20 @@ function libraryDrawer() {
 }
 
 export function setOutlinerVisible(visible) {
-    for (const el of [panel(), libraryDrawer()]) {
-        if (!el) continue;
-        el.classList.toggle('hidden', !visible);
-        el.style.display = visible ? 'block' : 'none';
+    const left = document.getElementById('scene-editor-left');
+    if (left) {
+        left.classList.toggle('hidden', !visible);
+        left.style.display = visible ? 'flex' : 'none';
+    }
+    const outliner = panel();
+    if (outliner && visible) {
+        outliner.classList.remove('hidden');
+        outliner.style.display = 'block';
+    }
+    const library = libraryDrawer();
+    if (library && !visible) {
+        library.classList.add('hidden');
+        library.style.display = 'none';
     }
 }
 
@@ -54,13 +96,16 @@ export function renderOutliner({
     selectedKhetId,
     selectedPortalId,
     selectedScreenId,
+    selectedLightId,
     selectedReplicantId,
     onSelect,
     onSelectPortal,
     onSelectScreen,
+    onSelectLight,
     onSelectReplicant,
     portals = [],
     screens = [],
+    lights = [],
     replicants = [],
 } = {}) {
     const root = document.getElementById('scene-outliner-folders');
@@ -89,7 +134,7 @@ export function renderOutliner({
                 const item = document.createElement('li');
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.textContent = khet.khetId;
+                button.textContent = friendlyKhetLabel(khet);
                 button.classList.toggle('is-active', khet.khetId === selectedKhetId);
                 button.addEventListener('click', () => {
                     if (typeof onSelect === 'function') onSelect(khet.khetId);
@@ -135,7 +180,7 @@ export function renderOutliner({
             const item = document.createElement('li');
             const button = document.createElement('button');
             button.type = 'button';
-            button.textContent = `${portal.mode} · ${portal.destinationLabel || portal.id}`;
+            button.textContent = friendlyPortalLabel(portal);
             button.classList.toggle('is-active', portal.id === selectedPortalId);
             button.addEventListener('click', () => {
                 if (typeof onSelectPortal === 'function') onSelectPortal(portal.id);
@@ -175,6 +220,35 @@ export function renderOutliner({
         screenSection.appendChild(list);
     }
     root.appendChild(screenSection);
+
+    const lightSection = document.createElement('details');
+    lightSection.open = true;
+    lightSection.className = 'scene-outliner-folder';
+    const lightSummary = document.createElement('summary');
+    lightSummary.textContent = `Lights (${lights.length})`;
+    lightSection.appendChild(lightSummary);
+    if (!lights.length) {
+        const empty = document.createElement('p');
+        empty.className = 'scene-outliner-empty';
+        empty.textContent = 'None';
+        lightSection.appendChild(empty);
+    } else {
+        const list = document.createElement('ul');
+        for (const light of lights) {
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = friendlyLightLabel(light);
+            button.classList.toggle('is-active', light.lightId === selectedLightId);
+            button.addEventListener('click', () => {
+                if (typeof onSelectLight === 'function') onSelectLight(light.lightId);
+            });
+            item.appendChild(button);
+            list.appendChild(item);
+        }
+        lightSection.appendChild(list);
+    }
+    root.appendChild(lightSection);
 }
 
 let quickLibrarySource = QUICK_LIBRARY_MINE;

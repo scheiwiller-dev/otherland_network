@@ -30,6 +30,21 @@ export default defineConfig({
   },
   publicDir: "assets",
   plugins: [
+    {
+      name: 'ii-derivation-origin',
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (req.url && req.url.split('?')[0] === '/.well-known/ii-derivation-origin') {
+            const host = req.headers.host || 'localhost:3000';
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+            res.end(`http://${host}`);
+            return;
+          }
+          next();
+        });
+      },
+    },
     environment("all", { prefix: "ICP_" }),
     viteStaticCopy({
       targets: [

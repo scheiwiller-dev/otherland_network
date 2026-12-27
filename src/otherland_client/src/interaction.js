@@ -1,4 +1,5 @@
 import { avatarState } from "./avatar.js";
+import { nodeSettings } from './runtime/nodeState.js';
 import { createLogger } from './utils/logger.js';
 
 const log = createLogger('interaction');
@@ -77,6 +78,12 @@ export const preApprovedFunctions = {
 export function triggerInteraction(point, object) {
     const hintEl = document.getElementById("interactionHint");
     hintEl.style.display = "none";
+
+    if (nodeSettings.canInteract === false) {
+        hintEl.textContent = 'Guests can look around, but cannot use world interactions.';
+        hintEl.style.display = 'block';
+        return;
+    }
 
     if (typeof point.action !== 'string' || !preApprovedFunctions[point.action]) {
         hintEl.textContent = typeof point.action === 'string'

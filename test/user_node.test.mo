@@ -12,6 +12,67 @@ import Compare "../src/otherland_network/compare";
 
 Test.suite("User Node Canister Tests", func() {
 
+  Test.test("Types - should create a portal metadata record", func() {
+    let portal : Types.PortalMetadata = {
+      portalId = "door-1";
+      mode = "door";
+      destinationMode = "dialable";
+      position = (0.0, 1.2, 0.0);
+      rotation = (0.0, 0.0, 0.0);
+      openRange = 8.0;
+      closeRange = 10.0;
+      linkedPortalId = "";
+      targetNodeId = "demo-node";
+      destinationLabel = "Demo";
+      windowWidth = 1.2;
+      windowHeight = 2.2;
+      windowOffset = (0.0, 0.0, 0.0);
+      hostKhetId = "";
+    };
+    assert (portal.destinationMode == "dialable");
+  });
+
+  Test.test("Types - should create an object behavior record", func() {
+    let behavior : Types.ObjectBehavior = {
+      khetId = "door-1";
+      kind = "door";
+      doorMotion = "swing";
+      autoCloseMs = 0.0;
+      lightIds = [];
+      lightGroup = "";
+      seatHeight = 0.45;
+      seatFacing = 0.0;
+      targetPosition = (0.0, 0.0, 2.0);
+      targetRotation = (0.0, 0.0, 0.0);
+      title = "";
+      body = "";
+      trigger = "click";
+    };
+    assert (behavior.kind == "door");
+  });
+
+  Test.test("Types - should create default atmosphere and a world light", func() {
+    let atmosphere = Types.defaultAtmosphere();
+    assert (atmosphere.skyPreset == "day");
+    assert (atmosphere.fogEnabled == false);
+    let light : Types.WorldLight = {
+      lightId = "lamp-1";
+      kind = "point";
+      fixture = "warm-lamp";
+      position = (0.0, 1.6, 0.0);
+      rotation = (0.0, 0.0, 0.0);
+      color = "#ffc27a";
+      intensity = 1.4;
+      distance = 10.0;
+      angle = 0.45;
+      penumbra = 0.2;
+      castShadow = false;
+      emissive = "#ffc27a";
+      group = "lobby";
+    };
+    assert (light.kind == "point");
+  });
+
   Test.test("Types - should create valid ScreenMetadata", func() {
     let screen : Types.ScreenMetadata = {
       screenId = "screen-1";
@@ -146,6 +207,18 @@ Test.suite("User Node Canister Tests", func() {
     assert (Presence.canJoinSession(?owner, banned, readers, visitor, true));
     readers.add(Compare.principalCompare, visitor, ());
     assert (Presence.canJoinSession(?owner, banned, readers, visitor, false));
+    assert (Presence.canJoinSession(?owner, banned, readers, anonymous, true));
+    assert (not Presence.canJoinSession(?owner, banned, readers, anonymous, false));
+  });
+
+  Test.test("anonymous guests can join a public node and stay blocked on private nodes", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let anonymous = Principal.fromText("2vxsx-fae");
+    let banned = Map.empty<Principal, ()>();
+    let readers = Map.empty<Principal, ()>();
+    assert (Presence.canJoinSession(?owner, banned, readers, anonymous, true));
+    assert (not Presence.canJoinSession(?owner, banned, readers, anonymous, false));
+    banned.add(Compare.principalCompare, anonymous, ());
     assert (not Presence.canJoinSession(?owner, banned, readers, anonymous, true));
   });
 
@@ -220,6 +293,21 @@ Test.suite("User Node Canister Tests", func() {
     readers.add(Compare.principalCompare, visitor, ());
     assert (Access.isReader(?owner, readers, visitor));
     assert (Presence.canJoinSession(?owner, banned, readers, visitor, false));
+  });
+
+  Test.test("Access - owner and admin can moderate, guests stay marked", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let admin = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let guest = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai");
+    let admins = Map.empty<Principal, ()>();
+    let guests = Map.empty<Principal, ()>();
+    admins.add(Compare.principalCompare, admin, ());
+    guests.add(Compare.principalCompare, guest, ());
+    assert (Access.isAdmin(?owner, admins, owner));
+    assert (Access.isAdmin(?owner, admins, admin));
+    assert (not Access.isAdmin(?owner, admins, guest));
+    assert (Access.isGuest(guests, guest));
+    assert (not Access.isGuest(guests, admin));
   });
 
 });

@@ -27,9 +27,11 @@ type NodeStatus =
  };
 type NodeRole = 
  variant {
+   admin;
    builder;
-   moderator;
-   visitor;
+   guest;
+   owner;
+   user;
  };
 type NodeAccessRequest = 
  record {
@@ -105,6 +107,7 @@ service : {
                                       principal;
                                     }) query;
   getAllowedUsers: () -> (vec principal) query;
+  getAllowedUsersFor: (owner: principal) -> (vec principal) query;
   getAuditLog: (offset: nat, limit: nat) -> (vec AuditLogEntry) query;
   getBlockedUsers: () -> (vec principal) query;
   getCanisterId: (user: principal) -> (opt principal) query;
@@ -113,13 +116,20 @@ service : {
   getFriends: () -> (vec principal) query;
   getMyNodeRole: (owner: principal) -> (NodeRole) query;
   getNodeAccessMode: () -> (opt NodeAccessMode) query;
+  getNodeAccessModeFor: (owner: principal) -> (opt NodeAccessMode) query;
   getNodeAccessRequests: () -> (vec NodeAccessRequest) query;
   getNodeRoles: () -> (vec record {
                              principal;
                              NodeRole;
                            }) query;
+  getNodeRolesFor: (owner: principal) ->
+   (vec record {
+          principal;
+          NodeRole;
+        }) query;
   getNodeStatus: (user: principal) -> (opt NodeStatus);
   getNodeTitle: () -> (opt text) query;
+  getNodeTitleFor: (owner: principal) -> (opt text) query;
   getNodeVisibility: () -> (opt bool) query;
   getOutgoingFriendRequests: () -> (vec FriendRequest) query;
   getPendingFriendRequests: () -> (vec FriendRequest) query;
@@ -143,8 +153,12 @@ service : {
   sendFriendRequest: (identifier: text) -> (Result);
   setAdmin: (newAdmin: principal) -> ();
   setNodeAccessMode: (mode: NodeAccessMode) -> (Result);
+  setNodeAccessModeFor: (owner: principal, mode: NodeAccessMode) -> (Result);
   setNodeRole: (user: principal, role: NodeRole) -> (Result);
+  setNodeRoleFor: (owner: principal, user: principal, role: NodeRole) ->
+   (Result);
   setNodeTitle: (title: text) -> (Result);
+  setNodeTitleFor: (owner: principal, title: text) -> (Result);
   setNodeVisibility: (isPublic: bool) -> ();
   topUpNodeCycles: (user: principal, amount: nat) -> ();
   unblockPersonalUser: (user: principal) -> (Result);

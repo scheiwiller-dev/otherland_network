@@ -17,7 +17,11 @@ module {
   public let MAX_BANNED_USERS : Nat = 200;
   public let MAX_MUTED_USERS : Nat = 200;
   public let MAX_MODERATORS : Nat = 50;
+  public let MAX_ADMINS : Nat = 50;
+  public let MAX_GUESTS : Nat = 200;
   public let MAX_NODE_ROLES : Nat = 200;
+  public let MIN_EJECT_GRACE_NS : Int = 1_000_000_000; // 1 second (UI still offers 1–60 minutes)
+  public let MAX_EJECT_GRACE_NS : Int = 3_600_000_000_000; // 60 minutes
   public let MAX_PRESENCE_ENTRIES : Nat = 4096;
   public let PRESENCE_PRUNE_WATERMARK : Nat = 256;
   public let PRESENCE_TTL_NS : Int = 86_400_000_000_000; // 1 day
@@ -35,24 +39,87 @@ module {
 
   public func roleLabel(role : Types.NodeRole) : Text {
     switch (role) {
-      case (#visitor) { "visitor" };
+      case (#owner) { "owner" };
+      case (#admin) { "admin" };
       case (#builder) { "builder" };
-      case (#moderator) { "moderator" };
+      case (#user) { "user" };
+      case (#guest) { "guest" };
     }
   };
 
   public func roleCanBuild(role : Types.NodeRole) : Bool {
     switch (role) {
+      case (#owner) { true };
+      case (#admin) { true };
       case (#builder) { true };
-      case (#moderator) { true };
-      case (#visitor) { false };
+      case (_) { false };
     }
   };
 
   public func roleCanModerate(role : Types.NodeRole) : Bool {
     switch (role) {
-      case (#moderator) { true };
+      case (#owner) { true };
+      case (#admin) { true };
       case (_) { false };
+    }
+  };
+
+  public func roleCanAdmin(role : Types.NodeRole) : Bool {
+    roleCanModerate(role)
+  };
+
+  public func roleCanAssignAdmin(role : Types.NodeRole) : Bool {
+    switch (role) {
+      case (#owner) { true };
+      case (_) { false };
+    }
+  };
+
+  public func roleCanAssignRoles(role : Types.NodeRole) : Bool {
+    roleCanModerate(role)
+  };
+
+  public func roleCanManageWorld(role : Types.NodeRole) : Bool {
+    roleCanModerate(role)
+  };
+
+  public func roleCanInteract(role : Types.NodeRole) : Bool {
+    switch (role) {
+      case (#guest) { false };
+      case (_) { true };
+    }
+  };
+
+  public func roleCanChangeSettings(role : Types.NodeRole) : Bool {
+    roleCanModerate(role)
+  };
+
+  public func ejectGraceAllowed(graceNs : Int) : Bool {
+    graceNs >= MIN_EJECT_GRACE_NS and graceNs <= MAX_EJECT_GRACE_NS
+  };
+
+  public func worldAllowsLiveJoin(lifecycle : Types.WorldLifecycle, _now : Int) : Bool {
+    switch (lifecycle.phase) {
+      case (#live) { true };
+      case (#editing) { false };
+      case (#ejecting) { false };
+    }
+  };
+
+  public func worldBlocksLiveJoin(lifecycle : Types.WorldLifecycle, now : Int) : Bool {
+    not worldAllowsLiveJoin(lifecycle, now)
+  };
+
+  public func settledWorldLifecycle(lifecycle : Types.WorldLifecycle, now : Int, liveCount : Nat) : Types.WorldLifecycle {
+    switch (lifecycle.phase) {
+      case (#ejecting) {
+        if (now >= lifecycle.ejectAt or liveCount == 0) {
+          { phase = #editing; ejectAt = 0 }
+        } else {
+          lifecycle
+        }
+      };
+      case (_) { lifecycle };
     }
   };
 
@@ -86,10 +153,10 @@ module {
     caller : Principal,
     cardinalAllows : Bool,
   ) : Bool {
-    if (caller.isAnonymous()) { return false };
     if (isBanned(banned, caller)) { return false };
     if (Access.isOwner(owner, caller)) { return true };
     if (Access.isReader(owner, allowedReaders, caller)) { return true };
+    // Public nodes (cardinalAllows) admit anonymous guests. Private/allowlist stay closed.
     cardinalAllows
   };
 

@@ -143,8 +143,8 @@ function defaultActions() {
         },
         async setEditMode(enabled) {
             const editor = await import('../editor/sceneEditor.js');
-            if (enabled) return editor.enterSceneEditor();
-            editor.exitSceneEditor();
+            if (enabled) return false;
+            await editor.leaveEditMode();
             return true;
         },
         async undo() {
@@ -157,7 +157,7 @@ function defaultActions() {
         },
         async selectKhet(khetId) {
             const editor = await import('../editor/sceneEditor.js');
-            if (!editor.isSceneEditorActive()) await editor.enterSceneEditor();
+            if (!editor.isSceneEditorActive()) return false;
             return editor.selectKhetById(khetId);
         },
         async focusSelected() {
@@ -449,10 +449,10 @@ export function createSpatialMenu(options = {}) {
                 y: 140,
                 strong: true,
             });
-            buttons.push(button('toggle-edit', editor.active ? 'Exit Edit Mode' : 'Enter Edit Mode', 36, 160, 210, 42, {
-                disabled: editor.canEdit === false,
-                notice: '3D edit is available in your TreeHouse or owned node.',
-                onClick: () => actions.setEditMode(!editor.active),
+            buttons.push(button('toggle-edit', editor.active ? 'Exit Edit Mode' : 'Edit from Menu', 36, 160, 210, 42, {
+                disabled: !editor.active,
+                notice: 'Enter Edit Mode from the Home menu. Editing is not available inside a live world.',
+                onClick: () => actions.setEditMode(false),
             }));
             buttons.push(button('undo', 'Undo', 258, 160, 110, 42, {
                 disabled: !editor.canUndo,
@@ -502,9 +502,9 @@ export function createSpatialMenu(options = {}) {
         } else if (state.tab === 'environment') {
             const env = snap.environment || DEFAULT_ENVIRONMENT;
             lines.push({ text: 'Sky and fog apply immediately and stay saved with TreeHouse.', y: 140, muted: true });
-            ['day', 'sunset', 'night', 'nebula'].forEach((preset, index) => {
-                const label = preset[0].toUpperCase() + preset.slice(1);
-                buttons.push(button(`sky:${preset}`, label, 36 + index * 160, 170, 148, 46, {
+            ['day', 'sunset', 'night', 'starfield', 'neon', 'custom'].forEach((preset, index) => {
+                const label = preset === 'neon' ? 'Neon' : preset[0].toUpperCase() + preset.slice(1);
+                buttons.push(button(`sky:${preset}`, label, 36 + (index % 3) * 160, 170 + Math.floor(index / 3) * 52, 148, 46, {
                     active: env.skyPreset === preset,
                     onClick: () => actions.setSkyPreset(preset),
                 }));

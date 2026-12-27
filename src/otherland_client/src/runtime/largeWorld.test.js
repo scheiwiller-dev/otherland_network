@@ -4,6 +4,7 @@ import {
     WorldStreamingManager,
     createAssetLOD,
     createInstancedGroup,
+    lodVisibility,
     viewDistanceForRadius,
 } from './largeWorld.js';
 
@@ -17,6 +18,9 @@ describe('large world helpers', () => {
     it('scales view distance with object radius', () => {
         expect(viewDistanceForRadius(1)).toBeLessThan(viewDistanceForRadius(8));
         expect(viewDistanceForRadius(0)).toBe(60);
+        expect(lodVisibility({ radius: 0.4, distance: 60, viewDistance: 200 })).toBe(false);
+        expect(lodVisibility({ radius: 8, distance: 60, viewDistance: 200 })).toBe(true);
+        expect(lodVisibility({ radius: 0.4, distance: 60, smallWorld: true })).toBe(true);
     });
 
     it('keeps every object visible in a small TreeHouse', () => {
@@ -42,6 +46,17 @@ describe('large world helpers', () => {
         expect(nearby.visible).toBe(true);
         expect(landmark.visible).toBe(true);
         expect(pebble.visible).toBe(false);
+    });
+
+    it('hides small props past the detail distance while landmarks remain', () => {
+        const manager = new WorldStreamingManager({ smallWorldLimit: 1, baseViewDistance: 200, radiusScale: 0 });
+        const prop = propAt(60, 0, 0.4);
+        const hall = propAt(60, 0, 8);
+        manager.register(prop, { radius: 0.4, viewDistance: 200 });
+        manager.register(hall, { radius: 6, viewDistance: 200 });
+        manager.update({ x: 0, y: 0, z: 0 });
+        expect(prop.visible).toBe(false);
+        expect(hall.visible).toBe(true);
     });
 
     it('wraps a mesh in LOD with a far proxy level', () => {

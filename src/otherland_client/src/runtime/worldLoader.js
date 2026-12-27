@@ -9,6 +9,11 @@ import { applySkyDome, createOpenGround } from './environment.js';
 import { boundingRadiusOf, worldStreaming } from './largeWorld.js';
 import { portalRuntime } from './portals.js';
 import { screenRuntime } from './screens.js';
+import { worldLightRuntime } from './worldLights.js';
+import { syncBehaviorsForWorld } from './behaviors.js';
+import { rebuildWorldBatches } from './instancing.js';
+import { loadAtmosphereForNode } from './atmospherePersist.js';
+import { applyEnvironmentSettings, hideEditGrid } from './environment.js';
 import { peerSync } from './peerSync.js';
 import { spatialAudio } from './spatialAudio.js';
 import { replicantRuntime } from '../entities/replicantApi.js';
@@ -113,6 +118,7 @@ export const worldController = {
         this.unloadFallbackGround(scene, world);
         portalRuntime.manager?.clear({ persist: false });
         screenRuntime.manager?.clear();
+        worldLightRuntime.manager?.clear();
         spatialAudio.detachAll();
         peerSync.unbind();
         replicantRuntime.clear();
@@ -147,7 +153,12 @@ export const worldController = {
         this.unloadFallbackGround(params.scene, params.world);
         applySkyDome(params.scene);
 
-        await worldController.syncWithNode(params);
+            await worldController.syncWithNode(params);
+            for (const loaded of this.loadedKhets.values()) {
+                if (loaded?.mesh && !loaded.isAvatar && !params.sceneObjects.includes(loaded.mesh)) {
+                    params.sceneObjects.push(loaded.mesh);
+                }
+            }
 
         if (!Object.values(khetController.khets).some(khet => khet.khetType === 'SceneObject') && nodeSettings.groundPlane) {
             await this.loadFallbackGround(nodeSettings);
@@ -158,6 +169,22 @@ export const worldController = {
         await online.loadRemoteAvatars();
         await portalRuntime.syncWorld();
         await screenRuntime.syncWorld();
+        await worldLightRuntime.syncWorld();
+        await syncBehaviorsForWorld();
+        const atmosphere = await loadAtmosphereForNode({
+            nodeType: nodeSettings.nodeType,
+            peerAtmosphere: online.atmosphere || null,
+            getActor: async () => {
+                const { getUserNodeActor } = await import('../nodeManager.js');
+                return getUserNodeActor();
+            },
+        });
+        applyEnvironmentSettings(atmosphere);
+        if (!viewerState.sceneEditorActive) hideEditGrid(params.scene);
+        rebuildWorldBatches(
+            [...this.loadedKhets.values()].filter((item) => item?.mesh && !item.isAvatar).map((item) => item.mesh),
+            params.scene,
+        );
         peerSync.onWorldReload();
     },
 

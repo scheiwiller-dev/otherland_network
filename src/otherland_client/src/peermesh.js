@@ -19,6 +19,7 @@ import {
 import { shouldAnnouncePeer, tabIsVisible } from './cycleGuards.js';
 import { restoreTexturesFromPeer, serializeTexturesForPeer, restoreTexturesFromCache } from './materials/materialConfig.js';
 import { applyKhetMaterials } from './materials/applyMaterial.js';
+import { localPeerOptions } from './localDevOverrides.js';
 
 const log = createLogger('peermesh');
 
@@ -128,6 +129,10 @@ export const online = {
     remoteID: "",
     khets: {},
     screens: [],
+    lights: [],
+    atmosphere: null,
+    behaviors: [],
+    portals: [],
     khetLoadingProgress: 0,
     khetLoadingGoal: 0,
     khetsAreLoaded: false,
@@ -332,12 +337,7 @@ export const online = {
         setPeerIdDisplay(PEER_ID_WAITING);
 
         try {
-            this.peer = new Peer({
-                host: '0.peerjs.com',
-                port: 443,
-                secure: true,
-                path: '/',
-            });
+            this.peer = new Peer(localPeerOptions());
         } catch (error) {
             this.peer = null;
             this.markPeerUnavailable(error);
@@ -395,6 +395,16 @@ export const online = {
                 }
                 conn.send({ type: "avatars", value: avatarData });
                 conn.send({ type: "screenlist", value: this.hostScreenList() });
+                conn.send({ type: 'atmosphere', value: viewerState.environment || null });
+                conn.send({ type: 'lightlist', value: (await import('./runtime/worldLights.js')).worldLightRuntime.definitions() });
+                const portals = await import('./runtime/portals.js');
+                conn.send({ type: 'portallist', value: portals.portalRuntime.manager?.definitions?.().filter((item) => !item.mobile) || [] });
+                const behaviors = await import('./runtime/behaviors.js');
+                conn.send({ type: 'behaviorlist', value: behaviors.behaviorRuntime.definitions() });
+                conn.send({ type: 'behaviorstate', value: behaviors.behaviorRuntime.snapshotStates() });
+                import('./worldRuntime.js').then(({ currentLifecycle }) => {
+                    conn.send({ type: 'world-lifecycle', value: currentLifecycle() });
+                }).catch(() => {});
             } else {
                 // Guest: send own avatar ID to host
                 if (avatarState.selectedAvatarId) {
@@ -422,6 +432,7 @@ export const online = {
             this.connected = false;
             this.applyNodePeerRole();
         }
+        import('./worldRuntime.js').then(({ tickLifecycle }) => tickLifecycle()).catch(() => {});
     },
 
     connectToHost: function (hostId) {
@@ -505,6 +516,92 @@ export const online = {
                 case "request-screenlist":
                     if (this.isHosting) {
                         this.send("screenlist", this.hostScreenList(), peerId);
+                    }
+                    break;
+
+                case "atmosphere":
+                    if (this.isJoined && data.value) {
+                        this.atmosphere = data.value;
+                        import('./runtime/environment.js').then(({ applyEnvironmentSettings }) => {
+                            applyEnvironmentSettings(data.value);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "portallist":
+                    if (this.isJoined) {
+                        this.portals = Array.isArray(data.value) ? data.value : [];
+                        import('./runtime/portals.js').then(({ portalRuntime }) => {
+                            portalRuntime.applyRemotePortals(this.portals);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "portal-retarget":
+                    if (this.isJoined && data.value) {
+                        import('./runtime/portals.js').then(({ portalRuntime }) => {
+                            portalRuntime.applyRemoteRetarget(data.value);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "avatar-look":
+                    if (data.value) {
+                        import('./avatars/customizer.js').then(({ applyRemoteLook }) => {
+                            applyRemoteLook(peerId, data.value);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "edit-presence":
+                    if (data.value) {
+                        import('./editor/cobuildRuntime.js').then(({ noteBuilder }) => noteBuilder(data.value)).catch(() => {});
+                    }
+                    break;
+
+                case "edit-lock":
+                    import('./editor/cobuildRuntime.js').then(({ remoteLock }) => remoteLock(data.value)).catch(() => {});
+                    break;
+
+                case "edit-unlock":
+                    import('./editor/cobuildRuntime.js').then(({ remoteUnlock }) => remoteUnlock(data.value)).catch(() => {});
+                    break;
+
+                case "edit-delta":
+                    import('./editor/cobuildRuntime.js').then(({ applyRemoteDelta }) => applyRemoteDelta(data.value)).catch(() => {});
+                    break;
+
+                case "mobile-portal":
+                    if (this.isJoined && data.value) {
+                        import('./runtime/portals.js').then(({ portalRuntime }) => {
+                            portalRuntime.applyRemoteMobile(data.value);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "behaviorlist":
+                    if (this.isJoined) {
+                        this.behaviors = Array.isArray(data.value) ? data.value : [];
+                        import('./runtime/behaviors.js').then(({ behaviorRuntime }) => {
+                            behaviorRuntime.replaceAll(this.behaviors);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "behaviorstate":
+                    if (this.isJoined) {
+                        import('./runtime/behaviors.js').then(({ behaviorRuntime }) => {
+                            behaviorRuntime.applyStates(data.value);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "lightlist":
+                    if (this.isJoined) {
+                        this.lights = Array.isArray(data.value) ? data.value : [];
+                        import('./runtime/worldLights.js').then(({ worldLightRuntime }) => {
+                            worldLightRuntime.ensure().replaceAll(this.lights);
+                        }).catch(() => {});
                     }
                     break;
 
@@ -716,7 +813,7 @@ export const online = {
                     break;
 
                 case "position":
-                    if (userIsInWorld) {
+                    if (userIsInWorld || this.connectedPeers.has(peerId) || this.networkMode) {
                         this.latestPositions.set(peerId, data.value);
                         const remoteAvatar = this.remoteAvatars.get(peerId);
                         if (remoteAvatar && remoteAvatar.mesh) {
@@ -746,6 +843,12 @@ export const online = {
                         channel: 'dm',
                         fromPeerId: peerId,
                     });
+                    break;
+
+                case "world-lifecycle":
+                    import('./worldRuntime.js').then(({ handleLifecyclePeerMessage }) => {
+                        handleLifecyclePeerMessage(data.value);
+                    }).catch(() => {});
                     break;
 
                 case "moderation":

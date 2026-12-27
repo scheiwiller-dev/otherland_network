@@ -54,8 +54,14 @@ function el(id) {
 function setPanelVisible(visible) {
     const panel = el('scene-editor-material');
     if (!panel) return;
-    panel.classList.toggle('hidden', !visible);
-    panel.style.display = visible ? 'block' : 'none';
+    const materialTab = typeof document === 'undefined'
+        ? null
+        : document.querySelector('#scene-editor-right-tabs [data-right-tab="material"]');
+    const tabActive = !materialTab || materialTab.classList.contains('is-active');
+    const show = Boolean(visible) && tabActive;
+    panel.classList.toggle('hidden', !show);
+    panel.style.display = show ? 'flex' : 'none';
+    panel.dataset.available = visible ? '1' : '0';
 }
 
 function fillPresetOptions() {

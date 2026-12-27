@@ -18,6 +18,7 @@ export const viewerState = {
     editorFrameHook: null,
     ambientLight: null,
     sunLight: null,
+    hemisphereLight: null,
     environment: null,
 };
 

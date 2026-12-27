@@ -25,6 +25,8 @@ describe('environment settings', () => {
         expect(normalizeEnvironmentSettings({})).toEqual(DEFAULT_ENVIRONMENT);
         expect(normalizeEnvironmentSettings({ skyPreset: 'storm' }).skyPreset).toBe('day');
         expect(normalizeEnvironmentSettings({ skyPreset: 'night', fogEnabled: true }).skyPreset).toBe('night');
+        expect(normalizeEnvironmentSettings({ skyPreset: 'nebula' }).skyPreset).toBe('neon');
+        expect(normalizeEnvironmentSettings({ skyPreset: 'starfield' }).skyPreset).toBe('starfield');
     });
 
     it('returns distinct colors for sunset and night', () => {
@@ -51,6 +53,7 @@ describe('environment settings', () => {
         expect(dome.material.uniforms.horizon.value.getHex()).toBe(skyPresetColors('sunset').horizon);
         expect(ambientLight.intensity).toBe(0.4);
         expect(sunLight.intensity).toBe(0.7);
+        expect(sunLight.position.y).toBeGreaterThan(0);
         expect(scene.fog).toBeInstanceOf(THREE.Fog);
         expect(scene.fog.near).toBe(12);
         expect(scene.fog.far).toBe(80);
