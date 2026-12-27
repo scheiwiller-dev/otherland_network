@@ -145,6 +145,9 @@ async function treehouseStatusFor(entry, connection) {
     if (treehouseEntryConnected(entry, connection)) {
         return { statusKey: 'online', label: 'Online' };
     }
+    if (entry.kind === 'friend') {
+        return { statusKey: 'online', label: 'Online' };
+    }
     return { statusKey: 'offline', label: 'Offline' };
 }
 
@@ -178,12 +181,29 @@ export async function renderTreehouseList() {
     const renderId = ++treehouseRenderId;
 
     const inviteId = invitePeerId();
+    const friends = await friendLookup();
+    let friendTreehouses = [];
+    try {
+        const { fetchFriendTreehouses } = await import('../treehouseHostAd.js');
+        friendTreehouses = await fetchFriendTreehouses();
+    } catch {
+        friendTreehouses = [];
+    }
     const built = buildTreehouseEntries({
         invitePeerId: inviteId,
         inviteLabel: inviteId ? undefined : '',
         visited: loadVisitedTreehouses(),
+        friends: friendTreehouses.map((row) => ({
+            peerId: row.peerId,
+            friend: row.friend,
+            ownerPrincipal: row.friend,
+            ownerUsername: friends.usernames.get(row.friend) || '',
+            label: friends.usernames.get(row.friend)
+                ? `${friends.usernames.get(row.friend)}'s TreeHouse`
+                : '',
+            open: row.open,
+        })),
     });
-    const friends = await friendLookup();
     const entries = applyTreehouseFriendMeta(built, {
         friendPrincipals: friends.principals,
         friendUsernames: friends.usernames,

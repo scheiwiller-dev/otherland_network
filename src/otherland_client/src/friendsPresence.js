@@ -89,6 +89,12 @@ export async function sendHeartbeat() {
                 owner: asPrincipal(payload.owner[0]),
             });
         }
+        try {
+            const { advertiseTreehouseHost } = await import('./treehouseHostAd.js');
+            await advertiseTreehouseHost();
+        } catch (error) {
+            log.warn('Could not advertise TreeHouse host during heartbeat:', error);
+        }
         return typeof actor.recordHeartbeat === 'function' || typeof actor.recordPresence === 'function';
     } catch (error) {
         log.warn('Presence heartbeat failed:', error);

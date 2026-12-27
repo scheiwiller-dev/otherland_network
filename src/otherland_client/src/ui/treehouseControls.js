@@ -35,6 +35,17 @@ export async function enterWorld({ lockPointer = true, editMode = false } = {}) 
         if (!allowed) return false;
     }
 
+    if (nodeSettings.nodeType === 1) {
+        const ready = await online.waitForRemoteWorld();
+        if (!ready?.ok) {
+            await showNoticeDialog({
+                title: 'TreeHouse unavailable',
+                message: ready?.message || 'Could not load this TreeHouse.',
+            });
+            return false;
+        }
+    }
+
     const { ensureNetworkSession, isNetworkNodeType, refreshNodeRole } = await import('../networkSession.js');
     if (isNetworkNodeType()) {
         if (editMode) {

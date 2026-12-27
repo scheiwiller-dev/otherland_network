@@ -132,7 +132,12 @@ export async function connectRemoteTreehouseWorld(peerId, { label } = {}) {
         const { online } = await import('./peermesh.js');
         online.remoteID = id;
         online.quickConnect = true;
+        online.resetInviteDownloadState?.();
         await applyConnectedState(next);
+        try {
+            const { applyRemoteLifecycle } = await import('./worldRuntime.js');
+            applyRemoteLifecycle({ phase: 'live', ejectAt: 0 });
+        } catch { /* lifecycle module may not be ready */ }
         online.joinRemoteTreehouse();
     } catch (error) {
         log.warn('Could not join remote TreeHouse', error);

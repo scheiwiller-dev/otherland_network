@@ -88,6 +88,7 @@ actor Administrator {
   var nodeRolesEntries : [(Principal, [(Principal, StoredNodeRole)])] = [];
   var lastSeenEntries : [(Principal, Int)] = [];
   var presenceWorldEntries : [(Principal, Types.PresenceWorld)] = [];
+  var treehouseHostEntries : [(Principal, Types.TreehouseHost)] = [];
 
   // In-memory HashMaps reconstructed from stable data
   transient var registry = Map.fromIter<Principal, Principal>(
@@ -156,6 +157,10 @@ actor Administrator {
     presenceWorldEntries.values(),
     principalCompare
   );
+  transient var treehouseHosts = Map.fromIter<Principal, Types.TreehouseHost>(
+    treehouseHostEntries.values(),
+    principalCompare
+  );
   
   // Upgrade hooks to save and restore HashMap data
   system func preupgrade() {
@@ -195,6 +200,7 @@ actor Administrator {
     );
     lastSeenEntries := lastSeen.entries().toArray();
     presenceWorldEntries := presenceWorlds.entries().toArray();
+    treehouseHostEntries := treehouseHosts.entries().toArray();
   };
 
   system func postupgrade() {
@@ -265,6 +271,10 @@ actor Administrator {
     );
     presenceWorlds := Map.fromIter<Principal, Types.PresenceWorld>(
       presenceWorldEntries.values(),
+      principalCompare
+    );
+    treehouseHosts := Map.fromIter<Principal, Types.TreehouseHost>(
+      treehouseHostEntries.values(),
       principalCompare
     );
   };
@@ -1608,5 +1618,35 @@ actor Administrator {
         world = visiblePresenceWorld(caller, friend);
       }
     })
+  };
+
+  public shared({ caller }) func recordTreehouseHost(peerId : Text, open : Bool) : async () {
+    if (caller.isAnonymous()) { return };
+    let trimmed = peerId.trim(#text " \t\n\r");
+    if (trimmed == "" or Text.size(trimmed) > 128) {
+      treehouseHosts.remove(principalCompare, caller);
+      return;
+    };
+    treehouseHosts.add(principalCompare, caller, { peerId = trimmed; open });
+    lastSeen.add(principalCompare, caller, Time.now());
+  };
+
+  public query({ caller }) func getFriendTreehouses() : async [Types.FriendTreehouse] {
+    let friends = switch (friendLists.get(principalCompare, caller)) {
+      case (?list) { list };
+      case null { [] };
+    };
+    let rows = List.empty<Types.FriendTreehouse>();
+    for (friend in friends.values()) {
+      switch (treehouseHosts.get(principalCompare, friend)) {
+        case null {};
+        case (?host) {
+          if (host.open and host.peerId != "") {
+            rows.add({ friend; host });
+          };
+        };
+      };
+    };
+    rows.toArray()
   };
 };

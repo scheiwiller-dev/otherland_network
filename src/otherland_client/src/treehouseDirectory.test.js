@@ -18,6 +18,21 @@ describe('unified TreeHouse list', () => {
         expect(entries).toHaveLength(3);
     });
 
+    it('lists open friend TreeHouses after an invite and before visited remotes', () => {
+        const entries = buildTreehouseEntries({
+            invitePeerId: 'invite-peer',
+            friends: [
+                { peerId: 'friend-peer', ownerUsername: 'Ada', ownerPrincipal: 'friend-1', open: true },
+                { peerId: 'closed-peer', ownerUsername: 'Bea', open: false },
+            ],
+            visited: [{ peerId: 'visited-peer', label: 'Old visit', lastVisitedAt: 2 }],
+        });
+        expect(entries.map((entry) => entry.kind)).toEqual(['own', 'invite', 'friend', 'visited']);
+        expect(entries[2].peerId).toBe('friend-peer');
+        expect(entries[2].friend).toBe(true);
+        expect(entries[2].label).toBe("Ada's TreeHouse");
+    });
+
     it('marks the connected TreeHouse row', () => {
         const own = buildTreehouseEntries({})[0];
         expect(treehouseEntryConnected(own, idleConnection())).toBe(false);

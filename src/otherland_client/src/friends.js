@@ -60,6 +60,21 @@ function canisterError(result) {
     return null;
 }
 
+async function visitFriendTreehouse(friendPrincipal, friendLabel, host) {
+    if (!host?.peerId || host.open === false) {
+        await showNoticeDialog({
+            title: 'Visit TreeHouse',
+            message: `${friendLabel}'s TreeHouse is not open right now.`,
+        });
+        return;
+    }
+    const { connectRemoteTreehouseWorld } = await import('./worldConnectionRuntime.js');
+    await connectRemoteTreehouseWorld(host.peerId, { label: `${friendLabel}'s TreeHouse` });
+    const { enterWorld } = await import('./ui/treehouseControls.js');
+    await enterWorld();
+    log.info('Visiting TreeHouse for', friendLabel, host.peerId);
+}
+
 async function visitFriendNode(friendPrincipal, friendLabel) {
     const nodes = nodeSettings.availableNodes && nodeSettings.availableNodes.length
         ? nodeSettings.availableNodes
@@ -349,6 +364,14 @@ async function loadFriendsList() {
         : [];
     await refreshBlockedUsers();
     const presenceRows = await fetchFriendPresence();
+    let friendTreehouses = [];
+    try {
+        const { fetchFriendTreehouses } = await import('./treehouseHostAd.js');
+        friendTreehouses = await fetchFriendTreehouses();
+    } catch (error) {
+        log.warn('Could not load friend TreeHouses:', error);
+    }
+    const treehouseByFriend = new Map(friendTreehouses.map((row) => [row.friend, row]));
     const presenceByPrincipal = new Map(presenceRows.map((row) => [row.principal, row.status]));
     setPendingBadge(pendingRequests.length);
 
@@ -592,6 +615,15 @@ async function loadFriendsList() {
             openDirectMessage({ targetId: principal.toText(), label: label.primary });
         });
 
+        const treehouseHost = treehouseByFriend.get(principal.toText());
+        const visitTreehouseBtn = document.createElement('button');
+        visitTreehouseBtn.textContent = 'Visit TreeHouse';
+        visitTreehouseBtn.style.margin = '5px';
+        if (!treehouseHost?.peerId) markUnavailable(visitTreehouseBtn);
+        visitTreehouseBtn.addEventListener('click', async () => {
+            await visitFriendTreehouse(principal, label.primary, treehouseHost);
+        });
+
         const visitBtn = document.createElement('button');
         visitBtn.textContent = 'Visit node';
         visitBtn.style.margin = '5px';
@@ -624,6 +656,7 @@ async function loadFriendsList() {
         });
 
         cellActions.appendChild(dmBtn);
+        cellActions.appendChild(visitTreehouseBtn);
         cellActions.appendChild(visitBtn);
         cellActions.appendChild(inviteBtn);
         cellActions.appendChild(removeBtn);

@@ -11,6 +11,7 @@ export function buildTreehouseEntries({
     invitePeerId = '',
     inviteLabel = '',
     visited = [],
+    friends = [],
 } = {}) {
     const entries = [{
         id: 'own',
@@ -43,9 +44,32 @@ export function buildTreehouseEntries({
         });
     }
 
+    const listedPeerIds = new Set(inviteId ? [inviteId] : []);
+    for (const item of Array.isArray(friends) ? friends : []) {
+        const peerId = String(item?.peerId || '').trim();
+        if (!peerId || listedPeerIds.has(peerId) || item?.open === false) continue;
+        listedPeerIds.add(peerId);
+        const ownerUsername = String(item.ownerUsername || item.label || '').trim();
+        const ownerPrincipal = String(item.ownerPrincipal || item.friend || '').trim();
+        entries.push({
+            id: `friend:${peerId}`,
+            kind: 'friend',
+            peerId,
+            label: String(item.label || '').trim() || (ownerUsername ? `${ownerUsername}'s TreeHouse` : shortPeerLabel(peerId)),
+            host: ownerUsername || ownerPrincipal || peerId,
+            ownerPrincipal,
+            ownerUsername,
+            owned: false,
+            invite: false,
+            canForget: false,
+            friend: true,
+        });
+    }
+
     for (const item of Array.isArray(visited) ? visited : []) {
         const peerId = String(item?.peerId || '').trim();
-        if (!peerId || peerId === inviteId) continue;
+        if (!peerId || listedPeerIds.has(peerId)) continue;
+        listedPeerIds.add(peerId);
         const ownerUsername = String(item.ownerUsername || '').trim();
         const ownerPrincipal = String(item.ownerPrincipal || '').trim();
         entries.push({
