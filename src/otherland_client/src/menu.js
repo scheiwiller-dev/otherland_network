@@ -32,6 +32,9 @@ import { peerSync } from './runtime/peerSync.js';
 import { initAdminWasm } from './ui/adminWasm.js';
 import { initAdminPanel } from './ui/adminPanel.js';
 import { initAppTopbar } from './ui/appTopbar.js';
+import { initProfileAvatars } from './ui/profileAvatars.js';
+import { initStandardAvatarsPanel } from './ui/standardAvatarsPanel.js';
+import { bindAvatarPolicyForm } from './ui/avatarPolicyForm.js';
 import { registerEscapeHandler, registerShowLoggedInUI } from './ui/menuEvents.js';
 import { createLogger } from './utils/logger.js';
 
@@ -52,6 +55,7 @@ initKeys({
     onDebugVr: () => vrManager.debugControllerState(),
 });
 initProfile();
+initProfileAvatars();
 initGameMenu();
 initLiveControls();
 
@@ -67,6 +71,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     initTreehouseSettings();
     initNodeAssets();
     initNodeSettings();
+    initStandardAvatarsPanel().catch(() => {});
+    bindAvatarPolicyForm({
+        mode: 'node-avatar-mode',
+        viewer: 'node-allow-viewer',
+        save: 'node-avatar-policy-save',
+    }, { statusId: 'node-avatar-policy-status' }).catch(() => {});
     initVrSession();
     initLibraryPanel();
     initLibraryPlace();

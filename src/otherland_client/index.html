@@ -157,6 +157,17 @@
                     </div>
                 </div>
 
+                <div class="profile-avatar-panel">
+                    <h2>Custom Avatars</h2>
+                    <p class="library-hint">Add avatar models from your Library. Worlds that allow custom avatars can use these when you join.</p>
+                    <label for="profile-avatar-library">Library model</label>
+                    <select id="profile-avatar-library"></select>
+                    <input type="text" id="profile-avatar-name" maxlength="48" placeholder="Friendly name" autocomplete="off">
+                    <button type="button" id="profile-avatar-add">Add custom avatar</button>
+                    <div id="profile-avatar-list"></div>
+                    <p id="profile-avatar-status" role="status"></p>
+                </div>
+
                 <!-- Friends List -->
                 <div class="flex-row">
                     <h2>Friend List</h2>
@@ -191,6 +202,16 @@
             <!-- Asset Manager -->
             <div id="assets-tab" class="tab">
                 <h1 id="assets-title">Assets</h1>
+                <div class="standard-avatar-panel">
+                    <h2>World Standard Avatars</h2>
+                    <p class="library-hint">Curate the avatars visitors can wear in this world. Models come from your Library.</p>
+                    <label for="world-standard-avatar-library">Library model</label>
+                    <select id="world-standard-avatar-library"></select>
+                    <input type="text" id="world-standard-avatar-name" maxlength="48" placeholder="Friendly name" autocomplete="off">
+                    <button type="button" id="world-standard-avatar-add">Add standard avatar</button>
+                    <div id="world-standard-avatar-list"></div>
+                    <p id="world-standard-avatar-status" role="status"></p>
+                </div>
                 <h3>List of Avatars</h3>
 
                 <!-- List of all Khets in Node -->
@@ -302,6 +323,27 @@
                     <button type="button" id="treehouse-environment-save">Save environment</button>
                     <p id="treehouse-environment-status" role="status"></p>
                 </div>
+                <div class="avatar-policy-panel">
+                    <h2>Avatar policy</h2>
+                    <label for="treehouse-avatar-mode">Avatar mode</label>
+                    <select id="treehouse-avatar-mode">
+                        <option value="allow_custom">Allow custom avatars</option>
+                        <option value="world_only">World standard avatars only</option>
+                    </select>
+                    <label><input type="checkbox" id="treehouse-allow-viewer" checked> Allow Viewer-Only (no avatar)</label>
+                    <button type="button" id="treehouse-avatar-policy-save">Save avatar policy</button>
+                    <p id="treehouse-avatar-policy-status" role="status"></p>
+                </div>
+                <div class="standard-avatar-panel">
+                    <h2>World Standard Avatars</h2>
+                    <p class="library-hint">Curate the avatars visitors can wear in this TreeHouse. Models come from your Library.</p>
+                    <label for="treehouse-standard-avatar-library">Library model</label>
+                    <select id="treehouse-standard-avatar-library"></select>
+                    <input type="text" id="treehouse-standard-avatar-name" maxlength="48" placeholder="Friendly name" autocomplete="off">
+                    <button type="button" id="treehouse-standard-avatar-add">Add standard avatar</button>
+                    <div id="treehouse-standard-avatar-list"></div>
+                    <p id="treehouse-standard-avatar-status" role="status"></p>
+                </div>
             </div>
 
             <!-- Node Settings Tab -->
@@ -342,6 +384,27 @@
                     <div id="node-session-players"></div>
                     <h3>Banned users</h3>
                     <div id="node-banned-users"></div>
+                </div>
+                <div class="avatar-policy-panel">
+                    <h2>Avatar policy</h2>
+                    <label for="node-avatar-mode">Avatar mode</label>
+                    <select id="node-avatar-mode">
+                        <option value="allow_custom">Allow custom avatars</option>
+                        <option value="world_only">World standard avatars only</option>
+                    </select>
+                    <label><input type="checkbox" id="node-allow-viewer" checked> Allow Viewer-Only (no avatar)</label>
+                    <button type="button" id="node-avatar-policy-save">Save avatar policy</button>
+                    <p id="node-avatar-policy-status" role="status"></p>
+                </div>
+                <div class="standard-avatar-panel">
+                    <h2>World Standard Avatars</h2>
+                    <p class="library-hint">Curate the avatars visitors can wear in this node. Models come from your Library.</p>
+                    <label for="node-standard-avatar-library">Library model</label>
+                    <select id="node-standard-avatar-library"></select>
+                    <input type="text" id="node-standard-avatar-name" maxlength="48" placeholder="Friendly name" autocomplete="off">
+                    <button type="button" id="node-standard-avatar-add">Add standard avatar</button>
+                    <div id="node-standard-avatar-list"></div>
+                    <p id="node-standard-avatar-status" role="status"></p>
                 </div>
             </div>
 
@@ -640,6 +703,15 @@
                     <button type="button" id="scene-editor-add-screen">Add Screen</button>
                     <button type="button" id="scene-editor-add-light">Lights</button>
                     <button type="button" id="scene-editor-add-replicant">Add Replicant</button>
+                    <div class="standard-avatar-panel">
+                        <div class="scene-panel-title">Standard Avatars</div>
+                        <label for="scene-editor-standard-avatar-library">Library model</label>
+                        <select id="scene-editor-standard-avatar-library"></select>
+                        <input type="text" id="scene-editor-standard-avatar-name" maxlength="48" placeholder="Friendly name" autocomplete="off">
+                        <button type="button" id="scene-editor-standard-avatar-add">Add standard avatar</button>
+                        <div id="scene-editor-standard-avatar-list"></div>
+                        <p id="scene-editor-standard-avatar-status" role="status"></p>
+                    </div>
                 </div>
             </div>
         </aside>
@@ -930,7 +1002,7 @@
             <label>Accent <input type="color" id="avatar-color-accent" value="#ffd27a"></label>
             <label>Name <input type="text" id="avatar-display-name" maxlength="32" placeholder="Nametag"></label>
             <label><input type="checkbox" id="avatar-nametag" checked> Show nametag</label>
-            <label class="avatar-file-label">Custom GLB / VRM <input type="file" id="avatar-custom-file" accept=".glb,.vrm,model/gltf-binary"></label>
+            <p class="library-hint">Custom avatar models live in Profile and the Library. Use this page for colors, nametag, and switching the avatar you entered with.</p>
             <p id="avatar-custom-status" role="status"></p>
             <div id="avatar-container"></div>
             <button id="back-avatar-btn">Back</button>

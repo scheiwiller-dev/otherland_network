@@ -1,0 +1,122 @@
+@use 'variables' as *;
+
+#avatar-picker-modal {
+  @include flex-center;
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  background: rgba(0, 8, 12, 0.72);
+  backdrop-filter: blur(10px);
+
+  &.hidden {
+    display: none;
+  }
+}
+
+#avatar-picker-card {
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(80vh, 720px);
+  overflow: auto;
+  background: $background-dark;
+  color: $secondary-color;
+  border: 1px solid $primary-color;
+  box-shadow: 0 0 30px rgba($primary-color, 0.3);
+  border-radius: 12px;
+  padding: 24px;
+  box-sizing: border-box;
+
+  h2 {
+    margin: 0 0 8px;
+    color: $primary-color;
+  }
+}
+
+#avatar-picker-remembered {
+  margin: 8px 0 4px;
+}
+
+#avatar-picker-options {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.avatar-picker-option {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  padding: 12px;
+  background: #0b1218;
+  color: $secondary-color;
+  border: 1px solid rgba($primary-color, 0.45);
+  border-radius: 8px;
+
+  &.is-selected {
+    border-color: $primary-color;
+    box-shadow: 0 0 16px rgba($primary-color, 0.35);
+  }
+
+  span {
+    color: #c9d4dc;
+    font-size: 13px;
+  }
+}
+
+#avatar-picker-actions,
+.profile-avatar-row,
+.standard-avatar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+#avatar-picker-actions {
+  justify-content: flex-end;
+  margin-top: 12px;
+
+  button {
+    @include button-style;
+    margin: 0;
+  }
+}
+
+.avatar-picker-remember {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.avatar-policy-panel {
+  display: grid;
+  gap: 8px;
+}
+
+.avatar-policy-panel,
+.standard-avatar-panel,
+.profile-avatar-panel {
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid rgba($primary-color, 0.35);
+  border-radius: 8px;
+
+  select,
+  input[type='text'] {
+    margin: 4px 8px 4px 0;
+    padding: 8px;
+    background: #0b1218;
+    color: $secondary-color;
+    border: 1px solid rgba($primary-color, 0.45);
+  }
+
+  button {
+    @include button-style;
+  }
+}
+
+.standard-avatar-preview {
+  min-width: 64px;
+  color: $primary-color;
+  font-size: 12px;
+}

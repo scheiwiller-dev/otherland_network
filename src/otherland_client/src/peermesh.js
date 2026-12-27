@@ -131,6 +131,7 @@ export const online = {
     screens: [],
     lights: [],
     atmosphere: null,
+    nodeConfig: null,
     behaviors: [],
     portals: [],
     khetLoadingProgress: 0,
@@ -390,7 +391,7 @@ export const online = {
                 for (const [id, remote] of this.remoteAvatars.entries()) {
                     avatarData[id] = remote.avatarId;
                 }
-                if (avatarState.selectedAvatarId) {
+                if (avatarState.selectedAvatarId && avatarState.selectedAvatarId !== 'viewer') {
                     avatarData[this.ownID] = avatarState.selectedAvatarId;
                 }
                 conn.send({ type: "avatars", value: avatarData });
@@ -409,6 +410,19 @@ export const online = {
                 // Guest: send own avatar ID to host
                 if (avatarState.selectedAvatarId) {
                     conn.send({ type: "avatar", value: avatarState.selectedAvatarId });
+                }
+                if (String(avatarState.selectedAvatarId || '').startsWith('custom:')) {
+                    const customKhet = (await import('./khet/controller.js')).khetController.getKhet(avatarState.selectedAvatarId);
+                    if (customKhet?.gltfData) {
+                        conn.send({
+                            type: 'custom-avatar-data',
+                            value: {
+                                avatarId: avatarState.selectedAvatarId,
+                                name: customKhet.name || 'Custom avatar',
+                                bytes: customKhet.gltfData,
+                            },
+                        });
+                    }
                 }
             }
         });
@@ -506,6 +520,7 @@ export const online = {
                         log.debug("Node Configuration received, asking for khetlist");
                         this.khetLoadingProgress = 0;
                         this.khetLoadingGoal = data.value.totalSize;
+                        this.nodeConfig = data.value;
                         nodeSettings.importNodeConfig(data.value);
                         document.getElementById('download-container').style.display = 'block';
                         this.send("request-khetlist", "", peerId);
@@ -796,19 +811,56 @@ export const online = {
 
                 case "avatar":
                     const avatarId = data.value;
+                    if (!avatarId || avatarId === 'viewer') {
+                        const remote = this.remoteAvatars.get(peerId);
+                        if (remote?.mesh) viewerState.scene.remove(remote.mesh);
+                        this.remoteAvatars.delete(peerId);
+                        this.remoteAvatarQueue.delete(peerId);
+                        break;
+                    }
                     this.remoteAvatarQueue.set(peerId, avatarId);
                     log.debug(`Received avatar ID ${avatarId} from ${peerId}`);
 
                     if (userIsInWorld) {
                         if (khetController.khets[avatarId] && khetController.khets[avatarId].gltfData) {
                             await this.loadRemoteAvatars(); // Load immediately from local data
+                        } else if (String(avatarId).startsWith('custom:')) {
+                            this.send('request-custom-avatar', avatarId, peerId);
                         } else {
                             log.error(`Khet ${avatarId} not found locally for peer ${peerId}`);
                         }
                     } else {
-                        const avatarId = data.value;
                         this.remoteAvatarQueue.set(peerId, avatarId);
                         log.debug(`Received avatar ID ${avatarId} from ${peerId}, queued for loading`);
+                    }
+                    break;
+
+                case "custom-avatar-data":
+                    if (data.value?.avatarId && data.value?.bytes) {
+                        const { registerRemoteCustomAvatar } = await import('./avatars/customLoad.js');
+                        const raw = data.value.bytes;
+                        const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+                        registerRemoteCustomAvatar(
+                            data.value.avatarId,
+                            bytes,
+                            data.value.name,
+                        );
+                        this.remoteAvatarQueue.set(peerId, data.value.avatarId);
+                        if (userIsInWorld) await this.loadRemoteAvatars();
+                    }
+                    break;
+
+                case "request-custom-avatar":
+                    {
+                        const requestedId = data.value;
+                        const local = khetController.khets[requestedId];
+                        if (local?.gltfData) {
+                            this.send('custom-avatar-data', {
+                                avatarId: requestedId,
+                                name: local.name || 'Custom avatar',
+                                bytes: local.gltfData,
+                            }, peerId);
+                        }
                     }
                     break;
 
@@ -1042,6 +1094,7 @@ export const online = {
 
     async loadRemoteAvatars() {
         for (const [peerId, avatarId] of this.remoteAvatarQueue) {
+            if (!avatarId || avatarId === 'viewer') continue;
             const khetData = khetController.khets[avatarId];
             if (khetData && khetData.gltfData) {
                 const mesh = await loadKhetMeshOnly(avatarId, viewerState.scene);

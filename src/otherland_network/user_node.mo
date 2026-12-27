@@ -35,6 +35,8 @@ actor UserNode {
     type WorldLight = Types.WorldLight;
     type ObjectBehavior = Types.ObjectBehavior;
     type PortalMetadata = Types.PortalMetadata;
+    type AvatarPolicy = Types.AvatarPolicy;
+    type StandardAvatar = Types.StandardAvatar;
 
     transient let principalCompare = Compare.principalCompare;
 
@@ -63,6 +65,9 @@ actor UserNode {
     var lightStore : [WorldLight] = [];
     var behaviorStore : [ObjectBehavior] = [];
     var portalStore : [PortalMetadata] = [];
+    // Null policy means defaults so upgraded nodes stay enterable.
+    var avatarPolicyStore : ?AvatarPolicy = null;
+    var standardAvatarStore : [StandardAvatar] = [];
 
     // **In-Memory HashMaps**
     transient var allowedReaders = Map.fromIter<Principal, ()>(allowedReadersEntries.values(), principalCompare);
@@ -1014,6 +1019,36 @@ actor UserNode {
             if (not behaviorAllowed(behavior)) { return #err("Invalid behavior") };
         };
         behaviorStore := behaviors;
+        #ok(())
+    };
+
+    public query ({ caller }) func getAvatarPolicy() : async AvatarPolicy {
+        if (not canReadWorld(caller)) { return Types.defaultAvatarPolicy() };
+        switch (avatarPolicyStore) {
+            case (?policy) { policy };
+            case null { Types.defaultAvatarPolicy() };
+        }
+    };
+
+    public shared ({ caller }) func setAvatarPolicy(policy : AvatarPolicy) : async Result.Result<(), Text> {
+        if (not canBuild(caller)) { return #err("Unauthorized") };
+        if (not Types.avatarPolicyAllowed(policy)) { return #err("Invalid avatar policy") };
+        avatarPolicyStore := ?policy;
+        #ok(())
+    };
+
+    public query ({ caller }) func getStandardAvatars() : async [StandardAvatar] {
+        if (not canReadWorld(caller)) { return [] };
+        standardAvatarStore
+    };
+
+    public shared ({ caller }) func setStandardAvatars(avatars : [StandardAvatar]) : async Result.Result<(), Text> {
+        if (not canBuild(caller)) { return #err("Unauthorized") };
+        if (avatars.size() > 16) { return #err("Too many standard avatars") };
+        for (avatar in avatars.values()) {
+            if (not Types.standardAvatarAllowed(avatar)) { return #err("Invalid standard avatar") };
+        };
+        standardAvatarStore := avatars;
         #ok(())
     };
 

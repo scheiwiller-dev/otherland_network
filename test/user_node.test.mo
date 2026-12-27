@@ -51,6 +51,24 @@ Test.suite("User Node Canister Tests", func() {
     assert (behavior.kind == "door");
   });
 
+  Test.test("Types - avatar policy defaults stay backwards compatible", func() {
+    let policy = Types.defaultAvatarPolicy();
+    assert (policy.mode == "allow_custom");
+    assert (policy.allowViewerOnly);
+    assert (Types.avatarPolicyAllowed(policy));
+    assert (Types.avatarModeAllowed("world_only"));
+    assert (not Types.avatarModeAllowed("locked"));
+    let avatar : Types.StandardAvatar = {
+      avatarId = "std-1";
+      name = "Guide";
+      libraryId = "lib_guide";
+      hash = "abc";
+      khetId = "khet-guide";
+    };
+    assert (Types.standardAvatarAllowed(avatar));
+    assert (not Types.standardAvatarAllowed({ avatar with avatarId = "" }));
+  });
+
   Test.test("Types - should create default atmosphere and a world light", func() {
     let atmosphere = Types.defaultAtmosphere();
     assert (atmosphere.skyPreset == "day");

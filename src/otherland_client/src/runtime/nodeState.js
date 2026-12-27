@@ -41,6 +41,9 @@ export const nodeSettings = {
     peerNetworkAllowed: false,
     freeAvatarChoice: true,
     standardAccessMode: 'standard',
+    avatarMode: 'allow_custom',
+    allowViewerOnly: true,
+    standardAvatars: [],
 
     importNodeConfig(data) {
         this.type = data.type;
@@ -48,6 +51,9 @@ export const nodeSettings = {
         this.peerNetworkAllowed = data.peerNetworkAllowed;
         this.freeAvatarChoice = data.freeAvatarChoice;
         this.standardAccessMode = data.standardAccessMode;
+        this.avatarMode = data.avatarMode || (data.freeAvatarChoice === false ? 'world_only' : 'allow_custom');
+        this.allowViewerOnly = data.allowViewerOnly !== false;
+        this.standardAvatars = Array.isArray(data.standardAvatars) ? data.standardAvatars : [];
         this.displayNodeConfig();
     },
 
