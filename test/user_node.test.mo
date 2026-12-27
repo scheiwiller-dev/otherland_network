@@ -9,6 +9,7 @@ import Map "mo:core/Map";
 import Access "../src/otherland_network/access";
 import Presence "../src/otherland_network/presence";
 import Compare "../src/otherland_network/compare";
+import Identity "../src/otherland_network/identity";
 
 Test.suite("User Node Canister Tests", func() {
 
@@ -326,6 +327,24 @@ Test.suite("User Node Canister Tests", func() {
     assert (not Access.isAdmin(?owner, admins, guest));
     assert (Access.isGuest(guests, guest));
     assert (not Access.isGuest(guests, admin));
+  });
+
+  Test.test("removeReader - administrator may revoke a reader", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let administrator = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let stranger = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai");
+    assert (Identity.canManageReaders(?owner, administrator, owner));
+    assert (Identity.canManageReaders(?owner, administrator, administrator));
+    assert (not Identity.canManageReaders(?owner, administrator, stranger));
+    assert (not Identity.canManageReaders(null, administrator, administrator));
+  });
+
+  Test.test("setUsername - same principal may keep an already registered name", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let other = Principal.fromText("2vxsx-fae");
+    assert (Identity.usernameOwnedBySamePrincipal(?owner, owner));
+    assert (not Identity.usernameOwnedBySamePrincipal(?other, owner));
+    assert (not Identity.usernameOwnedBySamePrincipal(null, owner));
   });
 
 });

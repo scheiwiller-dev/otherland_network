@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
     applyUsername,
     ensureAdministratorUsername,
+    recoverRegisteredUsername,
     syncPendingUsername,
     usernameResultError,
 } from './usernameSync.js';
@@ -116,5 +117,15 @@ describe('username sync', () => {
             storage,
             username: 'ada',
         })).resolves.toEqual({ ok: true, already: true });
+    });
+
+    it('recovers a registered username from Administrator in a fresh browser', async () => {
+        const administrator = {
+            getUsername: vi.fn(async () => ['ada']),
+        };
+        const principal = { toText: () => 'aaaaa-aa' };
+        await expect(recoverRegisteredUsername({ administrator, principal })).resolves.toBe('ada');
+        administrator.getUsername.mockResolvedValue([]);
+        await expect(recoverRegisteredUsername({ administrator, principal })).resolves.toBeNull();
     });
 });

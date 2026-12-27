@@ -165,7 +165,7 @@
       #node-buttons,
       #treehouse-list-actions {
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         align-items: center;
         gap: 8px;
         margin: 0 0 12px;
@@ -303,7 +303,7 @@
 
       #friends-action-row {
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         align-items: center;
         gap: 8px;
         margin: 0 0 12px;
@@ -427,5 +427,13 @@
         width: 125px;
       }
     }
+  }
+}
+
+@media (max-width: 900px) {
+  #main-menu #tab-content #otherland-tab #treehouse-buttons,
+  #main-menu #tab-content #otherland-tab #node-buttons,
+  #main-menu #tab-content #profile-tab #friends-action-row {
+    flex-wrap: wrap;
   }
 }

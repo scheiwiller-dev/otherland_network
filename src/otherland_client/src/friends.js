@@ -26,6 +26,9 @@ import {
 } from './friendsPresence.js';
 import { openDirectMessage } from './chat.js';
 import { createLogger } from './utils/logger.js';
+import { actionFailureMessage, inviteAcceptMessage, sortFriendsHudEntries } from './friendsHud.js';
+
+export { inviteAcceptMessage, sortFriendsHudEntries };
 
 const log = createLogger('friends');
 let friendsListInflight = null;
@@ -147,21 +150,30 @@ async function inviteFriendToNode(friendPrincipal, friendLabel) {
     const diff = accessDiff(previouslyInvited, nextInvited);
     const errors = [];
     for (const canisterId of diff.grant) {
-        const result = await actor.addAllowedUser(Principal.fromText(canisterId), friendPrincipal);
-        const message = canisterError(result);
-        if (message) errors.push(message);
+        try {
+            const result = await actor.addAllowedUser(Principal.fromText(canisterId), friendPrincipal);
+            const message = canisterError(result);
+            if (message) errors.push(message);
+        } catch (error) {
+            errors.push(actionFailureMessage(error, 'Could not grant node access'));
+        }
     }
     for (const canisterId of diff.revoke) {
         const node = plan.nodes.find((entry) => entry.canisterId === canisterId);
         if (node?.isPublic) continue;
-        const result = typeof actor.removeAllowedUser === 'function'
-            ? await actor.removeAllowedUser(Principal.fromText(canisterId), friendPrincipal)
-            : await actor.removeAllowed(friendPrincipal);
-        const message = canisterError(result);
-        if (message) errors.push(message);
+        try {
+            const result = typeof actor.removeAllowedUser === 'function'
+                ? await actor.removeAllowedUser(Principal.fromText(canisterId), friendPrincipal)
+                : await actor.removeAllowed(friendPrincipal);
+            const message = canisterError(result);
+            if (message) errors.push(message);
+        } catch (error) {
+            errors.push(actionFailureMessage(error, 'Could not revoke node access'));
+        }
     }
     if (errors.length) {
         await showNoticeDialog({ title: 'Invite to my node', message: 'Error: ' + errors[0] });
+        await updateFriendsList();
         return;
     }
     const granted = diff.grant.length;
@@ -215,13 +227,14 @@ function renderFriendsHud(entries) {
     if (!hud) return;
     const target = body || hud;
     target.innerHTML = '';
-    if (!entries.length) {
+    const sorted = sortFriendsHudEntries(entries);
+    if (!sorted.length) {
         target.textContent = 'No friends yet';
         return;
     }
     const list = document.createElement('ul');
     list.id = 'friends-list-hud-items';
-    for (const entry of entries) {
+    for (const entry of sorted) {
         const item = document.createElement('li');
         const badge = document.createElement('span');
         badge.className = `presence-badge is-${entry.status || 'offline'}`;
@@ -686,9 +699,23 @@ export async function handleInvitation() {
     const urlParams = new URLSearchParams(window.location.search);
     const inviteToken = urlParams.get('invite');
     if (inviteToken) {
+        let inviterLabel = '';
+        try {
+            const actor = await getAdministratorActor();
+            if (actor && typeof actor.lookupInvitation === 'function') {
+                const found = await actor.lookupInvitation(inviteToken);
+                const invitation = Array.isArray(found) ? found[0] : found;
+                if (invitation?.inviter) {
+                    const label = await lookupPersonLabel(actor, invitation.inviter);
+                    inviterLabel = label?.primary || '';
+                }
+            }
+        } catch (error) {
+            log.warn('Could not look up invite sender:', error);
+        }
         const confirmAccept = await showConfirmDialog({
             title: 'Friends',
-            message: 'Accept friend request?',
+            message: inviteAcceptMessage(inviterLabel),
             confirmLabel: 'Accept',
             cancelLabel: 'Not now',
         });

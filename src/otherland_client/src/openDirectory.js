@@ -69,6 +69,13 @@ export function optionalText(value) {
     return String(value);
 }
 
+/** Candid `opt nat` arrives as `[]`, `[n]`, `null`, or a bare number. */
+export function optionalNat(value) {
+    if (Array.isArray(value)) return value.length ? value[0] : null;
+    if (value == null || value === '') return null;
+    return value;
+}
+
 export function normalizeCapabilities(raw) {
     const source = raw && typeof raw === 'object' ? raw : {};
     return {
@@ -113,7 +120,7 @@ export function normalizeDirectoryNode(entry) {
         owner,
         isPublic: Boolean(entry.isPublic),
         username: String(entry.username || owner || ''),
-        cycles: entry.cycles == null ? null : entry.cycles,
+        cycles: optionalNat(entry.cycles),
         title: optionalText(entry.title),
     };
 }

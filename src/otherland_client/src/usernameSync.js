@@ -28,6 +28,26 @@ export async function registerUsernameOnAdministrator(name, { administrator, pri
     }
 }
 
+function candidOptionalText(value) {
+    if (Array.isArray(value)) return value.length ? String(value[0] || '').trim() : '';
+    if (typeof value === 'string') return value.trim();
+    return '';
+}
+
+/** Username already registered on Administrator for this principal, or null. */
+export async function recoverRegisteredUsername({ administrator, principal } = {}) {
+    if (!administrator || !principal || typeof administrator.getUsername !== 'function') {
+        return null;
+    }
+    try {
+        const existing = await administrator.getUsername(principal);
+        const current = candidOptionalText(existing);
+        return current || null;
+    } catch {
+        return null;
+    }
+}
+
 export async function ensureAdministratorUsername({
     administrator,
     principal,

@@ -3,16 +3,23 @@ import { nodeHeading, ownerLine } from './nodeListLabel.js';
 
 export const NODE_TABLE_COLUMNS = ['Node', 'Owner', 'Cycles', 'Status', 'Connect'];
 
+function optionalCycles(cycles) {
+    if (Array.isArray(cycles)) return cycles.length ? cycles[0] : null;
+    if (cycles === null || cycles === undefined || cycles === '') return null;
+    return cycles;
+}
+
 export function formatNodeCycles(cycles) {
-    if (cycles === null || cycles === undefined) return 'N/A';
-    const cyclesNum = Math.round(Number(cycles) / 1000000);
+    const value = optionalCycles(cycles);
+    if (value === null || value === undefined) return '—';
+    const cyclesNum = Math.round(Number(value) / 1000000);
     return `${cyclesNum.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'")} M`;
 }
 
 export function nodeDirectoryStatus(node, { phase = null, reachable = true } = {}) {
     return deriveWorldStatus({
         kind: 'node',
-        reachable: reachable && node?.cycles !== null,
+        reachable,
         phase: phase || node?.phase || 'live',
     });
 }

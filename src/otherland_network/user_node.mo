@@ -16,6 +16,7 @@ import Types "types";
 import Compare "compare";
 import Access "access";
 import Presence "presence";
+import Identity "identity";
 
 actor UserNode {
 
@@ -452,8 +453,10 @@ actor UserNode {
 
     public shared ({ caller }) func removeReader(reader : Principal) : async () {
         switch (owner) {
-            case (?own) {
-                assert (caller == own);
+            case (?_own) {
+                if (not Identity.canManageReaders(owner, administratorId, caller)) {
+                    assert (false); // Unauthorized
+                };
                 allowedReaders.remove(principalCompare, reader);
             };
             case null {
@@ -824,6 +827,8 @@ actor UserNode {
         let administrator = actor(administratorId.toText()) : actor {
             isUsernameTaken : (Text) -> async Bool;
             registerUsername : (Text, Principal) -> async Result.Result<(), Text>;
+            resolveUsername : (Text) -> async ?Principal;
+            getUsername : (Principal) -> async ?Text;
         };
         let sameName = switch (username) {
             case (?current) { current.toLower() == newName.toLower() };
@@ -832,7 +837,14 @@ actor UserNode {
         if (not sameName) {
             let taken = await administrator.isUsernameTaken(newName);
             if (taken) {
-                return #err("Username already taken");
+                let registeredOwner = await administrator.resolveUsername(newName);
+                let ownedHere = switch (await administrator.getUsername(own)) {
+                    case (?current) { current.toLower() == newName.toLower() };
+                    case null { false };
+                };
+                if (not Identity.usernameOwnedBySamePrincipal(registeredOwner, own) and not ownedHere) {
+                    return #err("Username already taken");
+                };
             };
         };
 

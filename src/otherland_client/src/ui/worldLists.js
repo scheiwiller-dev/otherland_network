@@ -303,7 +303,7 @@ export async function renderNodeList() {
         const currentPhase = connected ? currentLifecycle().phase : known?.phase;
         const row = nodeDirectoryRow(node, {
             phase: currentPhase || known?.phase || 'live',
-            reachable: node.cycles !== null,
+            reachable: true,
         });
         return {
             ...node,

@@ -172,6 +172,37 @@ export async function setupUsername() {
             return true;  // username ready
         }
 
+        try {
+            const { getAdministratorActor } = await import('./nodeManager.js');
+            const { recoverRegisteredUsername } = await import('./usernameSync.js');
+            const { Principal } = await import('@icp-sdk/core/principal');
+            const administrator = await getAdministratorActor();
+            const principalText = user.getUserPrincipal();
+            if (principalText) {
+                const registered = await recoverRegisteredUsername({
+                    administrator,
+                    principal: Principal.fromText(principalText),
+                });
+                if (registered) {
+                    localStorage.setItem('username', registered);
+                    user.setUserName(registered);
+                    if (actor) {
+                        await syncPendingUsername({
+                            actor,
+                            storage: localStorage,
+                            notify: (message) => showNoticeDialog({ title: 'Username', message: 'Error: ' + message }),
+                        });
+                    } else {
+                        localStorage.setItem('usernameSynced', registered);
+                    }
+                    log.info('Username recovered from Administrator:', registered);
+                    return true;
+                }
+            }
+        } catch (error) {
+            log.warn('Could not recover username from Administrator:', error);
+        }
+
         const storedUsername = localStorage.getItem('username');
         if (storedUsername) {
             user.setUserName(storedUsername);

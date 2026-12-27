@@ -180,6 +180,7 @@ service : {
   isFriendWith: (userA: principal, userB: principal) -> (bool) query;
   isUsernameTaken: (name: text) -> (bool) query;
   listNodes: () -> (vec DirectoryNode) query;
+  lookupInvitation: (token: text) -> (opt Invitation) query;
   recordHeartbeat: () -> ();
   recordPresence: (world: PresenceWorld) -> ();
   registerUsername: (name: text, user: principal) -> (Result);

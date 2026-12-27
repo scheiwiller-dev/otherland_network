@@ -5,10 +5,11 @@ import { applyUsername } from '../usernameSync.js';
 import { showNoticeDialog } from './dialogs.js';
 import { updateFriendsList, confirmBlockUser } from '../friends.js';
 import { startPresenceHeartbeat } from '../friendsPresence.js';
-import { formatInviteExpiry, friendInviteUrl, invitationRecord, invitationToken, inviteCopyText } from '../inviteLinks.js';
+import { friendInviteUrl, inviteCopyText } from '../inviteLinks.js';
 import { Principal } from '@icp-sdk/core/principal';
 import { isCopyablePeerId } from '../peerDisplay.js';
 import { createLogger } from '../utils/logger.js';
+import { actionFailureMessage } from '../friendsHud.js';
 
 const log = createLogger('ui/profile');
 
@@ -23,7 +24,7 @@ async function copyWithFeedback(btn, text) {
     }, 1000);
 }
 
-/** Generate a friend invitation link and show it in #invitation-link. */
+/** Generate a friend invitation link and show it once in the Invite Links list. */
 export async function generateFriendInviteLink() {
     const actor = await getAdministratorActor();
     const token = await actor.generateFriendInvitation();
@@ -35,22 +36,19 @@ export async function generateFriendInviteLink() {
         return;
     }
     const invitationLink = friendInviteUrl(window.location.origin, token);
-    let expiryText = '';
-    try {
-        const pending = await actor.getPendingInvitations();
-        const match = (pending || []).find((entry) => invitationToken(entry) === token);
-        if (match) expiryText = ` · ${formatInviteExpiry(invitationRecord(match).expiration)}`;
-    } catch (err) {
-        log.warn('Could not read invite expiry:', err);
-    }
     const linkEl = document.getElementById('invitation-link');
     if (linkEl) {
-        linkEl.textContent = invitationLink + expiryText;
-        linkEl.dataset.copyUrl = invitationLink;
+        linkEl.textContent = '';
+        delete linkEl.dataset.copyUrl;
     }
     const copyBtn = document.getElementById('copy-invitation-btn');
-    if (copyBtn) copyBtn.classList.remove('hidden');
+    if (copyBtn) copyBtn.classList.add('hidden');
     await updateFriendsList();
+    try {
+        await navigator.clipboard.writeText(invitationLink);
+    } catch (err) {
+        log.warn('Could not copy invite link:', err);
+    }
 }
 
 /** Username edit, copy username/principal/peerid, friend invite/request UI. */
@@ -87,14 +85,24 @@ export function initProfile() {
             const identifier = document.getElementById('friend-identifier-input').value.trim();
             if (!identifier) return;
 
-            const actor = await getAdministratorActor();
-            const result = await actor.sendFriendRequest(identifier);
-            if ('ok' in result) {
-                await showNoticeDialog({ title: 'Friends', message: 'Friend request sent!' });
-                document.getElementById('friend-identifier-input').value = '';
-                await updateFriendsList();
-            } else {
-                await showNoticeDialog({ title: 'Friends', message: 'Error: ' + result.err });
+            try {
+                const actor = await getAdministratorActor();
+                const result = await actor.sendFriendRequest(identifier);
+                if (result && typeof result === 'object' && 'ok' in result) {
+                    await showNoticeDialog({ title: 'Friends', message: 'Friend request sent!' });
+                    document.getElementById('friend-identifier-input').value = '';
+                    await updateFriendsList();
+                } else {
+                    const message = result && typeof result === 'object' && 'err' in result
+                        ? result.err
+                        : 'Could not send friend request';
+                    await showNoticeDialog({ title: 'Friends', message: 'Error: ' + message });
+                }
+            } catch (error) {
+                await showNoticeDialog({
+                    title: 'Friends',
+                    message: 'Error: ' + actionFailureMessage(error, 'Could not send friend request'),
+                });
             }
         });
     }
