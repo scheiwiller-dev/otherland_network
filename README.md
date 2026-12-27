@@ -35,16 +35,14 @@ https://www.youtube.com/@Otherland_Network
 
 `Future Roadmap`
 
-- In-World Text Chat and multi-channel Voice Chat (Global / Channel / Direct)
-- Friendlist with direct calling, messaging, and shared asset/node invites
-- Inventory, Items, and Scarcity mechanisms for an RPG economy
-- Wallet integration to cover ICP cycles/expenses and receive donations
-- Richer Avatar customization, skeletal animations, and granular visibility/permissions management
-- Sandboxed custom in-world scripting and user-made UI panels
-- Live LLM-controlled Replicants via persistent external agent bridges
-- Automated large-world streaming pipelines (KTX2/Draco compression, automatic LOD generation, horizon shells)
-- Standalone user-hosted nodes and pre-recorded movement/gesture macros
-- Autonomous world-stewardship system reserved under the name `cardinal`
+- **Wallet & User-Funded Node Economics:** Wallet tab to fund and top up nodes (plus donations), configurable node-creation cap on `administrator`, user-chosen initial cycle deposits (with a small surplus retained by `administrator`), prepaid dissolution costs so deleting unused nodes is free and refunds remaining cycles, and a tiny recurring directory-listing fee/lease to keep the directory lean.
+- **Protocol Governance & Privacy (ICP-Native):** Token-free Wait-for-Quiet NNS-style governance in `administrator`, opt-in auto-upgrade policies per `user_node`, and near-zero-cycle **vetKeys** envelope encryption for private worlds and future friend-only offline DMs.
+- **Decentralized WebRTC Signaling:** Replace single-server PeerJS reliance with a two-tier signaling transport — Multi-Relay Nostr signaling (0 cycles, configurable relays) as primary, plus per-`user_node` bundled-ICE on-chain signaling as a 100% ICP fallback — alongside a multi-STUN pool and optional custom TURN setting.
+- **Hybrid Manifest + Origin-URL Asset Sync & TreeHouse Export:** Scene manifests with content hashes and `originUrl` metadata so clients load public assets directly from the internet in parallel and stream only missing custom blobs (with automatic TreeHouse/node fallback), plus single-file full TreeHouse export/import and cross-device `userConfig` sync.
+- **Social, Voice & Mobile Polish:** Multi-channel Voice Chat (Global / Channel / Direct) capped to the 20 closest users within 100 m, richer friend calling/messaging/shared asset invites, custom keybindings, user-preferred locomotion modes (with per-node restrictions only), and a dedicated mobile layout, touch-controls, and upload pass.
+- **Richer Avatars, Scripting & Large Worlds:** Skeletal animations, granular visibility/permissions, sandboxed role-gated object triggers and short (≤10 s) scene hooks, automated large-world streaming pipelines (KTX2/Draco compression, automatic LOD generation, horizon shells), and Inventory / Items / Scarcity foundations for an RPG economy.
+- **Living System (`cardinal` & Sovereign Digital Lifeforms):** Autonomous world-stewardship system reserved under the name `cardinal`, canister-native digital lifeforms that can inhabit and own their own `user_node` or TreeHouse, and live LLM-controlled Replicants via persistent external agent bridges.
+- **Longer-Term Extras:** User-made in-world UI panels (Desktop, Mobile, VR), standalone headless self-hosted TreeHouse servers, and pre-recorded movement/gesture macros.
 
 `Setup`
 
