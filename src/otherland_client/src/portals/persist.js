@@ -1,5 +1,6 @@
 import { loadTreehousePortals, saveTreehousePortals } from '../storage/treehouseStore.js';
 import { normalizePortalDefinition } from '../runtime/portals.js';
+import { candidOptionalText, toCandidOptionalText } from './linking.js';
 
 function stored(list = []) {
     return (Array.isArray(list) ? list : [])
@@ -19,6 +20,7 @@ export function portalToCanister(portal) {
         closeRange: item.closeRange,
         linkedPortalId: item.linkedPortalId || '',
         targetNodeId: item.targetNodeId || '',
+        targetPortalId: toCandidOptionalText(item.targetPortalId),
         destinationLabel: item.destinationLabel || '',
         windowWidth: Number(item.windowWidth) > 0 ? Number(item.windowWidth) : 1.6,
         windowHeight: Number(item.windowHeight) > 0 ? Number(item.windowHeight) : 2.4,
@@ -39,6 +41,7 @@ export function portalFromCanister(raw) {
         closeRange: raw.closeRange,
         linkedPortalId: raw.linkedPortalId || null,
         targetNodeId: raw.targetNodeId || null,
+        targetPortalId: candidOptionalText(raw.targetPortalId),
         destinationLabel: raw.destinationLabel,
         windowWidth: raw.windowWidth,
         windowHeight: raw.windowHeight,

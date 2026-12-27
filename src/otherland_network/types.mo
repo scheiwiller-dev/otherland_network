@@ -102,6 +102,8 @@ module {
     closeRange : Float;
     linkedPortalId : Text;
     targetNodeId : Text;
+    // Optional so existing stable portal records upgrade cleanly.
+    targetPortalId : ?Text;
     destinationLabel : Text;
     windowWidth : Float;
     windowHeight : Float;

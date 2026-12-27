@@ -24,6 +24,7 @@ Test.suite("User Node Canister Tests", func() {
       closeRange = 10.0;
       linkedPortalId = "";
       targetNodeId = "demo-node";
+      targetPortalId = null;
       destinationLabel = "Demo";
       windowWidth = 1.2;
       windowHeight = 2.2;

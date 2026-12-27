@@ -101,6 +101,7 @@ type PortalMetadata =
    position: Position;
    rotation: Rotation;
    targetNodeId: text;
+   targetPortalId: opt text;
    windowHeight: float64;
    windowOffset: Position;
    windowWidth: float64;

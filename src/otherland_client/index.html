@@ -696,6 +696,9 @@
             <div id="scene-editor-left-body">
                 <div id="scene-outliner" data-left-panel="outliner">
                     <div class="scene-panel-title">Scene Outliner</div>
+                    <div id="scene-editor-outliner-actions">
+                        <button type="button" id="scene-editor-outliner-delete" disabled title="Select an object to delete">Delete</button>
+                    </div>
                     <div id="scene-outliner-folders"></div>
                 </div>
                 <div id="scene-quick-library" class="hidden" data-left-panel="library">
@@ -783,7 +786,7 @@
                     </div>
                     <div id="scene-editor-actions">
                         <button type="button" id="scene-editor-duplicate">Duplicate</button>
-                        <button type="button" id="scene-editor-delete">Delete</button>
+                        <button type="button" id="scene-editor-delete" disabled title="Select an object to delete">Delete</button>
                     </div>
                 </div>
                 <details id="scene-editor-material" class="scene-editor-material hidden" data-right-panel="material" open>
@@ -865,7 +868,21 @@
                             <option value="dialable">Dialable</option>
                         </select>
                     </label>
+                    <label id="scene-editor-portal-linked-row">Linked Portal
+                        <select id="scene-editor-portal-linked">
+                            <option value="">(None)</option>
+                        </select>
+                    </label>
                     <label>Node id <input type="text" id="scene-editor-portal-node" maxlength="80" placeholder="Canister or world id"></label>
+                    <label id="scene-editor-portal-exit-row">Exit Portal
+                        <select id="scene-editor-portal-exit">
+                            <option value="">Default spawn</option>
+                        </select>
+                    </label>
+                    <label id="scene-editor-portal-exit-manual-row">Exit portal id
+                        <input type="text" id="scene-editor-portal-exit-manual" maxlength="80" placeholder="Optional destination portal id">
+                    </label>
+                    <p id="scene-editor-portal-exit-status" class="scene-editor-placeholder" hidden></p>
                     <label>Label <input type="text" id="scene-editor-portal-label" maxlength="80"></label>
                     <label>Open range <input type="number" id="scene-editor-portal-open" min="1" step="0.5" value="8"></label>
                     <label>Close range <input type="number" id="scene-editor-portal-close" min="1" step="0.5" value="10"></label>
@@ -876,6 +893,7 @@
                     <label>Window Offset Y <input type="number" id="scene-editor-portal-window-y" step="0.05" value="0"></label>
                     <label>Window Offset Z <input type="number" id="scene-editor-portal-window-z" step="0.05" value="0"></label>
                     <button type="button" id="scene-editor-portal-from-object">Use as Portal Door</button>
+                    <button type="button" id="scene-editor-portal-remove">Remove Portal</button>
                     <button type="button" id="scene-editor-portal-directory">World Directory</button>
                 </div>
                 <div id="scene-editor-atmosphere-panel" class="hidden" data-right-panel="atmosphere">

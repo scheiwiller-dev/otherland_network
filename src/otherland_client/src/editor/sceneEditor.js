@@ -39,6 +39,24 @@ import { bindEnvironmentForm, EDITOR_ENV_IDS, writeEnvironmentForm } from '../ui
 import { normalizeColliderMode } from '../khet/pose.js';
 import { showConfirmDialog } from '../ui/dialogs.js';
 import { portalRuntime } from '../runtime/portals.js';
+import {
+    hasEditorSelection,
+    isEditorTypingTarget,
+    shouldHandleEditorDeleteShortcut,
+    syncEditorDeleteButtons,
+} from './deleteSelection.js';
+import {
+    EXIT_PORTAL_DEFAULT,
+    EXIT_PORTAL_MANUAL,
+    applyCrossNodeLink,
+    applySameWorldLink,
+    findHostedPortal,
+    otherWorldPortals,
+    portalOptionLabel,
+    removeHostedPortals,
+    removePortalDefinitions,
+} from '../portals/linking.js';
+import { queryDestinationPortals } from '../portals/destinationQuery.js';
 import { screenRuntime } from '../runtime/screens.js';
 import { replicantRuntime } from '../entities/replicantApi.js';
 import { showAddScreenDialog } from '../ui/screenDialog.js';
@@ -331,7 +349,21 @@ async function applyScreenInspector() {
     refreshHud();
 }
 
+function currentEditorSelection() {
+    return {
+        selectedKhetId: editor.selectedKhetId,
+        selectedPortalId: editor.selectedPortalId,
+        selectedScreenId: editor.selectedScreenId,
+        selectedLightId: editor.selectedLightId,
+    };
+}
+
+function refreshDeleteButtons() {
+    syncEditorDeleteButtons(document, hasEditorSelection(currentEditorSelection()));
+}
+
 function refreshHud() {
+    refreshDeleteButtons();
     const label = document.getElementById('scene-editor-selection');
     if (editor.selectedPortalId && editor.selectedMesh) {
         const portal = portalRuntime.manager?.getPortal(editor.selectedPortalId);
@@ -392,6 +424,7 @@ function refreshHud() {
         writeScreenInspector(null);
         hideMaterialInspector();
         writeBehaviorInspector(null);
+        writePortalInspector(null);
         return;
     }
     writeScreenInspector(null);
@@ -404,11 +437,9 @@ function refreshHud() {
     }
     writeHudPose(meshToKhetPose(editor.selectedMesh));
     writeBehaviorInspector(editor.selectedKhetId);
-    const hosted = [...(portalRuntime.manager?.portals?.values?.() || [])]
-        .find((portal) => portal.definition.hostKhetId === editor.selectedKhetId);
+    const hosted = findHostedPortal(portalRuntime.manager?.definitions?.() || [], editor.selectedKhetId);
     if (hosted) {
-        editor.selectedPortalId = hosted.id;
-        writePortalInspector(hosted);
+        writePortalInspector(portalRuntime.manager?.getPortal(hosted.id), { khetId: editor.selectedKhetId });
     } else {
         writePortalInspector(null, { khetId: editor.selectedKhetId });
     }
@@ -755,6 +786,18 @@ async function applyHistoryCommand(command, direction) {
         await worldLightRuntime.persist();
         return;
     }
+    if (command.type === 'light-delete') {
+        if (direction === 'undo') {
+            const light = worldLightRuntime.manager?.addLight(command.light);
+            if (light?.group) selectLight(light.group);
+        } else {
+            worldLightRuntime.manager?.removeLight(command.light.lightId);
+            clearSelection();
+        }
+        await worldLightRuntime.persist();
+        refreshEditorChrome();
+        return;
+    }
     if (command.type === 'screen-delete') {
         if (direction === 'undo') {
             const screen = screenRuntime.manager?.addScreen(command.screen);
@@ -1058,15 +1101,14 @@ function onPointerUp(event) {
     else clearSelection();
 }
 
-function isTypingTarget(target) {
-    if (!target) return false;
-    const tag = target.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
-}
-
 function onKeyDown(event) {
-    if (!editor.active || isTypingTarget(event.target)) return;
+    if (!editor.active || isEditorTypingTarget(event.target)) return;
     if (typeof event.key !== 'string') return;
+    if (shouldHandleEditorDeleteShortcut(event, { editorActive: editor.active })) {
+        event.preventDefault();
+        deleteSelected();
+        return;
+    }
     const key = event.key.toLowerCase();
     if (key === 'escape') {
         event.preventDefault();
@@ -1588,26 +1630,157 @@ async function applyBehaviorInspector() {
     await persistBehaviors();
 }
 
+function setPortalInspectorRowVisible(id, visible) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.style.display = visible ? '' : 'none';
+}
+
+function fillSelectOptions(select, options, selectedValue) {
+    if (!select) return;
+    const current = selectedValue ?? select.value;
+    select.replaceChildren();
+    for (const option of options) {
+        const el = document.createElement('option');
+        el.value = option.value;
+        el.textContent = option.label;
+        select.appendChild(el);
+    }
+    const hasCurrent = options.some((option) => option.value === current);
+    select.value = hasCurrent ? current : (options[0]?.value ?? '');
+}
+
+function applyPortalDefinitionsToManager(manager, definitions) {
+    if (!manager) return;
+    const next = new Map((definitions || []).map((item) => [item.id, item]));
+    for (const id of [...manager.portals.keys()]) {
+        if (!next.has(id)) manager.removePortal(id, { persist: false });
+    }
+    for (const def of next.values()) {
+        const existing = manager.getPortal(def.id);
+        if (existing) existing.setDefinition(def);
+        else manager.addPortal(def, { persist: false });
+    }
+}
+
+function snapshotPortalDefinitions(manager) {
+    return (manager?.definitions?.() || []).map((item) => ({ ...item }));
+}
+
+function inspectorPortal() {
+    if (editor.selectedPortalId) return portalRuntime.manager?.getPortal(editor.selectedPortalId) || null;
+    const hosted = findHostedPortal(portalRuntime.manager?.definitions?.() || [], editor.selectedKhetId);
+    return hosted ? portalRuntime.manager?.getPortal(hosted.id) || null : null;
+}
+
+async function fillLinkedPortalSelect(portal) {
+    const select = document.getElementById('scene-editor-portal-linked');
+    const def = portal?.definition || portal;
+    const options = [
+        { value: '', label: '(None)' },
+        ...otherWorldPortals(portalRuntime.manager?.definitions?.() || [], def?.id).map((item) => ({
+            value: item.id,
+            label: portalOptionLabel(item),
+        })),
+    ];
+    fillSelectOptions(select, options, def?.linkedPortalId || '');
+}
+
+async function fillExitPortalSelect(portal) {
+    const select = document.getElementById('scene-editor-portal-exit');
+    const manualRow = document.getElementById('scene-editor-portal-exit-manual-row');
+    const status = document.getElementById('scene-editor-portal-exit-status');
+    const def = portal?.definition || portal;
+    const targetNodeId = document.getElementById('scene-editor-portal-node')?.value || def?.targetNodeId || '';
+    const selected = def?.targetPortalId || EXIT_PORTAL_DEFAULT;
+    const baseOptions = [
+        { value: EXIT_PORTAL_DEFAULT, label: 'Default spawn' },
+        { value: EXIT_PORTAL_MANUAL, label: 'Enter portal id…' },
+    ];
+    if (!targetNodeId) {
+        fillSelectOptions(select, baseOptions, selected && selected !== EXIT_PORTAL_MANUAL ? EXIT_PORTAL_MANUAL : selected);
+        if (manualRow) manualRow.style.display = selected ? '' : 'none';
+        const manual = document.getElementById('scene-editor-portal-exit-manual');
+        if (manual && selected) manual.value = selected;
+        if (status) {
+            status.hidden = false;
+            status.textContent = 'Set a destination node to list its portals.';
+        }
+        return;
+    }
+
+    const { nodeSettings } = await import('../runtime/nodeState.js');
+    const { online } = await import('../peermesh.js');
+    const { loadTreehousePortals } = await import('../storage/treehouseStore.js');
+    const { queryUserNodePortals } = await import('../nodeManager.js');
+    const result = await queryDestinationPortals(targetNodeId, {
+        currentNodeId: nodeSettings.nodeId,
+        currentPortals: portalRuntime.manager?.definitions?.() || [],
+        peerPortals: online.portals || [],
+        loadLocalTreehouse: () => loadTreehousePortals(),
+        getActorForNode: async (canisterId) => ({
+            getPortals: async () => queryUserNodePortals(canisterId),
+        }),
+    });
+
+    const remoteOptions = (result.portals || []).map((item) => ({
+        value: item.id,
+        label: portalOptionLabel(item),
+    }));
+    const known = new Set(remoteOptions.map((item) => item.value));
+    const options = [...baseOptions.slice(0, 1), ...remoteOptions, baseOptions[1]];
+    let nextValue = selected || EXIT_PORTAL_DEFAULT;
+    if (selected && !known.has(selected)) nextValue = EXIT_PORTAL_MANUAL;
+    fillSelectOptions(select, options, nextValue);
+    const manual = document.getElementById('scene-editor-portal-exit-manual');
+    if (manual) manual.value = selected && !known.has(selected) ? selected : (manual.value || '');
+    if (manualRow) manualRow.style.display = nextValue === EXIT_PORTAL_MANUAL || !result.ok ? '' : 'none';
+    if (status) {
+        status.hidden = Boolean(result.ok);
+        status.textContent = result.ok
+            ? ''
+            : (result.error || 'Destination portals could not be listed. Enter a portal id if you know it.');
+    }
+}
+
 function writePortalInspector(portal, { khetId = null } = {}) {
     const panel = document.getElementById('scene-editor-portal-inspector');
     if (!panel) return;
+    const hosted = khetId ? findHostedPortal(portalRuntime.manager?.definitions?.() || [], khetId) : null;
+    const activePortal = portal || (hosted ? portalRuntime.manager?.getPortal(hosted.id) : null);
     const propertiesTab = document.querySelector('#scene-editor-right-tabs [data-right-tab="properties"]');
-    const show = Boolean(portal || khetId) && (!propertiesTab || propertiesTab.classList.contains('is-active'));
+    const transformTab = document.querySelector('#scene-editor-right-tabs [data-right-tab="transform"]');
+    const tabOk = !propertiesTab
+        || propertiesTab.classList.contains('is-active')
+        || transformTab?.classList.contains('is-active');
+    const show = Boolean(activePortal || khetId) && tabOk;
     panel.classList.toggle('hidden', !show);
     panel.style.display = show ? 'grid' : 'none';
     const fromObject = document.getElementById('scene-editor-portal-from-object');
-    if (fromObject) fromObject.style.display = khetId && !portal ? 'inline-flex' : 'none';
+    const removeBtn = document.getElementById('scene-editor-portal-remove');
+    if (fromObject) {
+        fromObject.style.display = khetId ? 'inline-flex' : 'none';
+        fromObject.textContent = activePortal && khetId ? 'Edit Portal Door' : 'Use as Portal Door';
+    }
+    if (removeBtn) {
+        removeBtn.style.display = activePortal ? 'inline-flex' : 'none';
+        removeBtn.textContent = khetId || activePortal?.definition?.hostKhetId ? 'Remove Portal Door' : 'Remove Portal';
+    }
     panel.querySelectorAll('label, #scene-editor-portal-directory, .scene-panel-title').forEach((el) => {
         if (el.id === 'scene-editor-portal-from-object') return;
-        el.style.display = portal ? '' : 'none';
+        el.style.display = activePortal ? '' : 'none';
     });
-    if (!show || !portal) return;
-    const def = portal.definition || portal;
+    if (!show || !activePortal) return;
+    const def = activePortal.definition || activePortal;
     const set = (id, value) => {
         const el = document.getElementById(id);
         if (el) el.value = value;
     };
-    set('scene-editor-portal-link', def.linkedPortalId ? 'same-world' : 'cross-node');
+    const uiLink = document.getElementById('scene-editor-portal-link')?.value;
+    const mode = def.linkedPortalId
+        ? 'same-world'
+        : (uiLink === 'same-world' && !def.targetNodeId ? 'same-world' : 'cross-node');
+    set('scene-editor-portal-link', mode);
     set('scene-editor-portal-mode', def.destinationMode || 'fixed');
     set('scene-editor-portal-node', def.targetNodeId || '');
     set('scene-editor-portal-label', def.destinationLabel || '');
@@ -1618,22 +1791,28 @@ function writePortalInspector(portal, { khetId = null } = {}) {
     set('scene-editor-portal-window-x', def.windowOffset?.[0] ?? 0);
     set('scene-editor-portal-window-y', def.windowOffset?.[1] ?? 0);
     set('scene-editor-portal-window-z', def.windowOffset?.[2] ?? 0);
+    setPortalInspectorRowVisible('scene-editor-portal-linked-row', mode === 'same-world');
+    setPortalInspectorRowVisible('scene-editor-portal-exit-row', mode === 'cross-node');
+    setPortalInspectorRowVisible('scene-editor-portal-exit-manual-row', false);
+    const nodeLabel = document.getElementById('scene-editor-portal-node')?.closest('label');
+    if (nodeLabel) nodeLabel.style.display = mode === 'cross-node' ? '' : 'none';
+    if (mode === 'same-world') fillLinkedPortalSelect(activePortal);
+    else fillExitPortalSelect(activePortal);
 }
 
 async function applyPortalInspector({ preview = false } = {}) {
-    if (!editor.selectedPortalId) return;
-    const portal = portalRuntime.manager?.getPortal(editor.selectedPortalId);
+    const manager = portalRuntime.manager;
+    const portal = inspectorPortal();
     if (!portal) return;
+    const beforeList = snapshotPortalDefinitions(manager);
     const before = { ...portal.definition };
     const read = (id) => document.getElementById(id)?.value;
     const link = read('scene-editor-portal-link');
     portal.setDefinition({
         destinationMode: read('scene-editor-portal-mode') || 'fixed',
-        targetNodeId: link === 'cross-node' ? (read('scene-editor-portal-node') || null) : null,
         destinationLabel: read('scene-editor-portal-label') || 'Destination',
         openRange: Number(read('scene-editor-portal-open')) || 8,
         closeRange: Number(read('scene-editor-portal-close')) || 10,
-        linkedPortalId: link === 'same-world' ? (portal.definition.linkedPortalId || portal.definition.id) : null,
         windowWidth: Number(read('scene-editor-portal-window-width')) || 1.2,
         windowHeight: Number(read('scene-editor-portal-window-height')) || 2.2,
         width: Number(read('scene-editor-portal-window-width')) || 1.2,
@@ -1644,13 +1823,38 @@ async function applyPortalInspector({ preview = false } = {}) {
             Number(read('scene-editor-portal-window-z')) || 0,
         ],
     });
-    const after = { ...portal.definition };
+    if (link === 'same-world') {
+        const partnerId = read('scene-editor-portal-linked') || null;
+        applyPortalDefinitionsToManager(manager, applySameWorldLink(manager.definitions(), portal.id, partnerId));
+    } else {
+        const exitSelect = read('scene-editor-portal-exit');
+        const manualId = (read('scene-editor-portal-exit-manual') || '').trim();
+        const targetPortalId = exitSelect === EXIT_PORTAL_MANUAL ? (manualId || null) : (exitSelect || null);
+        applyPortalDefinitionsToManager(manager, applyCrossNodeLink(manager.definitions(), portal.id, {
+            targetNodeId: read('scene-editor-portal-node') || null,
+            targetPortalId,
+        }));
+    }
+    const afterPortal = manager.getPortal(portal.id);
+    const after = { ...(afterPortal?.definition || portal.definition) };
     if (preview) return;
     if (!editor.applyingHistory) {
-        editorHistory.push({ type: 'portal', portalId: portal.id, before, after });
+        const afterList = snapshotPortalDefinitions(manager);
+        const commands = [];
+        const beforeById = new Map(beforeList.map((item) => [item.id, item]));
+        for (const item of afterList) {
+            const prev = beforeById.get(item.id);
+            if (!prev) continue;
+            if (JSON.stringify(prev) !== JSON.stringify(item)) {
+                commands.push({ type: 'portal', portalId: item.id, before: prev, after: item });
+            }
+        }
+        if (commands.length === 1) editorHistory.push(commands[0]);
+        else if (commands.length > 1) editorHistory.push({ type: 'group', label: 'Update portals', commands });
+        else editorHistory.push({ type: 'portal', portalId: portal.id, before, after });
         updateHistoryButtons();
     }
-    writePortalInspector(portal);
+    writePortalInspector(afterPortal || portal, { khetId: editor.selectedKhetId });
     await portalRuntime.commitPortals();
 }
 
@@ -1658,6 +1862,14 @@ async function configureSelectedAsPortal() {
     if (!editor.selectedKhetId || !editor.selectedMesh) return;
     await portalRuntime.ensureModules();
     const manager = portalRuntime.ensure();
+    const existing = findHostedPortal(manager.definitions(), editor.selectedKhetId);
+    if (existing) {
+        const hosted = manager.getPortal(existing.id);
+        if (hosted?.group) selectPortal(hosted.group);
+        setEditorRightTab('properties');
+        writePortalInspector(hosted, { khetId: editor.selectedKhetId });
+        return;
+    }
     const mesh = editor.selectedMesh;
     const portal = manager.addPortal({
         mode: 'door',
@@ -1676,11 +1888,36 @@ async function configureSelectedAsPortal() {
     selectPortal(portal.group);
 }
 
+async function removeSelectedPortal() {
+    const portalId = editor.selectedPortalId
+        || findHostedPortal(portalRuntime.manager?.definitions?.() || [], editor.selectedKhetId)?.id;
+    if (!portalId) return;
+    const confirmed = await showConfirmDialog({
+        title: 'Remove portal',
+        message: 'Remove this portal door from the world?',
+        confirmLabel: 'Remove',
+        danger: true,
+    });
+    if (!confirmed) return;
+    const manager = portalRuntime.manager;
+    applyPortalDefinitionsToManager(manager, removePortalDefinitions(manager?.definitions?.() || [], portalId));
+    if (editor.selectedPortalId === portalId && !editor.selectedKhetId) clearSelection();
+    else {
+        editor.selectedPortalId = null;
+        refreshHud();
+        refreshEditorChrome();
+    }
+    await portalRuntime.commitPortals();
+}
+
 function bindPortalInspector() {
     for (const id of [
         'scene-editor-portal-link',
         'scene-editor-portal-mode',
         'scene-editor-portal-node',
+        'scene-editor-portal-linked',
+        'scene-editor-portal-exit',
+        'scene-editor-portal-exit-manual',
         'scene-editor-portal-label',
         'scene-editor-portal-open',
         'scene-editor-portal-close',
@@ -1701,11 +1938,16 @@ function bindPortalInspector() {
         fromObject.dataset.bound = '1';
         fromObject.addEventListener('click', () => { configureSelectedAsPortal(); });
     }
+    const removeBtn = document.getElementById('scene-editor-portal-remove');
+    if (removeBtn && removeBtn.dataset.bound !== '1') {
+        removeBtn.dataset.bound = '1';
+        removeBtn.addEventListener('click', () => { removeSelectedPortal(); });
+    }
     const directory = document.getElementById('scene-editor-portal-directory');
     if (directory && directory.dataset.bound !== '1') {
         directory.dataset.bound = '1';
         directory.addEventListener('click', async () => {
-            if (!editor.selectedPortalId) return;
+            if (!inspectorPortal()) return;
             const { openPortalDialer } = await import('../portals/dialer.js');
             const entry = await openPortalDialer({ title: 'World Directory' });
             if (!entry) return;
@@ -1907,6 +2149,7 @@ async function addDemoPortals() {
 }
 
 async function deleteSelected() {
+    if (!hasEditorSelection(currentEditorSelection())) return;
     if (editor.selectedScreenId) {
         const confirmed = await showConfirmDialog({
             title: 'Delete screen',
@@ -1922,6 +2165,45 @@ async function deleteSelected() {
         if (snapshot) editorHistory.push({ type: 'screen-delete', screen: snapshot });
         await screenRuntime.persist();
         refreshEditorChrome();
+        refreshDeleteButtons();
+        return;
+    }
+    if (editor.selectedLightId) {
+        const confirmed = await showConfirmDialog({
+            title: 'Delete light',
+            message: 'Delete this light from the world?',
+            confirmLabel: 'Delete',
+            danger: true,
+        });
+        if (!confirmed) return;
+        const snapshot = worldLightRuntime.snapshot(editor.selectedLightId);
+        const lightId = editor.selectedLightId;
+        clearSelection();
+        worldLightRuntime.manager?.removeLight(lightId);
+        if (snapshot) editorHistory.push({ type: 'light-delete', light: snapshot });
+        await worldLightRuntime.persist();
+        refreshEditorChrome();
+        refreshDeleteButtons();
+        return;
+    }
+    if (editor.selectedKhetId) {
+        const khetId = editor.selectedKhetId;
+        const confirmed = await showConfirmDialog({
+            title: 'Delete object',
+            message: 'Delete this placed object from the world?',
+            confirmLabel: 'Delete',
+            danger: true,
+        });
+        if (!confirmed) return;
+        const manager = portalRuntime.manager;
+        const hosted = removeHostedPortals(manager?.definitions?.() || [], khetId);
+        if (manager) applyPortalDefinitionsToManager(manager, hosted);
+        clearSelection();
+        await khetController.removeEntry(khetId);
+        worldController.unloadKhet(khetId, viewerState.scene, viewerState.world);
+        await portalRuntime.commitPortals();
+        await refreshLoadedWorld();
+        refreshDeleteButtons();
         return;
     }
     if (editor.selectedPortalId) {
@@ -1933,24 +2215,13 @@ async function deleteSelected() {
         });
         if (!confirmed) return;
         const portalId = editor.selectedPortalId;
+        const manager = portalRuntime.manager;
         clearSelection();
-        portalRuntime.manager?.removePortal(portalId);
+        applyPortalDefinitionsToManager(manager, removePortalDefinitions(manager?.definitions?.() || [], portalId));
+        await portalRuntime.commitPortals();
         refreshEditorChrome();
-        return;
+        refreshDeleteButtons();
     }
-    if (!editor.selectedKhetId) return;
-    const khetId = editor.selectedKhetId;
-    const confirmed = await showConfirmDialog({
-        title: 'Delete object',
-        message: 'Delete this placed object from the world?',
-        confirmLabel: 'Delete',
-        danger: true,
-    });
-    if (!confirmed) return;
-    clearSelection();
-    await khetController.removeEntry(khetId);
-    worldController.unloadKhet(khetId, viewerState.scene, viewerState.world);
-    await refreshLoadedWorld();
 }
 
 async function afterQuickPlace(placed) {
@@ -2129,6 +2400,11 @@ export async function deleteSelectedKhet({ confirm = true } = {}) {
         return true;
     }
     const khetId = editor.selectedKhetId;
+    const manager = portalRuntime.manager;
+    if (manager) {
+        applyPortalDefinitionsToManager(manager, removeHostedPortals(manager.definitions(), khetId));
+        await portalRuntime.commitPortals();
+    }
     clearSelection();
     await khetController.removeEntry(khetId);
     worldController.unloadKhet(khetId, viewerState.scene, viewerState.world);
