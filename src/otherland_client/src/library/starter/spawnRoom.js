@@ -11,6 +11,7 @@ import { getStarterGlb } from './export.js';
 import {
     getRoomTemplate,
     materialConfigForPiece,
+    offsetTemplateLights,
     offsetTemplatePieces,
 } from './roomTemplates.js';
 import { showPickerDialog } from '../../ui/dialogs.js';
@@ -117,9 +118,34 @@ export async function spawnRoomTemplate(templateId, {
         placed.push(khet);
     }
 
+    const lights = await placeTemplateLights(template, origin);
     const message = `Spawned ${template.name} (${placed.length} pieces).`;
     report(onProgress, message, pieces.length, pieces.length);
-    return { ok: true, cancelled: false, khets: placed, message, template };
+    return { ok: true, cancelled: false, khets: placed, lights, message, template };
+}
+
+async function placeTemplateLights(template, origin = [0, 0, 0]) {
+    const lights = offsetTemplateLights(template?.lights || [], origin);
+    if (!lights.length) return [];
+    try {
+        const { worldLightRuntime } = await import('../../runtime/worldLights.js');
+        worldLightRuntime.ensure();
+        const placed = [];
+        lights.forEach((item, index) => {
+            const lightId = `${template.id}-light-${index + 1}-${Date.now().toString(36)}`;
+            const created = worldLightRuntime.manager.addLight({
+                ...item,
+                lightId,
+                group: template.id,
+            });
+            if (created) placed.push(created);
+        });
+        await worldLightRuntime.persist();
+        return placed;
+    } catch (error) {
+        log.debug('Could not place room template lights:', error);
+        return [];
+    }
 }
 
 export async function restoreSpawnedKhets(snapshots = []) {

@@ -5,8 +5,10 @@ import {
     ROOM_TEMPLATE_IDS,
     getRoomTemplate,
     listRoomTemplates,
+    offsetTemplateLights,
     offsetTemplatePieces,
     requiredTrimeshIds,
+    roomTemplateViewPose,
     validateRoomTemplate,
 } from './roomTemplates.js';
 import { listQuickLibraryRows, QUICK_LIBRARY_TEMPLATES } from './quickLibrary.js';
@@ -50,23 +52,83 @@ describe('starter room templates', () => {
         expect(cozy.pieces.some((piece) => piece.starterId === 'wall-window-4x3')).toBe(true);
         expect(cozy.pieces.some((piece) => piece.starterId === 'furniture-sofa')).toBe(true);
         expect(cozy.pieces.some((piece) => piece.starterId === 'furniture-picture-frame')).toBe(true);
+        expect(cozy.pieces.some((piece) => piece.starterId === 'furniture-chair')).toBe(true);
+        expect(cozy.pieces.some((piece) => piece.starterId === 'wall-window-4x3')).toBe(true);
         expect(cozy.pieces.filter((piece) => piece.role === 'ceiling')).toHaveLength(4);
+        expect(cozy.lights.length).toBeGreaterThan(0);
 
         const gallery = getRoomTemplate('gallery-hall');
-        expect(gallery.pieces.filter((piece) => piece.starterId === 'furniture-picture-frame').length).toBeGreaterThanOrEqual(6);
+        expect(gallery.pieces.filter((piece) => String(piece.starterId).includes('picture')).length).toBeGreaterThanOrEqual(6);
         expect(gallery.pieces.some((piece) => piece.starterId === 'archway-4x3')).toBe(true);
         expect(gallery.pieces.some((piece) => piece.starterId === 'furniture-pedestal')).toBe(true);
+        expect(gallery.pieces.filter((piece) => String(piece.starterId).includes('sculpture')).length).toBe(4);
+        expect(gallery.lights.length).toBeGreaterThan(0);
 
         const courtyard = getRoomTemplate('courtyard-pavilion');
-        expect(courtyard.pieces.some((piece) => piece.starterId === 'walkable-ramp')).toBe(true);
-        expect(courtyard.pieces.some((piece) => piece.starterId === 'straight-stairs')).toBe(true);
+        expect(courtyard.pieces.some((piece) => piece.starterId === 'low-rise-ramp')).toBe(true);
+        expect(courtyard.pieces.some((piece) => piece.starterId === 'low-rise-stairs')).toBe(true);
         expect(courtyard.pieces.some((piece) => piece.starterId === 'railing-4x1')).toBe(true);
         expect(courtyard.pieces.some((piece) => piece.starterId === 'nature-tree')).toBe(true);
+        expect(courtyard.pieces.filter((piece) => piece.starterId === 'overhead-beam-4').length).toBeGreaterThan(8);
+        expect(courtyard.lights.length).toBeGreaterThan(0);
 
         const scifi = getRoomTemplate('sci-fi-deck');
         expect(scifi.pieces.some((piece) => piece.starterId === 'glass-wall-4x3')).toBe(true);
         expect(scifi.pieces.some((piece) => piece.material === 'neon')).toBe(true);
         expect(scifi.pieces.some((piece) => piece.starterId === 'raised-platform-4x4')).toBe(true);
+        expect(scifi.pieces.some((piece) => piece.starterId === 'low-rise-stairs')).toBe(true);
+        expect(scifi.pieces.some((piece) => piece.starterId === 'furniture-console')).toBe(true);
+        expect(scifi.pieces.some((piece) => piece.starterId === 'furniture-chair')).toBe(true);
+        expect(scifi.pieces.some((piece) => piece.starterId === 'skylight-panel-4x4')).toBe(true);
+        expect(scifi.pieces.some((piece) => piece.starterId === 'half-wall-4x1.2')).toBe(false);
+        expect(scifi.lights.length).toBeGreaterThan(0);
+    });
+
+    it('flags mismatched stairs, blocked pictures, missing lights, and sunken props', () => {
+        const courtyard = getRoomTemplate('courtyard-pavilion');
+        const brokenStairs = {
+            ...courtyard,
+            pieces: courtyard.pieces.map((piece) => (
+                piece.starterId === 'low-rise-stairs'
+                    ? { ...piece, starterId: 'straight-stairs' }
+                    : piece
+            )),
+        };
+        expect(validateRoomTemplate(brokenStairs).ok).toBe(false);
+
+        const gallery = getRoomTemplate('gallery-hall');
+        const blocked = {
+            ...gallery,
+            pieces: gallery.pieces.map((piece) => (
+                piece.starterId === 'furniture-picture-grove' && piece.position[0] === 6
+                    ? { ...piece, position: [-2, 1.55, 4] }
+                    : piece
+            )),
+        };
+        expect(validateRoomTemplate(blocked).errors.some((error) => error.includes('window'))).toBe(true);
+
+        const cozy = getRoomTemplate('cozy-room');
+        expect(validateRoomTemplate({ ...cozy, lights: [] }).errors.some((error) => error.includes('light'))).toBe(true);
+
+        const sunken = {
+            ...courtyard,
+            pieces: courtyard.pieces.map((piece) => (
+                piece.starterId === 'nature-tree'
+                    ? { ...piece, position: [piece.position[0], 0, piece.position[2]] }
+                    : piece
+            )),
+        };
+        expect(validateRoomTemplate(sunken).ok).toBe(false);
+    });
+
+    it('frames a spawned room from an elevated overview pose', () => {
+        const template = getRoomTemplate('cozy-room');
+        const pose = roomTemplateViewPose(template, [4, 0, -2]);
+        expect(pose.position[1]).toBeGreaterThan(3);
+        expect(pose.target[0]).toBeCloseTo(4, 0);
+        expect(pose.target[2]).toBeCloseTo(-2, 0);
+        const moved = offsetTemplateLights(template.lights, [4, 0, -2]);
+        expect(moved[0].position[0]).toBeCloseTo(template.lights[0].position[0] + 4);
     });
 
     it('offsets every piece from a spawn origin', () => {

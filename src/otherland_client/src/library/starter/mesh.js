@@ -79,6 +79,9 @@ export function placeBox(group, {
 }) {
     const mesh = boxMesh(width, height, depth, material, name);
     mesh.position.set(x, y + height / 2, z);
+    if (material?.transparent || (material?.emissiveIntensity ?? 0) > 0.05) {
+        mesh.userData.preserveMaterial = true;
+    }
     group.add(mesh);
     return mesh;
 }

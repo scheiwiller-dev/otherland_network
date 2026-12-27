@@ -20,6 +20,8 @@ export {
     ROOM_TEMPLATE_IDS,
     getRoomTemplate,
     listRoomTemplates,
+    offsetTemplateLights,
     offsetTemplatePieces,
+    roomTemplateViewPose,
     validateRoomTemplate,
 } from './roomTemplates.js';

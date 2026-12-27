@@ -14,18 +14,55 @@ export function canInstanceMesh(mesh) {
     return true;
 }
 
+function geometrySignature(geometry) {
+    const position = geometry?.getAttribute?.('position');
+    const index = geometry?.index;
+    const posCount = position?.count || 0;
+    const indexCount = index ? index.count : 0;
+    const samples = [];
+    if (position && posCount > 0) {
+        const picks = [0, Math.floor(posCount / 2), posCount - 1];
+        for (const i of picks) {
+            samples.push(
+                position.getX(i).toFixed(3),
+                position.getY(i).toFixed(3),
+                position.getZ(i).toFixed(3),
+            );
+        }
+    }
+    return [
+        geometry?.type || 'geometry',
+        posCount,
+        indexCount,
+        samples.join(','),
+    ].join(':');
+}
+
 export function instanceKey(mesh) {
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     const size = mesh.geometry.boundingBox.getSize(new THREE.Vector3());
     const color = mesh.material.color?.getHexString?.() || 'plain';
+    const roughness = Number.isFinite(mesh.material.roughness) ? mesh.material.roughness.toFixed(2) : 'na';
+    const metalness = Number.isFinite(mesh.material.metalness) ? mesh.material.metalness.toFixed(2) : 'na';
     return [
-        mesh.geometry.type,
+        geometrySignature(mesh.geometry),
         size.x.toFixed(3),
         size.y.toFixed(3),
         size.z.toFixed(3),
         mesh.material.type,
         color,
+        roughness,
+        metalness,
+        mesh.material.transparent ? 't' : 'o',
     ].join('|');
+}
+
+function sourceGeometryAndMaterial(entry) {
+    const mesh = entry?.mesh;
+    if (!mesh?.geometry || !mesh.material || Array.isArray(mesh.material)) return null;
+    const position = mesh.geometry.getAttribute?.('position');
+    if (!position || position.count < 1) return null;
+    return { geometry: mesh.geometry, material: mesh.material };
 }
 
 export class StaticBatcher {
@@ -74,9 +111,15 @@ export class StaticBatcher {
         }
         for (const [key, list] of groups) {
             if (list.length < 2) continue;
-            const instanced = new THREE.InstancedMesh(list[0].geometry, list[0].material, list.length);
+            const source = sourceGeometryAndMaterial(list[0]);
+            if (!source) continue;
+            const incompatible = list.some((entry) => !sourceGeometryAndMaterial(entry));
+            if (incompatible) continue;
+            const instanced = new THREE.InstancedMesh(source.geometry, source.material, list.length);
             instanced.name = `instance-batch-${this.batches.length}`;
             instanced.userData.instanceKhets = [];
+            instanced.castShadow = Boolean(list[0].mesh.castShadow);
+            instanced.receiveShadow = Boolean(list[0].mesh.receiveShadow);
             instanced.frustumCulled = false;
             list.forEach(({ mesh, khetId }, index) => {
                 mesh.updateWorldMatrix(true, false);

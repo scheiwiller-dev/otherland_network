@@ -27,6 +27,17 @@ export const STRAIGHT_STAIRS_TREAD = STRAIGHT_STAIRS_TOTAL_RUN / STRAIGHT_STAIRS
 export const WALKABLE_RAMP_RISE = 1;
 export const WALKABLE_RAMP_RUN = 4;
 
+/** Low-rise stairs sized for 0.5 m platforms. */
+export const LOW_RISE_STAIRS_STEP_COUNT = 5;
+export const LOW_RISE_STAIRS_TOTAL_RISE = 0.5;
+export const LOW_RISE_STAIRS_TOTAL_RUN = 1.6;
+export const LOW_RISE_STAIRS_RISER = LOW_RISE_STAIRS_TOTAL_RISE / LOW_RISE_STAIRS_STEP_COUNT;
+export const LOW_RISE_STAIRS_TREAD = LOW_RISE_STAIRS_TOTAL_RUN / LOW_RISE_STAIRS_STEP_COUNT;
+
+/** Low-rise ramp: 0.5 m rise over 2 m run. */
+export const LOW_RISE_RAMP_RISE = 0.5;
+export const LOW_RISE_RAMP_RUN = 2;
+
 export function generateFloorTile() {
     const group = starterGroup('floor-tile');
     placeBox(group, {
@@ -58,23 +69,55 @@ export function generateWalkableRamp() {
     return finish(group);
 }
 
-export function generateStraightStairs() {
-    const group = starterGroup('straight-stairs');
-    const steps = STRAIGHT_STAIRS_STEP_COUNT;
-    const rise = STRAIGHT_STAIRS_RISER;
-    const run = STRAIGHT_STAIRS_TREAD;
-    const material = STARTER_MATERIALS.floor();
+function addStairSteps(group, {
+    steps,
+    rise,
+    run,
+    totalRun,
+    width = 2,
+    material,
+}) {
     for (let i = 0; i < steps; i += 1) {
         placeBox(group, {
-            width: 2,
+            width,
             height: rise,
             depth: run,
             material,
             name: `step-${i + 1}`,
             y: i * rise,
-            z: -2 + run / 2 + i * run,
+            z: -totalRun / 2 + run / 2 + i * run,
         });
     }
+}
+
+export function generateStraightStairs() {
+    const group = starterGroup('straight-stairs');
+    addStairSteps(group, {
+        steps: STRAIGHT_STAIRS_STEP_COUNT,
+        rise: STRAIGHT_STAIRS_RISER,
+        run: STRAIGHT_STAIRS_TREAD,
+        totalRun: STRAIGHT_STAIRS_TOTAL_RUN,
+        material: STARTER_MATERIALS.floor(),
+    });
+    return finish(group);
+}
+
+export function generateLowRiseStairs() {
+    const group = starterGroup('low-rise-stairs');
+    addStairSteps(group, {
+        steps: LOW_RISE_STAIRS_STEP_COUNT,
+        rise: LOW_RISE_STAIRS_RISER,
+        run: LOW_RISE_STAIRS_TREAD,
+        totalRun: LOW_RISE_STAIRS_TOTAL_RUN,
+        material: STARTER_MATERIALS.floor(),
+    });
+    return finish(group);
+}
+
+export function generateLowRiseRamp() {
+    const group = starterGroup('low-rise-ramp');
+    const ramp = wedgeMesh(2, LOW_RISE_RAMP_RISE, LOW_RISE_RAMP_RUN, STARTER_MATERIALS.floor(), 'ramp');
+    group.add(ramp);
     return finish(group);
 }
 
@@ -110,15 +153,47 @@ export function generateWallDoorway() {
     placeBox(group, {
         width: openingW, height: 3 - openingH, depth: 0.25, material: wall, name: 'header', y: openingH,
     });
-    placeBox(group, {
+    const leftTrim = placeBox(group, {
         width: 0.08, height: openingH, depth: 0.28, material: trim, name: 'left-trim', x: -openingW / 2,
     });
-    placeBox(group, {
+    const rightTrim = placeBox(group, {
         width: 0.08, height: openingH, depth: 0.28, material: trim, name: 'right-trim', x: openingW / 2,
     });
-    placeBox(group, {
+    const headTrim = placeBox(group, {
         width: openingW + 0.16, height: 0.08, depth: 0.28, material: trim, name: 'head-trim', y: openingH,
     });
+    leftTrim.userData.preserveMaterial = true;
+    rightTrim.userData.preserveMaterial = true;
+    headTrim.userData.preserveMaterial = true;
+    const doorW = openingW - 0.12;
+    const doorH = openingH - 0.08;
+    const hingeX = -openingW / 2 + 0.04;
+    const swing = Math.PI * 0.46;
+    const door = placeBox(group, {
+        width: doorW,
+        height: doorH,
+        depth: 0.05,
+        material: STARTER_MATERIALS.wood(),
+        name: 'door-panel',
+        x: hingeX + (doorW / 2) * Math.cos(swing),
+        z: 0.14 + (doorW / 2) * Math.sin(swing),
+    });
+    door.rotation.y = swing;
+    door.userData.skipCollider = true;
+    door.userData.preserveMaterial = true;
+    const handle = placeBox(group, {
+        width: 0.04,
+        height: 0.12,
+        depth: 0.08,
+        material: STARTER_MATERIALS.brass(),
+        name: 'handle',
+        x: hingeX + (doorW - 0.12) * Math.cos(swing),
+        y: 1.0,
+        z: 0.18 + (doorW - 0.12) * Math.sin(swing),
+    });
+    handle.rotation.y = swing;
+    handle.userData.skipCollider = true;
+    handle.userData.preserveMaterial = true;
     return finish(group);
 }
 
@@ -144,22 +219,27 @@ export function generateWallWindow() {
         width: openingW, height: 3 - (sillY + openingH), depth: 0.25, material: wall, name: 'header-wall',
         y: sillY + openingH,
     });
-    placeBox(group, {
+    const sill = placeBox(group, {
         width: openingW + 0.12, height: 0.08, depth: 0.3, material: trim, name: 'sill', y: sillY - 0.04,
     });
-    placeBox(group, {
+    const head = placeBox(group, {
         width: openingW + 0.12, height: 0.08, depth: 0.3, material: trim, name: 'head', y: sillY + openingH - 0.04,
     });
-    placeBox(group, {
+    const leftFrame = placeBox(group, {
         width: 0.08, height: openingH, depth: 0.3, material: trim, name: 'left-frame', x: -openingW / 2, y: sillY,
     });
-    placeBox(group, {
+    const rightFrame = placeBox(group, {
         width: 0.08, height: openingH, depth: 0.3, material: trim, name: 'right-frame', x: openingW / 2, y: sillY,
     });
-    placeBox(group, {
+    sill.userData.preserveMaterial = true;
+    head.userData.preserveMaterial = true;
+    leftFrame.userData.preserveMaterial = true;
+    rightFrame.userData.preserveMaterial = true;
+    const pane = placeBox(group, {
         width: openingW - 0.08, height: openingH - 0.08, depth: 0.04, material: glass, name: 'glass',
         y: sillY + 0.04,
     });
+    pane.userData.preserveMaterial = true;
     return finish(group);
 }
 
@@ -196,12 +276,12 @@ export function generateArchway() {
     placeBox(group, {
         width: postW, height: 2.2, depth: 0.4, material: stone, name: 'right-post', x: (inner + postW) / 2,
     });
-    const arch = torusMesh(inner / 2, 0.2, stone, 'arch', Math.PI);
-    arch.rotation.z = Math.PI;
+    const arch = torusMesh(inner / 2, 0.16, stone, 'arch', Math.PI);
+    arch.scale.set(1, 0.48, 1);
     arch.position.set(0, 2.2, 0);
     group.add(arch);
     placeBox(group, {
-        width: 4, height: 0.3, depth: 0.4, material: stone, name: 'lintel', y: 2.7,
+        width: 4, height: 0.12, depth: 0.4, material: stone, name: 'lintel', y: 3.04,
     });
     return finish(group);
 }
@@ -247,5 +327,29 @@ export function generateOverheadBeam() {
     placeBox(group, {
         width: 4, height: 0.25, depth: 0.25, material: STARTER_MATERIALS.darkWood(), name: 'beam',
     });
+    return finish(group);
+}
+
+export function generateCeilingLight() {
+    const group = starterGroup('ceiling-light');
+    placeCylinder(group, {
+        radius: 0.22, height: 0.06, material: STARTER_MATERIALS.metal(), name: 'housing',
+    });
+    const glow = placeCylinder(group, {
+        radius: 0.16, height: 0.04, material: STARTER_MATERIALS.glow(), name: 'glow', y: 0.02,
+    });
+    glow.userData.preserveMaterial = true;
+    return finish(group);
+}
+
+export function generateSkylightPanel() {
+    const group = starterGroup('skylight-panel');
+    placeBox(group, {
+        width: 4, height: 0.12, depth: 4, material: STARTER_MATERIALS.metal(), name: 'frame',
+    });
+    const pane = placeBox(group, {
+        width: 3.4, height: 0.04, depth: 3.4, material: STARTER_MATERIALS.glass(), name: 'glass', y: 0.08,
+    });
+    pane.userData.preserveMaterial = true;
     return finish(group);
 }
