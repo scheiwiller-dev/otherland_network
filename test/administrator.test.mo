@@ -114,6 +114,9 @@ Test.suite("Administrator Canister Tests", func() {
     assert (Presence.presenceStatus(now - 60_000_000_000, now) == #online);
     assert (Presence.presenceStatus(now - 300_000_000_000, now) == #away);
     assert (Presence.presenceStatus(now - 1_000_000_000_000, now) == #offline);
+    assert (Presence.sharePresenceWorld(true, true));
+    assert (not Presence.sharePresenceWorld(true, false));
+    assert (Presence.sharePresenceWorld(false, false));
   });
 
   Test.test("Presence - prune drops stale timestamps and stays bounded", func() {

@@ -63,8 +63,33 @@ export async function sendHeartbeat() {
         const actor = await getAdministratorActor();
         if (typeof actor.recordHeartbeat === 'function') {
             await actor.recordHeartbeat();
-            return true;
         }
+        if (typeof actor.recordPresence === 'function') {
+            const { nodeSettings } = await import('./runtime/nodeState.js');
+            const { presenceWorldFromConnection } = await import('./friendWorld.js');
+            const { Principal } = await import('@icp-sdk/core/principal');
+            const match = (nodeSettings.availableNodes || []).find((node) => node.canisterId === nodeSettings.nodeId);
+            const payload = presenceWorldFromConnection({
+                worldConnected: Boolean(nodeSettings.worldConnected),
+                nodeType: nodeSettings.nodeType,
+                nodeId: nodeSettings.nodeId || '',
+                owner: nodeSettings.nodeOwnerPrincipal || match?.owner || '',
+                title: match?.title || (nodeSettings.nodeType === 0 || nodeSettings.nodeType === 1 ? 'TreeHouse' : ''),
+            });
+            const asPrincipal = (value) => {
+                try {
+                    return value ? [Principal.fromText(value)] : [];
+                } catch {
+                    return [];
+                }
+            };
+            await actor.recordPresence({
+                ...payload,
+                nodeId: asPrincipal(payload.nodeId[0]),
+                owner: asPrincipal(payload.owner[0]),
+            });
+        }
+        return typeof actor.recordHeartbeat === 'function' || typeof actor.recordPresence === 'function';
     } catch (error) {
         log.warn('Presence heartbeat failed:', error);
     }
@@ -88,6 +113,7 @@ export async function fetchFriendPresence() {
             principal: row.friend?.toText ? row.friend.toText() : String(row.friend || ''),
             lastSeenMs: lastSeenToMs(row.lastSeen),
             status: candidStatusKey(row.status),
+            world: row.world,
         }));
         return lastPresence;
     } catch (error) {

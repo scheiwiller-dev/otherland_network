@@ -144,6 +144,8 @@ export async function connectRemoteTreehouseWorld(peerId, { label } = {}) {
         peerId: id,
         label: visitLabel,
         lastVisitedAt: Date.now(),
+        ownerPrincipal: nodeSettings.nodeOwnerPrincipal || '',
+        ownerUsername: nodeSettings.nodeOwnerUsername || '',
     });
     await refreshConnectionUi();
     return currentSnapshot();

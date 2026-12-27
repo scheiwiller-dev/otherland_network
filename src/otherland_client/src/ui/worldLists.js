@@ -1,15 +1,18 @@
 /** Render the TreeHouse and Network Nodes tables, owner highlights, and pagination. */
 import { nodeSettings } from '../runtime/nodeState.js';
 import { user } from '../runtime/userState.js';
-import { nodeHeading, ownerLine } from '../nodeListLabel.js';
+import { nodeHeading, nodePrincipalSubtext, ownerLine } from '../nodeListLabel.js';
 import { nodeDirectoryRow } from '../nodeDirectory.js';
 import { paginateList } from '../listPagination.js';
 import { isOwnedNode, isOwnedTreehouse, ownerBadgeHtml, ownerRowClass } from '../ownerHighlight.js';
 import { buildTreehouseEntries, treehouseEntryConnected } from '../treehouseDirectory.js';
+import { applyTreehouseFriendMeta } from '../treehouseHosts.js';
 import { loadVisitedTreehouses, forgetVisitedTreehouse } from '../visitedTreehouses.js';
 import { connectButtonLabel } from '../worldConnection.js';
 import { currentWorldConnection } from '../worldConnectionRuntime.js';
+import { applyListFilter, getListFilter } from '../listFilters.js';
 import { showConfirmDialog } from './dialogs.js';
+import { refreshFilterButtons, showListFilterDialog } from './listFilterDialog.js';
 
 const TREEHOUSE_COLUMNS = ['TreeHouse', 'Host', 'Status', 'Connect'];
 const NODE_COLUMNS = ['Node', 'Owner', 'Cycles', 'Status', 'Connect'];
@@ -20,6 +23,7 @@ let lastTreehouseFocus = '';
 let lastNodeFocus = '';
 let treehouseRenderId = 0;
 let nodeRenderId = 0;
+let controlsBound = false;
 
 function invitePeerId() {
     if (typeof window === 'undefined') return '';
@@ -92,6 +96,10 @@ function statusBadge(statusKey, label) {
     return span;
 }
 
+function friendBadgeHtml() {
+    return '<span class="friend-pill">Friend</span>';
+}
+
 export function refreshWorldActionButtons() {
     if (typeof document === 'undefined') return;
     const connection = currentWorldConnection();
@@ -121,7 +129,7 @@ export function refreshWorldActionButtons() {
     }
 }
 
-async function treehouseStatusFor(entry) {
+async function treehouseStatusFor(entry, connection) {
     const { deriveWorldStatus, worldStatusLabel } = await import('../worldStatus.js');
     const { loadTreehouseLifecycle } = await import('../storage/treehouseStore.js');
     if (entry.kind === 'own') {
@@ -134,7 +142,34 @@ async function treehouseStatusFor(entry) {
         });
         return { statusKey: status, label: worldStatusLabel(status) };
     }
-    return { statusKey: 'online', label: 'Online' };
+    if (treehouseEntryConnected(entry, connection)) {
+        return { statusKey: 'online', label: 'Online' };
+    }
+    return { statusKey: 'offline', label: 'Offline' };
+}
+
+async function friendLookup() {
+    const principals = new Set();
+    const usernames = new Map();
+    try {
+        const { online } = await import('../peermesh.js');
+        for (const principal of online.friendPrincipals || []) principals.add(principal);
+    } catch {
+        // Friends may not be loaded yet.
+    }
+    try {
+        const { getAdministratorActor } = await import('../nodeManager.js');
+        const { lookupPersonLabel } = await import('../principalLabel.js');
+        const actor = await getAdministratorActor();
+        const { Principal } = await import('@icp-sdk/core/principal');
+        for (const principal of principals) {
+            const label = await lookupPersonLabel(actor, Principal.fromText(principal));
+            if (label.secondary) usernames.set(principal, label.primary);
+        }
+    } catch {
+        // Username lookup is optional for TreeHouse rows.
+    }
+    return { principals, usernames };
 }
 
 export async function renderTreehouseList() {
@@ -143,28 +178,46 @@ export async function renderTreehouseList() {
     const renderId = ++treehouseRenderId;
 
     const inviteId = invitePeerId();
-    const entries = buildTreehouseEntries({
+    const built = buildTreehouseEntries({
         invitePeerId: inviteId,
         inviteLabel: inviteId ? undefined : '',
         visited: loadVisitedTreehouses(),
     });
+    const friends = await friendLookup();
+    const entries = applyTreehouseFriendMeta(built, {
+        friendPrincipals: friends.principals,
+        friendUsernames: friends.usernames,
+    });
     const connection = currentWorldConnection();
-    const focusIndex = entries.findIndex((entry) => treehouseEntryConnected(entry, connection));
-    const focusKey = focusIndex >= 0 ? entries[focusIndex].id : '';
+    const statuses = await Promise.all(entries.map((entry) => treehouseStatusFor(entry, connection)));
+    const decorated = entries.map((entry, index) => ({
+        ...entry,
+        statusKey: statuses[index].statusKey,
+        statusLabel: statuses[index].label,
+        name: entry.label,
+        owned: isOwnedTreehouse(entry),
+    }));
+    const filtered = applyListFilter(decorated, getListFilter('treehouse'), {
+        nameOf: (entry) => entry.label,
+        statusOf: (entry) => entry.statusKey,
+        ownedOf: (entry) => entry.owned,
+        searchOf: (entry) => [entry.label, entry.host, entry.peerId, entry.ownerUsername, entry.ownerPrincipal],
+    });
+    const focusIndex = filtered.findIndex((entry) => treehouseEntryConnected(entry, connection));
+    const focusKey = focusIndex >= 0 ? filtered[focusIndex].id : '';
     const shouldFocus = Boolean(focusKey) && focusKey !== lastTreehouseFocus;
     lastTreehouseFocus = focusKey;
-    const page = paginateList(entries, treehousePage, { focusIndex: shouldFocus ? focusIndex : -1 });
+    const page = paginateList(filtered, treehousePage, { focusIndex: shouldFocus ? focusIndex : -1 });
     treehousePage = page.page;
-    const statuses = await Promise.all(page.items.map((entry) => treehouseStatusFor(entry)));
     if (renderId !== treehouseRenderId) return;
 
     ensureTable(table, TREEHOUSE_COLUMNS);
     clearDataRows(table);
 
-    page.items.forEach((entry, index) => {
+    page.items.forEach((entry) => {
         const tr = document.createElement('tr');
         tr.dataset.treehouseId = entry.id;
-        const owned = isOwnedTreehouse(entry);
+        const owned = entry.owned;
         if (owned) tr.classList.add(ownerRowClass(true));
         if (treehouseEntryConnected(entry, connection)) tr.classList.add('is-connected-row');
 
@@ -172,13 +225,13 @@ export async function renderTreehouseList() {
         tdName.textContent = entry.label;
         if (owned) tdName.insertAdjacentHTML('beforeend', ` ${ownerBadgeHtml(true)}`);
         if (entry.invite) tdName.insertAdjacentHTML('beforeend', ' <span class="invite-pill">Invite</span>');
+        if (entry.friend) tdName.insertAdjacentHTML('beforeend', ` ${friendBadgeHtml()}`);
         tr.appendChild(tdName);
 
         appendOwnerCell(tr, entry.host, false);
 
-        const status = statuses[index];
         const tdStatus = document.createElement('td');
-        tdStatus.appendChild(statusBadge(status.statusKey, status.label));
+        tdStatus.appendChild(statusBadge(entry.statusKey, entry.statusLabel));
         tr.appendChild(tdStatus);
 
         const tdConnect = document.createElement('td');
@@ -186,6 +239,7 @@ export async function renderTreehouseList() {
         const connected = treehouseEntryConnected(entry, connection);
         const button = document.createElement('button');
         button.type = 'button';
+        button.className = 'connect-btn';
         button.textContent = connectButtonLabel(connected);
         button.addEventListener('click', async () => {
             const { toggleTreehouseConnection } = await import('../worldConnectionRuntime.js');
@@ -234,19 +288,44 @@ export async function renderNodeList() {
     const nodes = Array.isArray(nodeSettings.availableNodes) ? nodeSettings.availableNodes : [];
     const connection = currentWorldConnection();
     const userPrincipal = user.getUserPrincipal();
-    const focusIndex = nodes.findIndex((node) => (
-        connection.worldConnected
-        && (connection.nodeType === 2 || connection.nodeType === 3)
-        && node.canisterId === connection.nodeId
-    ));
-    const focusKey = focusIndex >= 0 ? nodes[focusIndex].canisterId : '';
-    const shouldFocus = Boolean(focusKey) && focusKey !== lastNodeFocus;
-    lastNodeFocus = focusKey;
-    const page = paginateList(nodes, nodePage, { focusIndex: shouldFocus ? focusIndex : -1 });
-    nodePage = page.page;
-
     const { knownNodeLifecycle, currentLifecycle } = await import('../worldRuntime.js');
     if (renderId !== nodeRenderId) return;
+
+    const decorated = nodes.map((node) => {
+        const owned = isOwnedNode(node, {
+            userPrincipal,
+            ownedIds: nodeSettings.userOwnedNodes || [],
+        });
+        const connected = connection.worldConnected
+            && (connection.nodeType === 2 || connection.nodeType === 3)
+            && connection.nodeId === node.canisterId;
+        const known = knownNodeLifecycle(node.canisterId);
+        const currentPhase = connected ? currentLifecycle().phase : known?.phase;
+        const row = nodeDirectoryRow(node, {
+            phase: currentPhase || known?.phase || 'live',
+            reachable: node.cycles !== null,
+        });
+        return {
+            ...node,
+            owned,
+            connected,
+            row,
+            statusKey: row.statusKey,
+            name: nodeHeading(node),
+        };
+    });
+    const filtered = applyListFilter(decorated, getListFilter('nodes'), {
+        nameOf: (entry) => entry.name,
+        statusOf: (entry) => entry.statusKey,
+        ownedOf: (entry) => entry.owned,
+        searchOf: (entry) => [entry.name, entry.title, entry.canisterId, entry.username, entry.owner],
+    });
+    const focusIndex = filtered.findIndex((node) => node.connected);
+    const focusKey = focusIndex >= 0 ? filtered[focusIndex].canisterId : '';
+    const shouldFocus = Boolean(focusKey) && focusKey !== lastNodeFocus;
+    lastNodeFocus = focusKey;
+    const page = paginateList(filtered, nodePage, { focusIndex: shouldFocus ? focusIndex : -1 });
+    nodePage = page.page;
 
     ensureTable(table, NODE_COLUMNS);
     clearDataRows(table);
@@ -254,56 +333,53 @@ export async function renderNodeList() {
     for (const node of page.items) {
         const tr = document.createElement('tr');
         tr.dataset.canisterId = node.canisterId;
-        const owned = isOwnedNode(node, {
-            userPrincipal,
-            ownedIds: nodeSettings.userOwnedNodes || [],
-        });
-        if (owned) tr.classList.add(ownerRowClass(true));
-        const connected = connection.worldConnected
-            && (connection.nodeType === 2 || connection.nodeType === 3)
-            && connection.nodeId === node.canisterId;
-        if (connected) tr.classList.add('is-connected-row');
+        if (node.owned) tr.classList.add(ownerRowClass(true));
+        if (node.connected) tr.classList.add('is-connected-row');
 
         const tdId = document.createElement('td');
         const heading = nodeHeading(node);
         tdId.textContent = heading;
-        if (heading === node.canisterId) tdId.className = 'principal-id';
-        if (owned) tdId.insertAdjacentHTML('beforeend', ` ${ownerBadgeHtml(true)}`);
+        tdId.title = node.canisterId || heading;
+        const subtext = nodePrincipalSubtext(node);
+        if (subtext) {
+            const small = document.createElement('div');
+            small.className = 'principal-id';
+            small.textContent = subtext;
+            tdId.appendChild(small);
+        } else if (heading === node.canisterId) {
+            tdId.className = 'principal-id';
+        }
+        if (node.owned) tdId.insertAdjacentHTML('beforeend', ` ${ownerBadgeHtml(true)}`);
         tr.appendChild(tdId);
 
         const tdOwner = document.createElement('td');
         tdOwner.textContent = ownerLine(node);
         tr.appendChild(tdOwner);
 
-        const known = knownNodeLifecycle(node.canisterId);
-        const currentPhase = connected ? currentLifecycle().phase : known?.phase;
-        const row = nodeDirectoryRow(node, {
-            phase: currentPhase || known?.phase || 'live',
-            reachable: node.cycles !== null,
-        });
-
         const tdCycles = document.createElement('td');
-        tdCycles.textContent = row.cycles;
+        tdCycles.textContent = node.row.cycles;
         tr.appendChild(tdCycles);
 
         const tdStatus = document.createElement('td');
-        tdStatus.appendChild(statusBadge(row.statusKey, row.status));
+        tdStatus.appendChild(statusBadge(node.row.statusKey, node.row.status));
         tr.appendChild(tdStatus);
 
         const tdConnect = document.createElement('td');
+        tdConnect.className = 'row-actions';
         const connectNodeBtn = document.createElement('button');
         connectNodeBtn.type = 'button';
-        connectNodeBtn.textContent = connectButtonLabel(connected);
+        connectNodeBtn.className = 'connect-btn';
+        connectNodeBtn.textContent = connectButtonLabel(node.connected);
         connectNodeBtn.addEventListener('click', async () => {
             const { toggleNodeConnection } = await import('../worldConnectionRuntime.js');
-            await toggleNodeConnection({ ...node, owned });
+            await toggleNodeConnection({ ...node, owned: node.owned });
         });
         tdConnect.appendChild(connectNodeBtn);
         tr.appendChild(tdConnect);
         table.appendChild(tr);
     }
 
-    table.style.display = nodes.length > 0 ? 'block' : 'none';
+    table.style.display = filtered.length > 0 ? 'block' : 'none';
     const list = document.getElementById('node-list');
     if (list) list.style.display = 'block';
     renderPager('node-pagination', page, (nextPage) => {
@@ -312,7 +388,32 @@ export async function renderNodeList() {
     });
 }
 
+export function bindWorldListControls() {
+    if (controlsBound || typeof document === 'undefined') return;
+    controlsBound = true;
+    const treehouseFilter = document.getElementById('treehouse-filter-btn');
+    if (treehouseFilter) {
+        treehouseFilter.addEventListener('click', async () => {
+            const next = await showListFilterDialog('treehouse', { title: 'Filter TreeHouses' });
+            if (!next) return;
+            treehousePage = 1;
+            renderTreehouseList();
+        });
+    }
+    const nodeFilter = document.getElementById('node-filter-btn');
+    if (nodeFilter) {
+        nodeFilter.addEventListener('click', async () => {
+            const next = await showListFilterDialog('nodes', { title: 'Filter Network Nodes' });
+            if (!next) return;
+            nodePage = 1;
+            renderNodeList();
+        });
+    }
+    refreshFilterButtons();
+}
+
 export function renderWorldLists() {
+    bindWorldListControls();
     renderTreehouseList();
     renderNodeList();
     refreshWorldActionButtons();

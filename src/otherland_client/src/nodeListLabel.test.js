@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nodeHeading, ownerLine } from './nodeListLabel.js';
+import { nodeHeading, nodePrincipalSubtext, ownerLine } from './nodeListLabel.js';
 
 const canisterId = 'aaaaa-aa';
 const owner = '2vxsx-fae';
@@ -9,6 +9,9 @@ describe('node list labels', () => {
         expect(nodeHeading({ title: ' North dock ', canisterId })).toBe('North dock');
         expect(nodeHeading({ title: '   ', canisterId })).toBe(canisterId);
         expect(nodeHeading({ title: '', canisterId })).toBe(canisterId);
+        expect(nodeHeading({ title: ['North dock'], canisterId })).toBe('North dock');
+        expect(nodePrincipalSubtext({ title: 'North dock', canisterId })).toBe(canisterId);
+        expect(nodePrincipalSubtext({ title: '', canisterId })).toBe('');
     });
 
     it('shows a registered username and falls back to the owner principal', () => {

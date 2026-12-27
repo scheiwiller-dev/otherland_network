@@ -35,8 +35,8 @@ describe('visited TreeHouse history', () => {
 
         const loaded = loadVisitedTreehouses(storage);
         expect(loaded).toEqual([
-            { peerId: 'peer-bbb', label: 'Bea TreeHouse', lastVisitedAt: 2000 },
-            { peerId: 'peer-aaa', label: 'Ada TreeHouse', lastVisitedAt: 1000 },
+            { peerId: 'peer-bbb', label: 'Bea TreeHouse', lastVisitedAt: 2000, ownerPrincipal: '', ownerUsername: '' },
+            { peerId: 'peer-aaa', label: 'Ada TreeHouse', lastVisitedAt: 1000, ownerPrincipal: '', ownerUsername: '' },
         ]);
         expect(JSON.parse(storage.data[VISITED_TREEHOUSES_KEY])).toHaveLength(2);
     });
@@ -46,7 +46,7 @@ describe('visited TreeHouse history', () => {
         rememberVisitedTreehouse({ peerId: 'peer-aaa', label: 'Old', lastVisitedAt: 1 }, storage);
         rememberVisitedTreehouse({ peerId: 'peer-aaa', label: 'New label', lastVisitedAt: 9 }, storage);
         expect(loadVisitedTreehouses(storage)).toEqual([
-            { peerId: 'peer-aaa', label: 'New label', lastVisitedAt: 9 },
+            { peerId: 'peer-aaa', label: 'New label', lastVisitedAt: 9, ownerPrincipal: '', ownerUsername: '' },
         ]);
 
         forgetVisitedTreehouse('peer-aaa', storage);

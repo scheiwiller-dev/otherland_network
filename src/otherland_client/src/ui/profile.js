@@ -5,7 +5,7 @@ import { applyUsername } from '../usernameSync.js';
 import { showNoticeDialog } from './dialogs.js';
 import { updateFriendsList, confirmBlockUser } from '../friends.js';
 import { startPresenceHeartbeat } from '../friendsPresence.js';
-import { formatInviteExpiry, invitationRecord, invitationToken } from '../inviteLinks.js';
+import { formatInviteExpiry, friendInviteUrl, invitationRecord, invitationToken, inviteCopyText } from '../inviteLinks.js';
 import { Principal } from '@icp-sdk/core/principal';
 import { isCopyablePeerId } from '../peerDisplay.js';
 import { createLogger } from '../utils/logger.js';
@@ -34,7 +34,7 @@ export async function generateFriendInviteLink() {
         });
         return;
     }
-    const invitationLink = `${window.location.origin}/?invite=${token}`;
+    const invitationLink = friendInviteUrl(window.location.origin, token);
     let expiryText = '';
     try {
         const pending = await actor.getPendingInvitations();
@@ -43,7 +43,11 @@ export async function generateFriendInviteLink() {
     } catch (err) {
         log.warn('Could not read invite expiry:', err);
     }
-    document.getElementById('invitation-link').textContent = invitationLink + expiryText;
+    const linkEl = document.getElementById('invitation-link');
+    if (linkEl) {
+        linkEl.textContent = invitationLink + expiryText;
+        linkEl.dataset.copyUrl = invitationLink;
+    }
     const copyBtn = document.getElementById('copy-invitation-btn');
     if (copyBtn) copyBtn.classList.remove('hidden');
     await updateFriendsList();
@@ -59,7 +63,6 @@ export function initProfile() {
         });
     }
     const invitationLinkBtn = document.getElementById('invitationLinkBtn');
-    const addFriendBtn = document.getElementById('add-friend-btn');
 
     if (invitationLinkBtn) {
         invitationLinkBtn.addEventListener('click', () => generateFriendInviteLink());
@@ -67,7 +70,9 @@ export function initProfile() {
     const copyInvitationBtn = document.getElementById('copy-invitation-btn');
     if (copyInvitationBtn) {
         copyInvitationBtn.addEventListener('click', async () => {
-            const link = document.getElementById('invitation-link').textContent;
+            const linkEl = document.getElementById('invitation-link');
+            const displayed = linkEl?.textContent || '';
+            const link = inviteCopyText(displayed, linkEl?.dataset?.copyUrl || '');
             if (!link) return;
             try {
                 await copyWithFeedback(copyInvitationBtn, link);
@@ -76,13 +81,6 @@ export function initProfile() {
             }
         });
     }
-    if (addFriendBtn) {
-        addFriendBtn.addEventListener('click', () => {
-            document.getElementById('add-friend-row').classList.remove('hidden');
-            addFriendBtn.classList.add('hidden');
-        });
-    }
-
     const sendFriendRequestBtn = document.getElementById('send-friend-request-btn');
     if (sendFriendRequestBtn) {
         sendFriendRequestBtn.addEventListener('click', async () => {
@@ -94,21 +92,10 @@ export function initProfile() {
             if ('ok' in result) {
                 await showNoticeDialog({ title: 'Friends', message: 'Friend request sent!' });
                 document.getElementById('friend-identifier-input').value = '';
-                document.getElementById('add-friend-row').classList.add('hidden');
-                if (addFriendBtn) addFriendBtn.classList.remove('hidden');
                 await updateFriendsList();
             } else {
                 await showNoticeDialog({ title: 'Friends', message: 'Error: ' + result.err });
             }
-        });
-    }
-
-    const cancelAddFriendBtn = document.getElementById('cancel-add-friend-btn');
-    if (cancelAddFriendBtn) {
-        cancelAddFriendBtn.addEventListener('click', () => {
-            document.getElementById('friend-identifier-input').value = '';
-            document.getElementById('add-friend-row').classList.add('hidden');
-            if (addFriendBtn) addFriendBtn.classList.remove('hidden');
         });
     }
 
@@ -135,10 +122,19 @@ export function initProfile() {
 
             try {
                 const actor = await getOwnUserNodeActor();
+                let administrator = null;
+                try {
+                    administrator = await getAdministratorActor();
+                } catch {
+                    administrator = null;
+                }
+                const principalText = user.getUserPrincipal();
                 const outcome = await applyUsername(newUsername, {
                     actor,
                     storage: localStorage,
                     user,
+                    administrator,
+                    principal: principalText ? Principal.fromText(principalText) : null,
                 });
                 if (!outcome.ok) {
                     errorEl.textContent = outcome.message;

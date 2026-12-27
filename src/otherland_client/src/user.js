@@ -152,6 +152,23 @@ export async function setupUsername() {
             localStorage.setItem('usernameSynced', currentUsername);
             user.setUserName(currentUsername);
             log.info('Username loaded:', currentUsername);
+            try {
+                const { getAdministratorActor } = await import('./nodeManager.js');
+                const { ensureAdministratorUsername } = await import('./usernameSync.js');
+                const { Principal } = await import('@icp-sdk/core/principal');
+                const administrator = await getAdministratorActor();
+                const principalText = user.getUserPrincipal();
+                if (principalText) {
+                    await ensureAdministratorUsername({
+                        administrator,
+                        principal: Principal.fromText(principalText),
+                        storage: localStorage,
+                        username: currentUsername,
+                    });
+                }
+            } catch (error) {
+                log.warn('Could not register username on Administrator:', error);
+            }
             return true;  // username ready
         }
 
@@ -164,6 +181,23 @@ export async function setupUsername() {
                     storage: localStorage,
                     notify: (message) => showNoticeDialog({ title: 'Username', message: 'Error: ' + message }),
                 });
+            }
+            try {
+                const { getAdministratorActor } = await import('./nodeManager.js');
+                const { ensureAdministratorUsername } = await import('./usernameSync.js');
+                const { Principal } = await import('@icp-sdk/core/principal');
+                const administrator = await getAdministratorActor();
+                const principalText = user.getUserPrincipal();
+                if (principalText) {
+                    await ensureAdministratorUsername({
+                        administrator,
+                        principal: Principal.fromText(principalText),
+                        storage: localStorage,
+                        username: storedUsername,
+                    });
+                }
+            } catch (error) {
+                log.warn('Could not register stored username on Administrator:', error);
             }
             log.info('Username loaded from this browser:', storedUsername);
             return true;

@@ -16,10 +16,14 @@ function normalizeEntry(entry) {
     if (!peerId) return null;
     const label = String(entry?.label || '').trim() || `TreeHouse ${peerId.slice(0, 8)}`;
     const lastVisitedAt = Number(entry?.lastVisitedAt);
+    const ownerPrincipal = String(entry?.ownerPrincipal || '').trim();
+    const ownerUsername = String(entry?.ownerUsername || '').trim();
     return {
         peerId,
         label,
         lastVisitedAt: Number.isFinite(lastVisitedAt) && lastVisitedAt > 0 ? lastVisitedAt : 0,
+        ownerPrincipal,
+        ownerUsername,
     };
 }
 
@@ -50,8 +54,21 @@ function saveVisitedTreehouses(entries, storage) {
     return entries;
 }
 
-export function rememberVisitedTreehouse({ peerId, label, lastVisitedAt = Date.now() } = {}, storage) {
-    const next = normalizeEntry({ peerId, label, lastVisitedAt });
+export function rememberVisitedTreehouse({
+    peerId,
+    label,
+    lastVisitedAt = Date.now(),
+    ownerPrincipal = '',
+    ownerUsername = '',
+} = {}, storage) {
+    const previous = loadVisitedTreehouses(storage).find((entry) => entry.peerId === String(peerId || '').trim());
+    const next = normalizeEntry({
+        peerId,
+        label,
+        lastVisitedAt,
+        ownerPrincipal: ownerPrincipal || previous?.ownerPrincipal || '',
+        ownerUsername: ownerUsername || previous?.ownerUsername || '',
+    });
     if (!next) return loadVisitedTreehouses(storage);
     const current = loadVisitedTreehouses(storage).filter((entry) => entry.peerId !== next.peerId);
     current.unshift(next);

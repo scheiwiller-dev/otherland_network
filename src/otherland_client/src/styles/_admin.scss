@@ -222,15 +222,28 @@
 }
 
 #main-menu #profile-tab #block-user-row,
+#main-menu #profile-tab #add-friend-row,
 #main-menu #otherland-tab #request-node-access-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   align-items: center;
-  margin: 12px 0;
+  margin: 0;
+  flex: 0 0 auto;
+  width: max-content;
 }
 
 #main-menu #profile-tab #block-user-input,
+#main-menu #profile-tab #friend-identifier-input {
+  width: 220px;
+  min-width: 180px;
+  padding: 8px;
+  background: #222;
+  color: $secondary-color;
+  border: 1px solid $primary-color;
+  border-radius: 5px;
+}
+
 #main-menu #otherland-tab #request-node-access-input {
   min-width: min(280px, 100%);
   padding: 8px;

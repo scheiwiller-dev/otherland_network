@@ -3,6 +3,8 @@ import {
     formatInviteExpiry,
     invitationRecord,
     invitationToken,
+    friendInviteUrl,
+    inviteCopyText,
     invitePath,
     isLegacyInviteToken,
 } from './inviteLinks.js';
@@ -24,5 +26,12 @@ describe('invite link helpers', () => {
         const entry = ['tok', { inviter: 'aaaaa-aa', expiration: 9 }];
         expect(invitationToken(entry)).toBe('tok');
         expect(invitationRecord(entry).expiration).toBe(9);
+    });
+
+    it('copies only the clean invite URL and strips expiry text', () => {
+        const url = 'https://otherland.example/?invite=abc123';
+        expect(inviteCopyText(`${url} · Expires 12/27/2026, 3:00:00 PM`)).toBe(url);
+        expect(inviteCopyText(`${url} · Expiry unknown`)).toBe(url);
+        expect(friendInviteUrl('https://otherland.example/', 'abc123')).toBe(url);
     });
 });

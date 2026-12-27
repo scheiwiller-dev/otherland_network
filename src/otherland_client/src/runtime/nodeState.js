@@ -1,4 +1,5 @@
 import { loadLocalKhets, saveLocalKhets as persistLocalKhets } from '../storage/treehouseStore.js';
+import { saveTreehouseHosting, treehouseHostingOpen } from '../treehouseHosting.js';
 
 export const NODE_TYPE = {
     OWN_TREEHOUSE: 0,
@@ -17,6 +18,20 @@ export const nodeSettings = {
 
     init() {
         this.localKhets = loadLocalKhets();
+        this.restoreTreehouseHosting();
+    },
+
+    restoreTreehouseHosting() {
+        this.peerNetworkAllowed = treehouseHostingOpen();
+        this.syncHostingButtons();
+    },
+
+    syncHostingButtons() {
+        if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+        const toggle = document.getElementById('toggle-p2p-btn');
+        const share = document.getElementById('share-th-link-btn');
+        if (toggle) toggle.innerHTML = this.peerNetworkAllowed ? 'Close TreeHouse' : 'Open TreeHouse';
+        if (share) share.style.display = this.peerNetworkAllowed ? 'block' : 'none';
     },
 
     saveLocalKhets() {
@@ -50,8 +65,9 @@ export const nodeSettings = {
 
     importNodeConfig(data) {
         this.type = data.type;
-        this.nodeOwner = data.owner;
-        this.peerNetworkAllowed = data.peerNetworkAllowed;
+        this.nodeOwner = data.ownerUsername || data.owner;
+        if (data.ownerPrincipal) this.nodeOwnerPrincipal = data.ownerPrincipal;
+        if (data.ownerUsername) this.nodeOwnerUsername = data.ownerUsername;
         this.freeAvatarChoice = data.freeAvatarChoice;
         this.standardAccessMode = data.standardAccessMode;
         this.avatarMode = data.avatarMode || (data.freeAvatarChoice === false ? 'world_only' : 'allow_custom');
@@ -61,16 +77,12 @@ export const nodeSettings = {
     },
 
     togglePeerNetworkAllowed() {
-        if (this.peerNetworkAllowed) {
-            this.peerNetworkAllowed = false;
-            document.getElementById('toggle-p2p-btn').innerHTML = 'Open TreeHouse';
-            document.getElementById('share-th-link-btn').style.display = 'none';
-        } else {
-            this.peerNetworkAllowed = true;
-            document.getElementById('toggle-p2p-btn').innerHTML = 'Close TreeHouse';
-            document.getElementById('share-th-link-btn').style.display = 'block';
-        }
+        this.peerNetworkAllowed = !this.peerNetworkAllowed;
+        saveTreehouseHosting(this.peerNetworkAllowed);
+        this.syncHostingButtons();
         this.displayNodeConfig();
+        import('../ui/worldLists.js').then(({ renderWorldLists }) => renderWorldLists()).catch(() => {});
+        import('../ui/appTopbar.js').then(({ refreshAppTopbar }) => refreshAppTopbar()).catch(() => {});
     },
 
     displayNodeConfig() {

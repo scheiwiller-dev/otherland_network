@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { applyUsername, syncPendingUsername, usernameResultError } from './usernameSync.js';
+import {
+    applyUsername,
+    ensureAdministratorUsername,
+    syncPendingUsername,
+    usernameResultError,
+} from './usernameSync.js';
 
 function memoryStorage(initial = {}) {
     const data = { ...initial };
@@ -90,5 +95,26 @@ describe('username sync', () => {
 
         expect(actor.setUsername).not.toHaveBeenCalled();
         expect(storage.getItem('usernameSynced')).toBe('ada');
+    });
+
+    it('registers a local username on Administrator when the user has no node yet', async () => {
+        const storage = memoryStorage();
+        const user = { name: '', setUserName(name) { this.name = name; } };
+        const administrator = {
+            registerUsername: vi.fn(async () => ({ ok: null })),
+            getUsername: vi.fn(async () => []),
+        };
+        const principal = { toText: () => 'aaaaa-aa' };
+
+        await applyUsername('ada', { actor: null, storage, user, administrator, principal });
+        expect(administrator.registerUsername).toHaveBeenCalledWith('ada', principal);
+
+        administrator.getUsername.mockResolvedValue(['ada']);
+        await expect(ensureAdministratorUsername({
+            administrator,
+            principal,
+            storage,
+            username: 'ada',
+        })).resolves.toEqual({ ok: true, already: true });
     });
 });

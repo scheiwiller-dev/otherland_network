@@ -23,4 +23,14 @@ describe('personLabel', () => {
         await lookupPersonLabel(actor, principal);
         expect(actor.getUsername).toHaveBeenCalledTimes(1);
     });
+
+    it('does not cache a missing username so a later registration can appear', async () => {
+        const actor = { getUsername: vi.fn()
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce(['bea']) };
+        const principal = { toText: () => 'bbbbb-bb' };
+        expect((await lookupPersonLabel(actor, principal)).primary).toBe('bbbbb-bb');
+        expect((await lookupPersonLabel(actor, principal)).primary).toBe('bea');
+        expect(actor.getUsername).toHaveBeenCalledTimes(2);
+    });
 });

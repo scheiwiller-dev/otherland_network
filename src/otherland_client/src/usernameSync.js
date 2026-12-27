@@ -11,11 +11,51 @@ export function usernameResultError(result) {
  * No actor yet: keep the name locally so it can be sent once a node id exists.
  * `#err`: leave the stored name unchanged and return the canister text.
  */
-export async function applyUsername(newName, { actor, storage, user }) {
+export async function registerUsernameOnAdministrator(name, { administrator, principal } = {}) {
+    if (!administrator || typeof administrator.registerUsername !== 'function' || !name || !principal) {
+        return { ok: false, skipped: true };
+    }
+    const userPrincipal = typeof principal === 'string'
+        ? principal
+        : (principal.toText ? principal.toText() : String(principal));
+    try {
+        const result = await administrator.registerUsername(name, principal);
+        const message = usernameResultError(result);
+        if (message != null) return { ok: false, message };
+        return { ok: true, principal: userPrincipal };
+    } catch (error) {
+        return { ok: false, message: error && error.message ? error.message : 'Could not register username' };
+    }
+}
+
+export async function ensureAdministratorUsername({
+    administrator,
+    principal,
+    storage,
+    username,
+} = {}) {
+    const name = String(username || storage?.getItem?.('username') || '').trim();
+    if (!name || !administrator || !principal) return { ok: false, skipped: true };
+    if (typeof administrator.getUsername === 'function') {
+        try {
+            const existing = await administrator.getUsername(principal);
+            const current = existing && existing.length ? existing[0] : (typeof existing === 'string' ? existing : '');
+            if (current) return { ok: true, already: true };
+        } catch {
+            // Fall through and try to register.
+        }
+    }
+    return registerUsernameOnAdministrator(name, { administrator, principal });
+}
+
+export async function applyUsername(newName, { actor, storage, user, administrator, principal }) {
     if (!actor) {
         storage.setItem('username', newName);
         storage.removeItem('usernameSynced');
         user.setUserName(newName);
+        if (administrator && principal) {
+            await registerUsernameOnAdministrator(newName, { administrator, principal });
+        }
         return { ok: true };
     }
 

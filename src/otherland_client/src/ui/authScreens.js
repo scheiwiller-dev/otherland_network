@@ -33,6 +33,11 @@ export function showLoggedInUI() {
     updateFriendsList();
     refreshAdminAccess();
     online.openPeer();
+    import('../runtime/nodeState.js').then(({ nodeSettings }) => {
+        nodeSettings.restoreTreehouseHosting();
+        nodeSettings.displayNodeConfig();
+    }).catch(() => {});
+    import('./worldLists.js').then(({ renderWorldLists }) => renderWorldLists()).catch(() => {});
     import('../friendsPresence.js').then(({ startPresenceHeartbeat }) => startPresenceHeartbeat()).catch(() => {});
 }
 
@@ -55,10 +60,21 @@ function initUsernameSetup() {
 
             try {
                 const actor = await getOwnUserNodeActor();
+                const { getAdministratorActor } = await import('../nodeManager.js');
+                const { Principal } = await import('@icp-sdk/core/principal');
+                let administrator = null;
+                try {
+                    administrator = await getAdministratorActor();
+                } catch {
+                    administrator = null;
+                }
+                const principalText = user.getUserPrincipal();
                 const outcome = await applyUsername(newUsername, {
                     actor,
                     storage: localStorage,
                     user,
+                    administrator,
+                    principal: principalText ? Principal.fromText(principalText) : null,
                 });
                 if (!outcome.ok) {
                     errorEl.textContent = outcome.message;
@@ -100,6 +116,10 @@ function showGuestMenu() {
     refreshNodeList();
     updateFriendsList();
     online.openPeer();
+    import('../runtime/nodeState.js').then(({ nodeSettings }) => {
+        nodeSettings.restoreTreehouseHosting();
+        nodeSettings.displayNodeConfig();
+    }).catch(() => {});
     handleInvitation();
 }
 

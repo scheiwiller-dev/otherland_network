@@ -90,6 +90,9 @@
                     <button id="flag-treehouse-live-btn" type="button" class="hidden">Bring Online</button>
                     <button id="node-config-btn" type="button">Settings</button>
                 </div>
+                <div id="treehouse-list-actions" class="list-action-row">
+                    <button id="treehouse-filter-btn" type="button">Filter</button>
+                </div>
                 <div id="treehouse-list">
                     <table id="treehouse-table">
                         <tr>
@@ -104,19 +107,21 @@
 
                 <h1>Network Nodes</h1>
                 <p id="network-status"></p>
-                <div id="nodes-directory-row">
-                    <label for="nodes-directory-select">Directory</label>
-                    <select id="nodes-directory-select"></select>
-                </div>
-                <p id="directory-feature-note"></p>
-                <div id="node-buttons">
-                    <button id="refresh-node-list-btn">Refresh Node List</button>
-                    <button id="request-new-canister" type="button">Create new Node</button>
+                <div id="node-buttons" class="list-action-row">
+                    <div id="nodes-directory-row">
+                        <span id="nodes-directory-active">Directory</span>
+                        <label for="nodes-directory-select">Directory</label>
+                        <select id="nodes-directory-select"></select>
+                    </div>
+                    <button id="refresh-node-list-btn">Refresh</button>
+                    <button id="request-new-canister" type="button">Create New</button>
+                    <button id="node-filter-btn" type="button">Filter</button>
                     <button id="enter-node-btn" class="highlighted">Enter Node</button>
                     <button id="edit-node-btn">Put in Maintenance</button>
                     <button id="flag-node-live-btn" type="button" class="hidden">Bring Online</button>
                     <button id="node-settings-btn">Settings</button>
                 </div>
+                <p id="directory-feature-note"></p>
                 <div id="node-list">
                     <table id="node-table">
                         <tr>
@@ -174,7 +179,7 @@
                     </div>
                 </div>
 
-                <div class="profile-avatar-panel">
+                <div class="profile-avatar-section">
                     <h2>Custom Avatars</h2>
                     <p class="library-hint">Add avatar models from your Library. Worlds that allow custom avatars can use these when you join.</p>
                     <label for="profile-avatar-library">Library model</label>
@@ -186,33 +191,28 @@
                 </div>
 
                 <!-- Friends List -->
-                <div class="flex-row">
-                    <h2>Friend List</h2>
-                    <button id="add-friend-btn">Add Friend</button>
-                    <button id="invitationLinkBtn">Generate Invite Link</button>
-                </div>
-                <div id="add-friend-row" class="hidden">
-                    <input type="text" id="friend-identifier-input" placeholder="Enter username or principal">
-                    <button id="send-friend-request-btn">Add</button>
-                    <button id="cancel-add-friend-btn">Cancel</button>
+                <h2>Friend List</h2>
+                <div id="friends-action-row" class="list-action-row">
+                    <div id="add-friend-row">
+                        <input type="text" id="friend-identifier-input" placeholder="Username or principal" autocomplete="off" spellcheck="false">
+                        <button id="send-friend-request-btn" type="button">Add User</button>
+                    </div>
+                    <div id="block-user-row">
+                        <input type="text" id="block-user-input" placeholder="Username or principal" autocomplete="off" spellcheck="false">
+                        <button id="block-user-btn" type="button">Block User</button>
+                    </div>
+                    <button id="invitationLinkBtn" type="button">Generate Invite Link</button>
+                    <button id="friends-filter-btn" type="button">Filter</button>
                 </div>
                 <div id="friends-info">
                     <div id="pending-requests"></div>
                     <div id="outgoing-requests"></div>
                     <div id="outgoing-invites"></div>
                     <div id="friends-list"></div>
-                    <div id="block-user-row">
-                        <input type="text" id="block-user-input" placeholder="Username or principal to block" autocomplete="off" spellcheck="false">
-                        <button id="block-user-btn" type="button">Block</button>
-                    </div>
+                    <div id="friends-pagination" class="list-pagination hidden"></div>
                     <div id="blocked-users"></div>
                     <p id="invitation-link"></p>
                     <button id="copy-invitation-btn" class="hidden" type="button">Copy link</button>
-                </div>
-
-                <!-- Peer to Peer -->
-                <div class="flex-row">
-                    <h2>Play with friends</h2>
                 </div>
             </div>
 
