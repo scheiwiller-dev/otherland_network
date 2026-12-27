@@ -359,7 +359,15 @@ export function cleanMenuAfterWorldExit(doc = typeof document !== 'undefined' ? 
         banner.textContent = '';
     }
     if (walkPrompt) walkPrompt.classList.add('hidden');
-    if (hint) hint.classList.remove('is-visible');
+    if (hint) {
+        hint.classList.remove('is-visible');
+        hint.style.display = 'none';
+    }
+    const legend = doc.getElementById('live-key-legend');
+    if (legend) {
+        legend.classList.add('hidden');
+        legend.hidden = true;
+    }
 }
 
 export async function returnLiveUserToMenu(message) {

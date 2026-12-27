@@ -1,5 +1,5 @@
 import { viewerState } from '../runtime/sceneContext.js';
-import { setUserIsInWorld } from './menuEvents.js';
+import { consumeKeepHudOnUnlock, markKeepHudOnUnlock, setUserIsInWorld } from './menuEvents.js';
 import { animator } from '../animation.js';
 import { avatarState, populateAvatarButtons } from '../avatar.js';
 import { isTouchDevice } from '../movement.js';
@@ -8,15 +8,14 @@ import { hideWalkPrompt } from './guestEntry.js';
 import { exitSceneEditor, isSceneEditorActive, refreshWorldEditButton } from '../editor/sceneEditor.js';
 
 export let userIsInWorld = false;
-let keepHudOnUnlock = false;
 
 /** Release pointer lock so chat can be typed without opening the pause menu. */
 export function unlockPointerForChat() {
-    keepHudOnUnlock = true;
+    markKeepHudOnUnlock();
     if (document.pointerLockElement && typeof document.exitPointerLock === 'function') {
         document.exitPointerLock();
     } else {
-        keepHudOnUnlock = false;
+        consumeKeepHudOnUnlock();
     }
 }
 
@@ -75,6 +74,12 @@ export function escButtonPress() {
         import('../editor/sceneEditor.js').then(({ leaveEditMode }) => leaveEditMode());
         return;
     }
+    const chatInput = document.getElementById('chat-input');
+    if (chatInput && document.activeElement === chatInput) {
+        chatInput.blur();
+        keys.clear();
+        return;
+    }
     const mainMenu = document.getElementById('main-menu');
     const gameMenu = document.getElementById('game-menu');
     const isMainMenuVisible = mainMenu.style.display === 'flex';
@@ -117,8 +122,7 @@ export function initGameMenu() {
     document.addEventListener('pointerlockchange', () => {
         if (!document.pointerLockElement) {
             if (isSceneEditorActive()) return;
-            if (keepHudOnUnlock) {
-                keepHudOnUnlock = false;
+            if (consumeKeepHudOnUnlock()) {
                 return;
             }
             leaveViewer();

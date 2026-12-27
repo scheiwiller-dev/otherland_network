@@ -16,6 +16,7 @@ import {
     smoothStepHeight,
     visualAvatarY,
 } from './avatarStep.js';
+import { applyMinimapCameraPose } from './ui/minimap.js';
 
 const log = createLogger('movement');
 
@@ -338,9 +339,8 @@ export function applyPlayerMovement(delta) {
                 }
                 const playerBaseY = avatarState.lastGroundedY; // Avatar's base height
 
-                // Position mini-map camera 2.5 units above avatar's base
-                viewerState.miniMapCamera.position.set(playerPos.x, playerBaseY + 2.5, playerPos.z);
-                viewerState.miniMapCamera.lookAt(playerPos.x, playerBaseY, playerPos.z);
+                // Position mini-map camera 2.5 units above avatar's base, yaw-aligned with radar
+                applyMinimapCameraPose(viewerState.miniMapCamera, playerPos, playerBaseY);
 
                 // Update player indicator position
                 viewerState.playerIndicator.position.copy(playerPos);
@@ -350,7 +350,6 @@ export function applyPlayerMovement(delta) {
             // Interaction logic
             let closestPoint = null;
             let minDistance = Infinity;
-            document.getElementById("interactionHint").style.display = "none";
 
             sceneObjects.forEach(obj => {
                 if (obj.userData && obj.userData.interactionPoints) { // Updated condition
@@ -365,8 +364,6 @@ export function applyPlayerMovement(delta) {
                             if (point.action == "pickupObject" && avatarState.hasObjectPickedUp) {
                                 log.debug("Can't pick up more than 1 Objects");
                             } else {
-                                document.getElementById("interactionHint").style.display = "block";
-                                document.getElementById("interactionHint").textContent = point.action;
                                 minDistance = distance;
                                 closestPoint = {
                                     point,

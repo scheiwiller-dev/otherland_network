@@ -90,7 +90,7 @@ describe('material config serialization', () => {
             scale: [1, 1, 1],
             textures,
         });
-        expect(metadata.textures[0][0]).toBe(MATERIAL_JSON_NAME);
+        expect(metadata.textures[0][0][0]).toBe(MATERIAL_JSON_NAME);
 
         const albedo = new Uint8Array([4, 5, 6]);
         const peer = serializeTexturesForPeer(serializeMaterialToTextures(

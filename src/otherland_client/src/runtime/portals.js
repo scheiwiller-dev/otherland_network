@@ -985,7 +985,7 @@ export const portalRuntime = {
         if (this.inputBound || typeof window === 'undefined') return;
         this.inputBound = true;
         window.addEventListener('keydown', (event) => {
-            if (event.key.toLowerCase() !== 'p' || event.repeat) return;
+            if (typeof event.key !== 'string' || event.key.toLowerCase() !== 'p' || event.repeat) return;
             if (this.modules?.viewerState?.sceneEditorActive) return;
             const tag = event.target?.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -1026,10 +1026,9 @@ export const portalRuntime = {
     },
 
     showGunHint(text) {
-        const hint = document.getElementById('interactionHint');
-        if (!hint) return;
-        hint.textContent = text;
-        hint.classList.add('is-visible');
+        import('../ui/actionHints.js').then(({ showActionToast }) => {
+            showActionToast(text);
+        }).catch(() => {});
     },
 
     refreshGunHud() {

@@ -1039,6 +1039,7 @@
                 </div>
             </div>
             <div id="interactionHint">No interaction detected</div>
+            <div id="live-key-legend" class="hidden">[Tab] Chat · [P] Portal · [,/.] Map Zoom</div>
             <div id="map">
                 <div id="map-legend">
                     <span class="legend-friend">Friend</span>
@@ -1046,8 +1047,14 @@
                     <span class="legend-portal">Portal</span>
                     <span class="legend-replicant">Replicant</span>
                 </div>
-                <canvas id="mini-map-canvas"></canvas>
-                <canvas id="presence-radar-canvas" width="160" height="160"></canvas>
+                <div id="map-stage">
+                    <canvas id="mini-map-canvas"></canvas>
+                    <canvas id="presence-radar-canvas" width="200" height="200"></canvas>
+                </div>
+                <div id="map-zoom-row">
+                    <span id="map-zoom-label">1.0x · 25m</span>
+                    <span id="map-zoom-hint">, out · . in</span>
+                </div>
             </div>
         </div>
         <div id="guiTags">

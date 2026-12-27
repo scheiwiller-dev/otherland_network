@@ -88,10 +88,57 @@ export function normalizeColliderMode(value) {
     return COLLIDER_MODES.includes(value) ? value : 'auto';
 }
 
-function candidOpt(value) {
+function isTexturePair(entry) {
+    return Array.isArray(entry) && entry.length >= 2 && (typeof entry[0] === 'string' || typeof entry[0] === 'number');
+}
+
+function unwrapCandidVec(value, isItem) {
+    if (value == null) return [];
+    if (!Array.isArray(value) || value.length === 0) return [];
+    if (value.length === 1 && Array.isArray(value[0]) && (value[0].length === 0 || isItem(value[0][0]) || value[0].every(isItem))) {
+        if (isItem(value[0])) return value;
+        return value[0];
+    }
+    return value;
+}
+
+/** Candid `opt T`: `[]` for none, `[inner]` for some. Leaves already-wrapped values intact. */
+export function candidOpt(value) {
     if (value == null) return [];
     if (Array.isArray(value) && value.length === 0) return [];
-    return value;
+    if (Array.isArray(value) && value.length === 1) return value;
+    return [value];
+}
+
+/** Candid `opt vec T` from a raw array or an already-wrapped `[vec]`. */
+export function candidOptVec(value, isItem = (item) => item != null) {
+    const inner = unwrapCandidVec(value, isItem).filter((item) => isItem(item));
+    if (!inner.length) return [];
+    return [inner];
+}
+
+export function candidOptTextures(value) {
+    return candidOptVec(normalizeTexturesForCanister(value), isTexturePair);
+}
+
+/** Candid `opt text` from a raw string or already-wrapped `[text]`. */
+export function candidOptText(value) {
+    if (value == null) return [];
+    if (Array.isArray(value) && value.length === 0) return [];
+    if (Array.isArray(value) && value.length === 1 && typeof value[0] === 'string') {
+        return value[0] ? value : [];
+    }
+    if (typeof value === 'string') return value ? [value] : [];
+    return [];
+}
+
+/** Candid `opt record { principal; text; nat }` from a raw tuple or `[[...]]`. */
+export function candidOptGltfDataRef(value) {
+    if (value == null) return [];
+    if (!Array.isArray(value) || value.length === 0) return [];
+    if (value.length === 1 && Array.isArray(value[0]) && value[0].length >= 3) return value;
+    if (value.length >= 3 && !Array.isArray(value[0])) return [value];
+    return [];
 }
 
 /** Candid KhetMetadata for initKhetUpload / updateKhetMetadata. */
@@ -99,18 +146,21 @@ export function khetMetadataForCanister(khet, pose = {}) {
     const position = pose.position ? normalizePosition(pose.position) : normalizePosition(khet.position);
     const rotation = pose.rotation ? normalizeRotation(pose.rotation) : normalizeRotation(khet.rotation);
     const scale = pose.scale ? normalizeScale(pose.scale) : normalizeScale(khet.scale);
+    const textures = normalizeTexturesForCanister(khet.textures);
+    const animations = unwrapCandidVec(khet.animations, (item) => typeof item === 'string')
+        .filter((item) => typeof item === 'string');
     return {
         khetId: khet.khetId,
         khetType: khet.khetType,
         gltfDataSize: khet.gltfDataSize ?? 0,
-        gltfDataRef: candidOpt(khet.gltfDataRef),
+        gltfDataRef: candidOptGltfDataRef(khet.gltfDataRef),
         position,
         originalSize: khet.originalSize ?? [0, 0, 0],
         scale,
         rotation: [rotation],
-        textures: candidOpt(normalizeTexturesForCanister(khet.textures)),
-        animations: candidOpt(khet.animations),
-        code: candidOpt(khet.code),
+        textures: textures.length ? [textures] : [],
+        animations: animations.length ? [animations] : [],
+        code: candidOptText(khet.code),
         hash: khet.hash ?? '',
     };
 }
