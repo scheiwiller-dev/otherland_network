@@ -18,6 +18,7 @@ import { portalRuntime } from './portals.js';
 import { screenRuntime } from './screens.js';
 import { worldLightRuntime } from './worldLights.js';
 import { syncBehaviorsForWorld } from './behaviors.js';
+import { syncInteractionsForWorld } from './interactions.js';
 import { rebuildWorldBatches } from './instancing.js';
 import { loadAtmosphereForNode } from './atmospherePersist.js';
 import { applyEnvironmentSettings, hideEditGrid } from './environment.js';
@@ -202,6 +203,7 @@ export const worldController = {
         await screenRuntime.syncWorld();
         await worldLightRuntime.syncWorld();
         await syncBehaviorsForWorld();
+        await syncInteractionsForWorld();
         const atmosphere = await loadAtmosphereForNode({
             nodeType: nodeSettings.nodeType,
             peerAtmosphere: online.atmosphere || null,

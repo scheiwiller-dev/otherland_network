@@ -57,6 +57,10 @@ import { applySkyDome, hideEditGrid, setEditGridVisible } from '../runtime/envir
 import { bindEnvironmentForm, EDITOR_ENV_IDS, writeEnvironmentForm } from '../ui/environmentControls.js';
 import { normalizeColliderMode } from '../khet/pose.js';
 import { showConfirmDialog, showPromptDialog } from '../ui/dialogs.js';
+import {
+    bindInteractionInspector,
+    writeInteractionInspector,
+} from './interactionInspector.js';
 import { portalRuntime } from '../runtime/portals.js';
 import {
     hasEditorSelection,
@@ -606,7 +610,9 @@ function refreshHud() {
         writeObjectInspector(null);
         hideMaterialInspector();
         writeBehaviorInspector(null);
+        writeInteractionInspector(null);
         writePortalInspector(null);
+        refreshEditorChrome();
         return;
     }
     writeScreenInspector(null);
@@ -620,6 +626,8 @@ function refreshHud() {
     }
     writeHudPose(meshToKhetPose(editor.selectedMesh));
     writeBehaviorInspector(editor.selectedKhetId);
+    writeInteractionInspector(editor.selectedKhetId);
+    refreshEditorChrome();
     const hosted = findHostedPortal(portalRuntime.manager?.definitions?.() || [], editor.selectedKhetId);
     if (hosted) {
         writePortalInspector(portalRuntime.manager?.getPortal(hosted.id), { khetId: editor.selectedKhetId });
@@ -942,7 +950,10 @@ async function applyHistoryCommand(command, direction) {
         const { behaviorRuntime, persistBehaviors } = await import('../runtime/behaviors.js');
         behaviorRuntime.setBehavior(next);
         writeBehaviorInspector(command.khetId);
+        writeInteractionInspector(command.khetId);
         await persistBehaviors();
+        const { persistInteractions } = await import('../runtime/interactions.js');
+        await persistInteractions();
         return;
     }
     if (command.type === 'atmosphere') {
@@ -1294,6 +1305,18 @@ function onPointerUp(event) {
     const lightRoot = hits.length ? worldLightRuntime.manager?.findLightRoot(hits[0].object) : null;
     if (lightRoot) {
         selectLight(lightRoot);
+        return;
+    }
+    const markerHit = hits.find((hit) => hit.object?.userData?.interactionMarker);
+    if (markerHit) {
+        const khetId = markerHit.object.userData.khetId;
+        const mesh = khetId ? findMeshByKhetId(khetId) : findKhetRoot(markerHit.object);
+        if (mesh) selectMesh(mesh);
+        import('../runtime/interactions.js').then(({ interactionRuntime }) => {
+            interactionRuntime.selectPoint(markerHit.object.userData.interactionPointId);
+            writeInteractionInspector(khetId, markerHit.object.userData.interactionPointId);
+            setEditorRightTab('properties');
+        }).catch(() => {});
         return;
     }
     const root = hits.length ? findKhetRoot(hits[0].object) : null;
@@ -1649,6 +1672,8 @@ async function ensureWorldLoaded() {
     await worldLightRuntime.syncWorld();
     const { syncBehaviorsForWorld } = await import('../runtime/behaviors.js');
     await syncBehaviorsForWorld();
+    const { syncInteractionsForWorld } = await import('../runtime/interactions.js');
+    await syncInteractionsForWorld();
     const atmosphere = await loadAtmosphereForNode({
         nodeType: nodeSettings.nodeType,
         getActor: async () => {
@@ -1681,6 +1706,9 @@ function editorFrame() {
     }
     const stats = document.getElementById('scene-editor-stats');
     if (stats) stats.textContent = formatBatchStats();
+    import('../runtime/interactions.js').then(({ interactionRuntime }) => {
+        interactionRuntime.refreshEditorMarkers();
+    }).catch(() => {});
 }
 
 function worldParams() {
@@ -1837,6 +1865,9 @@ async function applyBehaviorInspector() {
         updateHistoryButtons();
     }
     await persistBehaviors();
+    const { interactionRuntime, persistInteractions } = await import('../runtime/interactions.js');
+    if (after) interactionRuntime.applyBehaviorBridge(after);
+    await persistInteractions();
 }
 
 function setPortalInspectorRowVisible(id, visible) {
@@ -2689,6 +2720,10 @@ export function exitSceneEditor({ restoreWorld = true } = {}) {
     setOutlinerVisible(false);
     hideEditGrid();
     hideMaterialInspector();
+    import('../runtime/interactions.js').then(({ interactionRuntime }) => {
+        interactionRuntime.setEditorMarkersVisible(false);
+        interactionRuntime.setGlowVisible(true);
+    }).catch(() => {});
     editorHistory.clear();
     const friendsHud = document.getElementById('friends-list-hud');
     if (friendsHud) friendsHud.style.display = '';
@@ -2739,6 +2774,7 @@ function bindHud() {
     bindLightInspector();
     bindLightPlacement();
     bindBehaviorInspector();
+    bindInteractionInspector(() => editor.selectedKhetId);
     bindPortalInspector();
     bindMaterialInspector({
         getState: currentMaterialState,

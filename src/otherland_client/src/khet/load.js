@@ -256,7 +256,7 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                         khetState.executors.push(wrappedExecutor);
                     }
 
-                    // Interaction points stay functional; visible red orbs are not added.
+                    // Newly placed objects start with zero interaction points.
                     attachInteractionPoints(object, khet, { isAvatar });
 
                     // Return Variables

@@ -652,3 +652,63 @@ export function requiredTrimeshIds(template) {
         .map((item) => item.starterId)
         .filter((id) => TRIMESH_IDS.has(id)))];
 }
+
+function mechanism(label, action, extras = {}) {
+    return {
+        label,
+        localOffset: extras.localOffset || [0, 1, 0.35],
+        range: extras.range || 2,
+        trigger: extras.trigger || 'use',
+        action,
+    };
+}
+
+/** Simple built-in mechanisms spawned with each prefabricated room. */
+export function templateInteractionBindings(template) {
+    const id = template?.id || '';
+    const bindings = [];
+    (template?.pieces || []).forEach((piece, index) => {
+        if (piece.starterId === 'wall-doorway-4x3') {
+            bindings.push({
+                index,
+                point: mechanism('Open door', {
+                    kind: 'behavior',
+                    behaviorType: 'door',
+                    doorMotion: id === 'sci-fi-deck' ? 'slide' : 'swing',
+                }, { localOffset: [0.35, 1.05, 0.28] }),
+            });
+        }
+        if (piece.starterId === 'furniture-chair' || piece.starterId === 'furniture-sofa' || piece.starterId === 'furniture-bench') {
+            bindings.push({
+                index,
+                point: mechanism('Sit down', {
+                    kind: 'behavior',
+                    behaviorType: 'seat',
+                    seatHeight: piece.starterId === 'furniture-sofa' ? 0.42 : 0.45,
+                }, { localOffset: [0, 0.55, 0.28] }),
+            });
+        }
+        if (piece.starterId === 'furniture-lamp-post' || piece.starterId === 'furniture-lantern') {
+            bindings.push({
+                index,
+                point: mechanism('Toggle light', {
+                    kind: 'behavior',
+                    behaviorType: 'light_switch',
+                    lightGroup: id,
+                }, { localOffset: [0, 1.15, 0.2] }),
+            });
+        }
+        if (piece.starterId === 'furniture-picture-frame' || piece.starterId === 'furniture-console') {
+            bindings.push({
+                index,
+                point: mechanism('Read sign', {
+                    kind: 'behavior',
+                    behaviorType: 'info_sign',
+                    title: template?.name || 'Info',
+                    text: template?.summary || 'Look around.',
+                }, { localOffset: [0, 0.1, 0.12], range: 2.2 }),
+            });
+        }
+    });
+    return bindings;
+}

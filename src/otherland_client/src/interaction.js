@@ -1,104 +1,38 @@
-import { avatarState } from "./avatar.js";
 import { nodeSettings } from './runtime/nodeState.js';
 import { createLogger } from './utils/logger.js';
 
 const log = createLogger('interaction');
 
-// Pre-approved functions
-export const preApprovedFunctions = {
+/** Legacy whitelist is empty: objects start with zero interaction points. */
+export const preApprovedFunctions = {};
 
-    pickedUpObject: null,
-
-    // Change color of object
-    editProperty: function(content, object) {
-        log.debug(`Editing ${content.property} to ${content.value}`);
-        object.traverse(child => {
-            if (child.isMesh && child.material) {
-                child.material.color.set("red");
-            }
-        });
-    },
-
-    // In your main script where pickupObject is defined
-    pickupObject: function(content, object) {
-        if (object.userData.khetType !== 'MobileObject') {
-            log.debug(`Wrong object type: ${object.userData.khetType}`);
-            return;
-        }
-        log.debug('Picking up object');
-
-        // Keep the object in the scene, not as a child of avatarMesh
-        this.pickedUpObject = object;
-        avatarState.hasObjectPickedUp = true;
-        object.userData.isPickedUp = true;
-
-        // Calculate the offset in world space based on avatar's position and orientation
-        // const offset = new THREE.Vector3(0, 1, 1); // y=1 (above), z=-0.3 (in front)
-        // offset.applyQuaternion(avatarState.avatarMesh.quaternion); // Align with avatar's rotation
-        // object.position.copy(avatarState.avatarMesh.position).add(offset); // Set position in world space
-
-        //object.quaternion.copy(avatarState.avatarMesh.quaternion);
-        // console.log(sceneObjects);
-        // viewerState.world.removeRigidBody(object.userData.body);; // Remove from physics
-    },
-
-    // Ensure placeObject remains consistent (assuming it’s already working as desired)
-    placeObject: function() {
-        log.debug('Placing down object');
-        let object = this.pickedUpObject;
-        if (object) {
-            // Update state flags
-            avatarState.hasObjectPickedUp = false;
-            object.userData.isPickedUp = false;
-
-            // Set the RigidBody's translation to match the Three.js object's position
-            // const pos = object.position;
-            //object.userData.body.setTranslation(new RAPIER.Vector3(pos.x, pos.y, pos.z), true);
-
-            // Set the RigidBody's rotation to match the Three.js object's quaternion
-            //const quat = object.quaternion;
-            //object.userData.body.setRotation(new RAPIER.Quaternion(quat.x, quat.y, quat.z, quat.w), true);
-
-            // Reset velocities to ensure the object doesn’t retain momentum
-            // object.userData.body.setLinvel(new RAPIER.Vector3(0, 0, 0), true);
-            //object.userData.body.setAngvel(new RAPIER.Vector3(0, 0, 0), true);
-
-            // Re-add the RigidBody to the physics world
-            // viewerState.world.addRigidBody(object.userData.body);
-
-            // Clear the picked-up reference
-            this.pickedUpObject = null;
-        } else {
-            log.debug('No object to place down');
-        }
-    }
-};
-
-// Trigger Interaction function — whitelist only (no dynamic Function construction)
-export function triggerInteraction(point, object) {
-    const hintEl = document.getElementById("interactionHint");
-    hintEl.style.display = "none";
+export async function triggerInteraction(point, object) {
+    const hintEl = typeof document === 'undefined' ? null : document.getElementById('interactionHint');
+    if (hintEl) hintEl.style.display = 'none';
 
     if (nodeSettings.canInteract === false) {
-        hintEl.textContent = 'Guests can look around, but cannot use world interactions.';
-        hintEl.style.display = 'block';
-        return;
-    }
-
-    if (typeof point.action !== 'string' || !preApprovedFunctions[point.action]) {
-        hintEl.textContent = typeof point.action === 'string'
-            ? "Action not allowed"
-            : "No action defined for interaction type";
-        log.debug(`No approved action for interaction: ${point.action} (type: ${point.type})`);
-        return;
+        if (hintEl) {
+            hintEl.textContent = 'Guests can look around, but cannot use world interactions.';
+            hintEl.style.display = 'block';
+        }
+        return false;
     }
 
     try {
-        log.debug(`Interaction triggered: ${point.action} at ${object}`);
-        preApprovedFunctions[point.action](point.content, object);
-        hintEl.textContent = point.action;
+        const { interactionRuntime } = await import('./runtime/interactions.js');
+        if (point?.id) return interactionRuntime.trigger(point, { source: 'legacy' });
+        if (object?.userData?.khetId) {
+            const nearest = interactionRuntime.nearestUsePoint();
+            if (nearest?.point) return interactionRuntime.trigger(nearest.point, { source: 'legacy' });
+        }
+        log.debug('No interaction point available for trigger');
+        return false;
     } catch (error) {
         log.error('Error executing interaction action:', error);
-        hintEl.textContent = "Error executing action";
+        if (hintEl) {
+            hintEl.textContent = 'Error executing action';
+            hintEl.style.display = 'block';
+        }
+        return false;
     }
 }

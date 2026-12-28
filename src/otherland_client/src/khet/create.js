@@ -80,8 +80,7 @@ export async function createKhet(file, khetTypeStr, textures = {}, code = null, 
         parseFloat(document.getElementById('rot-z')?.value) || 0,
     ]);
 
-    // Define supported pre-approved interactions
-    const supportedInteractions = ['editProperty'];
+    const supportedInteractions = [];
 
     return new Promise((resolve) => {
         reader.onload = () => {

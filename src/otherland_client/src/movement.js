@@ -3,9 +3,8 @@ import nipplejs from 'nipplejs';
 import RAPIER from '@dimforge/rapier3d-compat';
 
 import { keys, escButtonPress } from './ui/menuEvents.js';
-import { viewerState, sceneObjects } from './runtime/sceneContext.js';
+import { viewerState } from './runtime/sceneContext.js';
 import { avatarState } from './avatar.js';
-import { triggerInteraction, preApprovedFunctions } from './interaction.js';
 import { online } from './peermesh.js';
 import { vrManager } from './vrui.js';
 import { createLogger } from './utils/logger.js';
@@ -347,57 +346,6 @@ export function applyPlayerMovement(delta) {
                 viewerState.playerIndicator.position.y += 0.1; // Slight offset to avoid clipping
             }
             
-            // Interaction logic
-            let closestPoint = null;
-            let minDistance = Infinity;
-
-            sceneObjects.forEach(obj => {
-                if (obj.userData && obj.userData.interactionPoints) { // Updated condition
-                    obj.userData.interactionPoints.forEach(point => {
-                        const pointWorldPosition = new THREE.Vector3(
-                            point.position[0], point.position[1], point.position[2]
-                        ).applyMatrix4(obj.matrixWorld);
-
-                        const avatarPos = avatarWorld;
-                        const distance = avatarPos.distanceTo(pointWorldPosition);
-                        if (distance < 1.0 && distance < minDistance) {
-                            if (point.action == "pickupObject" && avatarState.hasObjectPickedUp) {
-                                log.debug("Can't pick up more than 1 Objects");
-                            } else {
-                                minDistance = distance;
-                                closestPoint = {
-                                    point,
-                                    object: obj
-                                };
-                            }
-                        }
-                    });
-                }
-            });
-
-            // Handle interaction trigger
-            if (keys.has('f')) {
-                if (avatarState.hasObjectPickedUp) {
-                    preApprovedFunctions.placeObject();
-                } else {
-                    if (closestPoint) {
-                        triggerInteraction(closestPoint.point, closestPoint.object);
-                    }
-                }
-                keys.delete('f'); // Prevent repeated triggers
-            }
-
-            // Update picked-up object position to follow avatar
-            if (avatarState.hasObjectPickedUp && preApprovedFunctions.pickedUpObject) {
-
-                const object = preApprovedFunctions.pickedUpObject;
-                const avatarPos = avatarWorld;
-                const offset = new THREE.Vector3(0, 1, 1);
-                offset.applyQuaternion(avatarState.avatarMesh.quaternion);
-                object.position.copy(avatarPos).add(offset);
-                object.quaternion.copy(avatarState.avatarMesh.quaternion);
-            }
-
             const currentTime = performance.now();
 
             // Send avatar position to other players

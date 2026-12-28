@@ -634,7 +634,8 @@ body.editor-mode-active {
   }
 }
 
-#scene-editor-object-properties {
+#scene-editor-object-properties,
+#scene-editor-interactions {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -648,7 +649,8 @@ body.editor-mode-active {
   }
 
   input,
-  select {
+  select,
+  textarea {
     width: 100%;
     box-sizing: border-box;
     padding: 6px 8px;
@@ -657,6 +659,33 @@ body.editor-mode-active {
     border: 1px solid $primary-color;
     border-radius: 6px;
   }
+}
+
+#scene-editor-interaction-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scene-editor-interaction-item {
+  text-align: left;
+  padding: 6px 8px;
+  background: #111;
+  color: $secondary-color;
+  border: 1px solid rgba(62, 224, 197, 0.35);
+  border-radius: 6px;
+}
+
+.scene-editor-interaction-item.is-active {
+  border-color: $primary-color;
+  color: $primary-color;
+}
+
+#scene-editor-interaction-form,
+#scene-editor-interaction-form [data-interaction-kind],
+#scene-editor-interaction-form [data-interaction-behavior] {
+  display: grid;
+  gap: 8px;
 }
 
 @media (max-width: 900px) {

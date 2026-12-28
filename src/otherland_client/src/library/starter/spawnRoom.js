@@ -13,6 +13,7 @@ import {
     materialConfigForPiece,
     offsetTemplateLights,
     offsetTemplatePieces,
+    templateInteractionBindings,
 } from './roomTemplates.js';
 import { showPickerDialog } from '../../ui/dialogs.js';
 import { createLogger } from '../../utils/logger.js';
@@ -156,9 +157,30 @@ export async function spawnRoomTemplate(templateId, {
     }
 
     const lights = await placeTemplateLights(template, origin);
+    await placeTemplateInteractions(template, placed);
     const message = `Spawned ${template.name} (${placed.length} pieces).`;
     report(onProgress, message, pieces.length, pieces.length);
     return { ok: true, cancelled: false, khets: placed, lights, message, template };
+}
+
+async function placeTemplateInteractions(template, placed = []) {
+    const bindings = templateInteractionBindings(template);
+    if (!bindings.length) return [];
+    try {
+        const { interactionRuntime, persistInteractions } = await import('../../runtime/interactions.js');
+        const created = [];
+        for (const binding of bindings) {
+            const khet = placed[binding.index];
+            if (!khet?.khetId) continue;
+            const point = interactionRuntime.addPoint(khet.khetId, binding.point);
+            if (point) created.push(point);
+        }
+        await persistInteractions();
+        return created;
+    } catch (error) {
+        log.debug('Could not place room template interactions:', error);
+        return [];
+    }
 }
 
 async function placeTemplateLights(template, origin = [0, 0, 0]) {

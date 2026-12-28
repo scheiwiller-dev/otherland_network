@@ -9,6 +9,7 @@ import {
     offsetTemplatePieces,
     requiredTrimeshIds,
     roomTemplateViewPose,
+    templateInteractionBindings,
     validateRoomTemplate,
 } from './roomTemplates.js';
 import { listQuickLibraryRows, QUICK_LIBRARY_TEMPLATES } from './quickLibrary.js';
@@ -137,6 +138,20 @@ describe('starter room templates', () => {
         expect(moved[0].position[0]).toBeCloseTo(template.pieces[0].position[0] + 10);
         expect(moved[0].position[1]).toBeCloseTo(template.pieces[0].position[1] + 1);
         expect(moved[0].position[2]).toBeCloseTo(template.pieces[0].position[2] - 4);
+    });
+
+    it('attaches simple interaction mechanisms to prefabricated rooms', () => {
+        for (const id of ROOM_TEMPLATE_IDS) {
+            const template = getRoomTemplate(id);
+            const bindings = templateInteractionBindings(template);
+            expect(bindings.length, id).toBeGreaterThan(0);
+            expect(bindings.every((entry) => entry.point?.action?.kind === 'behavior')).toBe(true);
+        }
+        const cozy = templateInteractionBindings(getRoomTemplate('cozy-room'));
+        expect(cozy.some((entry) => entry.point.label === 'Open door')).toBe(true);
+        expect(cozy.some((entry) => entry.point.label === 'Sit down')).toBe(true);
+        expect(cozy.some((entry) => entry.point.label === 'Toggle light')).toBe(true);
+        expect(cozy.some((entry) => entry.point.label === 'Read sign')).toBe(true);
     });
 
     it('lists room templates in the Quick Library helper', () => {

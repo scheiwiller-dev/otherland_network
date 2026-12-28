@@ -274,6 +274,9 @@ export const animator = {
         import('./runtime/behaviors.js').then(({ behaviorRuntime }) => {
             behaviorRuntime.updateFromViewer();
         }).catch(() => {});
+        import('./runtime/interactions.js').then(({ interactionRuntime }) => {
+            interactionRuntime.updateFromViewer();
+        }).catch(() => {});
         import('./runtime/worldLights.js').then(({ worldLightRuntime }) => {
             worldLightRuntime.manager?.updateCulling(viewerState.camera);
         }).catch(() => {});

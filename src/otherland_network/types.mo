@@ -92,6 +92,48 @@ module {
     trigger : Text;
   };
 
+  // Unified interaction points. Empty store keeps worlds saved before this
+  // feature fully compatible; clients may also migrate ObjectBehavior rows.
+  public type InteractionPoint = {
+    id : Text;
+    khetId : Text;
+    prompt : Text;
+    localOffset : Position;
+    range : Float;
+    trigger : Text;
+    actionKind : Text;
+    behaviorType : Text;
+    doorMotion : Text;
+    autoCloseMs : Float;
+    lightIds : [Text];
+    lightGroup : Text;
+    seatHeight : Float;
+    seatFacing : Float;
+    targetPosition : Position;
+    targetRotation : Rotation;
+    title : Text;
+    body : Text;
+    behaviorTrigger : Text;
+    targetKhetId : Text;
+    targetGroup : Text;
+    event : Text;
+    handler : Text;
+    payloadJson : Text;
+  };
+
+  public func interactionPointAllowed(point : InteractionPoint) : Bool {
+    (point.id.size() > 0 and point.id.size() <= 40)
+      and (point.khetId.size() > 0 and point.khetId.size() <= 80)
+      and (point.prompt.size() <= 80)
+      and (point.range >= 0.5 and point.range <= 15.0)
+      and (point.trigger == "use" or point.trigger == "proximity_enter" or point.trigger == "proximity_exit")
+      and (point.actionKind == "behavior" or point.actionKind == "emit" or point.actionKind == "script")
+      and point.lightIds.size() <= 16
+      and point.payloadJson.size() <= 800
+      and point.event.size() <= 80
+      and point.handler.size() <= 80
+  };
+
   public type PortalMetadata = {
     portalId : Text;
     mode : Text;

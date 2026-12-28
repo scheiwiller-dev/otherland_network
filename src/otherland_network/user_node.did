@@ -163,6 +163,33 @@ type KhetMetadata =
                        blob;
                      };
  };
+type InteractionPoint = 
+ record {
+   actionKind: text;
+   autoCloseMs: float64;
+   behaviorTrigger: text;
+   behaviorType: text;
+   body: text;
+   doorMotion: text;
+   event: text;
+   handler: text;
+   id: text;
+   khetId: text;
+   lightGroup: text;
+   lightIds: vec text;
+   localOffset: Position;
+   payloadJson: text;
+   prompt: text;
+   range: float64;
+   seatFacing: float64;
+   seatHeight: float64;
+   targetGroup: text;
+   targetKhetId: text;
+   targetPosition: Position;
+   targetRotation: Rotation;
+   title: text;
+   trigger: text;
+ };
 type AvatarPolicy = 
  record {
    allowViewerOnly: bool;
@@ -222,6 +249,7 @@ service : {
   getBlobSize: (blobId: text) -> (opt nat) query;
   getChatHistory: () -> (vec Message) query;
   getCyclesBalance: () -> (nat) query;
+  getInteractionPoints: () -> (vec InteractionPoint) query;
   getKhet: (khetId: text) -> (opt KhetMetadata) query;
   getKhetSceneMeta: () -> (vec KhetSceneMeta) query;
   getKhetsByType: (khetType: text, _includePrivate: bool) ->
@@ -265,6 +293,7 @@ service : {
   setAtmosphere: (config: AtmosphereConfig) -> (Result);
   setAvatarPolicy: (policy: AvatarPolicy) -> (Result);
   setGuest: (user: principal, enabled: bool) -> ();
+  setInteractionPoints: (points: vec InteractionPoint) -> (Result);
   setKhetSceneMeta: (entries: vec KhetSceneMeta) -> (Result);
   setModerator: (user: principal, enabled: bool) -> ();
   setObjectBehaviors: (behaviors: vec ObjectBehavior) -> (Result);

@@ -338,8 +338,8 @@ export const vrManager = {
                         portalRuntime.firePortalGun();
                         return;
                     }
-                    import('./runtime/behaviors.js').then(({ behaviorRuntime }) => {
-                        behaviorRuntime.triggerFromRay(raycaster);
+                    import('./runtime/interactions.js').then(({ interactionRuntime }) => {
+                        interactionRuntime.triggerFromRay(raycaster);
                     }).catch(() => {});
                 }).catch(() => {});
             }
