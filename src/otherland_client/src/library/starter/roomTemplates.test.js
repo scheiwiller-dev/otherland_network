@@ -140,18 +140,36 @@ describe('starter room templates', () => {
         expect(moved[0].position[2]).toBeCloseTo(template.pieces[0].position[2] - 4);
     });
 
-    it('attaches simple interaction mechanisms to prefabricated rooms', () => {
+    it('attaches built-in behaviors and object-to-object emit mechanisms to every room', () => {
         for (const id of ROOM_TEMPLATE_IDS) {
             const template = getRoomTemplate(id);
             const bindings = templateInteractionBindings(template);
             expect(bindings.length, id).toBeGreaterThan(0);
-            expect(bindings.every((entry) => entry.point?.action?.kind === 'behavior')).toBe(true);
+            expect(bindings.some((entry) => entry.point?.action?.kind === 'behavior'), id).toBe(true);
+            const emit = bindings.find((entry) => entry.point?.action?.kind === 'emit');
+            expect(emit, id).toBeTruthy();
+            expect(emit.point.action.event).toBe('toggle_emissive');
+            expect(emit.targetPieceKey || emit.point.action.targetPieceKey).toBeTruthy();
+            expect(emit.targetPieceIndex).toBeGreaterThanOrEqual(0);
+            const target = template.pieces[emit.targetPieceIndex];
+            expect(target?.pieceKey).toBe(emit.targetPieceKey);
+            const source = template.pieces[emit.index];
+            expect(source.starterId).toBe('furniture-wall-switch');
+            expect(source.label).toMatch(/Light Switch/);
         }
         const cozy = templateInteractionBindings(getRoomTemplate('cozy-room'));
         expect(cozy.some((entry) => entry.point.label === 'Open door')).toBe(true);
         expect(cozy.some((entry) => entry.point.label === 'Sit down')).toBe(true);
-        expect(cozy.some((entry) => entry.point.label === 'Toggle light')).toBe(true);
-        expect(cozy.some((entry) => entry.point.label === 'Read sign')).toBe(true);
+        expect(cozy.some((entry) => entry.point.label === 'Toggle lamp')).toBe(true);
+        expect(cozy.some((entry) => entry.point.label === 'Read note')).toBe(true);
+        const cozyTemplate = getRoomTemplate('cozy-room');
+        expect(cozyTemplate.pieces.some((piece) => piece.label === 'Entry Door')).toBe(true);
+        expect(cozyTemplate.pieces.some((piece) => piece.label === 'Floor Lamp')).toBe(true);
+        expect(cozyTemplate.pieces.some((piece) => piece.label === 'Reading Chair')).toBe(true);
+        expect(cozyTemplate.pieces.some((piece) => piece.label === 'Room Plaque')).toBe(true);
+        expect(getRoomTemplate('gallery-hall').pieces.some((piece) => piece.label === 'Gallery Plaque')).toBe(true);
+        expect(getRoomTemplate('courtyard-pavilion').pieces.some((piece) => piece.label === 'Pavilion Plaque')).toBe(true);
+        expect(getRoomTemplate('sci-fi-deck').pieces.some((piece) => piece.label === 'Deck Console')).toBe(true);
     });
 
     it('lists room templates in the Quick Library helper', () => {

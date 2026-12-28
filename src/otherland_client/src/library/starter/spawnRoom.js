@@ -9,6 +9,7 @@ import { serializeMaterialToTextures } from '../../materials/materialConfig.js';
 import { placementUnavailableMessage } from '../placement.js';
 import { getStarterGlb } from './export.js';
 import {
+    findTemplatePieceIndex,
     getRoomTemplate,
     materialConfigForPiece,
     offsetTemplateLights,
@@ -156,26 +157,178 @@ export async function spawnRoomTemplate(templateId, {
         log.debug('Could not persist room folder and labels:', error);
     }
 
-    const lights = await placeTemplateLights(template, origin);
-    await placeTemplateInteractions(template, placed);
+    const instanceGroup = roomInstanceGroup(template, roomFolderId);
+    const lights = await placeTemplateLights(template, origin, instanceGroup);
+    associateSpawnedRoomLights(placed, lights);
+    persistSpawnedKhetExtras(placed);
+    const interactions = await placeTemplateInteractions(template, placed);
     const message = `Spawned ${template.name} (${placed.length} pieces).`;
     report(onProgress, message, pieces.length, pieces.length);
-    return { ok: true, cancelled: false, khets: placed, lights, message, template };
+    return { ok: true, cancelled: false, khets: placed, lights, interactions, message, template };
+}
+
+const LIGHT_FIXTURE_IDS = new Set([
+    'furniture-lamp-post',
+    'furniture-lantern',
+    'ceiling-light',
+]);
+
+function roomInstanceGroup(template, folderId = '') {
+    const raw = String(folderId || `${template?.id || 'room'}-${Date.now().toString(36)}`);
+    return raw.slice(0, 40);
+}
+
+function cloneAction(action = {}) {
+    return {
+        ...action,
+        payload: action.payload && typeof action.payload === 'object' ? { ...action.payload } : action.payload,
+    };
+}
+
+function resolveBindingTargetIndex(binding, template) {
+    if (Number.isInteger(binding?.targetPieceIndex) && binding.targetPieceIndex >= 0) {
+        return binding.targetPieceIndex;
+    }
+    const key = binding?.targetPieceKey || binding?.point?.action?.targetPieceKey || '';
+    return findTemplatePieceIndex(template, { pieceKey: key });
+}
+
+/** Resolve symbolic room-template emit targets onto this spawn's khet ids. */
+export function resolveSpawnedInteractionBindings(template, placed = []) {
+    const bindings = templateInteractionBindings(template);
+    return bindings.map((binding) => {
+        const source = placed[binding.index];
+        const point = {
+            ...(binding.point || {}),
+            action: cloneAction(binding.point?.action),
+        };
+        if (point.action?.kind === 'emit') {
+            const targetIndex = resolveBindingTargetIndex(binding, template);
+            const target = targetIndex >= 0 ? placed[targetIndex] : null;
+            point.action.targetKhetId = target?.khetId || '';
+            const linked = Array.isArray(target?.linkedLightIds) ? target.linkedLightIds.filter(Boolean) : [];
+            if (linked.length) {
+                point.action.payload = {
+                    ...(point.action.payload && typeof point.action.payload === 'object' ? point.action.payload : {}),
+                    lightIds: [...linked],
+                    linkLight: point.action.payload?.linkLight !== false,
+                };
+            }
+            delete point.action.targetPieceKey;
+            delete point.action.targetPieceIndex;
+        }
+        return {
+            ...binding,
+            khetId: source?.khetId || '',
+            targetKhetId: point.action?.targetKhetId || '',
+            point,
+        };
+    }).filter((binding) => binding.khetId);
+}
+
+export function associateSpawnedRoomLights(placed = [], lights = []) {
+    for (const khet of placed) {
+        if (LIGHT_FIXTURE_IDS.has(khet?.starterId)) khet.linkedLightIds = [];
+    }
+    for (const light of lights || []) {
+        if (!light?.lightId || !Array.isArray(light.position)) continue;
+        let best = null;
+        let bestDist = Infinity;
+        for (const khet of placed) {
+            if (!LIGHT_FIXTURE_IDS.has(khet?.starterId) || !Array.isArray(khet.position)) continue;
+            const dist = Math.hypot(
+                (khet.position[0] || 0) - (light.position[0] || 0),
+                (khet.position[1] || 0) - (light.position[1] || 0),
+                (khet.position[2] || 0) - (light.position[2] || 0),
+            );
+            if (dist < bestDist) {
+                best = khet;
+                bestDist = dist;
+            }
+        }
+        if (best && bestDist <= 3) {
+            best.linkedLightIds = [...(best.linkedLightIds || []), light.lightId];
+        }
+    }
+    return placed;
+}
+
+function persistSpawnedKhetExtras(placed = []) {
+    if (nodeSettings.nodeType !== 0) return;
+    for (const khet of placed) {
+        if (!khet?.khetId) continue;
+        nodeSettings.localKhets[khet.khetId] = {
+            ...(nodeSettings.localKhets[khet.khetId] || {}),
+            label: khet.label,
+            folderId: khet.folderId,
+            starterId: khet.starterId,
+            name: khet.name || khet.label,
+            linkedLightIds: [...(khet.linkedLightIds || [])],
+            interactionPoints: [...(khet.interactionPoints || [])],
+        };
+    }
+    nodeSettings.saveLocalKhets?.();
+}
+
+async function persistSpawnedInteractions() {
+    try {
+        const { persistInteractions } = await import('../../runtime/interactions.js');
+        await persistInteractions();
+    } catch (error) {
+        log.debug('Could not persist room interaction points:', error);
+    }
+}
+
+async function dropInteractionsForKhets(khetIds = []) {
+    const ids = new Set((khetIds || []).filter(Boolean));
+    if (!ids.size) return;
+    try {
+        const { interactionRuntime } = await import('../../runtime/interactions.js');
+        for (const point of interactionRuntime.definitions()) {
+            if (ids.has(point.khetId)) interactionRuntime.removePoint(point.id);
+        }
+        await persistSpawnedInteractions();
+    } catch (error) {
+        log.debug('Could not remove room interaction points:', error);
+    }
+}
+
+async function restoreInteractionsFromSnapshots(snapshots = []) {
+    try {
+        const { interactionRuntime } = await import('../../runtime/interactions.js');
+        for (const snapshot of snapshots) {
+            if (!snapshot?.khetId) continue;
+            for (const point of snapshot.interactionPoints || []) {
+                interactionRuntime.setPoint({ ...point, khetId: snapshot.khetId });
+            }
+        }
+        await persistSpawnedInteractions();
+    } catch (error) {
+        log.debug('Could not restore room interaction points:', error);
+    }
 }
 
 async function placeTemplateInteractions(template, placed = []) {
-    const bindings = templateInteractionBindings(template);
+    const bindings = resolveSpawnedInteractionBindings(template, placed);
     if (!bindings.length) return [];
     try {
-        const { interactionRuntime, persistInteractions } = await import('../../runtime/interactions.js');
+        const { interactionRuntime } = await import('../../runtime/interactions.js');
         const created = [];
+        const byKhet = new Map();
         for (const binding of bindings) {
-            const khet = placed[binding.index];
-            if (!khet?.khetId) continue;
-            const point = interactionRuntime.addPoint(khet.khetId, binding.point);
-            if (point) created.push(point);
+            const point = interactionRuntime.addPoint(binding.khetId, binding.point);
+            if (!point) continue;
+            created.push(point);
+            const list = byKhet.get(binding.khetId) || [];
+            list.push(point);
+            byKhet.set(binding.khetId, list);
         }
-        await persistInteractions();
+        for (const khet of placed) {
+            if (!khet?.khetId) continue;
+            khet.interactionPoints = byKhet.get(khet.khetId) || [];
+        }
+        persistSpawnedKhetExtras(placed);
+        await persistSpawnedInteractions();
         return created;
     } catch (error) {
         log.debug('Could not place room template interactions:', error);
@@ -183,19 +336,20 @@ async function placeTemplateInteractions(template, placed = []) {
     }
 }
 
-async function placeTemplateLights(template, origin = [0, 0, 0]) {
+async function placeTemplateLights(template, origin = [0, 0, 0], group = '') {
     const lights = offsetTemplateLights(template?.lights || [], origin);
     if (!lights.length) return [];
     try {
         const { worldLightRuntime } = await import('../../runtime/worldLights.js');
         worldLightRuntime.ensure();
         const placed = [];
+        const stamp = Date.now().toString(36);
         lights.forEach((item, index) => {
-            const lightId = `${template.id}-light-${index + 1}-${Date.now().toString(36)}`;
+            const lightId = `${template.id}-light-${index + 1}-${stamp}-${Math.random().toString(36).slice(2, 6)}`;
             const created = worldLightRuntime.manager.addLight({
                 ...item,
                 lightId,
-                group: template.id,
+                group: group || template.id,
             });
             if (created) placed.push(created);
         });
@@ -223,6 +377,8 @@ export async function restoreSpawnedKhets(snapshots = []) {
         }
         restored.push(khet);
     }
+    await restoreInteractionsFromSnapshots(snapshots);
+    persistSpawnedKhetExtras(restored);
     return restored;
 }
 
@@ -231,6 +387,7 @@ export async function removeSpawnedKhets(khetIds = []) {
         if (!khetId) continue;
         await khetController.removeEntry(khetId);
     }
+    await dropInteractionsForKhets(khetIds);
 }
 
 export function snapshotSpawnedKhets(khets = []) {
@@ -255,5 +412,6 @@ export function snapshotSpawnedKhets(khets = []) {
         code: khet.code,
         supportedInteractions: khet.supportedInteractions,
         interactionPoints: khet.interactionPoints,
+        linkedLightIds: [...(khet.linkedLightIds || [])],
     }));
 }

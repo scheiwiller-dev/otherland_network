@@ -54,6 +54,9 @@ function piece(starterId, x, y, z, {
     scale = [1, 1, 1],
     material = null,
     role = 'prop',
+    pieceKey = '',
+    label = '',
+    targetPieceKey = '',
 } = {}) {
     return {
         starterId,
@@ -62,6 +65,9 @@ function piece(starterId, x, y, z, {
         scale: [...scale],
         material,
         role,
+        pieceKey,
+        label,
+        targetPieceKey,
     };
 }
 
@@ -92,7 +98,7 @@ function cozyRoomPieces() {
     const y = SLAB_HEIGHT;
     const pieces = [
         floor('floor-slab-8x8', 0, 0, 0, wood),
-        wall('wall-doorway-4x3', -2, y, -4, 0, brick),
+        piece('wall-doorway-4x3', -2, y, -4, { material: brick, role: 'wall', pieceKey: 'entry-door', label: 'Entry Door' }),
         wall('solid-wall-4x3', 2, y, -4, 0, brick),
         wall('solid-wall-4x3', -2, y, 4, 0, plaster),
         wall('wall-window-4x3', 2, y, 4, 0, plaster),
@@ -104,16 +110,17 @@ function cozyRoomPieces() {
         piece('ceiling-slab-4x4', 2, 3 + y, -2, { material: plaster, role: 'ceiling' }),
         piece('ceiling-slab-4x4', -2, 3 + y, 2, { material: plaster, role: 'ceiling' }),
         piece('ceiling-slab-4x4', 2, 3 + y, 2, { material: plaster, role: 'ceiling' }),
-        piece('ceiling-light', 0, 3.02 + y, 0, { role: 'light' }),
+        piece('ceiling-light', 0, 3.02 + y, 0, { role: 'light', pieceKey: 'ceiling-light', label: 'Ceiling Light' }),
         piece('furniture-rug-large', 0.05, y, 0.35, { material: 'carpet', role: 'furniture' }),
-        piece('furniture-sofa', 0, y, 2.35, { rotY: PI, material: 'carpet', role: 'furniture' }),
+        piece('furniture-sofa', 0, y, 2.35, { rotY: PI, material: 'carpet', role: 'furniture', label: 'Living Sofa' }),
         piece('furniture-table', 0, y, 0.15, { material: wood, role: 'furniture' }),
-        piece('furniture-chair', -1.15, y, 0.15, { rotY: HALF_PI, material: wood, role: 'furniture' }),
-        piece('furniture-chair', 1.15, y, 0.15, { rotY: -HALF_PI, material: wood, role: 'furniture' }),
-        piece('furniture-lamp-post', -3.15, y, -3.15, { material: 'brushed-metal', role: 'furniture' }),
+        piece('furniture-chair', -1.15, y, 0.15, { rotY: HALF_PI, material: wood, role: 'furniture', label: 'Reading Chair' }),
+        piece('furniture-chair', 1.15, y, 0.15, { rotY: -HALF_PI, material: wood, role: 'furniture', label: 'Side Chair' }),
+        piece('furniture-lamp-post', -3.15, y, -3.15, { material: 'brushed-metal', role: 'furniture', pieceKey: 'floor-lamp', label: 'Floor Lamp' }),
         piece('furniture-potted-plant', 3.15, y, -3.15, { role: 'furniture' }),
-        piece('furniture-picture-frame', -3.82, 1.55, 0, { rotY: HALF_PI, material: wood, role: 'art' }),
+        piece('furniture-picture-frame', -3.82, 1.55, 0, { rotY: HALF_PI, material: wood, role: 'art', label: 'Room Plaque' }),
         piece('furniture-bookshelf', 3.55, y, 2.4, { rotY: -HALF_PI, material: wood, role: 'furniture' }),
+        piece('furniture-wall-switch', -1.12, y + 1.08, -3.82, { material: 'brushed-metal', role: 'prop', pieceKey: 'wall-switch', label: 'Wall Light Switch', targetPieceKey: 'floor-lamp' }),
     ];
     return pieces;
 }
@@ -126,7 +133,7 @@ function galleryHallPieces() {
     const pieces = [
         floor('floor-slab-8x8', -4, 0, 0, marble),
         floor('floor-slab-8x8', 4, 0, 0, marble),
-        wall('wall-doorway-4x3', -6, y, -4, 0, wallTone),
+        piece('wall-doorway-4x3', -6, y, -4, { material: wallTone, role: 'wall', pieceKey: 'entry-door', label: 'Entry Door' }),
         wall('solid-wall-4x3', -2, y, -4, 0, wallTone),
         wall('solid-wall-4x3', 2, y, -4, 0, wallTone),
         wall('solid-wall-4x3', 6, y, -4, 0, wallTone),
@@ -151,14 +158,14 @@ function galleryHallPieces() {
         piece('furniture-sculpture-orb', -4.5, y + 1.08, 1.6, { role: 'art' }),
         piece('furniture-sculpture-twist', 4.5, y + 1.08, -1.6, { role: 'art' }),
         piece('furniture-sculpture-arch', 4.5, y + 1.08, 1.6, { role: 'art' }),
-        piece('furniture-picture-frame', -7.82, 1.55, -2, { rotY: HALF_PI, material: 'wood', role: 'art' }),
-        piece('furniture-picture-grove', -7.82, 1.55, 2, { rotY: HALF_PI, material: 'wood', role: 'art' }),
-        piece('furniture-picture-tide', 7.82, 1.55, -2, { rotY: -HALF_PI, material: 'wood', role: 'art' }),
-        piece('furniture-picture-ember', 7.82, 1.55, 2, { rotY: -HALF_PI, material: 'wood', role: 'art' }),
-        piece('furniture-picture-violet', -2, 1.55, -3.82, { material: 'wood', role: 'art' }),
-        piece('furniture-picture-slate', 2, 1.55, -3.82, { material: 'wood', role: 'art' }),
-        piece('furniture-picture-grove', 6, 1.55, 3.82, { rotY: PI, material: 'wood', role: 'art' }),
-        piece('furniture-bench', 0, y, -2.6, { material: 'wood', role: 'furniture' }),
+        piece('furniture-picture-frame', -7.82, 1.55, -2, { rotY: HALF_PI, material: 'wood', role: 'art', label: 'Gallery Plaque' }),
+        piece('furniture-picture-grove', -7.82, 1.55, 2, { rotY: HALF_PI, material: 'wood', role: 'art', label: 'Gallery Plaque' }),
+        piece('furniture-picture-tide', 7.82, 1.55, -2, { rotY: -HALF_PI, material: 'wood', role: 'art', label: 'Gallery Plaque' }),
+        piece('furniture-picture-ember', 7.82, 1.55, 2, { rotY: -HALF_PI, material: 'wood', role: 'art', label: 'Gallery Plaque' }),
+        piece('furniture-picture-violet', -2, 1.55, -3.82, { material: 'wood', role: 'art', label: 'Gallery Plaque' }),
+        piece('furniture-picture-slate', 2, 1.55, -3.82, { material: 'wood', role: 'art', label: 'Gallery Plaque' }),
+        piece('furniture-picture-grove', 6, 1.55, 3.82, { rotY: PI, material: 'wood', role: 'art', label: 'Gallery Plaque' }),
+        piece('furniture-bench', 0, y, -2.6, { material: 'wood', role: 'furniture', label: 'Gallery Bench' }),
         piece('ceiling-slab-4x4', -6, 3 + y, -2, { material: wallTone, role: 'ceiling' }),
         piece('ceiling-slab-4x4', -2, 3 + y, -2, { material: wallTone, role: 'ceiling' }),
         piece('ceiling-slab-4x4', 2, 3 + y, -2, { material: wallTone, role: 'ceiling' }),
@@ -167,9 +174,10 @@ function galleryHallPieces() {
         piece('ceiling-slab-4x4', -2, 3 + y, 2, { material: wallTone, role: 'ceiling' }),
         piece('ceiling-slab-4x4', 2, 3 + y, 2, { material: wallTone, role: 'ceiling' }),
         piece('ceiling-slab-4x4', 6, 3 + y, 2, { material: wallTone, role: 'ceiling' }),
-        piece('ceiling-light', -4, 3.02 + y, 0, { role: 'light' }),
-        piece('ceiling-light', 0, 3.02 + y, 0, { role: 'light' }),
-        piece('ceiling-light', 4, 3.02 + y, 0, { role: 'light' }),
+        piece('ceiling-light', -4, 3.02 + y, 0, { role: 'light', pieceKey: 'gallery-light-west', label: 'Gallery Light' }),
+        piece('ceiling-light', 0, 3.02 + y, 0, { role: 'light', pieceKey: 'gallery-light', label: 'Gallery Light' }),
+        piece('ceiling-light', 4, 3.02 + y, 0, { role: 'light', pieceKey: 'gallery-light-east', label: 'Gallery Light' }),
+        piece('furniture-wall-switch', -5.12, y + 1.08, -3.82, { material: 'brushed-metal', role: 'prop', pieceKey: 'wall-switch', label: 'Wall Light Switch', targetPieceKey: 'gallery-light' }),
     ];
     return pieces;
 }
@@ -191,9 +199,9 @@ function courtyardPavilionPieces() {
         piece('railing-4x1', 0, y + PLATFORM_HEIGHT, 2.05, { material: 'brushed-metal', role: 'structure' }),
         piece('railing-4x1', -2.05, y + PLATFORM_HEIGHT, 0, { rotY: HALF_PI, material: 'brushed-metal', role: 'structure' }),
         piece('railing-4x1', 2.05, y + PLATFORM_HEIGHT, 1.1, { rotY: HALF_PI, material: 'brushed-metal', role: 'structure' }),
-        piece('furniture-bench', -3.4, y, 3.2, { material: wood, role: 'furniture' }),
-        piece('furniture-bench', 3.4, y, 3.2, { rotY: PI, material: wood, role: 'furniture' }),
-        piece('furniture-bench', -3.4, y, -3.2, { material: wood, role: 'furniture' }),
+        piece('furniture-bench', -3.4, y, 3.2, { material: wood, role: 'furniture', label: 'Garden Bench' }),
+        piece('furniture-bench', 3.4, y, 3.2, { rotY: PI, material: wood, role: 'furniture', label: 'Garden Bench' }),
+        piece('furniture-bench', -3.4, y, -3.2, { material: wood, role: 'furniture', label: 'Garden Bench' }),
         piece('corner-pillar', -3.6, y, -3.6, { material: stone, role: 'structure' }),
         piece('corner-pillar', 3.6, y, -3.6, { material: stone, role: 'structure' }),
         piece('corner-pillar', -3.6, y, 3.6, { material: stone, role: 'structure' }),
@@ -217,9 +225,11 @@ function courtyardPavilionPieces() {
         piece('nature-boulder', -5.0, y, 1.4, { role: 'nature' }),
         piece('nature-bush', 3.1, y, 5.25, { role: 'nature' }),
         piece('nature-bush', -5.25, y, -3.3, { role: 'nature' }),
-        piece('furniture-lantern', -3.6, y, 0, { material: 'brushed-metal', role: 'furniture' }),
-        piece('furniture-lantern', 3.6, y, -2.4, { material: 'brushed-metal', role: 'furniture' }),
-        piece('furniture-lamp-post', 0, y + PLATFORM_HEIGHT, 0, { material: 'brushed-metal', role: 'furniture' }),
+        piece('furniture-lantern', -3.6, y, 0, { material: 'brushed-metal', role: 'furniture', pieceKey: 'garden-lantern', label: 'Garden Lantern' }),
+        piece('furniture-lantern', 3.6, y, -2.4, { material: 'brushed-metal', role: 'furniture', label: 'Garden Lantern' }),
+        piece('furniture-lamp-post', 0, y + PLATFORM_HEIGHT, 0, { material: 'brushed-metal', role: 'furniture', pieceKey: 'pavilion-lamp', label: 'Pavilion Lamp' }),
+        piece('furniture-picture-frame', 0, 1.45, 3.85, { rotY: PI, material: wood, role: 'art', pieceKey: 'pavilion-plaque', label: 'Pavilion Plaque' }),
+        piece('furniture-wall-switch', -3.6, y + 1.08, -3.35, { material: 'brushed-metal', role: 'prop', pieceKey: 'wall-switch', label: 'Pavilion Light Switch', targetPieceKey: 'pavilion-lamp' }),
     );
     return pieces;
 }
@@ -234,7 +244,7 @@ function sciFiDeckPieces() {
         floor('floor-slab-8x8', 0, 0, -4, deck),
         floor('floor-slab-8x8', 0, 0, 4, deck),
         wall('glass-wall-4x3', -2, y, -8, 0, glass),
-        wall('wall-doorway-4x3', 2, y, -8, 0, metal),
+        piece('wall-doorway-4x3', 2, y, -8, { material: metal, role: 'wall', pieceKey: 'entry-door', label: 'Entry Door' }),
         wall('glass-wall-4x3', -2, y, 8, 0, glass),
         wall('glass-wall-4x3', 2, y, 8, 0, glass),
         wall('glass-wall-4x3', -4, y, -6, HALF_PI, glass),
@@ -267,8 +277,8 @@ function sciFiDeckPieces() {
         piece('ceiling-slab-4x4', 2, 3 + y, 2, { material: metal, role: 'ceiling' }),
         piece('skylight-panel-4x4', -2, 3 + y, 6, { material: metal, role: 'ceiling' }),
         piece('skylight-panel-4x4', 2, 3 + y, 6, { material: metal, role: 'ceiling' }),
-        piece('ceiling-light', 0, 3.02 + y, -4, { role: 'light' }),
-        piece('ceiling-light', 0, 3.02 + y, 4, { role: 'light' }),
+        piece('ceiling-light', 0, 3.02 + y, -4, { role: 'light', pieceKey: 'deck-light', label: 'Deck Light' }),
+        piece('ceiling-light', 0, 3.02 + y, 4, { role: 'light', label: 'Deck Light' }),
         piece('raised-platform-4x4', 0, y, 5.2, { material: metal, role: 'structure' }),
         piece('low-rise-stairs', 0, y, 2.4, { material: deck, role: 'walkable' }),
         piece('railing-4x1', 0, y + PLATFORM_HEIGHT, 7.15, { material: neon, role: 'structure' }),
@@ -277,9 +287,10 @@ function sciFiDeckPieces() {
         piece('furniture-crate', -2.6, y, -5.4, { material: metal, role: 'furniture' }),
         piece('furniture-crate', -1.6, y, -5.4, { material: metal, role: 'furniture' }),
         piece('furniture-desk', 2.2, y, -5.2, { rotY: PI, material: metal, role: 'furniture' }),
-        piece('furniture-chair', 2.2, y, -4.25, { material: metal, role: 'furniture' }),
-        piece('furniture-console', 2.2, y + 0.8, -5.15, { rotY: PI, role: 'furniture' }),
-        piece('furniture-lamp-post', 0, y + PLATFORM_HEIGHT, 5.2, { material: neon, role: 'furniture' }),
+        piece('furniture-chair', 2.2, y, -4.25, { material: metal, role: 'furniture', label: 'Console Chair' }),
+        piece('furniture-console', 2.2, y + 0.8, -5.15, { rotY: PI, role: 'furniture', pieceKey: 'deck-console', label: 'Deck Console' }),
+        piece('furniture-lamp-post', 0, y + PLATFORM_HEIGHT, 5.2, { material: neon, role: 'furniture', pieceKey: 'deck-lamp', label: 'Deck Lamp' }),
+        piece('furniture-wall-switch', 2.88, y + 1.08, -7.82, { material: 'brushed-metal', role: 'prop', pieceKey: 'wall-switch', label: 'Wall Light Switch', targetPieceKey: 'deck-lamp' }),
     ];
     return pieces;
 }
@@ -361,6 +372,9 @@ function clonePiece(item) {
         position: [...item.position],
         rotation: [...item.rotation],
         scale: [...item.scale],
+        pieceKey: item.pieceKey || '',
+        label: item.label || '',
+        targetPieceKey: item.targetPieceKey || '',
     };
 }
 
@@ -653,6 +667,19 @@ export function requiredTrimeshIds(template) {
         .filter((id) => TRIMESH_IDS.has(id)))];
 }
 
+const PICTURE_SIGN_IDS = new Set([
+    'furniture-picture-frame',
+    'furniture-picture-grove',
+    'furniture-picture-tide',
+    'furniture-picture-ember',
+    'furniture-picture-violet',
+    'furniture-picture-slate',
+    'furniture-console',
+]);
+
+const DOOR_HANDLE_OFFSET = [-0.44, 1.06, 0.6];
+const SWITCH_OFFSET = [0, 0.09, 0.04];
+
 function mechanism(label, action, extras = {}) {
     return {
         label,
@@ -663,24 +690,46 @@ function mechanism(label, action, extras = {}) {
     };
 }
 
-/** Simple built-in mechanisms spawned with each prefabricated room. */
+function pieceIndexByKey(pieces, pieceKey) {
+    if (!pieceKey) return -1;
+    return (pieces || []).findIndex((item) => item.pieceKey === pieceKey);
+}
+
+function emitSwitchAction(template, piece) {
+    const sciFi = template?.id === 'sci-fi-deck';
+    return {
+        kind: 'emit',
+        event: 'toggle_emissive',
+        targetPieceKey: piece.targetPieceKey || '',
+        payload: {
+            intensity: sciFi ? 1.8 : 1.5,
+            color: sciFi ? '#9be7ff' : '#ffd9a0',
+            linkLight: true,
+        },
+    };
+}
+
+/** Built-in behaviors plus Object-to-Object emit mechanisms for each prefabricated room. */
 export function templateInteractionBindings(template) {
     const id = template?.id || '';
+    const pieces = template?.pieces || [];
     const bindings = [];
-    (template?.pieces || []).forEach((piece, index) => {
+    pieces.forEach((piece, index) => {
         if (piece.starterId === 'wall-doorway-4x3') {
             bindings.push({
                 index,
+                pieceKey: piece.pieceKey || 'entry-door',
                 point: mechanism('Open door', {
                     kind: 'behavior',
                     behaviorType: 'door',
                     doorMotion: id === 'sci-fi-deck' ? 'slide' : 'swing',
-                }, { localOffset: [0.35, 1.05, 0.28] }),
+                }, { localOffset: DOOR_HANDLE_OFFSET }),
             });
         }
         if (piece.starterId === 'furniture-chair' || piece.starterId === 'furniture-sofa' || piece.starterId === 'furniture-bench') {
             bindings.push({
                 index,
+                pieceKey: piece.pieceKey || '',
                 point: mechanism('Sit down', {
                     kind: 'behavior',
                     behaviorType: 'seat',
@@ -688,27 +737,38 @@ export function templateInteractionBindings(template) {
                 }, { localOffset: [0, 0.55, 0.28] }),
             });
         }
-        if (piece.starterId === 'furniture-lamp-post' || piece.starterId === 'furniture-lantern') {
+        if (PICTURE_SIGN_IDS.has(piece.starterId)) {
             bindings.push({
                 index,
-                point: mechanism('Toggle light', {
-                    kind: 'behavior',
-                    behaviorType: 'light_switch',
-                    lightGroup: id,
-                }, { localOffset: [0, 1.15, 0.2] }),
-            });
-        }
-        if (piece.starterId === 'furniture-picture-frame' || piece.starterId === 'furniture-console') {
-            bindings.push({
-                index,
-                point: mechanism('Read sign', {
+                pieceKey: piece.pieceKey || '',
+                point: mechanism('Read note', {
                     kind: 'behavior',
                     behaviorType: 'info_sign',
-                    title: template?.name || 'Info',
+                    title: piece.label || template?.name || 'Info',
                     text: template?.summary || 'Look around.',
-                }, { localOffset: [0, 0.1, 0.12], range: 2.2 }),
+                }, { localOffset: [0, 0.45, 0.08], range: 2.2 }),
+            });
+        }
+        if (piece.starterId === 'furniture-wall-switch') {
+            const targetPieceKey = piece.targetPieceKey || '';
+            const targetPieceIndex = pieceIndexByKey(pieces, targetPieceKey);
+            bindings.push({
+                index,
+                pieceKey: piece.pieceKey || 'wall-switch',
+                targetPieceKey,
+                targetPieceIndex,
+                point: mechanism('Toggle lamp', emitSwitchAction(template, piece), {
+                    localOffset: SWITCH_OFFSET,
+                    range: 2,
+                }),
             });
         }
     });
     return bindings;
+}
+
+export function findTemplatePieceIndex(template, { pieceKey = '', pieceIndex = -1 } = {}) {
+    const pieces = template?.pieces || [];
+    if (Number.isInteger(pieceIndex) && pieceIndex >= 0 && pieceIndex < pieces.length) return pieceIndex;
+    return pieceIndexByKey(pieces, pieceKey);
 }

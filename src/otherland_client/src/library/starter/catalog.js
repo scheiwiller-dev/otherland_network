@@ -33,6 +33,7 @@ import {
     generateDesk,
     generateLampPost,
     generateLantern,
+    generateWallSwitch,
     generateLargeRug,
     generatePedestal,
     generatePictureFrame,
@@ -467,6 +468,15 @@ export const STARTER_ITEMS = [
         dimensions: '3.4 × 0.04 × 2.4 m',
         colliderMode: 'none',
         generate: generateLargeRug,
+    }),
+    item({
+        id: 'furniture-wall-switch',
+        name: 'Wall Light Switch',
+        category: 'furniture',
+        tags: ['switch', 'light', 'wall', 'panel'],
+        dimensions: '0.12 × 0.18 × 0.06 m',
+        colliderMode: 'box',
+        generate: generateWallSwitch,
     }),
     item({
         id: 'furniture-lamp-post',

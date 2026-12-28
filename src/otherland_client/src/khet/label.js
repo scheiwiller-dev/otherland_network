@@ -93,8 +93,11 @@ export function roomPieceLabel(piece = {}, { index = 1, total = 1 } = {}) {
             base = `${prefix} · ${catalogName}`;
         }
     }
-    if (piece.starterId === 'wall-doorway-4x3') base = 'Doorway Wall';
+    if (piece.starterId === 'wall-doorway-4x3') base = 'Entry Door';
     if (piece.starterId === 'wall-window-4x3') base = 'Window Wall';
+    if (piece.starterId === 'furniture-wall-switch') base = 'Wall Light Switch';
+    if (piece.starterId === 'furniture-lamp-post') base = 'Floor Lamp';
+    if (piece.starterId === 'ceiling-light') base = 'Ceiling Light';
     if (total > 1) return normalizeKhetLabel(`${base} ${index}`);
     return normalizeKhetLabel(base);
 }
@@ -102,17 +105,21 @@ export function roomPieceLabel(piece = {}, { index = 1, total = 1 } = {}) {
 export function labelRoomPieces(pieces = []) {
     const totals = new Map();
     for (const piece of pieces) {
-        const key = `${piece.starterId || ''}::${piece.role || ''}`;
+        const custom = normalizeKhetLabel(piece.label);
+        const key = custom || `${piece.starterId || ''}::${piece.role || ''}`;
         totals.set(key, (totals.get(key) || 0) + 1);
     }
     const seen = new Map();
     return pieces.map((piece) => {
-        const key = `${piece.starterId || ''}::${piece.role || ''}`;
+        const custom = normalizeKhetLabel(piece.label);
+        const key = custom || `${piece.starterId || ''}::${piece.role || ''}`;
         const index = (seen.get(key) || 0) + 1;
         seen.set(key, index);
+        const total = totals.get(key) || 1;
+        const base = custom || roomPieceLabel(piece, { index: 1, total: 1 });
         return {
             ...piece,
-            label: roomPieceLabel(piece, { index, total: totals.get(key) || 1 }),
+            label: total > 1 ? normalizeKhetLabel(`${base} ${index}`) : normalizeKhetLabel(base),
         };
     });
 }
