@@ -44,6 +44,17 @@ function text(value, max = 240) {
     return String(value || '').slice(0, max);
 }
 
+/** Unwrap a Candid optional Bool (`[]` / `[true]` / plain boolean). Missing means false. */
+export function candidOptionalBool(value) {
+    if (Array.isArray(value)) return value.length ? Boolean(value[0]) : false;
+    if (value == null) return false;
+    return Boolean(value);
+}
+
+export function toCandidOptionalBool(value) {
+    return [Boolean(value)];
+}
+
 export function clampInteractionRange(value) {
     return Math.max(MIN_INTERACTION_RANGE, Math.min(MAX_INTERACTION_RANGE, numberOr(value, DEFAULT_INTERACTION_RANGE)));
 }
@@ -175,6 +186,7 @@ export function normalizeInteractionPoint(input = {}) {
         range: clampInteractionRange(input.range),
         trigger,
         action,
+        persistState: candidOptionalBool(input.persistState),
     };
 }
 
@@ -229,6 +241,7 @@ export function interactionPointToCanister(point) {
         event: action.kind === 'emit' ? action.event : '',
         handler: action.kind === 'script' ? action.handler : '',
         payloadJson: action.payload ? JSON.stringify(action.payload) : '',
+        persistState: toCandidOptionalBool(item.persistState),
     };
 }
 
@@ -266,6 +279,7 @@ export function interactionPointFromCanister(raw) {
             handler: raw.handler,
             payload,
         },
+        persistState: candidOptionalBool(raw.persistState),
     });
 }
 

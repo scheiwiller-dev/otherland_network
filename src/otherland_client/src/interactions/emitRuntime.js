@@ -199,6 +199,7 @@ class InteractionEmitRuntime {
         fromRemote = false,
         hopDepth = 0,
         eventId = '',
+        persistState = false,
         canInteract = nodeSettings.canInteract,
     } = {}) {
         if (!fromRemote && canInteract === false) {
@@ -263,7 +264,25 @@ class InteractionEmitRuntime {
                 event: eventName,
                 payload: this.payloadWithResolvedState(eventName, targets, payload),
                 eventId: id,
+                persistState: Boolean(persistState),
             });
+        }
+        if (persistState) {
+            try {
+                const { worldStateRuntime } = await import('./worldStateRuntime.js');
+                const customVars = !isBuiltinEmitEvent(eventName) && payload && typeof payload === 'object'
+                    ? Object.entries(payload).map(([key, value]) => [key, String(value)])
+                    : null;
+                await worldStateRuntime.notePersistentChange({
+                    khetIds: targets.length ? targets : busTargets.filter(Boolean),
+                    persistState: true,
+                    fromRemote,
+                    customVars,
+                    emitRuntime: this,
+                });
+            } catch (error) {
+                log.debug('Persistent worldState write skipped', error);
+            }
         }
         return { ok: true, eventId: id, targets };
     }
@@ -298,6 +317,7 @@ class InteractionEmitRuntime {
             sourceKhetId: event.sourceKhetId,
             fromRemote: true,
             eventId: event.eventId,
+            persistState: Boolean(event.persistState),
         });
         return true;
     }

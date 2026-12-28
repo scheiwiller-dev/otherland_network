@@ -119,6 +119,9 @@ module {
     event : Text;
     handler : Text;
     payloadJson : Text;
+    // Optional so existing interaction-point records upgrade cleanly.
+    // Missing / null means ephemeral PeerJS-only state.
+    persistState : ?Bool;
   };
 
   public func interactionPointAllowed(point : InteractionPoint) : Bool {
@@ -197,6 +200,26 @@ module {
     khetId      : Text;
     customLabel : Text;
     folderId    : Text;
+  };
+
+  // Compact living-world snapshot for one khet. Empty store keeps worlds
+  // saved before persistent interaction state fully compatible.
+  public type WorldStateEntry = {
+    khetId : Text;
+    luminosity : ?Float;
+    emissiveColor : ?Text;
+    open : ?Bool;
+    visible : ?Bool;
+    lightOn : ?Bool;
+    customVars : [(Text, Text)];
+    updatedAt : Int;
+  };
+
+  public func persistStateEnabled(flag : ?Bool) : Bool {
+    switch (flag) {
+      case (?value) { value };
+      case null { false };
+    }
   };
 
   public func rotationOrZero(rotation : ?Rotation) : Rotation {

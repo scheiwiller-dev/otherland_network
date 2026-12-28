@@ -21,6 +21,7 @@ import { initLibraryPanel } from './ui/libraryPanel.js';
 import { initLibraryPlace } from './ui/libraryPlace.js';
 import { initSceneEditor } from './editor/sceneEditor.js';
 import { initWorldLifecycleUi } from './ui/worldLifecycleUi.js';
+import { initWorldStateControls } from './ui/worldStateControls.js';
 import { portalRuntime } from './runtime/portals.js';
 import { screenRuntime } from './runtime/screens.js';
 import { initScreenVisitorHud } from './ui/screenVisitor.js';
@@ -84,6 +85,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initSceneEditor();
     import('./avatars/customizer.js').then(({ initAvatarCustomizer }) => initAvatarCustomizer()).catch(() => {});
     initWorldLifecycleUi();
+    initWorldStateControls();
     initScreenVisitorHud();
     initPresenceRadar();
     initMinimapHud();

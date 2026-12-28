@@ -98,6 +98,7 @@ function bindUnloadCleanup() {
     if (unloadBound || typeof window === 'undefined') return;
     unloadBound = true;
     const cleanup = () => {
+        import('./interactions/worldStateRuntime.js').then(({ flushWorldState }) => flushWorldState()).catch(() => {});
         if (!joinedNodeId) return;
         leaveNetworkSession();
     };

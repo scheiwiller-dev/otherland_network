@@ -29,7 +29,26 @@ describe('interaction point schema', () => {
         expect(point.action.kind).toBe('behavior');
         expect(point.action.behaviorType).toBe('door');
         expect(point.action.doorMotion).toBe('slide');
+        expect(point.persistState).toBe(false);
         expect(clampInteractionRange(0.1)).toBe(0.5);
+    });
+
+    it('round-trips persistState through canister records and defaults missing values to ephemeral', () => {
+        const persisted = normalizeInteractionPoint({
+            id: 'ip-lamp',
+            khetId: 'lamp-1',
+            persistState: true,
+            action: { kind: 'emit', event: 'toggle_emissive', targetKhetId: 'lamp-1' },
+        });
+        expect(persisted.persistState).toBe(true);
+        const canister = interactionPointToCanister(persisted);
+        expect(canister.persistState).toEqual([true]);
+        expect(interactionPointFromCanister(canister).persistState).toBe(true);
+        expect(interactionPointFromCanister({
+            ...canister,
+            persistState: [],
+        }).persistState).toBe(false);
+        expect(normalizeInteractionPoint({ khetId: 'door-1' }).persistState).toBe(false);
     });
 
     it('serializes emit and reserved script actions without dropping payload', () => {

@@ -36,8 +36,18 @@ async function refreshConnectionUi() {
     } catch { /* top bar may not be ready */ }
 }
 
+async function flushPendingWorldState() {
+    try {
+        const { flushWorldState } = await import('./interactions/worldStateRuntime.js');
+        await flushWorldState();
+    } catch (error) {
+        log.warn('Could not flush pending world state', error);
+    }
+}
+
 async function leavePreviousWorld(previous) {
     if (!previous?.worldConnected) return;
+    await flushPendingWorldState();
     if (previous.nodeType === 2 || previous.nodeType === 3) {
         try {
             const { leaveNetworkSession } = await import('./networkSession.js');
@@ -82,6 +92,7 @@ export function worldConnectLabel(connected) {
 
 export async function disconnectActiveWorld() {
     const previous = currentSnapshot();
+    await flushPendingWorldState();
     await leavePreviousWorld(previous);
     nodeSettings.worldConnected = false;
     nodeSettings.remotePeerId = null;

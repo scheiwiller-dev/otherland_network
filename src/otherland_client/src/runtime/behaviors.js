@@ -124,6 +124,14 @@ class BehaviorRuntime {
                     current.open = false;
                     this.applyVisual(behavior.khetId);
                     this.broadcastState();
+                    import('../interactions/worldStateRuntime.js').then(({ worldStateRuntime }) => {
+                        const persist = worldStateRuntime.snapshot().some((entry) => entry.khetId === behavior.khetId);
+                        if (!persist) return;
+                        return worldStateRuntime.notePersistentChange({
+                            khetIds: [behavior.khetId],
+                            persistState: true,
+                        });
+                    }).catch(() => {});
                 }
             }, behavior.autoCloseMs);
             this.anims.set(`${behavior.khetId}-close`, timer);

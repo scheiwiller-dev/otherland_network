@@ -1,3 +1,17 @@
+type WorldStateEntry = 
+ record {
+   customVars: vec record {
+                     text;
+                     text;
+                   };
+   emissiveColor: opt text;
+   khetId: text;
+   lightOn: opt bool;
+   luminosity: opt float64;
+   open: opt bool;
+   updatedAt: int;
+   visible: opt bool;
+ };
 type WorldPhase = 
  variant {
    editing;
@@ -179,6 +193,7 @@ type InteractionPoint =
    lightIds: vec text;
    localOffset: Position;
    payloadJson: text;
+   persistState: opt bool;
    prompt: text;
    range: float64;
    seatFacing: float64;
@@ -230,6 +245,7 @@ service : {
   completeWorldEject: () -> (Result_1);
   deleteBlob: (blobId: text) -> ();
   deleteKhet: (khetId: text) -> ();
+  deleteWorldState: (khetId: text) -> (Result);
   finalizeBlob: (blobId: text, totalSize: nat, totalChunks: nat) ->
    (opt text);
   finalizeKhetUpload: (khetId: text, blobId: text, totalChunks: nat) ->
@@ -271,6 +287,7 @@ service : {
   getUsername: () -> (opt text) query;
   getWorldLifecycle: () -> (WorldLifecycle) query;
   getWorldLights: () -> (vec WorldLight) query;
+  getWorldState: () -> (vec WorldStateEntry) query;
   grantReadAccess: (user: principal) -> ();
   grantWriteAccess: (user: principal) -> ();
   init: (ownerPrincipal: principal) -> ();
@@ -285,6 +302,7 @@ service : {
   muteUser: (user: principal) -> (Result);
   removeKhet: (khetId: text) -> ();
   removeReader: (reader: principal) -> ();
+  resetWorldState: () -> (Result);
   revokeReadAccess: (user: principal) -> ();
   revokeWriteAccess: (user: principal) -> ();
   sendChatMessage: (message: Message) -> ();
@@ -303,6 +321,7 @@ service : {
   setStandardAvatars: (avatars: vec StandardAvatar) -> (Result);
   setUsername: (newName: text) -> (Result);
   setWorldLights: (lights: vec WorldLight) -> (Result);
+  setWorldStateBatch: (entries: vec WorldStateEntry) -> (Result);
   storeBlobChunk: (blobId: text, chunkIndex: nat, chunkData: blob) -> ();
   unbanUser: (user: principal) -> (Result);
   unmuteUser: (user: principal) -> (Result);

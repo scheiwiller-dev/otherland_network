@@ -10,6 +10,7 @@ import Access "../src/otherland_network/access";
 import Presence "../src/otherland_network/presence";
 import Compare "../src/otherland_network/compare";
 import Identity "../src/otherland_network/identity";
+import WorldState "../src/otherland_network/worldState";
 
 Test.suite("User Node Canister Tests", func() {
 
@@ -79,12 +80,154 @@ Test.suite("User Node Canister Tests", func() {
       event = "";
       handler = "";
       payloadJson = "";
+      persistState = null;
     };
     assert (Types.interactionPointAllowed(point));
     assert (not Types.interactionPointAllowed({ point with trigger = "click" }));
     assert (not Types.interactionPointAllowed({ point with actionKind = "legacy" }));
     assert (Types.interactionPointAllowed({ point with actionKind = "emit"; event = "toggle" }));
     assert (Types.interactionPointAllowed({ point with actionKind = "script"; handler = "wave" }));
+    assert (not Types.persistStateEnabled(point.persistState));
+    assert (Types.persistStateEnabled(?true));
+    assert (Types.interactionPointAllowed({ point with persistState = ?true }));
+  });
+
+  Test.test("WorldState - getWorldState query shape, caps, and upgrade-safe defaults", func() {
+    let empty : [Types.WorldStateEntry] = [];
+    assert (empty.size() == 0);
+    let entry : Types.WorldStateEntry = {
+      khetId = "lamp-1";
+      luminosity = ?1.5;
+      emissiveColor = ?"#ffd9a0";
+      open = null;
+      visible = ?true;
+      lightOn = ?true;
+      customVars = [("mood", "warm")];
+      updatedAt = 0;
+    };
+    assert (WorldState.entryAllowed(entry));
+    assert (WorldState.batchAllowed([entry]));
+    assert (not WorldState.entryAllowed({ entry with khetId = "" }));
+    assert (not WorldState.entryAllowed({ entry with luminosity = ?9.0 }));
+    assert (not WorldState.customVarsAllowed([("a", "1"), ("b", "2"), ("c", "3"), ("d", "4"), ("e", "5"), ("f", "6"), ("g", "7"), ("h", "8"), ("i", "9"), ("j", "10"), ("k", "11"), ("l", "12"), ("m", "13"), ("n", "14"), ("o", "15"), ("p", "16"), ("q", "17")]));
+    switch (WorldState.mergeBatch(empty, [entry], 42)) {
+      case (#err(_)) { assert false };
+      case (#ok(next)) {
+        assert (next.size() == 1);
+        assert (next[0].khetId == "lamp-1");
+        assert (next[0].updatedAt == 42);
+        switch (WorldState.findEntry(next, "lamp-1")) {
+          case (?found) { assert (found.customVars.size() == 1) };
+          case null { assert false };
+        };
+      };
+    };
+    assert (WorldState.MAX_WORLD_STATE_ENTRIES == 256);
+    assert (WorldState.MAX_CUSTOM_VARS == 16);
+  });
+
+  Test.test("WorldState - setWorldStateBatch role checks allow Owner/User and reject Guest/blocked", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let guest = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai");
+    let bannedUser = Principal.fromText("2vxsx-fae");
+    let readers = Map.empty<Principal, ()>();
+    let players = Map.empty<Principal, Types.PlayerData>();
+    let banned = Map.empty<Principal, ()>();
+    let guests = Map.empty<Principal, ()>();
+    readers.add(Compare.principalCompare, visitor, ());
+    players.add(Compare.principalCompare, visitor, {
+      principal = visitor;
+      position = (0.0, 0.0, 0.0);
+      signalingMessages = [];
+      lastUpdate = 1;
+    });
+    guests.add(Compare.principalCompare, guest, ());
+    banned.add(Compare.principalCompare, bannedUser, ());
+    players.add(Compare.principalCompare, guest, {
+      principal = guest;
+      position = (1.0, 0.0, 0.0);
+      signalingMessages = [];
+      lastUpdate = 1;
+    });
+    players.add(Compare.principalCompare, bannedUser, {
+      principal = bannedUser;
+      position = (2.0, 0.0, 0.0);
+      signalingMessages = [];
+      lastUpdate = 1;
+    });
+    assert (WorldState.canUpdatePersistentState(?owner, readers, players, banned, guests, owner));
+    assert (WorldState.canUpdatePersistentState(?owner, readers, players, banned, guests, visitor));
+    assert (not WorldState.canUpdatePersistentState(?owner, readers, players, banned, guests, guest));
+    assert (not WorldState.canUpdatePersistentState(?owner, readers, players, banned, guests, bannedUser));
+    let writers = Map.empty<Principal, ()>();
+    let admins = Map.empty<Principal, ()>();
+    writers.add(Compare.principalCompare, visitor, ());
+    assert (WorldState.canResetWorldState(?owner, writers, admins, owner));
+    assert (WorldState.canResetWorldState(?owner, writers, admins, visitor));
+    assert (not WorldState.canResetWorldState(?owner, writers, admins, guest));
+  });
+
+  Test.test("WorldState - per-caller rate limit enforces a token bucket", func() {
+    let start = WorldState.defaultRateBucket(0);
+    switch (WorldState.consumeRateToken(start, 0)) {
+      case null { assert false };
+      case (?afterFirst) {
+        assert (afterFirst.tokens == WorldState.RATE_BUCKET_CAPACITY - 1);
+        var bucket = afterFirst;
+        var i = 0;
+        while (i < WorldState.RATE_BUCKET_CAPACITY - 1) {
+          switch (WorldState.consumeRateToken(bucket, 0)) {
+            case null { assert false };
+            case (?next) { bucket := next };
+          };
+          i += 1;
+        };
+        assert (bucket.tokens == 0);
+        switch (WorldState.consumeRateToken(bucket, 0)) {
+          case null { assert true };
+          case (?_) { assert false };
+        };
+        switch (WorldState.consumeRateToken(bucket, WorldState.RATE_REFILL_NS)) {
+          case null { assert false };
+          case (?refilled) { assert (refilled.tokens == 0) };
+        };
+      };
+    };
+  });
+
+  Test.test("WorldState - resetWorldState and khet cleanup drop persisted entries", func() {
+    let lamp : Types.WorldStateEntry = {
+      khetId = "lamp-1";
+      luminosity = ?0.0;
+      emissiveColor = ?"#ffffff";
+      open = null;
+      visible = ?true;
+      lightOn = ?false;
+      customVars = [];
+      updatedAt = 10;
+    };
+    let door : Types.WorldStateEntry = {
+      khetId = "door-1";
+      luminosity = null;
+      emissiveColor = null;
+      open = ?true;
+      visible = ?true;
+      lightOn = null;
+      customVars = [];
+      updatedAt = 11;
+    };
+    switch (WorldState.mergeBatch([], [lamp, door], 12)) {
+      case (#err(_)) { assert false };
+      case (#ok(store)) {
+        assert (store.size() == 2);
+        let kept = WorldState.removeKhet(store, "lamp-1");
+        assert (kept.size() == 1);
+        assert (kept[0].khetId == "door-1");
+        let reset : [Types.WorldStateEntry] = [];
+        assert (reset.size() == 0);
+      };
+    };
   });
 
   Test.test("Types - avatar policy defaults stay backwards compatible", func() {

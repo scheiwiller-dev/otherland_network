@@ -48,6 +48,8 @@ describe('interaction point persistence', () => {
             action: { kind: 'script', handler: 'wave' },
         });
         expect(interactionPointFromCanister(script).action.handler).toBe('wave');
+        const persisted = interactionPointToCanister({ ...sample, persistState: true });
+        expect(interactionPointFromCanister(persisted).persistState).toBe(true);
     });
 
     it('loads TreeHouse, peer, and node sources and migrates legacy behaviors', async () => {
