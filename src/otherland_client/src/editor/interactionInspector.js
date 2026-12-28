@@ -53,7 +53,12 @@ export function writeInteractionInspector(khetId, selectedId = null) {
             || points.find((point) => point.id === interactionRuntime.selectedId)
             || points[0]
             || null;
-        if (empty) empty.classList.toggle('hidden', points.length > 0);
+        if (empty) {
+            empty.textContent = points.length
+                ? ''
+                : 'No interaction points on this object.';
+            empty.classList.toggle('hidden', points.length > 0);
+        }
         show(body, true, 'flex');
         renderInteractionList(points, selected?.id || null);
         writeInteractionForm(selected);

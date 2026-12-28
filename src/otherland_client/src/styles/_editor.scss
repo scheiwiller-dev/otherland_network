@@ -661,10 +661,25 @@ body.editor-mode-active {
   }
 }
 
+#scene-editor-interaction-body,
 #scene-editor-interaction-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+#scene-editor-interactions,
+#scene-editor-interaction-form,
+#scene-editor-interaction-form label,
+#scene-editor-interaction-form input,
+#scene-editor-interaction-form select,
+#scene-editor-interaction-form textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .scene-editor-interaction-item {
