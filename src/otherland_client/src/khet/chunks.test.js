@@ -75,6 +75,22 @@ describe('khet chunk helpers', () => {
         expect(storeBlobChunk).toHaveBeenCalledTimes(2);
     });
 
+    it('aborts a chunk download when the node switch signal fires', async () => {
+        const controller = new AbortController();
+        const getBlobChunk = vi.fn(async () => {
+            controller.abort();
+            return [new Uint8Array([1, 2])];
+        });
+        await expect(downloadBlobChunks({
+            actor: { getBlobChunk },
+            blobId: 'blob-abort',
+            size: 4,
+            chunkSize: 2,
+            signal: controller.signal,
+            retry: { attempts: 2, sleep: async () => {} },
+        })).rejects.toMatchObject({ name: 'AbortError' });
+    });
+
     it('does not retry a permanent unauthorized storeBlobChunk Result', async () => {
         const storeBlobChunk = vi.fn(async () => ({ err: { unauthorized: null } }));
         await expect(uploadBlobChunks({

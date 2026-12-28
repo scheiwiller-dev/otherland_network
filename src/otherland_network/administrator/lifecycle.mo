@@ -8,6 +8,10 @@ import Array "mo:core/Array";
 import Nat "mo:core/Nat";
 import Result "mo:core/Result";
 import Debug "mo:core/Debug";
+import Text "mo:core/Text";
+import Nat8 "mo:core/Nat8";
+import Nat64 "mo:core/Nat64";
+import Types "../common/types";
 import IcManagement "../common/ic_management";
 import Social "../common/social";
 import Compare "../common/compare";
@@ -38,6 +42,24 @@ module {
     };
     #ok(())
   };
+
+  /// Compact fingerprint so auto-upgrade batches can skip nodes already on this Wasm.
+  public func wasmFingerprint(wasmModuleBlob : Blob) : Text {
+    var hash : Nat64 = 14695981039346656037;
+    for (byte in wasmModuleBlob.values()) {
+      hash := (hash ^ byte.toNat().toNat64()) *% 1099511628211;
+    };
+    wasmModuleBlob.size().toText() # ":" # hash.toText()
+  };
+
+  public func nodeErrorOk(result : Result.Result<(), Types.NodeError>) : Bool {
+    switch (result) {
+      case (#ok(())) { true };
+      case (#err(_)) { false };
+    }
+  };
+
+  public func publicSyncMessage() : Text { "Could not sync node visibility" };
 
   public func registerNewNode(rt : Runtime.Runtime, caller : Principal, canisterId : Principal) {
     rt.registry.add(Compare.principalCompare, caller, canisterId);
@@ -90,13 +112,18 @@ module {
     }
   };
 
-  public func syncNodePublic(canisterId : Principal, isPublic : Bool) : async () {
+  public func syncNodePublic(canisterId : Principal, isPublic : Bool) : async Result.Result<(), Text> {
     let userNodeActor = actor(canisterId.toText()) : actor {
-      setNodePublic : (Bool) -> async { #ok : (); #err : { #unauthorized; #notFound; #limitReached; #invalidInput; #conflict; #internal : Text } };
+      setNodePublic : (Bool) -> async Result.Result<(), Types.NodeError>;
     };
     try {
-      ignore await userNodeActor.setNodePublic(isPublic);
-    } catch (_) {};
+      switch (await userNodeActor.setNodePublic(isPublic)) {
+        case (#ok(())) { #ok(()) };
+        case (#err(_)) { #err(publicSyncMessage()) };
+      }
+    } catch (_) {
+      #err(publicSyncMessage())
+    }
   };
 
   public func topUpNode(canisterId : Principal, amount : Nat) : async () {

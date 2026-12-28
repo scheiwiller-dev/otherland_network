@@ -52,6 +52,30 @@ export function isPermanentNodeError(err) {
     return PERMANENT_NODE_ERRORS.includes(nodeErrorKey(err));
 }
 
+const JOIN_ERROR_MESSAGES = Object.freeze({
+    unauthorized: 'Could not join this node. You may be banned or no longer have access.',
+    notFound: 'This node was not found or is not initialized.',
+    limitReached: 'This node is full. Try again later.',
+    invalidInput: 'This node rejected the join request.',
+    conflict: 'This node cannot accept a join right now.',
+    internal: 'The node hit an internal error while joining.',
+});
+
+/** User-facing copy for joinSession failures, keyed by typed node errors. */
+export function joinSessionErrorMessage(error) {
+    const nodeErr = error?.nodeError || (error && typeof error === 'object' ? error.err : null);
+    const key = nodeErrorKey(nodeErr);
+    if (key === 'internal') {
+        const detail = nodeErrorMessage(nodeErr);
+        if (detail && detail !== NODE_ERROR_MESSAGES.internal) return detail;
+    }
+    if (key && JOIN_ERROR_MESSAGES[key]) return JOIN_ERROR_MESSAGES[key];
+    if (error && typeof error === 'object' && error.permanent) {
+        return nodeErrorMessage(nodeErr) || error.message || 'Could not join this node.';
+    }
+    return 'Could not reach this node. Check the connection and try again.';
+}
+
 export function isNodeErr(result) {
     return Boolean(result && typeof result === 'object' && 'err' in result);
 }

@@ -31,6 +31,8 @@ module {
     var presenceWorlds : Map.Map<Principal, Types.PresenceWorld>;
     var treehouseHosts : Map.Map<Principal, Types.TreehouseHost>;
     var autoUpgrade : Map.Map<Principal, Bool>;
+    // Last successfully installed user_node Wasm fingerprint, keyed by owner.
+    var nodeWasmHash : Map.Map<Principal, Text>;
     // Transient lock: one in-flight requestCanister per caller.
     var provisioning : Map.Map<Principal, ()>;
   };
@@ -54,6 +56,7 @@ module {
     presenceWorldEntries : [(Principal, Types.PresenceWorld)];
     treehouseHostEntries : [(Principal, Types.TreehouseHost)];
     autoUpgradeEntries : [(Principal, Bool)];
+    nodeWasmHashEntries : [(Principal, Text)];
   };
 
   func migratedRoleMap(roles : [(Principal, Types.StoredNodeRole)]) : Map.Map<Principal, Types.NodeRole> {
@@ -96,6 +99,7 @@ module {
     presenceWorldEntries : [(Principal, Types.PresenceWorld)],
     treehouseHostEntries : [(Principal, Types.TreehouseHost)],
     autoUpgradeEntries : [(Principal, Bool)],
+    nodeWasmHashEntries : [(Principal, Text)],
   ) : Runtime {
     let usernames = Map.fromIter<Text, Principal>(usernameEntries.values(), Text.compare);
     {
@@ -132,6 +136,7 @@ module {
       var presenceWorlds = Map.fromIter<Principal, Types.PresenceWorld>(presenceWorldEntries.values(), Compare.principalCompare);
       var treehouseHosts = Map.fromIter<Principal, Types.TreehouseHost>(treehouseHostEntries.values(), Compare.principalCompare);
       var autoUpgrade = Map.fromIter<Principal, Bool>(autoUpgradeEntries.values(), Compare.principalCompare);
+      var nodeWasmHash = Map.fromIter<Principal, Text>(nodeWasmHashEntries.values(), Compare.principalCompare);
       var provisioning = Map.empty<Principal, ()>();
     }
   };
@@ -176,6 +181,7 @@ module {
       presenceWorldEntries = rt.presenceWorlds.entries().toArray();
       treehouseHostEntries = rt.treehouseHosts.entries().toArray();
       autoUpgradeEntries = rt.autoUpgrade.entries().toArray();
+      nodeWasmHashEntries = rt.nodeWasmHash.entries().toArray();
     }
   };
 };

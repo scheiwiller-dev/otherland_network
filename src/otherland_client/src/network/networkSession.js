@@ -3,7 +3,8 @@
 import { nodeSettings } from '../runtime/nodeState.js';
 import { isCanisterId } from '../nodes/canisterId.js';
 import { createLogger } from '../utils/logger.js';
-import { isPermanentError, withRetry } from '../utils/retry.js';
+import { withRetry } from '../utils/retry.js';
+import { joinSessionErrorMessage } from '../utils/nodeResult.js';
 import {
     clearTopBarProgress,
     showTopBarError,
@@ -131,10 +132,7 @@ export async function ensureNetworkSession() {
     } catch (error) {
         log.error('Failed to join network session:', error);
         clearTopBarProgress('node-session');
-        const accessDenied = isPermanentError(error);
-        const message = accessDenied
-            ? 'Could not join this node. You may be banned or no longer have access.'
-            : 'Could not reach this node. Check the connection and try again.';
+        const message = joinSessionErrorMessage(error);
         showTopBarError(message);
         const { showNoticeDialog } = await import('../ui/dialogs.js');
         await showNoticeDialog({

@@ -11,6 +11,8 @@ import Identity "../src/otherland_network/common/identity";
 import Paging "../src/otherland_network/common/paging";
 import Registry "../src/otherland_network/administrator/registry";
 import Runtime "../src/otherland_network/administrator/runtime";
+import Lifecycle "../src/otherland_network/administrator/lifecycle";
+import Blob "mo:core/Blob";
 
 Test.suite("Administrator Canister Tests", func() {
 
@@ -279,7 +281,7 @@ Test.suite("Administrator Canister Tests", func() {
     let owner = Principal.fromText("aaaaa-aa");
     let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
     let canister = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai");
-    let rt = Runtime.restore([], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []);
+    let rt = Runtime.restore([], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []);
     rt.registry.add(Principal.compare, owner, canister);
     Registry.setAccessMode(rt, owner, #public_);
     let page = Registry.accessibleCanisterDetailsPage(rt, visitor, 0, 20);
@@ -304,7 +306,7 @@ Test.suite("Administrator Canister Tests", func() {
     let owner = Principal.fromText("aaaaa-aa");
     let other = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
     let canister = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai");
-    let rt = Runtime.restore([], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []);
+    let rt = Runtime.restore([], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []);
     rt.registry.add(Principal.compare, owner, canister);
     switch (Registry.nodeIdFor(rt, owner)) {
       case (?id) { assert (id == canister) };
@@ -315,6 +317,38 @@ Test.suite("Administrator Canister Tests", func() {
 
   Test.test("Open Directory Standard protocol version includes paginated listing", func() {
     assert (OpenDirectory.PROTOCOL_VERSION == "1.1.0");
+  });
+
+  Test.test("auto-upgrade batches skip nodes already on the published Wasm hash", func() {
+    let rt = Runtime.restore([], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []);
+    let ownerA = Principal.fromText("aaaaa-aa");
+    let ownerB = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let nodeA = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai");
+    let nodeB = Principal.fromText("r7inp-6aaaa-aaaaa-aaabq-cai");
+    rt.registry.add(Principal.compare, ownerA, nodeA);
+    rt.registry.add(Principal.compare, ownerB, nodeB);
+    Registry.setAutoUpgrade(rt, ownerA, true);
+    Registry.setAutoUpgrade(rt, ownerB, true);
+    let hash = Lifecycle.wasmFingerprint(Blob.fromArray([1, 2, 3, 4]));
+    let other = Lifecycle.wasmFingerprint(Blob.fromArray([9, 9, 9]));
+    assert (hash != other);
+    assert (Registry.pendingUpgradeTargets(rt, hash).size() == 2);
+    Registry.markNodeWasmHash(rt, ownerA, hash);
+    let pending = Registry.pendingUpgradeTargets(rt, hash);
+    assert (pending.size() == 1);
+    assert (pending[0].0 == ownerB);
+    Registry.markNodeWasmHash(rt, ownerB, hash);
+    assert (Registry.pendingUpgradeTargets(rt, hash).size() == 0);
+    // A newly published Wasm fingerprint makes every opted-in node pending again.
+    assert (Registry.pendingUpgradeTargets(rt, other).size() == 2);
+  });
+
+  Test.test("reader and public-sync helpers reject #err Results", func() {
+    assert (Lifecycle.nodeErrorOk(#ok(())));
+    assert (not Lifecycle.nodeErrorOk(#err(#limitReached)));
+    assert (not Lifecycle.nodeErrorOk(#err(#unauthorized)));
+    assert (Lifecycle.publicSyncMessage() == "Could not sync node visibility");
+    assert (Lifecycle.MAX_AUTO_UPGRADE_BATCH == 25);
   });
 
   Test.test("Text operations - should handle text", func() {
