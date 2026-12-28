@@ -4,7 +4,9 @@ import {
     applyDoorOpenToObject,
     applyEmissiveToObject,
     applyVisibilityToObject,
+    applyWorldLightEnabled,
     isolateMeshMaterials,
+    restoreModifiedLights,
 } from './targetActions.js';
 
 function meshWithMaterial(material) {
@@ -84,5 +86,15 @@ describe('built-in target object actions', () => {
         applyDoorOpenToObject(root, false, { doorMotion: 'swing', world });
         expect(root.rotation.y).toBeCloseTo(0);
         expect(collider.enabled).toBe(true);
+    });
+
+    it('records a modified THREE.Light and restores its authored visible and intensity', () => {
+        const light = new THREE.PointLight(0xffffff, 1.4);
+        light.visible = true;
+        applyWorldLightEnabled(light, false);
+        expect(light.visible).toBe(false);
+        restoreModifiedLights();
+        expect(light.visible).toBe(true);
+        expect(light.intensity).toBe(1.4);
     });
 });
