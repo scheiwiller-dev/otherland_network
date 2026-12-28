@@ -156,6 +156,7 @@ export const online = {
     nodeConfig: null,
     behaviors: [],
     interactions: [],
+    interactionStates: [],
     portals: [],
     khetLoadingProgress: 0,
     khetLoadingGoal: 0,
@@ -458,6 +459,8 @@ export const online = {
         conn.send({ type: 'behaviorstate', value: behaviors.behaviorRuntime.snapshotStates() });
         const interactions = await import('./runtime/interactions.js');
         conn.send({ type: 'interactionlist', value: interactions.interactionRuntime.definitions() });
+        const emitRuntime = await import('./interactions/emitRuntime.js');
+        conn.send({ type: 'interactionstate', value: emitRuntime.snapshotInteractionStates() });
         import('./worldRuntime.js').then(({ currentLifecycle }) => {
             conn.send({ type: 'world-lifecycle', value: currentLifecycle() });
         }).catch(() => {});
@@ -745,6 +748,28 @@ export const online = {
                     if (this.isJoined) {
                         import('./runtime/behaviors.js').then(({ behaviorRuntime }) => {
                             behaviorRuntime.applyStates(data.value);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "interactionemit":
+                    if ((this.isJoined || this.isHosting) && data.value) {
+                        import('./interactions/emitRuntime.js').then(({ applyRemoteInteractionEmit }) => {
+                            applyRemoteInteractionEmit(data.value);
+                        }).catch(() => {});
+                        if (this.isHosting) {
+                            for (const [otherId, conn] of this.connectedPeers.entries()) {
+                                if (otherId !== peerId) conn.send({ type: 'interactionemit', value: data.value });
+                            }
+                        }
+                    }
+                    break;
+
+                case "interactionstate":
+                    if (this.isJoined) {
+                        this.interactionStates = Array.isArray(data.value) ? data.value : [];
+                        import('./interactions/emitRuntime.js').then(({ applyRemoteInteractionStates }) => {
+                            applyRemoteInteractionStates(this.interactionStates);
                         }).catch(() => {});
                     }
                     break;
@@ -1265,6 +1290,7 @@ export const online = {
         this.isJoined = false;
         this.joinRejectedReason = '';
         this.nodeConfig = null;
+        this.interactionStates = [];
         this.pendingHostId = "";
         this.requestedKhets.clear();
         this.pendingGltfData.clear();

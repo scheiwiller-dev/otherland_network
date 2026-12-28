@@ -18,12 +18,20 @@ vi.mock('./behaviors.js', () => ({
     },
 }));
 vi.mock('../ui/actionHints.js', () => ({ showActionToast: vi.fn() }));
+vi.mock('../interactions/emitRuntime.js', () => ({
+    interactionEmitRuntime: {
+        executeEmit: vi.fn(async () => ({ ok: true })),
+        reset: vi.fn(),
+        applyStates: vi.fn(),
+    },
+}));
 
 import { avatarState } from '../avatar.js';
 import { nodeSettings } from './nodeState.js';
 import { sceneObjects, viewerState } from './sceneContext.js';
 import { behaviorRuntime } from './behaviors.js';
 import { hintForActiveInteraction, interactionRuntime } from './interactions.js';
+import { interactionEmitRuntime } from '../interactions/emitRuntime.js';
 
 function meshAt(khetId, x = 0, y = 0, z = 0) {
     return {
@@ -47,6 +55,7 @@ describe('interaction runtime triggering and HUD gating', () => {
         interactionRuntime.inside.clear();
         behaviorRuntime.trigger.mockClear();
         behaviorRuntime.setBehavior.mockClear();
+        interactionEmitRuntime.executeEmit.mockClear();
     });
 
     it('builds the E hint from the point label and gates guests', () => {
@@ -97,6 +106,24 @@ describe('interaction runtime triggering and HUD gating', () => {
             action: { kind: 'script', handler: 'wave' },
         }]);
         expect(await interactionRuntime.trigger('ip-script')).toBe(true);
+    });
+
+    it('routes emit actions through the object-to-object runtime and gates guests', async () => {
+        sceneObjects.push(meshAt('switch-1'));
+        interactionRuntime.replaceAll([{
+            id: 'ip-emit',
+            khetId: 'switch-1',
+            label: 'Toggle lamp',
+            localOffset: [0, 0, 0],
+            range: 2,
+            action: { kind: 'emit', event: 'toggle_emissive', targetKhetId: 'lamp-1' },
+        }]);
+        expect(await interactionRuntime.trigger('ip-emit')).toBe(true);
+        expect(interactionEmitRuntime.executeEmit).toHaveBeenCalled();
+        nodeSettings.canInteract = false;
+        interactionEmitRuntime.executeEmit.mockClear();
+        expect(await interactionRuntime.trigger('ip-emit')).toBe(false);
+        expect(interactionEmitRuntime.executeEmit).not.toHaveBeenCalled();
     });
 
     it('fires proximity enter and exit once per crossing', async () => {

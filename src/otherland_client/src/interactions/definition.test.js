@@ -40,6 +40,13 @@ describe('interaction point schema', () => {
         });
         expect(emit.action).toMatchObject({ kind: 'emit', event: 'toggle', targetGroup: 'lamps' });
         expect(emit.action.payload).toEqual({ on: true });
+        const glow = normalizeInteractionPoint({
+            id: 'ip-glow',
+            khetId: 'switch-1',
+            action: { kind: 'emit', event: 'toggle_emissive', targetKhetId: 'lamp-1', payload: { intensity: 9 } },
+        });
+        expect(glow.action.payload.intensity).toBe(5);
+        expect(glow.action.payload.color).toBe('#ffd9a0');
         const script = normalizeInteractionPoint({
             id: 'ip-script',
             khetId: 'npc-1',
