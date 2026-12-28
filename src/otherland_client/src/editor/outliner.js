@@ -91,6 +91,48 @@ export function setOutlinerVisible(visible) {
 
 let selectedFolderId = '';
 let outlinerHandlers = {};
+const OUTLINER_DOUBLE_CLICK_MS = 350;
+let lastOutlinerClick = { key: '', time: 0 };
+
+function isRapidRepeatClick(key, event) {
+    const now = Date.now();
+    const repeated = Boolean(key) && (
+        (event?.detail ?? 0) >= 2
+        || (lastOutlinerClick.key === key && now - lastOutlinerClick.time <= OUTLINER_DOUBLE_CLICK_MS)
+    );
+    lastOutlinerClick = { key: key || '', time: now };
+    return repeated;
+}
+
+function findDescendant(root, predicate) {
+    if (!root) return null;
+    if (predicate(root)) return root;
+    for (const child of root.children || []) {
+        const found = findDescendant(child, predicate);
+        if (found) return found;
+    }
+    return null;
+}
+
+function findOutlinerKhetButton(khetId) {
+    if (!khetId || typeof document === 'undefined') return null;
+    const root = document.getElementById('scene-outliner-folders');
+    if (!root) return null;
+    if (typeof root.querySelector === 'function') {
+        const match = root.querySelector(`[data-khet-id="${khetId}"]`);
+        if (match) return match;
+    }
+    return findDescendant(root, (node) => node?.dataset?.khetId === khetId);
+}
+
+function beginKhetRename(button, khet) {
+    if (!button?.parentNode || !khet?.khetId) return;
+    startInlineRename(button, friendlyKhetLabel(khet), (next) => {
+        if (typeof outlinerHandlers.onRenameKhet === 'function') {
+            outlinerHandlers.onRenameKhet(khet.khetId, next);
+        }
+    });
+}
 
 export function getSelectedOutlinerFolderId() {
     return selectedFolderId;
@@ -98,6 +140,7 @@ export function getSelectedOutlinerFolderId() {
 
 export function startInlineRename(target, current, onCommit) {
     if (!target || typeof document === 'undefined') return;
+    if (!target.parentNode) return;
     const input = document.createElement('input');
     input.type = 'text';
     input.className = 'scene-outliner-rename';
@@ -156,16 +199,19 @@ function renderKhetButton(khet, selectedKhetId, onSelect) {
     button.dataset.khetId = khet.khetId;
     button.textContent = friendlyKhetLabel(khet);
     button.classList.toggle('is-active', khet.khetId === selectedKhetId);
-    button.addEventListener('click', () => {
+    button.addEventListener('click', (event) => {
+        const key = `khet:${khet.khetId}`;
+        const repeated = isRapidRepeatClick(key, event);
         if (typeof onSelect === 'function') onSelect(khet.khetId);
+        if (!repeated) return;
+        lastOutlinerClick = { key: '', time: 0 };
+        const live = findOutlinerKhetButton(khet.khetId) || button;
+        beginKhetRename(live, khet);
     });
     button.addEventListener('dblclick', (event) => {
         event.preventDefault();
-        startInlineRename(button, friendlyKhetLabel(khet), (next) => {
-            if (typeof outlinerHandlers.onRenameKhet === 'function') {
-                outlinerHandlers.onRenameKhet(khet.khetId, next);
-            }
-        });
+        const live = findOutlinerKhetButton(khet.khetId) || button;
+        beginKhetRename(live, khet);
     });
     button.addEventListener('dragstart', (event) => {
         event.dataTransfer?.setData('text/khet-id', khet.khetId);
