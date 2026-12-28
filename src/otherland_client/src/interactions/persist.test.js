@@ -52,7 +52,7 @@ describe('interaction point persistence', () => {
         expect(interactionPointFromCanister(persisted).persistState).toBe(true);
     });
 
-    it('loads TreeHouse, peer, and node sources and migrates legacy behaviors', async () => {
+    it('loads TreeHouse, peer, and node interaction points', async () => {
         const storage = memoryStorage();
         saveTreehouseInteractions([sample], storage);
         expect(await loadInteractionPointsForNode({ nodeType: 0, storage })).toHaveLength(1);
@@ -62,26 +62,11 @@ describe('interaction point persistence', () => {
         })).toHaveLength(1);
 
         const actor = {
-            getInteractionPoints: vi.fn(async () => []),
-            getObjectBehaviors: vi.fn(async () => [{
-                khetId: 'door-1',
-                kind: 'door',
-                doorMotion: 'swing',
-                autoCloseMs: 0,
-                lightIds: [],
-                lightGroup: '',
-                seatHeight: 0.45,
-                seatFacing: 0,
-                targetPosition: [0, 0, 2],
-                targetRotation: [0, 0, 0],
-                title: '',
-                body: '',
-                trigger: 'click',
-            }]),
+            getInteractionPoints: vi.fn(async () => [interactionPointToCanister(sample)]),
         };
-        const migrated = await loadInteractionPointsForNode({ nodeType: 2, getActor: async () => actor });
-        expect(migrated).toHaveLength(1);
-        expect(migrated[0].action.behaviorType).toBe('door');
+        const loaded = await loadInteractionPointsForNode({ nodeType: 2, getActor: async () => actor });
+        expect(loaded).toHaveLength(1);
+        expect(loaded[0].action.behaviorType).toBe('door');
     });
 
     it('persists TreeHouse points and bridged behaviors', async () => {

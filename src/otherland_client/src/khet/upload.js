@@ -18,20 +18,6 @@ import {
 const log = createLogger('khet/upload');
 const UPLOAD_PROGRESS_ID = 'khet-upload';
 
-function setUploadBar(text, { hideAfterMs = 0 } = {}) {
-    if (typeof document === 'undefined') return;
-    const bar = document.getElementById('upload-bar');
-    const container = document.getElementById('upload-container');
-    if (bar) bar.innerHTML = text;
-    if (hideAfterMs > 0 && container) {
-        setTimeout(() => {
-            container.style.display = 'none';
-        }, hideAfterMs);
-    } else if (container && text) {
-        container.style.display = 'block';
-    }
-}
-
 async function cleanupFailedUpload(backendActor, khet, blobId) {
     try {
         if (blobId) unwrapNodeResult(await backendActor.deleteBlob(blobId));
@@ -64,7 +50,6 @@ export async function uploadKhet(khet) {
     };
 
     showTopBarProgress({ id: UPLOAD_PROGRESS_ID, label: 'Uploading asset…', percent: 0 });
-    setUploadBar('Uploading Asset Data');
 
     let result;
     try {
@@ -82,7 +67,6 @@ export async function uploadKhet(khet) {
         log.debug(`Khet ${khet.khetId} reusing existing blobId ${blobId}`);
         clearTopBarProgress(UPLOAD_PROGRESS_ID);
         showTopBarNotice('Asset already uploaded.');
-        setUploadBar('Asset Already Uploaded', { hideAfterMs: 2000 });
         return khet;
     }
     if (result.new) {
@@ -110,7 +94,6 @@ export async function uploadKhet(khet) {
                         total,
                         percent,
                     });
-                    setUploadBar(`Uploading Asset Data at ${Math.round(percent)}%`);
                 },
             });
 
@@ -122,7 +105,6 @@ export async function uploadKhet(khet) {
 
             clearTopBarProgress(UPLOAD_PROGRESS_ID);
             showTopBarNotice('Asset upload complete.');
-            setUploadBar('Asset Upload Complete', { hideAfterMs: 2000 });
             log.debug(`Khet ${khet.khetId} upload finalized successfully`);
             await updateKhetTable();
         } catch (error) {
@@ -130,7 +112,6 @@ export async function uploadKhet(khet) {
             await cleanupFailedUpload(backendActor, khet, blobId);
             clearTopBarProgress(UPLOAD_PROGRESS_ID);
             showTopBarError(error?.message ? `Asset upload failed: ${error.message}` : 'Error uploading asset.');
-            setUploadBar('Error Uploading Asset', { hideAfterMs: 2000 });
         }
     })().catch((error) => {
         log.error('Background upload cleanup failed:', error);

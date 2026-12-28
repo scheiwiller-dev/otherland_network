@@ -1,6 +1,7 @@
 /**
  * Live in-world 3D scene editor coordinator: selection, TransformControls, history,
- * and persist. Inspector panels, portal linking, and room spawn live in sibling modules.
+ * and persist. Outliner actions, undo/redo application, TransformControls drag,
+ * inspector panels, portal linking, and room spawn live in sibling modules.
  * Persistence stays in TreeHouse local state or the owned node.
  */
 import * as THREE from 'three';
@@ -31,40 +32,55 @@ import {
     bindOutlinerChrome,
     bindQuickLibraryChrome,
     friendlyKhetLabel,
-    getSelectedOutlinerFolderId,
     renderOutliner,
     renderQuickLibrary,
     setOutlinerVisible,
 } from './outliner.js';
 import {
     assignItemFolder,
-    createFolder,
-    deleteFolderSafely,
     nestFolder,
     normalizeFolderList,
-    renameFolder,
     setFolderCollapsed,
-    uniqueFolderName,
 } from './outlinerFolders.js';
 import {
     applyLoadedSceneState,
     currentOutlinerFolders,
     loadOutlinerStateForNode,
-    persistOutlinerWorld,
     setCachedOutlinerFolders,
 } from './outlinerPersist.js';
 import { displayKhetLabel, normalizeKhetLabel } from '../khet/label.js';
 import { applySkyDome, hideEditGrid, setEditGridVisible } from '../runtime/environment.js';
 import { bindEnvironmentForm, EDITOR_ENV_IDS, writeEnvironmentForm } from '../ui/environmentControls.js';
 import { normalizeColliderMode } from '../khet/pose.js';
-import { showConfirmDialog, showPromptDialog } from '../ui/dialogs.js';
+import { showConfirmDialog } from '../ui/dialogs.js';
 import {
-    bindBehaviorInspector,
     bindInteractionInspector,
-    configureBehaviorInspector,
-    writeBehaviorInspector,
     writeInteractionInspector,
 } from './interactionInspector.js';
+import {
+    applyKhetFolder,
+    applyKhetLabel,
+    configureOutlinerActions,
+    createOutlinerFolder,
+    deleteSelectedOutlinerFolder,
+    persistSceneOrganization,
+    renameOutlinerFolder,
+    renameSelectedKhetFromOutliner,
+    renameSelectedOutlinerFolder,
+} from './outlinerActions.js';
+import {
+    configureHistoryApply,
+    redoEdit,
+    undoEdit,
+    updateHistoryButtons,
+} from './historyApply.js';
+import {
+    commitSelectedPortalPose,
+    configureTransformDrag,
+    onDraggingChanged,
+    onObjectChange,
+    onTransformMouseDown,
+} from './transformDrag.js';
 import {
     applyPortalDefinitionsToManager,
     bindPortalInspector,
@@ -364,129 +380,6 @@ function writeObjectInspector(khet) {
     }
 }
 
-async function persistSceneOrganization() {
-    if (nodeSettings.nodeType === 0) {
-        for (const khet of Object.values(khetController.khets || {})) {
-            if (!khet?.khetId || !nodeSettings.localKhets[khet.khetId]) continue;
-            nodeSettings.localKhets[khet.khetId] = {
-                ...nodeSettings.localKhets[khet.khetId],
-                label: khet.label || '',
-                folderId: khet.folderId || '',
-                name: khet.name || khet.label || '',
-                starterId: khet.starterId || nodeSettings.localKhets[khet.khetId].starterId || '',
-            };
-        }
-        nodeSettings.saveLocalKhets?.();
-        for (const khet of Object.values(khetController.khets || {})) {
-            if (khet?.khetId && khet.gltfData) await saveToCache(khet.khetId, khet);
-        }
-    } else {
-        for (const khet of Object.values(khetController.khets || {})) {
-            if (khet?.khetId && khet.gltfData) await saveToCache(khet.khetId, khet);
-        }
-    }
-    return persistOutlinerWorld(khetController.khets, currentOutlinerFolders(), {
-        getActor: async () => getUserNodeActor(),
-    });
-}
-
-async function applyKhetLabel(khetId, nextLabel) {
-    const khet = khetController.getKhet(khetId);
-    if (!khet) return;
-    const label = normalizeKhetLabel(nextLabel) || displayKhetLabel(khet);
-    khet.label = label;
-    khet.name = label;
-    await persistSceneOrganization();
-    refreshHud();
-    refreshEditorChrome();
-}
-
-async function applyKhetFolder(khetId, folderId) {
-    const khet = khetController.getKhet(khetId);
-    if (!khet) return;
-    assignItemFolder(khet, folderId, currentOutlinerFolders());
-    await persistSceneOrganization();
-    refreshHud();
-    refreshEditorChrome();
-}
-
-async function createOutlinerFolder() {
-    const parentId = getSelectedOutlinerFolderId();
-    const name = await showPromptDialog({
-        title: parentId ? 'New subfolder' : 'New folder',
-        message: parentId ? 'Name this subfolder.' : 'Name this folder.',
-        defaultValue: uniqueFolderName(currentOutlinerFolders(), 'Folder', parentId),
-        confirmLabel: 'Create',
-    });
-    if (name == null) return;
-    const created = createFolder(currentOutlinerFolders(), { name, parentId });
-    if (!created.ok) return;
-    setCachedOutlinerFolders(created.folders);
-    await persistSceneOrganization();
-    refreshEditorChrome();
-}
-
-async function renameSelectedOutlinerFolder() {
-    const folderId = getSelectedOutlinerFolderId();
-    const folder = currentOutlinerFolders().find((entry) => entry.folderId === folderId);
-    if (!folder) return;
-    const name = await showPromptDialog({
-        title: 'Rename folder',
-        message: 'Choose a new folder name.',
-        defaultValue: folder.name,
-        confirmLabel: 'Rename',
-    });
-    if (name == null) return;
-    await renameOutlinerFolder(folderId, name);
-}
-
-async function renameOutlinerFolder(folderId, name) {
-    const renamed = renameFolder(currentOutlinerFolders(), folderId, name);
-    if (!renamed.ok) return;
-    setCachedOutlinerFolders(renamed.folders);
-    await persistSceneOrganization();
-    refreshEditorChrome();
-}
-
-async function deleteSelectedOutlinerFolder() {
-    const folderId = getSelectedOutlinerFolderId();
-    const folder = currentOutlinerFolders().find((entry) => entry.folderId === folderId);
-    if (!folder) return;
-    const confirmed = await showConfirmDialog({
-        title: 'Delete folder',
-        message: `Delete “${folder.name}”? Objects and subfolders inside it will move up. Scene objects stay in the world.`,
-        confirmLabel: 'Delete folder',
-        danger: true,
-    });
-    if (!confirmed) return;
-    const result = deleteFolderSafely(currentOutlinerFolders(), folderId, khetController.khets);
-    if (!result.ok) return;
-    setCachedOutlinerFolders(result.folders);
-    for (const khet of result.khets) {
-        if (khet?.khetId && khetController.khets[khet.khetId]) {
-            khetController.khets[khet.khetId].folderId = khet.folderId || '';
-        }
-    }
-    await persistSceneOrganization();
-    refreshHud();
-    refreshEditorChrome();
-}
-
-async function renameSelectedKhetFromOutliner() {
-    if (!editor.selectedKhetId) return;
-    const khet = khetController.getKhet(editor.selectedKhetId);
-    if (!khet) return;
-    const name = await showPromptDialog({
-        title: 'Rename object',
-        message: 'Choose a custom label for this object.',
-        defaultValue: displayKhetLabel(khet),
-        confirmLabel: 'Rename',
-    });
-    if (name == null) return;
-    await applyKhetLabel(khet.khetId, name);
-}
-
-
 function currentEditorSelection() {
     return {
         selectedKhetId: editor.selectedKhetId,
@@ -565,7 +458,6 @@ function refreshHud() {
         writeScreenInspector(null);
         writeObjectInspector(null);
         hideMaterialInspector();
-        writeBehaviorInspector(null);
         writeInteractionInspector(null);
         writePortalInspector(null);
         refreshEditorChrome();
@@ -581,7 +473,6 @@ function refreshHud() {
         label.textContent = `${friendly} · ${shortId}`;
     }
     writeHudPose(meshToKhetPose(editor.selectedMesh));
-    writeBehaviorInspector(editor.selectedKhetId);
     writeInteractionInspector(editor.selectedKhetId);
     refreshEditorChrome();
     const hosted = findHostedPortal(portalRuntime.manager?.definitions?.() || [], editor.selectedKhetId);
@@ -815,176 +706,6 @@ function recordTransform(khetId, before, after) {
     updateHistoryButtons();
 }
 
-function updateHistoryButtons() {
-    const undoBtn = document.getElementById('scene-editor-undo');
-    const redoBtn = document.getElementById('scene-editor-redo');
-    if (undoBtn) undoBtn.disabled = !editorHistory.canUndo();
-    if (redoBtn) redoBtn.disabled = !editorHistory.canRedo();
-}
-
-async function applyMaterialCommand(khetId, snapshot) {
-    const mesh = findMeshByKhetId(khetId);
-    const khet = khetController.getKhet(khetId);
-    if (!mesh || !khet || !snapshot) return;
-    assignMaterialToKhet(khet, snapshot.config, snapshot.albedo);
-    await applyMaterialConfig(mesh, snapshot.config || defaultMaterialConfig(), {
-        albedoBytes: snapshot.albedo,
-        originalSize: khet.originalSize,
-        scale: [mesh.scale.x, mesh.scale.y, mesh.scale.z],
-    });
-    if (editor.selectedKhetId === khetId) writeMaterialHud(snapshot.config, snapshot.albedo);
-    await persistMaterialEdit(khet);
-}
-
-async function applyHistoryCommand(command, direction) {
-    if (!command) return;
-    if (command.type === 'group') {
-        const steps = direction === 'undo' ? [...command.commands].reverse() : command.commands;
-        for (const step of steps) await applyHistoryCommand(step, direction);
-        return;
-    }
-    if (command.type === 'transform') {
-        applyPoseToKhet(command.khetId, direction === 'undo' ? command.before : command.after);
-        return;
-    }
-    if (command.type === 'material') {
-        await applyMaterialCommand(command.khetId, direction === 'undo' ? command.before : command.after);
-        return;
-    }
-    if (command.type === 'spawn') {
-        const { removeSpawnedKhets, restoreSpawnedKhets } = await import('../library/starter/spawnRoom.js');
-        if (direction === 'undo') {
-            await removeSpawnedKhets(command.khetIds || []);
-            for (const khetId of command.khetIds || []) {
-                worldController.unloadKhet(khetId, viewerState.scene, viewerState.world);
-            }
-            for (const light of command.lights || []) {
-                worldLightRuntime.manager?.removeLight(light.lightId);
-            }
-            if (command.lights?.length) await worldLightRuntime.persist();
-        } else {
-            await restoreSpawnedKhets(command.snapshots || []);
-            for (const light of command.lights || []) {
-                worldLightRuntime.manager?.addLight(light);
-            }
-            if (command.lights?.length) await worldLightRuntime.persist();
-        }
-        await refreshLoadedWorld();
-        return;
-    }
-    const side = direction === 'undo' ? 'before' : 'after';
-    if (command.type === 'screen-transform' || command.type === 'screen-props') {
-        const pose = command[side];
-        screenRuntime.manager?.updateScreen(command.screenId, pose);
-        const screen = screenRuntime.manager?.getScreen(command.screenId);
-        if (screen) selectScreen(screen.group);
-        await screenRuntime.persist();
-        return;
-    }
-    if (command.type === 'screen-add') {
-        if (direction === 'undo') {
-            screenRuntime.manager?.removeScreen(command.screen.id);
-            clearSelection();
-        } else {
-            const screen = screenRuntime.manager?.addScreen(command.screen);
-            if (screen) selectScreen(screen.group);
-        }
-        await screenRuntime.persist();
-        refreshEditorChrome();
-        return;
-    }
-    if (command.type === 'portal') {
-        const next = direction === 'undo' ? command.before : command.after;
-        const portal = portalRuntime.manager?.getPortal(command.portalId);
-        portal?.setDefinition(next);
-        writePortalInspector(portal);
-        await portalRuntime.commitPortals();
-        return;
-    }
-    if (command.type === 'behavior') {
-        const next = direction === 'undo' ? command.before : command.after;
-        const { behaviorRuntime, persistBehaviors } = await import('../runtime/behaviors.js');
-        behaviorRuntime.setBehavior(next);
-        writeBehaviorInspector(command.khetId);
-        writeInteractionInspector(command.khetId);
-        await persistBehaviors();
-        const { persistInteractions } = await import('../runtime/interactions.js');
-        await persistInteractions();
-        return;
-    }
-    if (command.type === 'atmosphere') {
-        const env = direction === 'undo' ? command.before : command.after;
-        await persistEditorAtmosphere(env);
-        writeEnvironmentForm(EDITOR_ENV_IDS, env);
-        return;
-    }
-    if (command.type === 'light-add') {
-        if (direction === 'undo') {
-            worldLightRuntime.manager?.removeLight(command.light.lightId);
-            clearSelection();
-        } else {
-            const light = worldLightRuntime.manager?.addLight(command.light);
-            if (light?.group) selectLight(light.group);
-        }
-        await worldLightRuntime.persist();
-        refreshEditorChrome();
-        return;
-    }
-    if (command.type === 'light-update' || command.type === 'light-transform') {
-        const light = worldLightRuntime.manager?.updateLight(command.lightId, direction === 'undo' ? command.before : command.after);
-        if (light?.group) selectLight(light.group);
-        await worldLightRuntime.persist();
-        return;
-    }
-    if (command.type === 'light-delete') {
-        if (direction === 'undo') {
-            const light = worldLightRuntime.manager?.addLight(command.light);
-            if (light?.group) selectLight(light.group);
-        } else {
-            worldLightRuntime.manager?.removeLight(command.light.lightId);
-            clearSelection();
-        }
-        await worldLightRuntime.persist();
-        refreshEditorChrome();
-        return;
-    }
-    if (command.type === 'screen-delete') {
-        if (direction === 'undo') {
-            const screen = screenRuntime.manager?.addScreen(command.screen);
-            if (screen) selectScreen(screen.group);
-        } else {
-            screenRuntime.manager?.removeScreen(command.screen.id);
-            clearSelection();
-        }
-        await screenRuntime.persist();
-        refreshEditorChrome();
-    }
-}
-
-async function undoEdit() {
-    const command = editorHistory.undo();
-    if (!command) {
-        updateHistoryButtons();
-        return;
-    }
-    editor.applyingHistory = true;
-    await applyHistoryCommand(command, 'undo');
-    editor.applyingHistory = false;
-    updateHistoryButtons();
-}
-
-async function redoEdit() {
-    const command = editorHistory.redo();
-    if (!command) {
-        updateHistoryButtons();
-        return;
-    }
-    editor.applyingHistory = true;
-    await applyHistoryCommand(command, 'redo');
-    editor.applyingHistory = false;
-    updateHistoryButtons();
-}
-
 function refreshEditorChrome() {
     renderOutliner({
         selectedKhetId: editor.selectedKhetId,
@@ -1041,139 +762,6 @@ function syncSelectedCollider() {
     if (loaded) loaded.body = editor.selectedMesh.userData.body;
 }
 
-
-function onTransformMouseDown() {
-    if (editor.selectedScreenId && editor.selectedMesh) {
-        editor.dragBefore = screenRuntime.snapshot(editor.selectedScreenId);
-        return;
-    }
-    if (editor.selectedPortalId && editor.selectedMesh) {
-        editor.dragBefore = {
-            position: [
-                editor.selectedMesh.position.x,
-                editor.selectedMesh.position.y,
-                editor.selectedMesh.position.z,
-            ],
-            rotation: [
-                editor.selectedMesh.rotation.x,
-                editor.selectedMesh.rotation.y,
-                editor.selectedMesh.rotation.z,
-            ],
-            scale: [1, 1, 1],
-        };
-        return;
-    }
-    if (editor.selectedLightId) {
-        editor.dragBefore = worldLightRuntime.snapshot(editor.selectedLightId);
-        return;
-    }
-    if (editor.selectedMesh) editor.dragBefore = clonePose(meshToKhetPose(editor.selectedMesh));
-}
-
-function persistSelectedPortalPose() {
-    if (!editor.selectedPortalId || !editor.selectedMesh) return;
-    portalRuntime.manager?.updatePortalPose(editor.selectedPortalId, {
-        position: [
-            editor.selectedMesh.position.x,
-            editor.selectedMesh.position.y,
-            editor.selectedMesh.position.z,
-        ],
-        rotation: [
-            editor.selectedMesh.rotation.x,
-            editor.selectedMesh.rotation.y,
-            editor.selectedMesh.rotation.z,
-        ],
-    });
-}
-
-function onDraggingChanged(event) {
-    if (editor.orbit) editor.orbit.enabled = !event.value;
-    if (!event.value) {
-        if (editor.selectedPortalId) {
-            persistSelectedPortalPose();
-            editor.dirty = true;
-            editor.dragBefore = null;
-            refreshHud();
-            return;
-        }
-        if (editor.selectedLightId) {
-            persistSelectedLightPose();
-            editor.dirty = true;
-            editor.dragBefore = null;
-            refreshHud();
-            return;
-        }
-        if (editor.selectedScreenId) {
-            persistSelectedScreenPose();
-            const after = screenRuntime.snapshot(editor.selectedScreenId);
-            if (editor.dragBefore && after) {
-                editorHistory.push({
-                    type: 'screen-transform',
-                    screenId: editor.selectedScreenId,
-                    before: editor.dragBefore,
-                    after,
-                });
-            }
-            screenRuntime.persist();
-            editor.dirty = true;
-            editor.dragBefore = null;
-            refreshHud();
-            return;
-        }
-        syncSelectedCollider();
-        refreshMaterialUv(editor.selectedMesh, khetController.getKhet(editor.selectedKhetId));
-        editor.dirty = true;
-        if (editor.selectedMesh && editor.dragBefore) {
-            recordTransform(editor.selectedKhetId, editor.dragBefore, meshToKhetPose(editor.selectedMesh));
-        }
-        editor.dragBefore = null;
-        refreshHud();
-    }
-}
-
-function onObjectChange() {
-    if (editor.boxHelper) editor.boxHelper.update();
-    if (editor.selectedPortalId && editor.selectedMesh) {
-        writeHudPose({
-            position: [
-                editor.selectedMesh.position.x,
-                editor.selectedMesh.position.y,
-                editor.selectedMesh.position.z,
-            ],
-            rotation: [
-                editor.selectedMesh.rotation.x,
-                editor.selectedMesh.rotation.y,
-                editor.selectedMesh.rotation.z,
-            ],
-            scale: [1, 1, 1],
-        });
-        return;
-    }
-    if (editor.selectedScreenId && editor.selectedMesh) {
-        writeHudPose(screenPose({ group: editor.selectedMesh }));
-        return;
-    }
-    if (editor.selectedLightId && editor.selectedMesh) {
-        writeHudPose({
-            position: [
-                editor.selectedMesh.position.x,
-                editor.selectedMesh.position.y,
-                editor.selectedMesh.position.z,
-            ],
-            rotation: [
-                editor.selectedMesh.rotation.x,
-                editor.selectedMesh.rotation.y,
-                editor.selectedMesh.rotation.z,
-            ],
-            scale: [1, 1, 1],
-        });
-        return;
-    }
-    if (editor.selectedMesh) {
-        writeHudPose(meshToKhetPose(editor.selectedMesh));
-        refreshMaterialUv(editor.selectedMesh, khetController.getKhet(editor.selectedKhetId));
-    }
-}
 
 function ensureControls() {
     if (!viewerState.camera || !viewerState.renderer) return;
@@ -1421,7 +1009,7 @@ function onHudInput() {
         const pose = readHudPose();
         editor.selectedMesh.position.set(...pose.position);
         editor.selectedMesh.rotation.set(...pose.rotation);
-        persistSelectedPortalPose();
+        commitSelectedPortalPose();
         editor.dirty = true;
         if (editor.boxHelper) editor.boxHelper.update();
         return;
@@ -1514,6 +1102,20 @@ async function resetSelectedRotation() {
     return commitAlignedPose(pose, 'Reset rotation');
 }
 
+async function applyMaterialCommand(khetId, snapshot) {
+    const mesh = findMeshByKhetId(khetId);
+    const khet = khetController.getKhet(khetId);
+    if (!mesh || !khet || !snapshot) return;
+    assignMaterialToKhet(khet, snapshot.config, snapshot.albedo);
+    await applyMaterialConfig(mesh, snapshot.config || defaultMaterialConfig(), {
+        albedoBytes: snapshot.albedo,
+        originalSize: khet.originalSize,
+        scale: [mesh.scale.x, mesh.scale.y, mesh.scale.z],
+    });
+    if (editor.selectedKhetId === khetId) writeMaterialHud(snapshot.config, snapshot.albedo);
+    await persistMaterialEdit(khet);
+}
+
 async function applyCopiedMaterialToSimilar() {
     const copied = peekMaterialClipboard();
     const source = editor.selectedKhetId ? khetController.getKhet(editor.selectedKhetId) : null;
@@ -1554,8 +1156,7 @@ async function persistSelected() {
         return true;
     }
     if (editor.selectedPortalId) {
-        persistSelectedPortalPose();
-        portalRuntime.manager?.persist();
+        await commitSelectedPortalPose();
         const status = document.getElementById('scene-editor-status');
         if (status) status.textContent = 'Saved';
         editor.dirty = false;
@@ -2063,7 +1664,6 @@ function bindHud() {
     });
     bindLightInspector();
     bindLightPlacement();
-    bindBehaviorInspector();
     bindInteractionInspector(() => editor.selectedKhetId);
     bindPortalInspector();
     bindMaterialInspector({
@@ -2165,7 +1765,38 @@ function configureEditorInspectors() {
     configurePortalInspector(host);
     configureScreenLightInspector(host);
     configureRoomActions(host);
-    configureBehaviorInspector(host);
+    configureOutlinerActions(host);
+    configureHistoryApply({
+        get selectedKhetId() { return editor.selectedKhetId; },
+        setApplyingHistory(value) { editor.applyingHistory = Boolean(value); },
+        applyPoseToKhet,
+        persistMaterialEdit,
+        findMeshByKhetId,
+        selectScreen,
+        selectLight,
+        clearSelection,
+        refreshEditorChrome,
+        refreshLoadedWorld,
+    });
+    configureTransformDrag({
+        get selectedMesh() { return editor.selectedMesh; },
+        get selectedKhetId() { return editor.selectedKhetId; },
+        get selectedPortalId() { return editor.selectedPortalId; },
+        get selectedScreenId() { return editor.selectedScreenId; },
+        get selectedLightId() { return editor.selectedLightId; },
+        get orbit() { return editor.orbit; },
+        get boxHelper() { return editor.boxHelper; },
+        get dragBefore() { return editor.dragBefore; },
+        setDragBefore(value) { editor.dragBefore = value; },
+        markDirty() { editor.dirty = true; },
+        meshToKhetPose,
+        clonePose,
+        writeHudPose,
+        screenPose,
+        syncSelectedCollider,
+        recordTransform,
+        refreshHud,
+    });
 }
 
 export function initSceneEditor() {

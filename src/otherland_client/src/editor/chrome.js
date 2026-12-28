@@ -6,7 +6,7 @@ import { nodeSettings } from '../runtime/nodeState.js';
 import { viewerState } from '../runtime/sceneContext.js';
 
 const LEFT_TABS = ['outliner', 'library', 'lights', 'add'];
-const RIGHT_TABS = ['transform', 'material', 'properties', 'atmosphere', 'behaviors'];
+const RIGHT_TABS = ['transform', 'material', 'properties', 'atmosphere'];
 
 let leftTab = 'outliner';
 let rightTab = 'transform';
@@ -117,7 +117,6 @@ function applyRightTab(tab) {
     const objectProperties = document.getElementById('scene-editor-object-properties');
     const interactions = document.getElementById('scene-editor-interactions');
     const atmosphere = document.getElementById('scene-editor-atmosphere-panel');
-    const behaviors = document.getElementById('scene-editor-behaviors-panel');
     if (transform) transform.classList.toggle('hidden', rightTab !== 'transform');
     if (material) {
         const showMaterial = rightTab === 'material' && material.dataset.available !== '0';
@@ -142,10 +141,6 @@ function applyRightTab(tab) {
     if (atmosphere) {
         atmosphere.classList.toggle('hidden', rightTab !== 'atmosphere');
         atmosphere.style.display = rightTab === 'atmosphere' ? 'block' : 'none';
-    }
-    if (behaviors) {
-        behaviors.classList.toggle('hidden', rightTab !== 'behaviors');
-        behaviors.style.display = rightTab === 'behaviors' ? 'block' : 'none';
     }
     const lightInspector = document.getElementById('scene-editor-light-inspector');
     if (lightInspector && rightTab !== 'properties') {

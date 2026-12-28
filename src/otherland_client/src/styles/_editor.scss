@@ -441,7 +441,6 @@ body.editor-mode-active {
     gap: 6px;
   }
 
-  #scene-editor-behavior-text,
   #scene-editor-material-tint,
   #scene-editor-material-emissive,
   #scene-editor-texture-library {
@@ -480,7 +479,6 @@ body.editor-mode-active {
   #scene-editor-screen.hidden,
   #scene-editor-material.hidden,
   #scene-editor-atmosphere-panel.hidden,
-  #scene-editor-behaviors-panel.hidden,
   #scene-editor-transform-panel.hidden {
     display: none;
   }
