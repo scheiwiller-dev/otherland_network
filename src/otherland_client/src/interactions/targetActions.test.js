@@ -63,9 +63,11 @@ describe('built-in target object actions', () => {
         const world = { getCollider: () => collider };
         applyVisibilityToObject(root, false, { world });
         expect(root.visible).toBe(false);
+        expect(root.userData.interactionHidden).toBe(true);
         expect(collider.enabled).toBe(false);
         applyVisibilityToObject(root, true, { world });
         expect(root.visible).toBe(true);
+        expect(root.userData.interactionHidden).toBe(false);
         expect(collider.enabled).toBe(true);
     });
 

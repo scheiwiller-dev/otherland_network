@@ -35,6 +35,10 @@ vi.mock('./emitRuntime.js', () => ({
         applyStates: vi.fn(function applyStates(list) {
             for (const item of list || []) this.states.set(item.khetId, { ...item });
         }),
+        restoreAuthoredDefaults: vi.fn(async function restoreAuthoredDefaults() {
+            this.states.clear();
+            this.reset();
+        }),
         reset: vi.fn(),
     },
 }));
@@ -42,6 +46,7 @@ vi.mock('../runtime/behaviors.js', () => ({
     behaviorRuntime: {
         states: new Map(),
         applyStates: vi.fn(),
+        resetToAuthoredDefaults: vi.fn(),
     },
 }));
 vi.mock('../network/peermesh.js', () => ({ online: { send: vi.fn() } }));

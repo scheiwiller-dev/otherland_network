@@ -135,11 +135,13 @@
 
       #nodes-directory-row {
         display: flex;
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
         align-items: center;
         gap: 8px;
         margin: 0;
-        flex: 0 0 auto;
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 100%;
 
         label {
           position: absolute;
@@ -155,9 +157,10 @@
 
         select {
           width: 180px;
-          min-width: 180px;
+          min-width: 0;
+          max-width: 100%;
           padding: 8px;
-          flex-shrink: 0;
+          flex: 1 1 140px;
         }
       }
 
@@ -165,7 +168,7 @@
       #node-buttons,
       #treehouse-list-actions {
         display: flex;
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
         align-items: center;
         gap: 8px;
         margin: 0 0 12px;

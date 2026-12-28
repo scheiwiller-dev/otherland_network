@@ -130,7 +130,13 @@ export function renderTopBarStatus() {
     classListOf(center)?.toggle('is-notice', snapshot.mode === 'notice');
     center.setAttribute?.('aria-hidden', snapshot.mode === 'idle' ? 'true' : 'false');
 
-    if (label) label.textContent = snapshot.label;
+    if (label) {
+        label.textContent = snapshot.label;
+        if (snapshot.label) label.setAttribute?.('title', snapshot.label);
+        else label.removeAttribute?.('title');
+    }
+    if (snapshot.label) center.setAttribute?.('title', snapshot.label);
+    else center.removeAttribute?.('title');
     const showBar = snapshot.mode === 'progress';
     setHidden(track, !showBar);
     if (fill) fill.style.width = `${showBar ? snapshot.percent : 0}%`;

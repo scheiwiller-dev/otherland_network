@@ -1,4 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../khet/controller.js', () => ({
+    khetController: { khets: {} },
+}));
+vi.mock('../library/store.js', () => ({
+    listLibraryEntries: vi.fn(async () => []),
+}));
+
 import { friendlyKhetLabel, friendlyLightLabel, friendlyPortalLabel } from './outliner.js';
 
 describe('scene outliner labels', () => {

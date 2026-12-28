@@ -58,6 +58,52 @@ class InteractionEmitRuntime {
         this.bus.reset({ keepListeners: true });
     }
 
+    affectedKhetIds() {
+        const ids = new Set(this.states.keys());
+        for (const obj of sceneObjects) {
+            const khetId = obj?.userData?.khetId;
+            if (!khetId) continue;
+            if (
+                obj.userData.interactionEmissiveOriginal
+                || obj.userData.interactionVisibleOriginal != null
+                || obj.userData.interactionDoorClosed
+                || obj.userData.behaviorClosed
+                || obj.userData.interactionHidden === true
+            ) {
+                ids.add(khetId);
+            }
+        }
+        return [...ids];
+    }
+
+    async restoreAuthoredDefaults() {
+        const context = await this.worldContext();
+        const ids = this.affectedKhetIds();
+        for (const khetId of ids) {
+            await this.applyAuthoredDefault(khetId, context);
+        }
+        this.reset();
+        return ids;
+    }
+
+    async applyAuthoredDefault(khetId, context = {}) {
+        const defaults = defaultObjectState();
+        const mesh = findKhetMesh(khetId);
+        const khet = context.khets?.[khetId] || {};
+        if (mesh) {
+            applyEmissiveToObject(mesh, {
+                on: false,
+                intensity: 0,
+                color: defaults.color,
+                sceneRoots: sceneObjects,
+            });
+            applyVisibilityToObject(mesh, defaults.visible !== false, { world: viewerState.world });
+            await this.applyDoor(khetId, mesh, false);
+        }
+        await this.toggleAssociatedLights(mesh, khet, context.lights || [], defaults.lightOn !== false, {}, khetId);
+        return defaults;
+    }
+
     async worldContext() {
         let khets = {};
         let folders = [];
@@ -345,9 +391,7 @@ class InteractionEmitRuntime {
                     sceneRoots: sceneObjects,
                 });
                 applyVisibilityToObject(mesh, state.visible, { world: viewerState.world });
-                if (state.doorOpen) {
-                    applyDoorOpenToObject(mesh, true, { world: viewerState.world });
-                }
+                applyDoorOpenToObject(mesh, Boolean(state.doorOpen), { world: viewerState.world });
             }
             this.toggleAssociatedLights(mesh, {}, [], state.lightOn, {}, item.khetId);
         }
@@ -362,6 +406,9 @@ export async function applyRemoteInteractionEmit(event) {
 }
 
 export function applyRemoteInteractionStates(list) {
+    if (!Array.isArray(list) || !list.length) {
+        return interactionEmitRuntime.restoreAuthoredDefaults();
+    }
     return interactionEmitRuntime.applyStates(list);
 }
 

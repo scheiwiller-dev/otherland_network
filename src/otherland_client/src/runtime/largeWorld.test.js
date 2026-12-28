@@ -7,6 +7,7 @@ import {
     lodVisibility,
     viewDistanceForRadius,
 } from './largeWorld.js';
+import { applyVisibilityToObject } from '../interactions/targetActions.js';
 
 function propAt(x, z, size = 1) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size));
@@ -57,6 +58,38 @@ describe('large world helpers', () => {
         manager.update({ x: 0, y: 0, z: 0 });
         expect(prop.visible).toBe(false);
         expect(hall.visible).toBe(true);
+    });
+
+    it('keeps interaction-hidden objects hidden across streaming updates', () => {
+        const manager = new WorldStreamingManager({ smallWorldLimit: 24 });
+        const lamp = propAt(0, 0);
+        manager.register(lamp, { radius: 1 });
+        applyVisibilityToObject(lamp, false);
+        expect(lamp.visible).toBe(false);
+        expect(lamp.userData.interactionHidden).toBe(true);
+
+        manager.update({ x: 0, y: 0, z: 0 });
+        expect(lamp.visible).toBe(false);
+
+        applyVisibilityToObject(lamp, true);
+        expect(lamp.userData.interactionHidden).toBe(false);
+        manager.update({ x: 0, y: 0, z: 0 });
+        expect(lamp.visible).toBe(true);
+    });
+
+    it('does not unhide interaction-hidden props while culling a large world', () => {
+        const manager = new WorldStreamingManager({ smallWorldLimit: 1, baseViewDistance: 200, radiusScale: 0 });
+        const hidden = propAt(4, 0, 1);
+        const nearby = propAt(5, 0, 1);
+        manager.register(hidden, { radius: 1, viewDistance: 200 });
+        manager.register(nearby, { radius: 1, viewDistance: 200 });
+        applyVisibilityToObject(hidden, false);
+        manager.update({ x: 0, y: 0, z: 0 });
+        expect(hidden.visible).toBe(false);
+        expect(nearby.visible).toBe(true);
+        applyVisibilityToObject(hidden, true);
+        manager.update({ x: 0, y: 0, z: 0 });
+        expect(hidden.visible).toBe(true);
     });
 
     it('wraps a mesh in LOD with a far proxy level', () => {

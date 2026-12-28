@@ -147,6 +147,7 @@ export function applyVisibilityToObject(root, visible, { world = null } = {}) {
         root.userData.interactionColliderOriginal = true;
     }
     root.visible = Boolean(visible);
+    root.userData.interactionHidden = !Boolean(visible);
     setColliderEnabled(root, Boolean(visible), world);
     return root.visible;
 }

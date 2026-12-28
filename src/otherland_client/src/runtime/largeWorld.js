@@ -69,12 +69,12 @@ export class WorldStreamingManager {
     unregister(object) {
         if (!object) return;
         this.entries.delete(object);
-        object.visible = true;
+        object.visible = object.userData?.interactionHidden !== true;
     }
 
     clear() {
         for (const entry of this.entries.values()) {
-            if (entry.object) entry.object.visible = true;
+            if (entry.object) entry.object.visible = entry.object.userData?.interactionHidden !== true;
         }
         this.entries.clear();
     }
@@ -85,6 +85,10 @@ export class WorldStreamingManager {
         for (const entry of this.entries.values()) {
             const object = entry.object;
             if (!object) continue;
+            if (object.userData?.interactionHidden === true) {
+                object.visible = false;
+                continue;
+            }
             if (smallWorld) {
                 object.visible = true;
                 continue;

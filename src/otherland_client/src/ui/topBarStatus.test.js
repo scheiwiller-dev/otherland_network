@@ -38,6 +38,7 @@ function createElement(id) {
         setAttribute(name, value) { this.attributes[name] = String(value); },
         addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
         click() { (listeners.click || []).forEach((fn) => fn({ preventDefault() {}, stopPropagation() {} })); },
+        removeAttribute(name) { delete this.attributes[name]; },
     };
 }
 
@@ -110,6 +111,8 @@ describe('top bar center status slot', () => {
         showTopBarError('Could not save world state.');
         expect(currentTopBarStatus().mode).toBe('error');
         expect(elements['app-topbar-status-label'].textContent).toBe('Could not save world state.');
+        expect(elements['app-topbar-center'].attributes.title).toBe('Could not save world state.');
+        expect(elements['app-topbar-status-label'].attributes.title).toBe('Could not save world state.');
         expect(elements['app-topbar-status-dismiss'].classList.contains('hidden')).toBe(false);
         elements['app-topbar-status-dismiss'].click();
         expect(currentTopBarStatus().mode).toBe('idle');
