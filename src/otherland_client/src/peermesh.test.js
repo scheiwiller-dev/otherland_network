@@ -445,4 +445,31 @@ describe('TreeHouse invite join handshake', () => {
         });
         expect(guest.sent.some((msg) => msg.type === 'init')).toBe(false);
     });
+
+    it('asks the host to resend missing TreeHouse chunks instead of stalling', async () => {
+        online.quickConnect = true;
+        online.remoteID = HOST_ID;
+        await openHomePeer();
+        nodeSettings.nodeType = 1;
+        online.joinRemoteTreehouse();
+        const peer = peers.at(-1);
+        const conn = await finishOutgoingJoin(peer);
+        online.currentKhetId = 'room-1';
+        online.pendingGltfData.set('room-1', {
+            chunks: new Map([[0, new Uint8Array([1])]]),
+            receivedChunks: 1,
+            totalChunks: 2,
+            totalSize: 2,
+            hash: 'abc',
+        });
+
+        await online.incomingData(HOST_ID, {
+            type: 'gltfdata-chunk-end',
+            value: { khetId: 'room-1' },
+        });
+
+        expect(conn.sent.some((msg) => msg.type === 'request-missing-chunks'
+            && msg.value.khetId === 'room-1'
+            && msg.value.missingChunks.includes(1))).toBe(true);
+    });
 });

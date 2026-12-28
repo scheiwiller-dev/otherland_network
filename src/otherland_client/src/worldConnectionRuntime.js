@@ -7,6 +7,7 @@ import {
     transitionConnection,
 } from './worldConnection.js';
 import { createLogger } from './utils/logger.js';
+import { showTopBarError } from './ui/topBarStatus.js';
 
 const log = createLogger('worldConnectionRuntime');
 
@@ -39,9 +40,13 @@ async function refreshConnectionUi() {
 async function flushPendingWorldState() {
     try {
         const { flushWorldState } = await import('./interactions/worldStateRuntime.js');
-        await flushWorldState();
+        const result = await flushWorldState();
+        if (result && result.ok === false) {
+            showTopBarError(result.error ? `Could not save world state: ${result.error}` : 'Could not save world state.');
+        }
     } catch (error) {
         log.warn('Could not flush pending world state', error);
+        showTopBarError('Could not save world state.');
     }
 }
 
@@ -152,6 +157,7 @@ export async function connectRemoteTreehouseWorld(peerId, { label } = {}) {
         online.joinRemoteTreehouse();
     } catch (error) {
         log.warn('Could not join remote TreeHouse', error);
+        showTopBarError('Could not join that TreeHouse.');
         await applyConnectedState(next);
     }
     const visitLabel = label || nodeSettings.nodeOwner || `TreeHouse ${id.slice(0, 8)}`;

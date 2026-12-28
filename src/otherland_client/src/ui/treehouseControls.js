@@ -12,6 +12,7 @@ import { showNoticeDialog } from './dialogs.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/treehouseControls');
+let enteringWorld = false;
 
 /**
  * Load the current node scene and enter the 3D viewer.
@@ -19,6 +20,16 @@ const log = createLogger('ui/treehouseControls');
  * Returns false when the viewer failed to start.
  */
 export async function enterWorld({ lockPointer = true, editMode = false } = {}) {
+    if (enteringWorld) return false;
+    enteringWorld = true;
+    try {
+        return await enterWorldUnlocked({ lockPointer, editMode });
+    } finally {
+        enteringWorld = false;
+    }
+}
+
+async function enterWorldUnlocked({ lockPointer = true, editMode = false } = {}) {
     animator.stop();
 
     if (viewerState.ready) {
