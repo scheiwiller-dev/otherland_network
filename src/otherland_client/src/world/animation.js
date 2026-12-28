@@ -266,6 +266,9 @@ export const animator = {
         worldStreaming.forceVisible = Boolean(viewerState.sceneEditorActive);
         if (viewerState.camera) {
             worldStreaming.update(viewerState.camera.position);
+            import('../runtime/worldLoader.js').then(({ worldController }) => {
+                worldController.updateLodFromViewer(viewerState.camera.position);
+            }).catch(() => {});
         }
 
         portalRuntime.updateFromViewer(delta);

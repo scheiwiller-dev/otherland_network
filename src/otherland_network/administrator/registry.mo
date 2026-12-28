@@ -268,9 +268,25 @@ module {
   };
 
   public func optedInUpgradeTargets(rt : Runtime.Runtime) : [(Principal, Principal)] {
+    pendingUpgradeTargets(rt, "")
+  };
+
+  public func nodeWasmHashFor(rt : Runtime.Runtime, owner : Principal) : Text {
+    rt.nodeWasmHash.get(Compare.principalCompare, owner).get("")
+  };
+
+  public func markNodeWasmHash(rt : Runtime.Runtime, owner : Principal, wasmHash : Text) {
+    if (wasmHash == "") { return };
+    rt.nodeWasmHash.add(Compare.principalCompare, owner, wasmHash);
+  };
+
+  /// Opted-in nodes whose last successful upgrade is not `wasmHash`.
+  /// An empty hash keeps the previous "all opted-in" listing for callers that
+  /// have not published a fingerprint yet.
+  public func pendingUpgradeTargets(rt : Runtime.Runtime, wasmHash : Text) : [(Principal, Principal)] {
     let buf = List.empty<(Principal, Principal)>();
     for ((owner, canisterId) in rt.registry.entries()) {
-      if (autoUpgradeFor(rt, owner)) {
+      if (autoUpgradeFor(rt, owner) and (wasmHash == "" or nodeWasmHashFor(rt, owner) != wasmHash)) {
         buf.add((owner, canisterId));
       }
     };

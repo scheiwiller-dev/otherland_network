@@ -42,6 +42,15 @@ function unwrapChunk(chunkOpt) {
     return asBytes(chunkOpt);
 }
 
+function throwIfAborted(signal) {
+    if (signal?.aborted) {
+        const error = new Error('Asset download aborted');
+        error.name = 'AbortError';
+        error.aborted = true;
+        throw error;
+    }
+}
+
 /** Download every chunk of a blob, retrying transient query failures. */
 export async function downloadBlobChunks({
     actor,
@@ -50,6 +59,7 @@ export async function downloadBlobChunks({
     chunkSize = KHET_CHUNK_SIZE,
     onProgress = null,
     retry = {},
+    signal = null,
 } = {}) {
     if (!actor?.getBlobChunk) throw new Error('This node cannot download asset chunks.');
     const totalSize = Number(size) || 0;
@@ -58,7 +68,9 @@ export async function downloadBlobChunks({
 
     const parts = [];
     for (let index = 0; index < totalChunks; index += 1) {
+        throwIfAborted(signal);
         const bytes = await withRetry(async () => {
+            throwIfAborted(signal);
             const chunkOpt = await actor.getBlobChunk(blobId, index);
             const chunk = unwrapChunk(chunkOpt);
             if (!chunk || !chunk.length) {

@@ -59,6 +59,7 @@ actor Administrator {
   var _setupToken : ?Text = null;
   var registryEntries : [(Principal, Principal)] = [];
   var wasmModule : ?Blob = null;
+  var wasmFingerprint : Text = "";
   var isWasmReady : Bool = false;
   var accessControlEntries : [(Principal, [(Principal, ())])] = [];
   var friendListsEntries : [(Principal, [Principal])] = [];
@@ -79,6 +80,7 @@ actor Administrator {
   var presenceWorldEntries : [(Principal, Types.PresenceWorld)] = [];
   var treehouseHostEntries : [(Principal, Types.TreehouseHost)] = [];
   var autoUpgradeEntries : [(Principal, Bool)] = [];
+  var nodeWasmHashEntries : [(Principal, Text)] = [];
 
   transient var rt = Runtime.restore(
     registryEntries,
@@ -99,6 +101,7 @@ actor Administrator {
     presenceWorldEntries,
     treehouseHostEntries,
     autoUpgradeEntries,
+    nodeWasmHashEntries,
   );
 
   system func preupgrade() {
@@ -121,6 +124,7 @@ actor Administrator {
     presenceWorldEntries := snap.presenceWorldEntries;
     treehouseHostEntries := snap.treehouseHostEntries;
     autoUpgradeEntries := snap.autoUpgradeEntries;
+    nodeWasmHashEntries := snap.nodeWasmHashEntries;
   };
 
   system func postupgrade() {
@@ -143,6 +147,7 @@ actor Administrator {
       presenceWorldEntries,
       treehouseHostEntries,
       autoUpgradeEntries,
+      nodeWasmHashEntries,
     );
   };
 
@@ -495,8 +500,12 @@ actor Administrator {
   public shared({ caller }) func setNodeVisibility(isPublic : Bool) : async () {
     switch (rt.registry.get(Principal.compare, caller)) {
       case (?canisterId) {
-        Registry.setAccessMode(rt, caller, Social.accessModeFromPublic(isPublic));
-        await Lifecycle.syncNodePublic(canisterId, isPublic);
+        switch (await Lifecycle.syncNodePublic(canisterId, isPublic)) {
+          case (#ok(())) {
+            Registry.setAccessMode(rt, caller, Social.accessModeFromPublic(isPublic));
+          };
+          case (#err(_)) {};
+        };
       };
       case null {};
     };
@@ -513,9 +522,13 @@ actor Administrator {
     switch (rt.registry.get(Principal.compare, caller)) {
       case null { #err("No node for this account") };
       case (?canisterId) {
-        Registry.setAccessMode(rt, caller, mode);
-        await Lifecycle.syncNodePublic(canisterId, Social.isPublicMode(mode));
-        #ok(())
+        switch (await Lifecycle.syncNodePublic(canisterId, Social.isPublicMode(mode))) {
+          case (#err(message)) { #err(message) };
+          case (#ok(())) {
+            Registry.setAccessMode(rt, caller, mode);
+            #ok(())
+          };
+        }
       };
     }
   };
@@ -579,13 +592,19 @@ actor Administrator {
         if (approve and not Registry.grantAllowlist(rt, caller, from)) {
           return #err("Allow-list is full");
         };
-        Registry.dropAccessRequest(rt, caller, from);
         if (approve) {
           let userNodeActor = actor(nodeId.toText()) : actor {
             addReader : (Principal) -> async Result.Result<(), NodeError>;
           };
-          ignore await userNodeActor.addReader(from);
+          try {
+            if (not Lifecycle.nodeErrorOk(await userNodeActor.addReader(from))) {
+              return #err("Could not grant node access");
+            };
+          } catch (_) {
+            return #err("Could not grant node access");
+          };
         };
+        Registry.dropAccessRequest(rt, caller, from);
         #ok(())
       };
     }
@@ -698,7 +717,7 @@ actor Administrator {
             };
           };
           Lifecycle.registerNewNode(rt, caller, canister_id);
-          await Lifecycle.syncNodePublic(canister_id, false);
+          ignore await Lifecycle.syncNodePublic(canister_id, false);
           Debug.print("=== requestCanister finished successfully");
           Lifecycle.endProvision(rt, caller);
           return #ok(canister_id);
@@ -733,7 +752,13 @@ actor Administrator {
               let userNodeActor = actor(nodeId.toText()) : actor {
                   addReader : (Principal) -> async Result.Result<(), NodeError>;
               };
-              ignore await userNodeActor.addReader(user);
+              try {
+                if (not Lifecycle.nodeErrorOk(await userNodeActor.addReader(user))) {
+                  return #err("Could not grant node access");
+                };
+              } catch (_) {
+                return #err("Could not grant node access");
+              };
               return #ok(());
           };
           case null {
@@ -770,11 +795,19 @@ actor Administrator {
                   addReaders : ([Principal]) -> async Result.Result<(), NodeError>;
                   addReader : (Principal) -> async Result.Result<(), NodeError>;
               };
+              var synced = false;
               try {
-                  ignore await userNodeActor.addReaders(users);
-              } catch (_) {
+                  synced := Lifecycle.nodeErrorOk(await userNodeActor.addReaders(users));
+              } catch (_) {};
+              if (not synced) {
                   for (user in users.values()) {
-                      ignore await userNodeActor.addReader(user);
+                      try {
+                        if (not Lifecycle.nodeErrorOk(await userNodeActor.addReader(user))) {
+                          return #err("Could not grant node access");
+                        };
+                      } catch (_) {
+                        return #err("Could not grant node access");
+                      };
                   };
               };
               return #ok(added);
@@ -827,20 +860,25 @@ actor Administrator {
     isWasmReady := false;
     wasmModule := ?wasmModuleBlob;
     isWasmReady := true;
+    wasmFingerprint := Lifecycle.wasmFingerprint(wasmModuleBlob);
     _logAudit(caller, "uploadWasmModule", "WASM module updated (" # wasmModuleBlob.size().toText() # " bytes)");
     ignore await upgradeOptedInNodes(wasmModuleBlob);
     #ok(())
   };
 
   func upgradeOptedInNodes(wasmModuleBlob : Blob) : async Nat {
-    let targets = Registry.optedInUpgradeTargets(rt);
+    let fingerprint = if (wasmFingerprint == "") Lifecycle.wasmFingerprint(wasmModuleBlob) else wasmFingerprint;
+    let targets = Registry.pendingUpgradeTargets(rt, fingerprint);
     let batch = Nat.min(targets.size(), Lifecycle.MAX_AUTO_UPGRADE_BATCH);
     var upgraded : Nat = 0;
     var i : Nat = 0;
     while (i < batch) {
-      let (_, canisterId) = targets[i];
+      let (owner, canisterId) = targets[i];
       switch (await Lifecycle.tryUpgradeNode(canisterId, wasmModuleBlob)) {
-        case (#ok(())) { upgraded += 1 };
+        case (#ok(())) {
+          Registry.markNodeWasmHash(rt, owner, fingerprint);
+          upgraded += 1;
+        };
         case (#err(_)) {};
       };
       i += 1;
@@ -860,7 +898,13 @@ actor Administrator {
     switch (wasmModule) {
       case (?wasmModuleBlob) {
         switch (await Lifecycle.tryUpgradeNode(canisterId, wasmModuleBlob)) {
-          case (#ok(())) { #ok(()) };
+          case (#ok(())) {
+            switch (Registry.ownerForPrincipal(rt, canisterId)) {
+              case (?owner) { Registry.markNodeWasmHash(rt, owner, Lifecycle.wasmFingerprint(wasmModuleBlob)) };
+              case null {};
+            };
+            #ok(())
+          };
           case (#err(message)) { #err(message) };
         }
       };
@@ -985,9 +1029,13 @@ actor Administrator {
     switch (Registry.nodeIdFor(rt, owner)) {
       case null { #err("No node for this account") };
       case (?canisterId) {
-        Registry.setAccessMode(rt, owner, mode);
-        await Lifecycle.syncNodePublic(canisterId, Social.isPublicMode(mode));
-        #ok(())
+        switch (await Lifecycle.syncNodePublic(canisterId, Social.isPublicMode(mode))) {
+          case (#err(message)) { #err(message) };
+          case (#ok(())) {
+            Registry.setAccessMode(rt, owner, mode);
+            #ok(())
+          };
+        }
       };
     }
   };

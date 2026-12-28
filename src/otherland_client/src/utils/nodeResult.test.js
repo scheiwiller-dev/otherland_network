@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     isPermanentNodeError,
+    joinSessionErrorMessage,
     nodeErrorKey,
     nodeErrorMessage,
     unwrapNodeResult,
@@ -26,5 +27,17 @@ describe('typed node Results', () => {
         expect(isPermanentNodeError({ conflict: null })).toBe(false);
         expect(isPermanentNodeError({ internal: 'busy' })).toBe(false);
         expect(nodeErrorKey(Object.assign(new Error('Unauthorized'), { result: { err: 'Unauthorized' } }))).toBe('');
+    });
+
+    it('maps join failures to the matching node error instead of a blanket ban', () => {
+        const limit = Object.assign(new Error('limit'), { nodeError: { limitReached: null }, permanent: true });
+        const missing = Object.assign(new Error('missing'), { nodeError: { notFound: null }, permanent: true });
+        const invalid = Object.assign(new Error('invalid'), { nodeError: { invalidInput: null }, permanent: true });
+        const banned = Object.assign(new Error('denied'), { nodeError: { unauthorized: null }, permanent: true });
+        expect(joinSessionErrorMessage(limit)).toMatch(/full/i);
+        expect(joinSessionErrorMessage(missing)).toMatch(/not found/i);
+        expect(joinSessionErrorMessage(invalid)).toMatch(/rejected the join/i);
+        expect(joinSessionErrorMessage(banned)).toMatch(/banned or no longer have access/i);
+        expect(joinSessionErrorMessage(new Error('Failed to fetch'))).toMatch(/connection/i);
     });
 });
