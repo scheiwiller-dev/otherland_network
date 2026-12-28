@@ -20,6 +20,11 @@ import { shouldAnnouncePeer, tabIsVisible } from './cycleGuards.js';
 import { restoreTexturesFromPeer, serializeTexturesForPeer, restoreTexturesFromCache } from './materials/materialConfig.js';
 import { applyKhetMaterials } from './materials/applyMaterial.js';
 import { localPeerOptions } from './localDevOverrides.js';
+import {
+    clearTopBarProgress,
+    showTopBarError,
+    showTopBarProgress,
+} from './ui/topBarStatus.js';
 
 const log = createLogger('peermesh');
 
@@ -93,11 +98,16 @@ function restoreAfterReceiving(khet) {
 
 function updateDownloadBar(percentage) {
     const downloadBar = typeof document !== 'undefined' ? document.getElementById('download-bar') : null;
-    if (!downloadBar) return;
     if (percentage >= 100) {
-        downloadBar.innerText = 'Download finished';
+        if (downloadBar) downloadBar.innerText = 'Download finished';
+        clearTopBarProgress('peer-download');
     } else {
-        downloadBar.innerText = `Downloading Node Data at ${Math.round(percentage)}%`;
+        if (downloadBar) downloadBar.innerText = `Downloading Node Data at ${Math.round(percentage)}%`;
+        showTopBarProgress({
+            id: 'peer-download',
+            label: 'Downloading world…',
+            percent: percentage,
+        });
     }
 }
 
@@ -267,6 +277,7 @@ export const online = {
         this.peer = null;
         setPeerIdDisplay(PEER_ID_UNAVAILABLE);
         if (reason) log.error('PeerJS unavailable:', reason);
+        showTopBarError('Peer connection unavailable. Refresh and try again.', { autoClearMs: 8000 });
     },
 
     /** Keep host/guest flags aligned with the current node type. */
@@ -316,6 +327,7 @@ export const online = {
         this.gltfDataPromises.clear();
         this.gltfDataResolvers.clear();
         this.remoteAvatarQueue.clear();
+        clearTopBarProgress('peer-download');
     },
 
     /**
@@ -621,6 +633,7 @@ export const online = {
                 case "join-rejected":
                     if (this.isJoined) {
                         this.joinRejectedReason = String(data.value?.reason || 'This TreeHouse is not open for visitors.');
+                        showTopBarError(this.joinRejectedReason);
                         import('./ui/dialogs.js').then(({ showNoticeDialog }) => {
                             showNoticeDialog({
                                 title: 'TreeHouse unavailable',
@@ -658,6 +671,7 @@ export const online = {
                             }).catch(() => {});
                         }
                         setDownloadContainerVisible(true);
+                        showTopBarProgress({ id: 'peer-download', label: 'Downloading world…', percent: 0 });
                         this.send("request-khetlist", "", peerId);
                         this.send("request-screenlist", "", peerId);
                     }
@@ -970,6 +984,7 @@ export const online = {
                             this.finalizeGltfData(khetId);
                         } else {
                             log.debug(`Received gltfdata-chunk-end for ${khetId}, but chunks incomplete: ${pending?.receivedChunks}/${pending?.totalChunks}`);
+                            this.recoverMissingChunks(khetId);
                         }
                     }
                     break;
@@ -1208,10 +1223,14 @@ export const online = {
                 this.checkAllKhetsLoaded();
             } else {
                 log.error(`Hash mismatch for ${khetId}: expected ${pending.hash}, got ${hash}`);
-                const resolvers = this.gltfDataResolvers.get(khetId);
-                if (resolvers) {
-                    resolvers.reject(new Error(`Hash mismatch for ${khetId}`));
-                    this.gltfDataResolvers.delete(khetId);
+                const retried = this.retryGltfAfterHashMismatch(khetId);
+                if (!retried) {
+                    const resolvers = this.gltfDataResolvers.get(khetId);
+                    if (resolvers) {
+                        resolvers.reject(new Error(`Hash mismatch for ${khetId}`));
+                        this.gltfDataResolvers.delete(khetId);
+                    }
+                    showTopBarError('Downloaded world data failed the integrity check.');
                 }
             }
         } catch (error) {
@@ -1234,11 +1253,50 @@ export const online = {
         }
     },
 
+    /** Ask the host again for chunks that never arrived. Bounded so a bad transfer cannot loop. */
+    recoverMissingChunks(khetId) {
+        const pending = this.pendingGltfData.get(khetId);
+        if (!pending || !pending.totalChunks) return false;
+        pending.missingRetries = (pending.missingRetries || 0) + 1;
+        if (pending.missingRetries > 3) {
+            showTopBarError('TreeHouse download stalled. Try connecting again.');
+            return false;
+        }
+        const missing = [];
+        for (let index = 0; index < pending.totalChunks; index += 1) {
+            if (!pending.chunks.has(index)) missing.push(index);
+        }
+        if (!missing.length) return false;
+        this.requestMissingChunks(khetId, missing);
+        return true;
+    },
+
+    retryGltfAfterHashMismatch(khetId) {
+        const pending = this.pendingGltfData.get(khetId) || {};
+        const retries = (pending.hashRetries || 0) + 1;
+        if (retries > 2) return false;
+        this.pendingGltfData.delete(khetId);
+        const hostConn = this.connectedPeers.values().next().value;
+        if (!hostConn) return false;
+        this.pendingGltfData.set(khetId, {
+            chunks: new Map(),
+            totalChunks: 0,
+            totalSize: 0,
+            receivedChunks: 0,
+            hash: null,
+            hashRetries: retries,
+        });
+        hostConn.send({ type: 'request-gltfdata', value: khetId });
+        this.currentKhetId = khetId;
+        return true;
+    },
+
     checkAllKhetsLoaded: function () {
         const allLoaded = [...this.khetGltfDataLoaded.values()].every(loaded => loaded);
         if (allLoaded && this.khetsAreLoaded) {
             log.debug("All khets including gltfData are loaded");
             updateDownloadBar(100);
+            clearTopBarProgress('peer-download');
             const enterBtn = typeof document !== 'undefined' ? document.getElementById('enter-treehouse-btn') : null;
             if (enterBtn) enterBtn.disabled = false;
             setTimeout(() => {
@@ -1313,6 +1371,7 @@ export const online = {
         this.gltfDataResolvers.clear(); // Clear resolvers to prevent memory leaks
         this.khetQueue = [];
         this.currentKhetId = null;
+        clearTopBarProgress('peer-download');
         this.openPeer();
     },
 

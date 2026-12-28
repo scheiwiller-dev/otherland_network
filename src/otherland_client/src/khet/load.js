@@ -10,6 +10,11 @@ import { syncKhetCollider } from './collider.js';
 import { createLogger } from '../utils/logger.js';
 import { applyKhetMaterials } from '../materials/applyMaterial.js';
 import { attachInteractionPoints } from './interactionPoints.js';
+import {
+    clearTopBarProgress,
+    showTopBarError,
+    showTopBarProgress,
+} from '../ui/topBarStatus.js';
 
 const log = createLogger('khet/load');
 
@@ -66,22 +71,28 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
         applyKhetPoseDefaults(khet);
         if (!khet.gltfData) {
 
-            // Show downloading message
-            const downloadContainer = document.getElementById('download-container');
-            const downloadBar = document.getElementById('download-bar');
-            downloadContainer.style.display = 'block';
+            const downloadContainer = typeof document !== 'undefined'
+                ? document.getElementById('download-container')
+                : null;
+            const downloadBar = typeof document !== 'undefined'
+                ? document.getElementById('download-bar')
+                : null;
+            if (downloadContainer) downloadContainer.style.display = 'block';
+            showTopBarProgress({ id: 'khet-download', label: 'Downloading asset…' });
             log.debug(`Fetching gltfData for Khet ${khetId}`);
             const success = await khetController.fetchGltfDataForKhet(khetId);
             if (!success || !khet.gltfData) {
                 log.error(`Failed to fetch gltfData for Khet ${khetId}`);
-                downloadBar.innerHTML = "Error Downloading Asset";
+                if (downloadBar) downloadBar.innerHTML = 'Error Downloading Asset';
+                clearTopBarProgress('khet-download');
+                showTopBarError('Error downloading asset.');
                 setTimeout(() => {
-                    downloadContainer.style.display = 'none';
+                    if (downloadContainer) downloadContainer.style.display = 'none';
                 }, 5000);
                 return result;
-            } else {
-                downloadContainer.style.display = 'none';
             }
+            if (downloadContainer) downloadContainer.style.display = 'none';
+            clearTopBarProgress('khet-download');
         }
 
         const loader = new GLTFLoader();

@@ -25,18 +25,33 @@ import { applyEnvironmentSettings, hideEditGrid } from './environment.js';
 import { peerSync } from './peerSync.js';
 import { spatialAudio } from './spatialAudio.js';
 import { replicantRuntime } from '../entities/replicantApi.js';
+import {
+    clearTopBarProgress,
+    showTopBarError,
+    showTopBarProgress,
+} from '../ui/topBarStatus.js';
 
 const log = createLogger('runtime/worldLoader');
 
 export const worldController = {
     loadedKhets: new Map(),
     fallbackGround: null,
+    loadGeneration: 0,
 
-    async syncWithNode(params) {
+    stale(generation) {
+        return generation !== this.loadGeneration;
+    },
+
+    async syncWithNode(params, generation = this.loadGeneration) {
         try {
             log.debug(`Node Type is ${nodeSettings.nodeType}`);
 
+            showTopBarProgress({ id: 'world-sync', label: 'Syncing world state…' });
             await khetController.loadAllKhets();
+            if (this.stale(generation)) {
+                clearTopBarProgress('world-sync');
+                return;
+            }
             try {
                 const { loadOutlinerStateForNode, applyLoadedSceneState } = await import('../editor/outlinerPersist.js');
                 const loaded = await loadOutlinerStateForNode({
@@ -64,6 +79,7 @@ export const worldController = {
             log.debug('Khets to unload:', toUnload);
 
             for (const khetId of toLoad) {
+                if (this.stale(generation)) return;
                 const khet = khetController.khets[khetId];
                 if (khet && khet.khetType !== 'Avatar') {
                     await this.loadKhet(khetId, params);
@@ -75,8 +91,11 @@ export const worldController = {
             }
 
             log.debug(`Synced with node: loaded ${toLoad.length}, unloaded ${toUnload.length} Khets`);
+            clearTopBarProgress('world-sync');
         } catch (error) {
             log.error('Error syncing with node:', error);
+            clearTopBarProgress('world-sync');
+            showTopBarError('Could not sync this world.');
         }
     },
 
@@ -120,6 +139,7 @@ export const worldController = {
     },
 
     clearAllKhets(scene, world) {
+        this.loadGeneration += 1;
         for (const khet of this.loadedKhets.values()) {
             if (khet.mesh) {
                 const parent = khet.mesh.parent;
@@ -168,6 +188,7 @@ export const worldController = {
     },
 
     async loadScene(params, nodeSettings) {
+        const generation = ++this.loadGeneration;
         params.sceneObjects.length = 0;
         params.animationMixers.length = 0;
         params.khetState.executors.length = 0;
@@ -175,7 +196,8 @@ export const worldController = {
         this.unloadFallbackGround(params.scene, params.world);
         applySkyDome(params.scene);
 
-            await worldController.syncWithNode(params);
+            await worldController.syncWithNode(params, generation);
+            if (this.stale(generation)) return;
             for (const loaded of this.loadedKhets.values()) {
                 if (loaded?.mesh && !loaded.isAvatar && !params.sceneObjects.includes(loaded.mesh)) {
                     params.sceneObjects.push(loaded.mesh);

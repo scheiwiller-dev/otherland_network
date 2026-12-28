@@ -8,6 +8,7 @@ import { nodeHeading } from '../nodeListLabel.js';
 import { formatTopbarIdentity, DEFAULT_REGISTRY_NAME } from '../registryDisplay.js';
 import { getActiveDirectory, onActiveDirectoryChange } from '../directoryRegistry.js';
 import { isDirectoryReachable, onDirectoryReachabilityChange } from '../networkStatus.js';
+import { initTopBarStatus } from './topBarStatus.js';
 
 function activeRegistryLabel() {
     const active = getActiveDirectory();
@@ -128,6 +129,7 @@ export function initAppTopbar() {
     if (typeof document === 'undefined') return;
     const bar = document.getElementById('app-topbar');
     if (!bar || bar.dataset.bound === '1') {
+        initTopBarStatus();
         refreshAppTopbar();
         return;
     }
@@ -156,5 +158,6 @@ export function initAppTopbar() {
         const { escButtonPress } = await import('./gameMenu.js');
         escButtonPress();
     });
+    initTopBarStatus();
     refreshAppTopbar();
 }

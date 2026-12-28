@@ -34,15 +34,97 @@
     align-items: center;
     gap: 8px;
     pointer-events: auto;
+    min-width: 0;
+  }
+
+  #app-topbar-left {
+    flex: 0 1 auto;
+  }
+
+  #app-topbar-right {
+    flex: 0 0 auto;
+  }
+
+  #app-topbar-center {
+    flex: 1 1 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-width: 0;
+    padding: 0 12px;
+    pointer-events: none;
+  }
+
+  #app-topbar-center.is-idle {
+    visibility: hidden;
+  }
+
+  #app-topbar-status-slot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: max-content;
+    max-width: min(420px, 100%);
+    min-width: 0;
+    pointer-events: auto;
+  }
+
+  #app-topbar-status-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+
+  #app-topbar-progress {
+    flex: 0 0 88px;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+  }
+
+  #app-topbar-progress.hidden,
+  #app-topbar-status-dismiss.hidden {
+    display: none;
+  }
+
+  #app-topbar-progress-fill {
+    height: 100%;
+    width: 0;
+    background: #3ee0c5;
+    transition: width 0.15s ease;
+  }
+
+  #app-topbar-center.is-error #app-topbar-status-label,
+  #app-topbar-center.is-warning #app-topbar-status-label {
+    color: #ffd4d4;
+  }
+
+  #app-topbar-status-dismiss {
+    padding: 0 6px;
+    min-width: 22px;
+    line-height: 20px;
+    background: transparent;
+    border-color: rgba(255, 255, 255, 0.35);
   }
 
   &.is-live #app-topbar-left,
-  &.is-live #app-topbar-right {
+  &.is-live #app-topbar-right,
+  &.is-live #app-topbar-center:not(.is-idle) #app-topbar-status-slot {
     padding: 6px 10px;
     border-radius: 999px;
     background: rgba(8, 14, 20, 0.55);
     border: 1px solid rgba(62, 224, 197, 0.35);
     backdrop-filter: blur(10px);
+  }
+
+  &.is-live #app-topbar-center.is-error #app-topbar-status-slot,
+  &.is-live #app-topbar-center.is-warning #app-topbar-status-slot {
+    border-color: rgba(255, 140, 140, 0.55);
   }
 
   button {
@@ -52,10 +134,47 @@
     border: 1px solid $primary-color;
     border-radius: 999px;
     font-size: 12px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 720px) {
+  #app-topbar {
+    padding: 0 8px;
+    gap: 6px;
+  }
+
+  #app-topbar-world,
+  #app-topbar-user {
+    max-width: 28vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #app-topbar-center {
+    padding: 0 4px;
+  }
+
+  #app-topbar #app-topbar-progress {
+    flex: 0 1 40px;
+    min-width: 28px;
+  }
+
+  #app-topbar-user,
+  #app-topbar-profile {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  #app-topbar-status {
+    display: none;
   }
 }
 
 #app-topbar-mark {
+  flex: 0 0 22px;
   width: 22px;
   height: 22px;
   border-radius: 50%;

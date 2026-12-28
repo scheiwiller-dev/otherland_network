@@ -18,6 +18,15 @@
             <span id="app-topbar-world">Otherland</span>
             <span id="app-topbar-status" class="world-status-badge is-offline">Offline</span>
         </div>
+        <div id="app-topbar-center" class="is-idle" aria-live="polite" aria-hidden="true">
+            <div id="app-topbar-status-slot">
+                <span id="app-topbar-status-label"></span>
+                <div id="app-topbar-progress" class="hidden" hidden>
+                    <div id="app-topbar-progress-fill"></div>
+                </div>
+                <button type="button" id="app-topbar-status-dismiss" class="hidden" hidden aria-label="Dismiss status">×</button>
+            </div>
+        </div>
         <div id="app-topbar-right">
             <span id="app-topbar-mark">G</span>
             <span id="app-topbar-user">Guest</span>

@@ -1,6 +1,12 @@
 import { nodeSettings } from './runtime/nodeState.js';
 import { isCanisterId } from './canisterId.js';
 import { createLogger } from './utils/logger.js';
+import { isPermanentError, withRetry } from './utils/retry.js';
+import {
+    clearTopBarProgress,
+    showTopBarError,
+    showTopBarProgress,
+} from './ui/topBarStatus.js';
 
 const log = createLogger('networkSession');
 
@@ -22,7 +28,7 @@ export async function joinNetworkSession() {
     const { getUserNodeActor, joinNetworkSession: join } = await import('./nodeManager.js');
     const actor = await getUserNodeActor();
     if (!actor) return null;
-    const principal = await join();
+    const principal = await withRetry(() => join());
     joinedNodeId = nodeSettings.nodeId;
     try {
         const { online } = await import('./peermesh.js');
@@ -115,15 +121,23 @@ export async function ensureNetworkSession() {
         await leaveNetworkSession();
     }
     try {
+        showTopBarProgress({ id: 'node-session', label: 'Joining node…' });
         const principal = await joinNetworkSession();
         await refreshNodeRole();
+        clearTopBarProgress('node-session');
         return principal;
     } catch (error) {
         log.error('Failed to join network session:', error);
+        clearTopBarProgress('node-session');
+        const accessDenied = isPermanentError(error);
+        const message = accessDenied
+            ? 'Could not join this node. You may be banned or no longer have access.'
+            : 'Could not reach this node. Check the connection and try again.';
+        showTopBarError(message);
         const { showNoticeDialog } = await import('./ui/dialogs.js');
         await showNoticeDialog({
             title: 'Node session',
-            message: 'Could not join this node. You may be banned or no longer have access.',
+            message,
         });
         return null;
     }

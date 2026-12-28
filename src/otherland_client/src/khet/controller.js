@@ -4,15 +4,22 @@ import { getFromCache, saveToCache } from '../storage/idbCache.js';
 import { applyKhetPoseDefaults } from './pose.js';
 import { mergeCachedKhetAssets } from '../materials/persistMaterial.js';
 import { createLogger } from '../utils/logger.js';
+import { withRetry } from '../utils/retry.js';
+import { blobRefParts, downloadBlobChunks } from './chunks.js';
+import {
+    clearTopBarProgress,
+    showTopBarError,
+    showTopBarProgress,
+} from '../ui/topBarStatus.js';
 
 const log = createLogger('khet/controller');
 
-// Khet Controller
+// In-memory khet catalogue for the active world. gltfFetches coalesces duplicate downloads.
 export const khetController = {
     khets: {}, // { khetId: khet }
     gltfFetches: new Map(),
 
-    // Load all Khets from the backend
+    // Load khets for TreeHouse (local/PeerJS) or a user_node (queries + cached blobs).
     async loadAllKhets() {
         let allKhets = [];
         this.khets = {};
@@ -37,9 +44,6 @@ export const khetController = {
             const { online } = await import('../peermesh.js');
             if (!online.khetsAreLoaded && typeof online.waitForRemoteWorld === 'function') {
                 await online.waitForRemoteWorld();
-            }
-            for (const [khetId, khet] of Object.entries(online.khets)) {
-                khetController.khets[khetId] = { ...khetController.khets[khetId], gltfData: khet.gltfData };
             }
             if (online.khetsAreLoaded) {
                 log.debug("Loading Khets from Peer Network");
@@ -85,13 +89,20 @@ export const khetController = {
             log.debug("Loading Khet List from Node Backend");
             const backendActor = await getUserNodeActor();
             try {
-                const backendKhets = await backendActor.getAllKhets();
+                const backendKhets = await withRetry(() => backendActor.getAllKhets());
                 log.debug(`Backend returned ${backendKhets.length} Khets`);
+                showTopBarProgress({
+                    id: 'world-download',
+                    label: 'Downloading world…',
+                    current: 0,
+                    total: backendKhets.length,
+                });
+                let loadedCount = 0;
                 for (const khet of backendKhets) {
                     applyKhetPoseDefaults(khet);
-                this.khets[khet.khetId] = khet;
+                    this.khets[khet.khetId] = khet;
 
-                    // Get 3D data from cache
+                    // Prefer the local hash cache so join does not re-query every blob.
                     const cachedKhet = await getFromCache(khet.khetId);
                     if (cachedKhet && cachedKhet.gltfData) {
                         khet.gltfData = cachedKhet.gltfData;
@@ -103,37 +114,39 @@ export const khetController = {
                         if (!khet.name && cachedKhet.name) khet.name = cachedKhet.name;
                         if (!khet.starterId && cachedKhet.starterId) khet.starterId = cachedKhet.starterId;
                         log.debug(`Loaded gltfData for Khet ${khet.khetId} from cache`);
-
-                    } else { // Get 3D data from user_node
-                        const [[nodeId, blobId, gltfDataSize]] = khet.gltfDataRef;
-                        const CHUNK_SIZE = 2000000; // Must match upload chunk size
-                        const totalChunks = Math.ceil(Number(gltfDataSize) / CHUNK_SIZE);
-                        let gltfDataChunks = [];
-                        for (let i = 0; i < totalChunks; i++) {
-                            const chunkOpt = await backendActor.getBlobChunk(blobId, i);
-                            if (chunkOpt && chunkOpt.length > 0) {
-                                gltfDataChunks.push(chunkOpt[0]);
-                            } else {
-                                log.warn(`Failed to fetch chunk ${i} for Khet ${khet.khetId}`);
-                                break;
+                    } else {
+                        const ref = blobRefParts(khet.gltfDataRef);
+                        if (!ref) {
+                            log.warn(`Khet ${khet.khetId} is missing a blob reference`);
+                        } else {
+                            try {
+                                khet.gltfData = await downloadBlobChunks({
+                                    actor: backendActor,
+                                    blobId: ref.blobId,
+                                    size: ref.size,
+                                });
+                                await saveToCache(khet.khetId, khet);
+                            } catch (error) {
+                                log.warn(`Failed to fetch gltfData for Khet ${khet.khetId}`, error);
                             }
                         }
-                        if (gltfDataChunks.length === totalChunks) {
-                            khet.gltfData = new Uint8Array(Number(gltfDataSize));
-                            let offset = 0;
-                            for (const chunk of gltfDataChunks) {
-                                khet.gltfData.set(new Uint8Array(chunk), offset);
-                                offset += chunk.length;
-                            } 
-                        }
-                        await saveToCache(khet.khetId, khet);
                     }
+                    loadedCount += 1;
+                    showTopBarProgress({
+                        id: 'world-download',
+                        label: 'Downloading world…',
+                        current: loadedCount,
+                        total: backendKhets.length,
+                    });
                     allKhets.push(khet);
                 }
+                clearTopBarProgress('world-download');
                 log.debug(`Total Khets loaded from backend: ${allKhets.length}`);
                 return allKhets;
             } catch (error) {
                 log.error('Error loading all Khets from backend:', error);
+                clearTopBarProgress('world-download');
+                showTopBarError('Could not download this world.');
                 return [];
             }
         }
@@ -186,37 +199,34 @@ export const khetController = {
         }
 
         // Fetch from node
-        if (khet.gltfDataRef && khet.gltfDataRef.length > 0) {
+        const ref = blobRefParts(khet.gltfDataRef);
+        if (ref) {
             const backendActor = await getUserNodeActor();
-            const [[nodeId, blobId, gltfDataSize]] = khet.gltfDataRef;
-
-            log.debug(khet.gltfDataRef);
-
-            const CHUNK_SIZE = 2000000; // Must match upload chunk size
-            const totalChunks = Math.ceil(Number(gltfDataSize) / CHUNK_SIZE);
-            let gltfDataChunks = [];
-
-            log.debug(totalChunks);
-            
-            for (let i = 0; i < totalChunks; i++) {
-                const chunkOpt = await backendActor.getBlobChunk(blobId, i);
-                if (chunkOpt && chunkOpt.length > 0) {
-                    gltfDataChunks.push(chunkOpt[0]);
-                } else {
-                    log.warn(`Failed to fetch chunk ${i} for Khet ${khetId}`);
-                    return false;
-                }
-            }
-            if (gltfDataChunks.length === totalChunks) {
-                khet.gltfData = new Uint8Array(Number(gltfDataSize));
-                let offset = 0;
-                for (const chunk of gltfDataChunks) {
-                    khet.gltfData.set(new Uint8Array(chunk), offset);
-                    offset += chunk.length;
-                }
+            try {
+                showTopBarProgress({ id: 'khet-download', label: 'Downloading asset…', percent: 0 });
+                khet.gltfData = await downloadBlobChunks({
+                    actor: backendActor,
+                    blobId: ref.blobId,
+                    size: ref.size,
+                    onProgress: ({ current, total, percent }) => {
+                        showTopBarProgress({
+                            id: 'khet-download',
+                            label: 'Downloading asset…',
+                            current,
+                            total,
+                            percent,
+                        });
+                    },
+                });
                 await saveToCache(khetId, khet);
+                clearTopBarProgress('khet-download');
                 log.debug(`Fetched and cached gltfData for Khet ${khetId}`);
                 return true;
+            } catch (error) {
+                log.warn(`Failed to fetch gltfData for Khet ${khetId}`, error);
+                clearTopBarProgress('khet-download');
+                showTopBarError('Could not download this asset.');
+                return false;
             }
         }
         return false;

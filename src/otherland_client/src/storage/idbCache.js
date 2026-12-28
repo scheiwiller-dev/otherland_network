@@ -24,43 +24,57 @@ function openDB() {
     });
 }
 
-export async function getFromCache(id) {
-    //console.log("DB retrieval, ID: " + id);
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-        //console.log("reading...");
-        const transaction = db.transaction([STORE_NAME], 'readonly');
+function withStore(mode, work) {
+    return openDB().then((db) => new Promise((resolve, reject) => {
+        const transaction = db.transaction([STORE_NAME], mode);
         const store = transaction.objectStore(STORE_NAME);
+        let settled = false;
+        const finish = (fn, value) => {
+            if (settled) return;
+            settled = true;
+            fn(value);
+        };
+        try {
+            work(store, finish, resolve, reject);
+        } catch (error) {
+            finish(reject, error);
+        }
+        transaction.oncomplete = () => db.close();
+        transaction.onerror = () => {
+            log.error('IndexedDB transaction failed:', transaction.error);
+            db.close();
+            finish(reject, transaction.error);
+        };
+        transaction.onabort = () => {
+            db.close();
+            finish(reject, transaction.error || new Error('IndexedDB transaction aborted'));
+        };
+    }));
+}
+
+export async function getFromCache(id) {
+    return withStore('readonly', (store, finish, resolve, reject) => {
         const request = store.get(id);
         request.onsuccess = () => {
             const data = request.result ? request.result.data : null;
-            //console.log(`Retrieved from cache for ID ${id}: ${data ? 'data found' : 'no data'}`);
             resolve(data);
         };
         request.onerror = () => {
             log.error(`Error retrieving from cache for ID ${id}:`, request.error);
             reject(request.error);
         };
-        transaction.oncomplete = () => db.close();
     });
 }
 
 export async function saveToCache(id, data) {
-    //console.log("DB storage, ID: " + id);
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-        //console.log("writing...");
-        const transaction = db.transaction([STORE_NAME], 'readwrite');
-        const store = transaction.objectStore(STORE_NAME);
+    return withStore('readwrite', (store, finish, resolve, reject) => {
         const request = store.put({ id, data });
         request.onsuccess = () => {
-            //console.log(`Successfully cached data for ID ${id}`);
             resolve();
         };
         request.onerror = () => {
             log.error(`Error saving to cache for ID ${id}:`, request.error);
             reject(request.error);
         };
-        transaction.oncomplete = () => db.close();
     });
 }

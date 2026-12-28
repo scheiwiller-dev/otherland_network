@@ -26,12 +26,34 @@ export async function waitForRemoteTreehouseWorld(online, {
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 } = {}) {
     const start = now();
+    try {
+        const { showTopBarProgress } = await import('./ui/topBarStatus.js');
+        showTopBarProgress({ id: 'peer-download', label: 'Downloading world…' });
+    } catch { /* top bar may not be ready in tests */ }
     while (now() - start < timeoutMs) {
         if (online?.joinRejectedReason) {
-            return { ok: false, message: remoteJoinFailureMessage(online) };
+            const message = remoteJoinFailureMessage(online);
+            try {
+                const { clearTopBarProgress, showTopBarError } = await import('./ui/topBarStatus.js');
+                clearTopBarProgress('peer-download');
+                showTopBarError(message);
+            } catch { /* ignore */ }
+            return { ok: false, message };
         }
-        if (remoteWorldReady(online)) return { ok: true };
+        if (remoteWorldReady(online)) {
+            try {
+                const { clearTopBarProgress } = await import('./ui/topBarStatus.js');
+                clearTopBarProgress('peer-download');
+            } catch { /* ignore */ }
+            return { ok: true };
+        }
         await sleep(50);
     }
-    return { ok: false, message: remoteJoinFailureMessage(online) };
+    const message = remoteJoinFailureMessage(online);
+    try {
+        const { clearTopBarProgress, showTopBarError } = await import('./ui/topBarStatus.js');
+        clearTopBarProgress('peer-download');
+        showTopBarError(message);
+    } catch { /* ignore */ }
+    return { ok: false, message };
 }
