@@ -397,8 +397,36 @@ module {
     owner      : Principal;
     username   : Text;
     isPublic   : Bool;
-    cycles     : ?Nat; // Only provided if caller is the owner
+    cycles     : ?Nat; // Always null on the 0-cycle listing query; owners fetch cycles separately
     title      : ?Text; // Owner-chosen name, null when unset
+    autoUpgrade : Bool; // Owner opt-in for WASM publishes; default false
+  };
+
+  // Typed domain errors for UserNode mutators. Permanent variants are not retried by the client.
+  public type NodeError = {
+    #unauthorized;
+    #notFound;
+    #limitReached;
+    #invalidInput;
+    #conflict;
+    #internal : Text;
+  };
+
+  public type KhetUpload = {
+    #existing : Text;
+    #new : Text;
+  };
+
+  public type KhetBackup = {
+    khets : [KhetMetadata];
+  };
+
+  public type DirectoryPage<T> = {
+    items : [T];
+    total : Nat;
+    offset : Nat;
+    limit : Nat;
+    hasMore : Bool;
   };
 
   public type AvatarPolicy = {

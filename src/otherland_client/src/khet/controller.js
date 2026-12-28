@@ -260,7 +260,8 @@ export const khetController = {
 
             // Existing logic for Own Node
             const backendActor = await getUserNodeActor();
-            await backendActor.removeKhet(khetId);
+            const { unwrapNodeResult } = await import('../utils/nodeResult.js');
+            unwrapNodeResult(await backendActor.removeKhet(khetId));
             delete this.khets[khetId];
             import('../interactions/worldStateRuntime.js').then(({ dropPersistentWorldStateKhet }) => {
                 dropPersistentWorldStateKhet(khetId);

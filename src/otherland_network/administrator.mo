@@ -8,7 +8,6 @@ import Blob "mo:core/Blob";
 import Option "mo:core/Option";
 import Result "mo:core/Result";
 import Iter "mo:core/Iter";
-import List "mo:core/List";
 import Array "mo:core/Array";
 import Text "mo:core/Text";
 import Nat "mo:core/Nat";
@@ -44,6 +43,14 @@ actor Administrator {
   type FriendPresence  = Types.FriendPresence;
   type DirectoryInfo   = OpenDirectory.DirectoryInfo;
   type DirectoryNode   = OpenDirectory.DirectoryNode;
+  type NodeError = {
+    #unauthorized;
+    #notFound;
+    #limitReached;
+    #invalidInput;
+    #conflict;
+    #internal : Text;
+  };
 
   // Stable variables. Names and types must stay identical across upgrades.
   // Placeholder until the first Internet Identity claims admin with the setup token.
@@ -71,6 +78,7 @@ actor Administrator {
   var lastSeenEntries : [(Principal, Int)] = [];
   var presenceWorldEntries : [(Principal, Types.PresenceWorld)] = [];
   var treehouseHostEntries : [(Principal, Types.TreehouseHost)] = [];
+  var autoUpgradeEntries : [(Principal, Bool)] = [];
 
   transient var rt = Runtime.restore(
     registryEntries,
@@ -90,6 +98,7 @@ actor Administrator {
     lastSeenEntries,
     presenceWorldEntries,
     treehouseHostEntries,
+    autoUpgradeEntries,
   );
 
   system func preupgrade() {
@@ -111,6 +120,7 @@ actor Administrator {
     lastSeenEntries := snap.lastSeenEntries;
     presenceWorldEntries := snap.presenceWorldEntries;
     treehouseHostEntries := snap.treehouseHostEntries;
+    autoUpgradeEntries := snap.autoUpgradeEntries;
   };
 
   system func postupgrade() {
@@ -132,6 +142,7 @@ actor Administrator {
       lastSeenEntries,
       presenceWorldEntries,
       treehouseHostEntries,
+      autoUpgradeEntries,
     );
   };
 
@@ -483,8 +494,9 @@ actor Administrator {
 
   public shared({ caller }) func setNodeVisibility(isPublic : Bool) : async () {
     switch (rt.registry.get(Principal.compare, caller)) {
-      case (?_canisterId) {
+      case (?canisterId) {
         Registry.setAccessMode(rt, caller, Social.accessModeFromPublic(isPublic));
+        await Lifecycle.syncNodePublic(canisterId, isPublic);
       };
       case null {};
     };
@@ -500,8 +512,9 @@ actor Administrator {
   public shared({ caller }) func setNodeAccessMode(mode : NodeAccessMode) : async Result.Result<(), Text> {
     switch (rt.registry.get(Principal.compare, caller)) {
       case null { #err("No node for this account") };
-      case (?_) {
+      case (?canisterId) {
         Registry.setAccessMode(rt, caller, mode);
+        await Lifecycle.syncNodePublic(canisterId, Social.isPublicMode(mode));
         #ok(())
       };
     }
@@ -569,9 +582,9 @@ actor Administrator {
         Registry.dropAccessRequest(rt, caller, from);
         if (approve) {
           let userNodeActor = actor(nodeId.toText()) : actor {
-            addReader : (Principal) -> async ();
+            addReader : (Principal) -> async Result.Result<(), NodeError>;
           };
-          await userNodeActor.addReader(from);
+          ignore await userNodeActor.addReader(from);
         };
         #ok(())
       };
@@ -607,43 +620,38 @@ actor Administrator {
     OpenDirectory.otherlandDirectoryInfo()
   };
 
-  public query({ caller }) func listNodes() : async [DirectoryNode] {
-    Registry.listVisibleNodes(rt, caller)
+  public query({ caller }) func listNodes(offset : Nat, limit : Nat) : async Types.DirectoryPage<DirectoryNode> {
+    Registry.listVisibleNodesPage(rt, caller, offset, limit)
   };
 
   public query({ caller }) func getNode(canisterId : Principal) : async ?DirectoryNode {
     Registry.findVisibleNode(rt, caller, canisterId)
   };
 
-  public query({ caller }) func getAccessibleCanisters() : async [(Principal, Principal, Bool)] {
-    Registry.accessibleCanisters(rt, caller)
+  public query({ caller }) func getAccessibleCanisters(offset : Nat, limit : Nat) : async Types.DirectoryPage<(Principal, Principal, Bool)> {
+    Registry.accessibleCanistersPage(rt, caller, offset, limit)
   };
 
-  public shared({ caller }) func getAccessibleCanistersWithDetails() : async [CanisterDetails] {
-    let buf = List.empty<CanisterDetails>();
-    for ((owner, canisterId) in rt.registry.entries()) {
-      let isPublic = Social.isPublicMode(Registry.accessModeFor(rt, owner));
-      if (Registry.canAccessNode(rt, caller, owner)) {
-        let username = switch (Friends.usernameFor(rt, owner)) {
-          case (?name) { name };
-          case null { owner.toText() };
-        };
-        let cycles = if (caller == owner) {
-          ?(await Lifecycle.nodeCycles(canisterId))
-        } else {
-          null
-        };
-        buf.add({
-          canisterId;
-          owner;
-          username;
-          isPublic;
-          cycles;
-          title = rt.nodeTitles.get(Principal.compare, owner);
-        });
-      }
-    };
-    return buf.toArray();
+  public query({ caller }) func getAccessibleCanistersWithDetails(offset : Nat, limit : Nat) : async Types.DirectoryPage<CanisterDetails> {
+    Registry.accessibleCanisterDetailsPage(rt, caller, offset, limit)
+  };
+
+  // Cycle balances are an update call and only inspect nodes owned by `caller`.
+  public shared({ caller }) func getOwnNodeCycles() : async ?Nat {
+    switch (rt.registry.get(Principal.compare, caller)) {
+      case (?canisterId) { ?(await Lifecycle.nodeCycles(canisterId)) };
+      case null { null };
+    }
+  };
+
+  public shared({ caller }) func getOwnedNodeCycles(canisterId : Principal) : async ?Nat {
+    switch (rt.registry.get(Principal.compare, caller)) {
+      case (?ownedId) {
+        if (ownedId != canisterId) { return null };
+        ?(await Lifecycle.nodeCycles(canisterId))
+      };
+      case null { null };
+    }
   };
 
   public shared({ caller }) func requestCanister() : async Result.Result<Principal, Text> {
@@ -690,6 +698,7 @@ actor Administrator {
             };
           };
           Lifecycle.registerNewNode(rt, caller, canister_id);
+          await Lifecycle.syncNodePublic(canister_id, false);
           Debug.print("=== requestCanister finished successfully");
           Lifecycle.endProvision(rt, caller);
           return #ok(canister_id);
@@ -722,9 +731,9 @@ actor Administrator {
                 return #err("Allow-list is full");
               };
               let userNodeActor = actor(nodeId.toText()) : actor {
-                  addReader : (Principal) -> async ();
+                  addReader : (Principal) -> async Result.Result<(), NodeError>;
               };
-              await userNodeActor.addReader(user);
+              ignore await userNodeActor.addReader(user);
               return #ok(());
           };
           case null {
@@ -758,14 +767,14 @@ actor Administrator {
                   };
               };
               let userNodeActor = actor(nodeId.toText()) : actor {
-                  addReaders : ([Principal]) -> async ();
-                  addReader : (Principal) -> async ();
+                  addReaders : ([Principal]) -> async Result.Result<(), NodeError>;
+                  addReader : (Principal) -> async Result.Result<(), NodeError>;
               };
               try {
-                  await userNodeActor.addReaders(users);
+                  ignore await userNodeActor.addReaders(users);
               } catch (_) {
                   for (user in users.values()) {
-                      await userNodeActor.addReader(user);
+                      ignore await userNodeActor.addReader(user);
                   };
               };
               return #ok(added);
@@ -786,10 +795,13 @@ actor Administrator {
           };
           case (?allowedMap) {
             let userNodeActor = actor (nodeId.toText()) : actor {
-              removeReader : (Principal) -> async ();
+              removeReader : (Principal) -> async Result.Result<(), NodeError>;
             };
             try {
-              await userNodeActor.removeReader(allowed);
+              switch (await userNodeActor.removeReader(allowed)) {
+                case (#ok(())) {};
+                case (#err(_)) { return #err("Could not revoke node access") };
+              };
             } catch (_) {
               return #err("Could not revoke node access");
             };
@@ -816,29 +828,83 @@ actor Administrator {
     wasmModule := ?wasmModuleBlob;
     isWasmReady := true;
     _logAudit(caller, "uploadWasmModule", "WASM module updated (" # wasmModuleBlob.size().toText() # " bytes)");
+    ignore await upgradeOptedInNodes(wasmModuleBlob);
     #ok(())
   };
 
+  func upgradeOptedInNodes(wasmModuleBlob : Blob) : async Nat {
+    let targets = Registry.optedInUpgradeTargets(rt);
+    let batch = Nat.min(targets.size(), Lifecycle.MAX_AUTO_UPGRADE_BATCH);
+    var upgraded : Nat = 0;
+    var i : Nat = 0;
+    while (i < batch) {
+      let (_, canisterId) = targets[i];
+      switch (await Lifecycle.tryUpgradeNode(canisterId, wasmModuleBlob)) {
+        case (#ok(())) { upgraded += 1 };
+        case (#err(_)) {};
+      };
+      i += 1;
+    };
+    upgraded
+  };
+
+  func upgradeOwnedOrAdminNode(caller : Principal, canisterId : Principal) : async Result.Result<(), Text> {
+    var allowed = isAdmin(caller);
+    if (not allowed) {
+      switch (Registry.ownerForPrincipal(rt, canisterId)) {
+        case (?owner) { allowed := caller == owner };
+        case null { return #err("No canister found for this user.") };
+      };
+    };
+    if (not allowed) { return #err("Unauthorized") };
+    switch (wasmModule) {
+      case (?wasmModuleBlob) {
+        switch (await Lifecycle.tryUpgradeNode(canisterId, wasmModuleBlob)) {
+          case (#ok(())) { #ok(()) };
+          case (#err(message)) { #err(message) };
+        }
+      };
+      case null { #err("WASM module not available.") };
+    }
+  };
+
   public shared({ caller }) func upgradeCanister() : async Result.Result<(), Text> {
-    if (not isAdmin(caller)) {
-      return #err("Unauthorized");
-    };
+    if (not signedIn(caller)) { return #err("Log in first") };
     switch (rt.registry.get(Principal.compare, caller)) {
-      case (?canisterId) {
-        switch (wasmModule) {
-          case (?wasmModuleBlob) {
-            await Lifecycle.upgradeNode(canisterId, wasmModuleBlob);
-            return #ok(());
-          };
-          case null {
-            return #err("WASM module not available.");
-          };
-        };
+      case (?canisterId) { await upgradeOwnedOrAdminNode(caller, canisterId) };
+      case null { #err("No canister found for this user.") };
+    }
+  };
+
+  public shared({ caller }) func upgradeNode(canisterId : Principal) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
+    await upgradeOwnedOrAdminNode(caller, canisterId)
+  };
+
+  public shared({ caller }) func setNodeAutoUpgrade(enabled : Bool) : async Result.Result<(), Text> {
+    if (not signedIn(caller)) { return #err("Log in first") };
+    switch (rt.registry.get(Principal.compare, caller)) {
+      case null { #err("No node for this account") };
+      case (?_) {
+        Registry.setAutoUpgrade(rt, caller, enabled);
+        #ok(())
       };
-      case null {
-        return #err("No canister found for this user.");
-      };
-    };
+    }
+  };
+
+  public query({ caller }) func getNodeAutoUpgrade() : async ?Bool {
+    switch (rt.registry.get(Principal.compare, caller)) {
+      case (?_) { ?Registry.autoUpgradeFor(rt, caller) };
+      case null { null };
+    }
+  };
+
+  public shared({ caller }) func upgradeAutoUpgradeNodes() : async Result.Result<Nat, Text> {
+    if (not isAdmin(caller)) { return #err("Unauthorized") };
+    switch (wasmModule) {
+      case (?wasmModuleBlob) { #ok(await upgradeOptedInNodes(wasmModuleBlob)) };
+      case null { #err("WASM module not available.") };
+    }
   };
 
   public query func isUsernameTaken(name: Text) : async Bool {
@@ -918,8 +984,9 @@ actor Administrator {
     if (not Registry.canManageNode(rt, owner, caller)) { return #err("Unauthorized") };
     switch (Registry.nodeIdFor(rt, owner)) {
       case null { #err("No node for this account") };
-      case (?_) {
+      case (?canisterId) {
         Registry.setAccessMode(rt, owner, mode);
+        await Lifecycle.syncNodePublic(canisterId, Social.isPublicMode(mode));
         #ok(())
       };
     }

@@ -2,11 +2,15 @@ import Test "mo:test";
 import Principal "mo:core/Principal";
 import Text "mo:core/Text";
 import Int "mo:core/Int";
+import Map "mo:core/Map";
 import Types "../src/otherland_network/common/types";
 import Social "../src/otherland_network/common/social";
 import Presence "../src/otherland_network/common/presence";
 import OpenDirectory "../src/otherland_network/common/openDirectory";
 import Identity "../src/otherland_network/common/identity";
+import Paging "../src/otherland_network/common/paging";
+import Registry "../src/otherland_network/administrator/registry";
+import Runtime "../src/otherland_network/administrator/runtime";
 
 Test.suite("Administrator Canister Tests", func() {
 
@@ -254,6 +258,63 @@ Test.suite("Administrator Canister Tests", func() {
     assert (not Types.presenceWorldAllowed({ world with title = longTitle }));
     assert (Types.positionAllowed((1.0, 2.0, 3.0)));
     assert (not Types.positionAllowed((1_000_001.0, 0.0, 0.0)));
+  });
+
+  Test.test("directory pages default to 20 rows and clamp at 50", func() {
+    assert (Paging.DEFAULT_PAGE == 20);
+    assert (Paging.MAX_PAGE == 50);
+    assert (Paging.clampLimit(0) == 20);
+    assert (Paging.clampLimit(80) == 50);
+    let items = [1, 2, 3, 4, 5];
+    let page = Paging.page(items, 0, 2);
+    assert (page.items.size() == 2);
+    assert (page.total == 5);
+    assert (page.hasMore);
+    let last = Paging.page(items, 4, 2);
+    assert (last.items.size() == 1);
+    assert (not last.hasMore);
+  });
+
+  Test.test("accessible details stay a 0-cycle listing and auto-upgrade defaults off", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let canister = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai");
+    let rt = Runtime.restore([], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []);
+    rt.registry.add(Principal.compare, owner, canister);
+    Registry.setAccessMode(rt, owner, #public_);
+    let page = Registry.accessibleCanisterDetailsPage(rt, visitor, 0, 20);
+    assert (page.total == 1);
+    assert (page.items.size() == 1);
+    switch (page.items[0].cycles) {
+      case null { assert true };
+      case (?_) { assert false };
+    };
+    assert (not page.items[0].autoUpgrade);
+    assert (not Registry.autoUpgradeFor(rt, owner));
+    Registry.setAutoUpgrade(rt, owner, true);
+    assert (Registry.autoUpgradeFor(rt, owner));
+    assert (Registry.optedInUpgradeTargets(rt).size() == 1);
+    let listed = Registry.listVisibleNodesPage(rt, visitor, 0, 0);
+    assert (listed.limit == 20);
+    let accessible = Registry.accessibleCanistersPage(rt, visitor, 0, 100);
+    assert (accessible.limit == 50);
+  });
+
+  Test.test("own-node cycle lookup is limited to the caller registry row", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let other = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let canister = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai");
+    let rt = Runtime.restore([], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []);
+    rt.registry.add(Principal.compare, owner, canister);
+    switch (Registry.nodeIdFor(rt, owner)) {
+      case (?id) { assert (id == canister) };
+      case null { assert false };
+    };
+    assert (Registry.nodeIdFor(rt, other) == null);
+  });
+
+  Test.test("Open Directory Standard protocol version includes paginated listing", func() {
+    assert (OpenDirectory.PROTOCOL_VERSION == "1.1.0");
   });
 
   Test.test("Text operations - should handle text", func() {

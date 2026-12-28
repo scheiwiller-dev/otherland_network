@@ -6,6 +6,7 @@ import { updateKhetTable } from './uiTable.js';
 import { khetMetadataForCanister } from './pose.js';
 import { createLogger } from '../utils/logger.js';
 import { withRetry } from '../utils/retry.js';
+import { unwrapNodeResult } from '../utils/nodeResult.js';
 import { KHET_CHUNK_SIZE, uploadBlobChunks } from './chunks.js';
 import {
     clearTopBarProgress,
@@ -33,12 +34,12 @@ function setUploadBar(text, { hideAfterMs = 0 } = {}) {
 
 async function cleanupFailedUpload(backendActor, khet, blobId) {
     try {
-        if (blobId) await backendActor.deleteBlob(blobId);
+        if (blobId) unwrapNodeResult(await backendActor.deleteBlob(blobId));
     } catch (error) {
         log.warn('Could not delete blob after a failed upload', error);
     }
     try {
-        if (khet?.khetId) await backendActor.abortKhetUpload(khet.khetId);
+        if (khet?.khetId) unwrapNodeResult(await backendActor.abortKhetUpload(khet.khetId));
     } catch (error) {
         log.warn('Could not abort khet upload after a failure', error);
     }
@@ -65,7 +66,14 @@ export async function uploadKhet(khet) {
     showTopBarProgress({ id: UPLOAD_PROGRESS_ID, label: 'Uploading asset…', percent: 0 });
     setUploadBar('Uploading Asset Data');
 
-    const result = await withRetry(() => backendActor.initKhetUpload(khetMetadata));
+    let result;
+    try {
+        result = unwrapNodeResult(await withRetry(() => backendActor.initKhetUpload(khetMetadata)));
+    } catch (error) {
+        clearTopBarProgress(UPLOAD_PROGRESS_ID);
+        showTopBarError(error?.message ? `Asset upload failed: ${error.message}` : 'Could not start the asset upload.');
+        throw error;
+    }
 
     let blobId;
     if (result.existing) {

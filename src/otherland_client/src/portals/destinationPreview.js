@@ -67,8 +67,10 @@ async function loadDirectory() {
             const { getAdministratorActor } = await import('../nodes/nodeManager.js');
             const actor = await getAdministratorActor();
             if (!actor?.getAccessibleCanisters) return [];
-            const rows = await actor.getAccessibleCanisters();
-            return (rows || []).map((row) => {
+            const { fetchAllDirectoryPages, isDirectoryPage } = await import('../nodes/directory/directoryPage.js');
+            const rows = await fetchAllDirectoryPages((offset, limit) => actor.getAccessibleCanisters(offset, limit));
+            const list = isDirectoryPage(rows) ? rows.items : rows;
+            return (list || []).map((row) => {
                 const id = principalText(Array.isArray(row) ? row[0] : row.canisterId);
                 const isPublic = Array.isArray(row) ? Boolean(row[2]) : Boolean(row.isPublic);
                 return isPublic ? { id, name: id, source: 'directory' } : null;

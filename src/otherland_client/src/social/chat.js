@@ -21,6 +21,8 @@ import {
 } from './chatDisplay.js';
 import { currentBlockedUsers, refreshBlockedUsers } from './personalBlocks.js';
 import { createLogger } from '../utils/logger.js';
+import { unwrapNodeResult } from '../utils/nodeResult.js';
+import { showTopBarError } from '../ui/topBarStatus.js';
 
 const log = createLogger('chat');
 
@@ -256,7 +258,14 @@ export const chat = {
             online.send('chat', message);
         } else {
             const actor = await getUserNodeActor();
-            await actor.sendChatMessage(message);
+            try {
+                unwrapNodeResult(await actor.sendChatMessage(message));
+            } catch (error) {
+                const text = error && error.message ? error.message : 'Could not send that chat message.';
+                setChatError(text);
+                showTopBarError(text);
+                return false;
+            }
             online.send('chat', message);
         }
 

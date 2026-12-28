@@ -40,6 +40,7 @@ describe('Open Directory Standard client service', () => {
             username: 'ada',
             cycles: null,
             title: 'Hall',
+            autoUpgrade: false,
         }]);
 
         const legacy = {

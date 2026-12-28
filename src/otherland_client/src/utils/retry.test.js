@@ -13,6 +13,11 @@ describe('retry classification', () => {
         expect(isPermanentError(new Error('Unauthorized'))).toBe(true);
         expect(isPermanentError({ err: 'Invalid khet id' })).toBe(true);
         expect(isPermanentError('banned')).toBe(true);
+        expect(isPermanentError({ err: { unauthorized: null } })).toBe(true);
+        expect(isPermanentError({ err: { limitReached: null } })).toBe(true);
+        expect(isPermanentError({ err: { notFound: null } })).toBe(true);
+        expect(isPermanentError({ err: { invalidInput: null } })).toBe(true);
+        expect(isPermanentError({ err: { conflict: null } })).toBe(false);
         expect(isPermanentError(Object.assign(new Error('nope'), { permanent: true }))).toBe(true);
     });
 

@@ -184,6 +184,27 @@ module {
     canReadPositions(owner, allowedReaders, players, caller)
   };
 
+  // Public nodes expose exit portals before join. Private nodes still require canReadWorld.
+  public func canReadPortals(
+    owner : ?Principal,
+    allowedReaders : Map.Map<Principal, ()>,
+    players : Map.Map<Principal, Types.PlayerData>,
+    banned : Map.Map<Principal, ()>,
+    caller : Principal,
+    nodeIsPublic : Bool,
+  ) : Bool {
+    if (isBanned(banned, caller)) { return false };
+    if (nodeIsPublic) { return true };
+    canReadWorld(owner, allowedReaders, players, banned, caller)
+  };
+
+  public func livePlayerCountAt(
+    entries : [(Principal, Types.PlayerData)],
+    now : Int,
+  ) : Nat {
+    pruneStalePlayers(entries, now).size()
+  };
+
   public func canSendChat(
     owner : ?Principal,
     allowedReaders : Map.Map<Principal, ()>,

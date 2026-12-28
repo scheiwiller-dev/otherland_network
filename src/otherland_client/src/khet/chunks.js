@@ -4,6 +4,7 @@
  * and skip already-stored chunks on the canister (idempotent writes).
  */
 import { withRetry } from '../utils/retry.js';
+import { unwrapNodeResult } from '../utils/nodeResult.js';
 
 export const KHET_CHUNK_SIZE = 2000000;
 
@@ -102,7 +103,7 @@ export async function uploadBlobChunks({
         const end = Math.min(start + chunkSize, bytes.byteLength);
         const chunk = bytes.subarray(start, end);
         await withRetry(
-            () => actor.storeBlobChunk(blobId, index, chunk),
+            async () => unwrapNodeResult(await actor.storeBlobChunk(blobId, index, chunk)),
             retry,
         );
         if (typeof onProgress === 'function') {

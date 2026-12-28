@@ -7,7 +7,7 @@ import Text "mo:core/Text";
 
 module {
 
-  public let PROTOCOL_VERSION : Text = "1.0.0";
+  public let PROTOCOL_VERSION : Text = "1.1.0";
   public let DEFAULT_DIRECTORY_NAME : Text = "Otherland";
   public let DEFAULT_DIRECTORY_DESCRIPTION : Text =
     "Official Otherland Network directory for registered nodes and worlds.";

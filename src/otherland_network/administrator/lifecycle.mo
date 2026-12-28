@@ -19,6 +19,7 @@ module {
   public let CREATE_CANISTER_CYCLES : Nat = 1_200_000_000_000;
   public let INSTALL_CYCLES : Nat = 100_000_000;
   public let INIT_CYCLES : Nat = 100_000_000;
+  public let MAX_AUTO_UPGRADE_BATCH : Nat = 25;
 
   public func beginProvision(rt : Runtime.Runtime, caller : Principal) : Bool {
     if (rt.provisioning.get(Compare.principalCompare, caller) != null) { return false };
@@ -78,6 +79,24 @@ module {
         wasm_memory_persistence = ?#keep;
       });
     });
+  };
+
+  public func tryUpgradeNode(canisterId : Principal, wasmModuleBlob : Blob) : async Result.Result<(), Text> {
+    try {
+      await upgradeNode(canisterId, wasmModuleBlob);
+      #ok(())
+    } catch (_err) {
+      #err("Upgrade failed")
+    }
+  };
+
+  public func syncNodePublic(canisterId : Principal, isPublic : Bool) : async () {
+    let userNodeActor = actor(canisterId.toText()) : actor {
+      setNodePublic : (Bool) -> async { #ok : (); #err : { #unauthorized; #notFound; #limitReached; #invalidInput; #conflict; #internal : Text } };
+    };
+    try {
+      ignore await userNodeActor.setNodePublic(isPublic);
+    } catch (_) {};
   };
 
   public func topUpNode(canisterId : Principal, amount : Nat) : async () {

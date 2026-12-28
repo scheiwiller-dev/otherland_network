@@ -298,7 +298,8 @@ export async function clearAllKhets() {
     const backendActor = await getUserNodeActor();
 
     try {
-        await backendActor.clearAllKhets();
+        const { unwrapNodeResult } = await import('../utils/nodeResult.js');
+        unwrapNodeResult(await backendActor.clearAllKhets());
         log.debug('All Khets cleared successfully');
     } catch (error) {
         log.error('Error clearing Khets:', error);

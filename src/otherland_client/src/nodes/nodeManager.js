@@ -10,7 +10,7 @@ import { syncPendingUsername } from '../identity/usernameSync.js';
 import { CANISTER_IDS } from './canisterIds.js';
 import { ADMINISTRATOR_CALL_TIMEOUT_MS, ADMINISTRATOR_UNREACHABLE, httpAgentOptions, withTimeout } from '../network/network.js';
 import { clearNetworkStatus, reportAdministratorUnavailable } from '../network/networkStatus.js';
-import { ownedCanisterIds } from './ownedNodes.js';
+import { applyOwnNodeCycles, ownedCanisterIds } from './ownedNodes.js';
 import { nodeDirectoryRow } from './directory/nodeDirectory.js';
 import { showNoticeDialog } from '../ui/dialogs.js';
 import { createLogger } from '../utils/logger.js';
@@ -28,6 +28,12 @@ import {
     optionalNat,
     optionalText,
 } from './directory/openDirectory.js';
+import {
+    DIRECTORY_PAGE_SIZE,
+    fetchAllDirectoryPages,
+    normalizeDirectoryPage,
+} from './directory/directoryPage.js';
+import { unwrapNodeResult } from '../utils/nodeResult.js';
 
 const log = createLogger('nodeManager');
 const accessibleCanistersCache = createTtlCache(CANISTER_CACHE_TTL_MS);
@@ -253,6 +259,49 @@ export async function getOwnUserNodeActor() {
     return ownNodeActor;
 }
 
+function mapCanisterDetails(details) {
+    return {
+        canisterId: details.canisterId.toText ? details.canisterId.toText() : String(details.canisterId || ''),
+        owner: details.owner.toText ? details.owner.toText() : String(details.owner || ''),
+        isPublic: Boolean(details.isPublic),
+        username: details.username,
+        cycles: optionalNat(details.cycles),
+        title: optionalText(details.title),
+        autoUpgrade: Boolean(details.autoUpgrade),
+    };
+}
+
+async function overlayOwnNodeCycles(nodes) {
+    const principal = user.getUserPrincipal();
+    const owned = ownedCanisterIds(nodes, principal);
+    if (!owned.length) return nodes;
+    try {
+        const actor = await getAdministratorActor();
+        if (typeof actor.getOwnNodeCycles !== 'function') return nodes;
+        const cycles = optionalNat(await withTimeout(
+            actor.getOwnNodeCycles(),
+            ADMINISTRATOR_CALL_TIMEOUT_MS,
+            ADMINISTRATOR_UNREACHABLE,
+        ));
+        return applyOwnNodeCycles(nodes, principal, cycles);
+    } catch (error) {
+        log.warn('Could not read own node cycles', error);
+        return applyOwnNodeCycles(nodes, principal, null);
+    }
+}
+
+export async function fetchAccessibleCanistersPage(offset = 0, limit = DIRECTORY_PAGE_SIZE) {
+    const actor = await getAdministratorActor();
+    const raw = await withTimeout(
+        actor.getAccessibleCanistersWithDetails(offset, limit),
+        ADMINISTRATOR_CALL_TIMEOUT_MS,
+        ADMINISTRATOR_UNREACHABLE,
+    );
+    const page = normalizeDirectoryPage(raw, { offset, limit });
+    const items = await overlayOwnNodeCycles(page.items.map(mapCanisterDetails));
+    return { ...page, items };
+}
+
 // Get List of all Canisters with Access
 export async function getAccessibleCanisters() {
     try {
@@ -269,19 +318,14 @@ export async function getAccessibleCanisters() {
                 } catch {
                     // Administrator listing still works if metadata is unavailable.
                 }
-                const accessibleCanisters = await withTimeout(
-                    actor.getAccessibleCanistersWithDetails(),
-                    ADMINISTRATOR_CALL_TIMEOUT_MS,
-                    ADMINISTRATOR_UNREACHABLE,
-                );
-                return accessibleCanisters.map(details => ({
-                    canisterId: details.canisterId.toText(),
-                    owner: details.owner.toText(),
-                    isPublic: details.isPublic,
-                    username: details.username,
-                    cycles: optionalNat(details.cycles),
-                    title: optionalText(details.title),
-                }));
+                const rows = await fetchAllDirectoryPages((offset, limit) => (
+                    withTimeout(
+                        actor.getAccessibleCanistersWithDetails(offset, limit),
+                        ADMINISTRATOR_CALL_TIMEOUT_MS,
+                        ADMINISTRATOR_UNREACHABLE,
+                    )
+                ));
+                return overlayOwnNodeCycles(rows.map(mapCanisterDetails));
             }
 
             const canisterId = activeDirectoryCanisterId();
@@ -423,7 +467,7 @@ export async function joinNetworkSession() {
     if (!actor) {
         throw new Error('No user node is connected');
     }
-    const principal = await actor.joinSession();
+    const principal = unwrapNodeResult(await actor.joinSession());
     log.info(`Joined Network session with principal: ${principal}`);
     return principal;
 }
