@@ -119,6 +119,19 @@ class WorldStateRuntime {
         return this.snapshot();
     }
 
+    async restoreLiveSceneDefaults() {
+        try {
+            const { interactionEmitRuntime } = await import('./emitRuntime.js');
+            await interactionEmitRuntime.restoreAuthoredDefaults();
+        } catch (error) {
+            log.debug('Could not restore emit runtime visuals', error);
+        }
+        try {
+            const { behaviorRuntime } = await import('../runtime/behaviors.js');
+            behaviorRuntime.resetToAuthoredDefaults?.();
+        } catch { /* behaviors may not be ready */ }
+    }
+
     async applyToScene(list = this.entries) {
         const entries = serializeWorldStateList(list);
         if (!entries.length) return [];
@@ -317,10 +330,7 @@ class WorldStateRuntime {
         } else if (isUserNode(nodeType)) {
             return { ok: false, error: 'Only builders can reset world state.' };
         }
-        try {
-            const { interactionEmitRuntime } = await import('./emitRuntime.js');
-            interactionEmitRuntime.reset();
-        } catch { /* ignore */ }
+        await this.restoreLiveSceneDefaults();
         try {
             const { online } = await import('../network/peermesh.js');
             online?.send?.('worldstate', []);

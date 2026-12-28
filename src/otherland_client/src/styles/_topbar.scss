@@ -39,10 +39,12 @@
 
   #app-topbar-left {
     flex: 0 1 auto;
+    max-width: 42%;
   }
 
   #app-topbar-right {
     flex: 0 0 auto;
+    max-width: 42%;
   }
 
   #app-topbar-center {
@@ -51,6 +53,8 @@
     justify-content: center;
     align-items: center;
     min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
     padding: 0 12px;
     pointer-events: none;
   }
@@ -63,9 +67,10 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    width: max-content;
+    width: auto;
     max-width: min(420px, 100%);
     min-width: 0;
+    overflow: hidden;
     pointer-events: auto;
   }
 

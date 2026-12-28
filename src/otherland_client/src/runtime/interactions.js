@@ -29,6 +29,7 @@ import {
 } from '../interactions/proximity.js';
 
 const log = createLogger('runtime/interactions');
+const worldPositionScratch = new THREE.Vector3();
 
 function showToast(message) {
     import('../ui/actionHints.js').then(({ showActionToast }) => {
@@ -40,10 +41,26 @@ function findKhetMesh(khetId) {
     return sceneObjects.find((obj) => obj?.userData?.khetId === khetId) || null;
 }
 
+function worldPositionOf(object) {
+    if (!object) return null;
+    if (typeof object.getWorldPosition === 'function') {
+        object.updateMatrixWorld?.(true);
+        object.getWorldPosition(worldPositionScratch);
+        return {
+            x: worldPositionScratch.x,
+            y: worldPositionScratch.y,
+            z: worldPositionScratch.z,
+        };
+    }
+    const position = object.position;
+    if (!position) return null;
+    return { x: position.x, y: position.y, z: position.z };
+}
+
 function playerPosition() {
-    return avatarState.avatarMesh?.position
-        || viewerState.playerRig?.position
-        || viewerState.camera?.position
+    return worldPositionOf(avatarState.avatarMesh)
+        || worldPositionOf(viewerState.playerRig)
+        || worldPositionOf(viewerState.camera)
         || null;
 }
 

@@ -96,16 +96,19 @@ export function getSelectedOutlinerFolderId() {
     return selectedFolderId;
 }
 
-function startInlineRename(target, current, onCommit) {
+export function startInlineRename(target, current, onCommit) {
     if (!target || typeof document === 'undefined') return;
     const input = document.createElement('input');
     input.type = 'text';
     input.className = 'scene-outliner-rename';
     input.value = current || '';
     input.maxLength = 80;
+    let finished = false;
     const finish = (commit) => {
+        if (finished) return;
+        finished = true;
         const next = input.value;
-        input.replaceWith(target);
+        if (input.isConnected) input.replaceWith(target);
         if (commit && typeof onCommit === 'function') onCommit(next);
     };
     input.addEventListener('keydown', (event) => {

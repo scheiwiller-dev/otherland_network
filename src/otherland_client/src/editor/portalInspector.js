@@ -141,10 +141,15 @@ async function fillExitPortalSelect(portal) {
     if (manual) manual.value = selected && !known.has(selected) ? selected : (manual.value || '');
     if (manualRow) manualRow.style.display = nextValue === EXIT_PORTAL_MANUAL || !result.ok ? '' : 'none';
     if (status) {
-        status.hidden = Boolean(result.ok);
-        status.textContent = result.ok
-            ? ''
-            : (result.error || 'Destination portals could not be listed. Enter a portal id if you know it.');
+        if (result.ok && remoteOptions.length === 0) {
+            status.hidden = false;
+            status.textContent = 'No exit portals listed (the target node may have none or require read access).';
+        } else {
+            status.hidden = Boolean(result.ok);
+            status.textContent = result.ok
+                ? ''
+                : (result.error || 'Destination portals could not be listed. Enter a portal id if you know it.');
+        }
     }
 }
 
@@ -260,6 +265,7 @@ export async function applyPortalInspector({ preview = false } = {}) {
         host.updateHistoryButtons();
     }
     writePortalInspector(afterPortal || portal, { khetId: host.selectedKhetId });
+    host.refreshEditorChrome();
     await portalRuntime.commitPortals();
 }
 

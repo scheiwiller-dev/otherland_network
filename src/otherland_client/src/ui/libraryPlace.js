@@ -136,7 +136,7 @@ async function placeBytes(bytes, entryName, onMessage, poseOverride = null, coll
         await persistPlacedSceneMeta(khet);
         const { updateKhetTable } = await import('../world/khet.js');
         await updateKhetTable();
-        reportPlace(`Uploading ${entryName} to this node.`, 'ok', onMessage);
+        reportPlace(`Added ${entryName} to this node.`, 'ok', onMessage);
         return khet;
     } catch (error) {
         log.error('Library node place failed:', error);

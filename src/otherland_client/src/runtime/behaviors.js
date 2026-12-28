@@ -89,6 +89,15 @@ class BehaviorRuntime {
         }
     }
 
+    resetToAuthoredDefaults() {
+        for (const khetId of this.behaviors.keys()) {
+            this.states.set(khetId, { open: false, on: true });
+            this.applyVisual(khetId);
+        }
+        this.seatedKhetId = null;
+        return this.snapshotStates();
+    }
+
     canTrigger(behavior) {
         if (!behavior || behavior.type === 'none') return false;
         if (behavior.type === 'info_sign') return true;
