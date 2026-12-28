@@ -1,5 +1,7 @@
 /**
- * Properties-inspector UI for unified interaction points.
+ * Properties-inspector UI for unified interaction points and the legacy per-khet behavior form.
+ * Interaction points are the live model; the legacy form still writes through behaviorRuntime
+ * and then bridges into the interaction list.
  */
 import { showConfirmDialog } from '../ui/dialogs.js';
 import {
@@ -348,4 +350,112 @@ export function bindInteractionInspector(getKhetId) {
     bind('scene-editor-interaction-emit-intensity-num', 'input', () => {
         setValue('scene-editor-interaction-emit-intensity', readValue('scene-editor-interaction-emit-intensity-num', DEFAULT_LUMINOSITY));
     });
+}
+
+const behaviorNoop = () => {};
+let behaviorHost = {
+    selectedKhetId: null,
+    applyingHistory: false,
+    pushHistory: behaviorNoop,
+    updateHistoryButtons: behaviorNoop,
+};
+
+export function configureBehaviorInspector(nextHost) {
+    behaviorHost = nextHost;
+}
+
+export function writeBehaviorInspector(khetId) {
+    const empty = document.getElementById('scene-editor-behavior-empty');
+    const form = document.getElementById('scene-editor-behavior-form');
+    if (!form) return;
+    const show = Boolean(khetId);
+    if (empty) empty.classList.toggle('hidden', show);
+    form.classList.toggle('hidden', !show);
+    form.style.display = show ? 'grid' : 'none';
+    if (!show) return;
+    import('../runtime/behaviors.js').then(({ behaviorRuntime }) => {
+        const behavior = behaviorRuntime.get(khetId);
+        const set = (id, value) => {
+            const el = document.getElementById(id);
+            if (el) el.value = value;
+        };
+        set('scene-editor-behavior-type', behavior.type);
+        set('scene-editor-behavior-door-motion', behavior.doorMotion);
+        set('scene-editor-behavior-autoclose', behavior.autoCloseMs);
+        set('scene-editor-behavior-light-ids', behavior.lightIds.join(', '));
+        set('scene-editor-behavior-light-group', behavior.lightGroup);
+        set('scene-editor-behavior-seat-height', behavior.seatHeight);
+        set('scene-editor-behavior-seat-facing', behavior.seatFacing);
+        set('scene-editor-behavior-tp-x', behavior.targetPosition[0]);
+        set('scene-editor-behavior-tp-y', behavior.targetPosition[1]);
+        set('scene-editor-behavior-tp-z', behavior.targetPosition[2]);
+        set('scene-editor-behavior-tp-yaw', behavior.targetRotation[1] * 180 / Math.PI);
+        set('scene-editor-behavior-trigger', behavior.trigger);
+        set('scene-editor-behavior-title', behavior.title);
+        set('scene-editor-behavior-text', behavior.text);
+        document.querySelectorAll('[data-behavior-fields]').forEach((section) => {
+            section.style.display = section.dataset.behaviorFields === behavior.type ? 'grid' : 'none';
+        });
+    }).catch(() => {});
+}
+
+export async function applyBehaviorInspector() {
+    if (!behaviorHost.selectedKhetId) return;
+    const { behaviorRuntime, persistBehaviors } = await import('../runtime/behaviors.js');
+    const before = behaviorRuntime.get(behaviorHost.selectedKhetId);
+    const read = (id, fallback = '') => document.getElementById(id)?.value ?? fallback;
+    const yawDeg = Number(read('scene-editor-behavior-tp-yaw', 0));
+    const after = behaviorRuntime.setBehavior({
+        khetId: behaviorHost.selectedKhetId,
+        type: read('scene-editor-behavior-type', 'none'),
+        doorMotion: read('scene-editor-behavior-door-motion', 'swing'),
+        autoCloseMs: read('scene-editor-behavior-autoclose', 0),
+        lightIds: read('scene-editor-behavior-light-ids', ''),
+        lightGroup: read('scene-editor-behavior-light-group', ''),
+        seatHeight: read('scene-editor-behavior-seat-height', 0.45),
+        seatFacing: read('scene-editor-behavior-seat-facing', 0),
+        targetPosition: [
+            read('scene-editor-behavior-tp-x', 0),
+            read('scene-editor-behavior-tp-y', 0),
+            read('scene-editor-behavior-tp-z', 2),
+        ],
+        targetRotation: [0, (Number.isFinite(yawDeg) ? yawDeg : 0) * Math.PI / 180, 0],
+        trigger: read('scene-editor-behavior-trigger', 'click'),
+        title: read('scene-editor-behavior-title', ''),
+        text: read('scene-editor-behavior-text', ''),
+    });
+    writeBehaviorInspector(behaviorHost.selectedKhetId);
+    if (!behaviorHost.applyingHistory && after) {
+        behaviorHost.pushHistory({ type: 'behavior', khetId: behaviorHost.selectedKhetId, before, after });
+        behaviorHost.updateHistoryButtons();
+    }
+    await persistBehaviors();
+    const { interactionRuntime, persistInteractions } = await import('../runtime/interactions.js');
+    if (after) interactionRuntime.applyBehaviorBridge(after);
+    await persistInteractions();
+}
+
+export function bindBehaviorInspector() {
+    const ids = [
+        'scene-editor-behavior-type',
+        'scene-editor-behavior-door-motion',
+        'scene-editor-behavior-autoclose',
+        'scene-editor-behavior-light-ids',
+        'scene-editor-behavior-light-group',
+        'scene-editor-behavior-seat-height',
+        'scene-editor-behavior-seat-facing',
+        'scene-editor-behavior-tp-x',
+        'scene-editor-behavior-tp-y',
+        'scene-editor-behavior-tp-z',
+        'scene-editor-behavior-tp-yaw',
+        'scene-editor-behavior-trigger',
+        'scene-editor-behavior-title',
+        'scene-editor-behavior-text',
+    ];
+    for (const id of ids) {
+        const el = document.getElementById(id);
+        if (!el || el.dataset.bound === '1') continue;
+        el.dataset.bound = '1';
+        el.addEventListener('change', () => { applyBehaviorInspector(); });
+    }
 }

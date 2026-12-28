@@ -1,5 +1,9 @@
+/**
+ * Persist portal definitions to TreeHouse storage or a user-node canister.
+ * Mobile gun portals are session-only and are stripped before save.
+ */
 import { loadTreehousePortals, saveTreehousePortals } from '../storage/treehouseStore.js';
-import { normalizePortalDefinition } from '../runtime/portals.js';
+import { normalizePortalDefinition } from './definition.js';
 import { candidOptionalText, toCandidOptionalText } from './linking.js';
 
 function stored(list = []) {
