@@ -1,5 +1,6 @@
-// Safe username / principal resolution. Principal.fromText traps on short
-// usernames such as "Bob", and Motoko try/catch does not catch traps.
+/// Safe username / principal resolution for Administrator and UserNode.
+/// `Principal.fromText` traps on short names such as "Bob", and Motoko
+/// try/catch does not catch traps, so callers must use `principalFromTextSafe`.
 
 import Text "mo:core/Text";
 import Char "mo:core/Char";

@@ -1,5 +1,6 @@
-// Pure helpers for Administrator social, invite, access, and audit-log rules.
-// Kept free of actor state so Motoko tests can cover the new endpoints' logic.
+/// Pure helpers for Administrator social, invite, access, and audit-log rules.
+/// Caps keep friend, invite, and allow-list collections from growing without bound.
+/// Kept free of actor state so Motoko tests can cover the endpoint logic.
 
 import Text "mo:core/Text";
 import Nat "mo:core/Nat";
@@ -15,7 +16,39 @@ module {
   public let MAX_AUDIT_PAGE : Nat = 50;
   public let MAX_FRIEND_REQUESTS_PER_USER : Nat = 50;
   public let MAX_ALLOW_BATCH : Nat = 50;
+  public let MAX_FRIENDS : Nat = 200;
+  public let MAX_PERSONAL_BLOCKS : Nat = 200;
+  public let MAX_ALLOWLIST : Nat = 500;
+  public let MAX_WASM_BYTES : Nat = 8_000_000;
+  public let MAX_NODE_TITLE : Nat = 48;
+  public let MAX_USERNAME_MIN : Nat = 3;
+  public let MAX_USERNAME_MAX : Nat = 32;
+  public let MAX_IDENTIFIER : Nat = 128;
+  public let MAX_INVITE_TOKEN : Nat = 128;
   public let INVITE_TTL_NS : Int = 604_800_000_000_000; // 7 days in nanoseconds
+
+  public func identifierAllowed(value : Text) : Bool {
+    let size = Text.size(value);
+    size > 0 and size <= MAX_IDENTIFIER
+  };
+
+  public func inviteTokenAllowed(token : Text) : Bool {
+    let size = Text.size(token);
+    size > 0 and size <= MAX_INVITE_TOKEN
+  };
+
+  public func wasmModuleAllowed(size : Nat) : Bool {
+    size > 0 and size <= MAX_WASM_BYTES
+  };
+
+  public func usernameAllowed(name : Text) : Bool {
+    let size = Text.size(name);
+    size >= MAX_USERNAME_MIN and size <= MAX_USERNAME_MAX
+  };
+
+  public func nodeTitleAllowed(title : Text) : Bool {
+    Text.size(title) <= MAX_NODE_TITLE
+  };
 
   public func normalizeUsername(name : Text) : Text {
     name.toLower()

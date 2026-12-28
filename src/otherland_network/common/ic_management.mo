@@ -1,4 +1,6 @@
-// Typed view of the IC management canister used by Administrator
+/// Typed IC management-canister view used by Administrator to create and
+/// upgrade user-node canisters. Upgrades pass `wasm_memory_persistence = keep`
+/// so enhanced orthogonal persistence retains heap state.
 import Principal "mo:core/Principal";
 import Blob "mo:core/Blob";
 

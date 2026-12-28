@@ -1,4 +1,5 @@
-// Shared comparison helpers for Map keys
+/// Shared Map key comparison. Every Principal map in both canisters must use
+/// this function so lookups stay consistent across upgrades.
 import Principal "mo:core/Principal";
 import Order "mo:core/Order";
 

@@ -1,8 +1,8 @@
 import Test "mo:test";
 import Principal "mo:core/Principal";
 import Map "mo:core/Map";
-import Access "../src/otherland_network/access";
-import Compare "../src/otherland_network/compare";
+import Access "../src/otherland_network/common/access";
+import Compare "../src/otherland_network/common/compare";
 
 Test.suite("Access helpers", func() {
 

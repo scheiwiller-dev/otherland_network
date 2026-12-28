@@ -1,5 +1,6 @@
-// Pure helpers for session access, node roles, bans, and friend presence.
-// Kept free of actor state so Motoko tests can cover the new endpoints' logic.
+/// Pure helpers for session access, node roles, bans, blob chunks, and friend
+/// presence. Caps here keep UserNode and Administrator updates bounded.
+/// Kept free of actor state so Motoko tests can cover the endpoint logic.
 
 import Principal "mo:core/Principal";
 import Map "mo:core/Map";
@@ -36,6 +37,8 @@ module {
   public let MAX_BLOB_CHUNKS : Nat = 512;
   public let MAX_NEARBY_PLAYERS : Nat = 20;
   public let MAX_BLOB_ID : Nat = 128;
+  public let MAX_SESSION_PLAYERS : Nat = 128;
+  public let MAX_BLOB_BYTES : Nat = 1_075_200_000; // 2_100_000 * 512
 
   public func roleLabel(role : Types.NodeRole) : Text {
     switch (role) {
