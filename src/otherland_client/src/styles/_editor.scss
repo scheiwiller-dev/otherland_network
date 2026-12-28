@@ -698,7 +698,8 @@ body.editor-mode-active {
 
 #scene-editor-interaction-form,
 #scene-editor-interaction-form [data-interaction-kind],
-#scene-editor-interaction-form [data-interaction-behavior] {
+#scene-editor-interaction-form [data-interaction-behavior],
+#scene-editor-interaction-form [data-interaction-emit] {
   display: grid;
   gap: 8px;
 }

@@ -8,6 +8,13 @@ import {
     INTERACTION_BEHAVIOR_TYPES,
     normalizeInteractionPoint,
 } from '../interactions/definition.js';
+import {
+    customEmitEventName,
+    DEFAULT_EMISSIVE_COLOR,
+    DEFAULT_LUMINOSITY,
+    emitEventKind,
+} from '../interactions/emitEvents.js';
+import { listTargetPickerOptions } from '../interactions/targetPicker.js';
 
 function el(id) {
     return typeof document === 'undefined' ? null : document.getElementById(id);
@@ -36,6 +43,44 @@ function currentBehaviorType() {
     return readValue('scene-editor-interaction-behavior-type', 'door');
 }
 
+function currentEmitEvent() {
+    return readValue('scene-editor-interaction-emit-event', 'toggle_emissive');
+}
+
+async function populateTargetPicker(selectedId = '') {
+    const select = el('scene-editor-interaction-emit-target');
+    if (!select) return;
+    let khets = {};
+    let lights = [];
+    try {
+        const { khetController } = await import('../khet/controller.js');
+        khets = khetController.khets || {};
+    } catch { /* editor may open before khets exist */ }
+    try {
+        const { worldLightRuntime } = await import('../runtime/worldLights.js');
+        lights = worldLightRuntime.definitions();
+    } catch { /* lights are optional */ }
+    const options = listTargetPickerOptions({ khets, lights });
+    select.replaceChildren();
+    const empty = document.createElement('option');
+    empty.value = '';
+    empty.textContent = 'Select object';
+    select.appendChild(empty);
+    for (const item of options) {
+        const option = document.createElement('option');
+        option.value = item.id;
+        option.textContent = item.label;
+        select.appendChild(option);
+    }
+    if (selectedId && ![...select.options].some((option) => option.value === selectedId)) {
+        const missing = document.createElement('option');
+        missing.value = selectedId;
+        missing.textContent = selectedId;
+        select.appendChild(missing);
+    }
+    select.value = selectedId || '';
+}
+
 export function writeInteractionInspector(khetId, selectedId = null) {
     const panel = el('scene-editor-interactions');
     const empty = el('scene-editor-interaction-empty');
@@ -62,6 +107,7 @@ export function writeInteractionInspector(khetId, selectedId = null) {
         show(body, true, 'flex');
         renderInteractionList(points, selected?.id || null);
         writeInteractionForm(selected);
+        populateTargetPicker(selected?.action?.targetKhetId || '');
         if (selected) interactionRuntime.selectPoint(selected.id);
     }).catch(() => {});
 }
@@ -112,9 +158,15 @@ function writeInteractionForm(point) {
     setValue('scene-editor-interaction-tp-yaw', ((point.action.targetRotation?.[1] || 0) * 180) / Math.PI);
     setValue('scene-editor-interaction-title', point.action.title || '');
     setValue('scene-editor-interaction-text', point.action.text || '');
-    setValue('scene-editor-interaction-emit-event', point.action.event || '');
+    const emitKind = emitEventKind(point.action.event);
+    setValue('scene-editor-interaction-emit-event', point.action.kind === 'emit' ? emitKind : 'toggle_emissive');
+    setValue('scene-editor-interaction-emit-custom', customEmitEventName(point.action.event));
     setValue('scene-editor-interaction-emit-target', point.action.targetKhetId || '');
     setValue('scene-editor-interaction-emit-group', point.action.targetGroup || '');
+    const intensity = point.action.payload?.intensity ?? DEFAULT_LUMINOSITY;
+    setValue('scene-editor-interaction-emit-intensity', intensity);
+    setValue('scene-editor-interaction-emit-intensity-num', intensity);
+    setValue('scene-editor-interaction-emit-color', point.action.payload?.color || DEFAULT_EMISSIVE_COLOR);
     setValue('scene-editor-interaction-script-handler', point.action.handler || '');
     refreshInteractionFieldVisibility();
 }
@@ -129,17 +181,41 @@ export function refreshInteractionFieldVisibility() {
         const on = kind === 'behavior' && section.dataset.interactionBehavior === behaviorType;
         section.style.display = on ? 'grid' : 'none';
     });
+    const emitEvent = currentEmitEvent();
+    document.querySelectorAll('[data-interaction-emit]').forEach((section) => {
+        const key = section.dataset.interactionEmit;
+        const on = kind === 'emit' && (
+            (key === 'luminosity' && (emitEvent === 'toggle_emissive' || emitEvent === 'set_luminosity'))
+            || (key === 'custom' && emitEvent === 'custom')
+        );
+        section.style.display = on ? 'grid' : 'none';
+    });
 }
 
 function readInteractionForm(khetId) {
     const kind = currentActionKind();
     const yawDeg = Number(readValue('scene-editor-interaction-tp-yaw', 0));
+    const emitKind = currentEmitEvent();
+    const customName = readValue('scene-editor-interaction-emit-custom', '').trim();
+    const emitEvent = emitKind === 'custom'
+        ? (customName || 'custom')
+        : emitKind;
+    const intensity = readValue(
+        'scene-editor-interaction-emit-intensity-num',
+        readValue('scene-editor-interaction-emit-intensity', DEFAULT_LUMINOSITY),
+    );
     const action = kind === 'emit'
         ? {
             kind: 'emit',
-            event: readValue('scene-editor-interaction-emit-event', ''),
+            event: emitEvent,
             targetKhetId: readValue('scene-editor-interaction-emit-target', ''),
             targetGroup: readValue('scene-editor-interaction-emit-group', ''),
+            payload: (emitKind === 'toggle_emissive' || emitKind === 'set_luminosity')
+                ? {
+                    intensity,
+                    color: readValue('scene-editor-interaction-emit-color', DEFAULT_EMISSIVE_COLOR),
+                }
+                : undefined,
         }
         : kind === 'script'
             ? {
@@ -250,6 +326,10 @@ export function bindInteractionInspector(getKhetId) {
         'scene-editor-interaction-emit-event',
         'scene-editor-interaction-emit-target',
         'scene-editor-interaction-emit-group',
+        'scene-editor-interaction-emit-custom',
+        'scene-editor-interaction-emit-intensity',
+        'scene-editor-interaction-emit-intensity-num',
+        'scene-editor-interaction-emit-color',
         'scene-editor-interaction-script-handler',
     ];
     for (const id of fields) {
@@ -258,4 +338,10 @@ export function bindInteractionInspector(getKhetId) {
             applyInteractionInspector(getKhetId());
         });
     }
+    bind('scene-editor-interaction-emit-intensity', 'input', () => {
+        setValue('scene-editor-interaction-emit-intensity-num', readValue('scene-editor-interaction-emit-intensity', DEFAULT_LUMINOSITY));
+    });
+    bind('scene-editor-interaction-emit-intensity-num', 'input', () => {
+        setValue('scene-editor-interaction-emit-intensity', readValue('scene-editor-interaction-emit-intensity-num', DEFAULT_LUMINOSITY));
+    });
 }

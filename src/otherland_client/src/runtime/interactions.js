@@ -1,6 +1,7 @@
 /**
  * Live and editor runtime for unified interaction points.
- * Behaviors execute through behaviorRuntime; emit/script stay reserved.
+ * Behaviors execute through behaviorRuntime; emit uses the object-to-object
+ * event bus, and script stays routed through the Phase C hook.
  */
 import * as THREE from 'three';
 import { viewerState, sceneObjects } from './sceneContext.js';
@@ -238,20 +239,23 @@ class InteractionRuntime {
             return behaviorRuntime.trigger(point.khetId, { source });
         }
         if (action.kind === 'emit') {
-            log.debug('Interaction emit reserved for Phase B', {
-                id: point.id,
-                event: action.event,
-                targetKhetId: action.targetKhetId,
-                targetGroup: action.targetGroup,
+            const { interactionEmitRuntime } = await import('../interactions/emitRuntime.js');
+            const result = await interactionEmitRuntime.executeEmit(action, {
+                sourceKhetId: point.khetId,
+                fromRemote: false,
             });
-            return true;
+            return result?.ok !== false;
         }
         if (action.kind === 'script') {
-            log.debug('Interaction script reserved for Phase C', {
-                id: point.id,
-                handler: action.handler,
-            });
-            return true;
+            const { runScriptAction } = await import('../interactions/scriptHook.js');
+            const result = await runScriptAction(point, { source });
+            if (result?.skipped) {
+                log.debug('Interaction script hook is waiting for the Phase C runtime', {
+                    id: point.id,
+                    handler: action.handler,
+                });
+            }
+            return result?.ok !== false;
         }
         return false;
     }
@@ -451,6 +455,11 @@ export async function syncInteractionsForWorld() {
     const list = mergeInteractionPointsWithBehaviors(loaded, behaviors);
     interactionRuntime.replaceAll(list);
     interactionRuntime.bindInput();
+    const { interactionEmitRuntime } = await import('../interactions/emitRuntime.js');
+    interactionEmitRuntime.reset();
+    if (Array.isArray(online.interactionStates) && online.interactionStates.length) {
+        interactionEmitRuntime.applyStates(online.interactionStates);
+    }
     return list;
 }
 

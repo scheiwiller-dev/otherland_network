@@ -3,6 +3,13 @@
  * Schema is Phase-C ready: behavior, emit, and reserved script actions.
  */
 import { BEHAVIOR_TYPES, normalizeBehavior } from '../behaviors/definition.js';
+import {
+    clampLuminosity,
+    DEFAULT_EMISSIVE_COLOR,
+    DEFAULT_LUMINOSITY,
+    isBuiltinEmitEvent,
+    normalizeEmissiveColor,
+} from './emitEvents.js';
 
 export const INTERACTION_TRIGGERS = ['use', 'proximity_enter', 'proximity_exit'];
 export const INTERACTION_ACTION_KINDS = ['behavior', 'emit', 'script'];
@@ -62,15 +69,31 @@ function payloadObject(value) {
     return { value };
 }
 
+function normalizeEmitPayload(input = {}, event = '') {
+    const payload = payloadObject(input.payload) || {};
+    if (isBuiltinEmitEvent(event) && (event === 'toggle_emissive' || event === 'set_luminosity')) {
+        payload.intensity = clampLuminosity(
+            input.intensity ?? payload.intensity,
+            DEFAULT_LUMINOSITY,
+        );
+        payload.color = normalizeEmissiveColor(input.color ?? payload.color, DEFAULT_EMISSIVE_COLOR);
+        if (input.linkLight != null || payload.linkLight != null) {
+            payload.linkLight = input.linkLight ?? payload.linkLight;
+        }
+    }
+    return Object.keys(payload).length ? payload : null;
+}
+
 export function normalizeInteractionAction(input = {}) {
     const kind = INTERACTION_ACTION_KINDS.includes(input.kind) ? input.kind : 'behavior';
     if (kind === 'emit') {
+        const event = text(input.event, 80);
         return {
             kind: 'emit',
             targetKhetId: text(input.targetKhetId, 80),
             targetGroup: text(input.targetGroup, 40),
-            event: text(input.event, 80),
-            payload: payloadObject(input.payload),
+            event,
+            payload: normalizeEmitPayload(input, event),
         };
     }
     if (kind === 'script') {
@@ -117,7 +140,14 @@ export function normalizeInteractionAction(input = {}) {
 
 export function defaultLabelForAction(action) {
     const normalized = normalizeInteractionAction(action);
-    if (normalized.kind === 'emit') return normalized.event ? `Send ${normalized.event}` : 'Send event';
+    if (normalized.kind === 'emit') {
+        if (normalized.event === 'toggle_emissive') return 'Toggle luminosity';
+        if (normalized.event === 'set_luminosity') return 'Set luminosity';
+        if (normalized.event === 'toggle_light') return 'Toggle light';
+        if (normalized.event === 'toggle_door') return 'Toggle door';
+        if (normalized.event === 'toggle_visible') return 'Toggle visibility';
+        return normalized.event ? `Send ${normalized.event}` : 'Send event';
+    }
     if (normalized.kind === 'script') return normalized.handler ? `Run ${normalized.handler}` : 'Run script';
     if (normalized.behaviorType === 'door') return 'Open door';
     if (normalized.behaviorType === 'light_switch') return 'Toggle light';

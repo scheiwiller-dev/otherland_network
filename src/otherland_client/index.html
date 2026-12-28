@@ -866,11 +866,11 @@
                                     <option value="proximity_exit">Proximity Exit</option>
                                 </select>
                             </label>
-                            <label>Action
+                            <label>Action Kind
                                 <select id="scene-editor-interaction-action-kind">
-                                    <option value="behavior">Built-in behavior</option>
-                                    <option value="emit">Emit event</option>
-                                    <option value="script">Script</option>
+                                    <option value="behavior">Built-in Behavior</option>
+                                    <option value="emit">Object-to-Object Event (emit)</option>
+                                    <option value="script">Script Hook (script, Phase C)</option>
                                 </select>
                             </label>
                             <div data-interaction-kind="behavior">
@@ -912,12 +912,33 @@
                                 </div>
                             </div>
                             <div data-interaction-kind="emit">
-                                <label>Event <input type="text" id="scene-editor-interaction-emit-event" maxlength="80" placeholder="toggle"></label>
-                                <label>Target object <input type="text" id="scene-editor-interaction-emit-target" maxlength="80" placeholder="Optional khet id"></label>
-                                <label>Target group <input type="text" id="scene-editor-interaction-emit-group" maxlength="40"></label>
+                                <label>Target Object
+                                    <select id="scene-editor-interaction-emit-target">
+                                        <option value="">Select object</option>
+                                    </select>
+                                </label>
+                                <label>Target group / folder / tag <input type="text" id="scene-editor-interaction-emit-group" maxlength="40" placeholder="Optional group"></label>
+                                <label>Event / Action
+                                    <select id="scene-editor-interaction-emit-event">
+                                        <option value="toggle_emissive">Toggle Luminosity / Glow</option>
+                                        <option value="set_luminosity">Set Luminosity</option>
+                                        <option value="toggle_light">Toggle Light</option>
+                                        <option value="toggle_door">Toggle Door</option>
+                                        <option value="toggle_visible">Toggle Visibility</option>
+                                        <option value="custom">Custom Event</option>
+                                    </select>
+                                </label>
+                                <div data-interaction-emit="luminosity">
+                                    <label>Luminosity <input type="range" id="scene-editor-interaction-emit-intensity" min="0" max="5" step="0.1" value="1.5"></label>
+                                    <label>Luminosity level <input type="number" id="scene-editor-interaction-emit-intensity-num" min="0" max="5" step="0.1" value="1.5"></label>
+                                    <label>Emissive color <input type="color" id="scene-editor-interaction-emit-color" value="#ffd9a0"></label>
+                                </div>
+                                <div data-interaction-emit="custom">
+                                    <label>Custom event name <input type="text" id="scene-editor-interaction-emit-custom" maxlength="80" placeholder="party_mode"></label>
+                                </div>
                             </div>
                             <div data-interaction-kind="script">
-                                <label>Handler <input type="text" id="scene-editor-interaction-script-handler" maxlength="80" placeholder="Reserved for sandboxed scripts"></label>
+                                <label>Handler <input type="text" id="scene-editor-interaction-script-handler" maxlength="80" placeholder="Phase C sandboxed Khet script"></label>
                             </div>
                             <button type="button" id="scene-editor-interaction-remove">Remove</button>
                         </div>
