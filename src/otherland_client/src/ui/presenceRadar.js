@@ -158,10 +158,32 @@ export function setRadarRange(range) {
     return radarRange;
 }
 
+function worldPositionOf(object) {
+    if (!object) return null;
+    if (typeof object.getWorldPosition === 'function') {
+        object.updateMatrixWorld?.(true);
+        const scratch = {
+            x: 0,
+            y: 0,
+            z: 0,
+            setFromMatrixPosition(matrix) {
+                const e = matrix?.elements || [];
+                this.x = e[12] || 0;
+                this.y = e[13] || 0;
+                this.z = e[14] || 0;
+                return this;
+            },
+        };
+        object.getWorldPosition(scratch);
+        return scratch;
+    }
+    return object.position || null;
+}
+
 function localPlayerPose() {
-    const position = viewerState.playerRig
-        ? viewerState.playerRig.position
-        : (avatarState.avatarMesh ? avatarState.avatarMesh.position : viewerState.camera?.position);
+    const position = worldPositionOf(viewerState.playerRig)
+        || worldPositionOf(avatarState.avatarMesh)
+        || viewerState.camera?.position;
     return {
         position: asVec3(position),
         yaw: lookState.yaw || 0,
