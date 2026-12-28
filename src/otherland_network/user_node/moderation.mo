@@ -8,6 +8,7 @@ import Access "../common/access";
 import Presence "../common/presence";
 import Identity "../common/identity";
 import Compare "../common/compare";
+import Types "../common/types";
 import Runtime "runtime";
 
 module {
@@ -92,37 +93,41 @@ module {
     };
   };
 
-  public func addReader(owner : ?Principal, administratorId : Principal, rt : Runtime.Runtime, caller : Principal, reader : Principal) {
+  public func addReader(owner : ?Principal, administratorId : Principal, rt : Runtime.Runtime, caller : Principal, reader : Principal) : Result.Result<(), Types.NodeError> {
     switch (owner) {
       case (?own) {
         if (caller == own or caller == administratorId) {
           rt.allowedReaders.add(Compare.principalCompare, reader, ());
+          #ok(())
         } else {
-          assert false;
+          #err(#unauthorized)
         };
       };
-      case null { assert false };
+      case null { #err(#notFound) };
     };
   };
 
-  public func addReaders(owner : ?Principal, administratorId : Principal, rt : Runtime.Runtime, caller : Principal, readers : [Principal]) {
+  public func addReaders(owner : ?Principal, administratorId : Principal, rt : Runtime.Runtime, caller : Principal, readers : [Principal]) : Result.Result<(), Types.NodeError> {
     switch (owner) {
       case (?own) {
-        if (caller != own and caller != administratorId) { assert false };
-        if (readers.size() > 50) { return };
+        if (caller != own and caller != administratorId) { return #err(#unauthorized) };
+        if (readers.size() > 50) { return #err(#limitReached) };
         for (reader in readers.values()) {
           rt.allowedReaders.add(Compare.principalCompare, reader, ());
         };
+        #ok(())
       };
-      case null { assert false };
+      case null { #err(#notFound) };
     };
   };
 
-  public func removeReader(owner : ?Principal, administratorId : Principal, rt : Runtime.Runtime, caller : Principal, reader : Principal) {
+  public func removeReader(owner : ?Principal, administratorId : Principal, rt : Runtime.Runtime, caller : Principal, reader : Principal) : Result.Result<(), Types.NodeError> {
+    if (Option.isNull(owner)) { return #err(#notFound) };
     if (not Identity.canManageReaders(owner, administratorId, caller)) {
-      assert false;
+      return #err(#unauthorized);
     };
     rt.allowedReaders.remove(Compare.principalCompare, reader);
+    #ok(())
   };
 
   public func kickUser(owner : ?Principal, rt : Runtime.Runtime, caller : Principal, user : Principal) : Result.Result<(), Text> {

@@ -76,6 +76,8 @@ actor UserNode {
     var outlinerFolderStore : [OutlinerFolder] = [];
     var khetSceneMetaStore : [KhetSceneMeta] = [];
     var worldStateStore : [WorldStateEntry] = [];
+    // Public nodes expose getPortals before join. Default false matches allowlist provisioning.
+    var nodeIsPublic : Bool = false;
 
     transient var rt = Runtime.restore(
         allowedReadersEntries,
@@ -221,16 +223,8 @@ actor UserNode {
         Moderation.setGuest(owner, administratorId, rt, caller, user, enabled);
     };
 
-    public shared ({ caller }) func initKhetUpload(khetMetadata : KhetMetadata) : async { #existing : Text; #new : Text; } {
-        switch (owner) {
-            case (?_own) {
-                Assets.initUpload(owner, rt, caller, Principal.fromActor(UserNode), khetMetadata)
-            };
-            case null {
-                assert false;
-                #new("")
-            };
-        }
+    public shared ({ caller }) func initKhetUpload(khetMetadata : KhetMetadata) : async Result.Result<Types.KhetUpload, Types.NodeError> {
+        Assets.initUpload(owner, rt, caller, Principal.fromActor(UserNode), khetMetadata)
     };
 
     public shared ({ caller }) func finalizeKhetUpload(khetId : Text, blobId : Text, totalChunks : Nat) : async ?Text {
@@ -242,14 +236,15 @@ actor UserNode {
         }
     };
 
-    public shared ({ caller }) func abortKhetUpload(khetId : Text) : async () {
+    public shared ({ caller }) func abortKhetUpload(khetId : Text) : async Result.Result<(), Types.NodeError> {
         switch (owner) {
             case (?_own) {
-                assert (canBuild(caller));
+                if (not canBuild(caller)) { return #err(#unauthorized) };
                 rt.pendingKhets.remove(Text.compare, khetId);
+                #ok(())
             };
-            case null { assert false };
-        };
+            case null { #err(#notFound) };
+        }
     };
 
     public query ({ caller }) func getKhet(khetId : Text) : async ?KhetMetadata {
@@ -292,22 +287,22 @@ actor UserNode {
         }
     };
 
-    public shared({ caller }) func addReader(reader: Principal) : async () {
-        Moderation.addReader(owner, administratorId, rt, caller, reader);
+    public shared({ caller }) func addReader(reader: Principal) : async Result.Result<(), Types.NodeError> {
+        Moderation.addReader(owner, administratorId, rt, caller, reader)
     };
 
-    public shared({ caller }) func addReaders(readers: [Principal]) : async () {
-        Moderation.addReaders(owner, administratorId, rt, caller, readers);
+    public shared({ caller }) func addReaders(readers: [Principal]) : async Result.Result<(), Types.NodeError> {
+        Moderation.addReaders(owner, administratorId, rt, caller, readers)
     };
 
-    public shared ({ caller }) func removeReader(reader : Principal) : async () {
-        Moderation.removeReader(owner, administratorId, rt, caller, reader);
+    public shared ({ caller }) func removeReader(reader : Principal) : async Result.Result<(), Types.NodeError> {
+        Moderation.removeReader(owner, administratorId, rt, caller, reader)
     };
 
-    public shared ({ caller }) func removeKhet(khetId : Text) : async () {
+    public shared ({ caller }) func removeKhet(khetId : Text) : async Result.Result<(), Types.NodeError> {
         switch (owner) {
             case (?_own) {
-                assert (canBuild(caller));
+                if (not canBuild(caller)) { return #err(#unauthorized) };
                 let blobId = switch (rt.khets.get(Text.compare, khetId)) {
                   case (?khet) {
                     switch (khet.gltfDataRef) { case (?ref) { ?ref.1 }; case null { null } }
@@ -321,29 +316,29 @@ actor UserNode {
                   case (?id) { Assets.dropUnreferencedBlob(rt, id) };
                   case null {};
                 };
+                #ok(())
             };
-            case null { assert false };
-        };
+            case null { #err(#notFound) };
+        }
     };
 
-    public shared ({ caller }) func clearAllKhets() : async () {
+    public shared ({ caller }) func clearAllKhets() : async Result.Result<(), Types.NodeError> {
         switch (owner) {
             case (?own) {
-                assert (caller == own);
+                if (caller != own) { return #err(#unauthorized) };
                 rt.khets := Map.empty<Text, KhetMetadata>();
                 rt.pendingKhets := Map.empty<Text, KhetMetadata>();
                 rt.hashToBlobId := Map.empty<Text, (Text, Bool)>();
                 worldStateStore := [];
                 khetSceneMetaStore := [];
+                #ok(())
             };
-            case null { assert false };
-        };
+            case null { #err(#notFound) };
+        }
     };
 
-    public shared ({ caller }) func storeBlobChunk(blobId : Text, chunkIndex : Nat, chunkData : Blob) : async () {
-        assert (Access.isWriter(owner, rt.allowedWriters, caller));
-        assert (Presence.blobChunkAllowed(blobId, chunkIndex, chunkData.size()));
-        Assets.storeChunk(rt, blobId, chunkIndex, chunkData);
+    public shared ({ caller }) func storeBlobChunk(blobId : Text, chunkIndex : Nat, chunkData : Blob) : async Result.Result<(), Types.NodeError> {
+        Assets.storeChunkChecked(owner, rt, caller, blobId, chunkIndex, chunkData)
     };
 
     public shared ({ caller }) func finalizeBlob(blobId : Text, totalSize : Nat, totalChunks : Nat) : async ?Text {
@@ -363,35 +358,41 @@ actor UserNode {
         rt.blobMetaStore.get(Text.compare, blobId)
     };
 
-    public shared ({ caller }) func deleteBlob(blobId : Text) : async () {
-        assert (Access.isWriter(owner, rt.allowedWriters, caller));
+    public shared ({ caller }) func deleteBlob(blobId : Text) : async Result.Result<(), Types.NodeError> {
+        if (not Access.isWriter(owner, rt.allowedWriters, caller)) { return #err(#unauthorized) };
         rt.blobStore.remove(Text.compare, blobId);
         rt.blobMetaStore.remove(Text.compare, blobId);
+        #ok(())
     };
 
-    public shared ({ caller }) func clearBlobs() : async () {
-        assert (Access.isOwner(owner, caller));
+    public shared ({ caller }) func clearBlobs() : async Result.Result<(), Types.NodeError> {
+        if (not Access.isOwner(owner, caller)) { return #err(#unauthorized) };
         rt.blobStore := Map.empty<Text, [(Nat, Blob)]>();
         rt.blobMetaStore := Map.empty<Text, Nat>();
+        #ok(())
     };
 
-    // joinSession still traps on denial so the Candid signature stays `() -> principal`.
-    public shared ({ caller }) func joinSession() : async Principal {
+    public shared ({ caller }) func joinSession() : async Result.Result<Principal, Types.NodeError> {
+        if (Option.isNull(owner)) { return #err(#notFound) };
         Session.pruneStaleSessions(rt);
         let locallyAllowed = Access.isOwner(owner, caller) or Access.isReader(owner, rt.allowedReaders, caller);
         let allowedByAdministrator = if (locallyAllowed) { false } else { await administratorAllows(caller) };
         let (allowedLive, settled) = Session.liveJoinAllowed(rt, worldLifecycle);
         worldLifecycle := settled;
-        assert allowedLive;
-        assert (Presence.canJoinSession(owner, rt.bannedUsers, rt.allowedReaders, caller, allowedByAdministrator or locallyAllowed));
-        assert (rt.players.size() < Presence.MAX_SESSION_PLAYERS or rt.players.get(Compare.principalCompare, caller) != null);
+        if (not allowedLive) { return #err(#conflict) };
+        if (not Presence.canJoinSession(owner, rt.bannedUsers, rt.allowedReaders, caller, allowedByAdministrator or locallyAllowed)) {
+            return #err(#unauthorized);
+        };
+        if (rt.players.size() >= Presence.MAX_SESSION_PLAYERS and rt.players.get(Compare.principalCompare, caller) == null) {
+            return #err(#limitReached);
+        };
         rt.players.add(Compare.principalCompare, caller, {
             principal = caller;
             position = (0.0, 0.0, 0.0);
             signalingMessages = [];
             lastUpdate = Time.now();
         });
-        caller
+        #ok(caller)
     };
 
     public shared ({ caller }) func leaveSession() : async () {
@@ -474,10 +475,12 @@ actor UserNode {
         #ok(())
     };
 
-    public query({ caller }) func getKhetsByType(khetType: Text, _includePrivate: Bool) : async [KhetMetadata] {
+    public query({ caller }) func getKhetsByType(khetType: Text, includePrivate: Bool) : async [KhetMetadata] {
         if (not canReadWorld(caller)) { return [] };
         rt.khets.entries().map(func((_, v)) { v }).toArray().filter(
-            func(k : KhetMetadata) : Bool { k.khetType == khetType }
+            func(k : KhetMetadata) : Bool {
+                k.khetType == khetType and Assets.khetVisibleTo(owner, rt, caller, k.khetId, includePrivate)
+            }
         )
     };
 
@@ -504,16 +507,16 @@ actor UserNode {
         };
     };
 
-    public query({ caller }) func backupKhets() : async Text {
+    public query({ caller }) func backupKhets() : async Types.KhetBackup {
         switch (owner) {
             case (?own) {
                 if (caller == own) {
-                    debug_show(rt.khets.entries().toArray())
+                    { khets = rt.khets.entries().map(func((_, v)) { v }).toArray() }
                 } else {
-                    ""
+                    { khets = [] }
                 }
             };
-            case null { "" };
+            case null { { khets = [] } };
         }
     };
 
@@ -578,10 +581,11 @@ actor UserNode {
         Session.nearbyPlayers(rt, caller, count)
     };
 
-    public shared ({ caller }) func sendChatMessage(message: Message) : async () {
-        assert (Session.canSendChat(owner, rt, caller));
-        assert (Presence.chatTextAllowed(message.text));
+    public shared ({ caller }) func sendChatMessage(message: Message) : async Result.Result<(), Types.NodeError> {
+        if (not Session.canSendChat(owner, rt, caller)) { return #err(#unauthorized) };
+        if (not Presence.chatTextAllowed(message.text)) { return #err(#invalidInput) };
         messages := Session.appendChat(messages, caller, message.text);
+        #ok(())
     };
 
     public query ({ caller }) func getChatHistory() : async [Message] {
@@ -765,8 +769,25 @@ actor UserNode {
     };
 
     public query ({ caller }) func getPortals() : async [PortalMetadata] {
-        if (not canReadWorld(caller)) { return [] };
+        if (not Presence.canReadPortals(owner, rt.allowedReaders, rt.players, rt.bannedUsers, caller, nodeIsPublic)) {
+            return [];
+        };
         portalStore
+    };
+
+    public shared ({ caller }) func setNodePublic(isPublic : Bool) : async Result.Result<(), Types.NodeError> {
+        switch (owner) {
+            case (?own) {
+                if (caller != own and caller != administratorId) { return #err(#unauthorized) };
+                nodeIsPublic := isPublic;
+                #ok(())
+            };
+            case null { #err(#notFound) };
+        }
+    };
+
+    public query func getNodePublic() : async Bool {
+        nodeIsPublic
     };
 
     public shared ({ caller }) func setPortals(portals : [PortalMetadata]) : async Result.Result<(), Text> {
@@ -781,12 +802,12 @@ actor UserNode {
     };
 
     public query func getWorldLifecycle() : async WorldLifecycle {
-        Presence.settledWorldLifecycle(worldLifecycle, Time.now(), rt.players.size())
+        Presence.settledWorldLifecycle(worldLifecycle, Time.now(), Session.queryLivePlayerCount(rt))
     };
 
     public query ({ caller }) func getLivePlayerCount() : async Nat {
         if (not canModerate(caller) and not canBuild(caller)) { return 0 };
-        rt.players.size()
+        Session.queryLivePlayerCount(rt)
     };
 
     public shared ({ caller }) func beginWorldEject(graceNs : Int) : async Result.Result<WorldLifecycle, Text> {

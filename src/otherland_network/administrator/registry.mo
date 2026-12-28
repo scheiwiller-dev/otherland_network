@@ -14,6 +14,7 @@ import Presence "../common/presence";
 import Identity "../common/identity";
 import OpenDirectory "../common/openDirectory";
 import Compare "../common/compare";
+import Paging "../common/paging";
 import Runtime "runtime";
 import Friends "friends";
 
@@ -181,6 +182,15 @@ module {
     buf.toArray()
   };
 
+  public func listVisibleNodesPage(
+    rt : Runtime.Runtime,
+    caller : Principal,
+    offset : Nat,
+    limit : Nat,
+  ) : Types.DirectoryPage<OpenDirectory.DirectoryNode> {
+    Paging.page(listVisibleNodes(rt, caller), offset, limit)
+  };
+
   public func findVisibleNode(rt : Runtime.Runtime, caller : Principal, canisterId : Principal) : ?OpenDirectory.DirectoryNode {
     for ((owner, registeredId) in rt.registry.entries()) {
       if (registeredId == canisterId and canAccessNode(rt, caller, owner)) {
@@ -196,6 +206,72 @@ module {
       let isPublic = Social.isPublicMode(accessModeFor(rt, owner));
       if (canAccessNode(rt, caller, owner)) {
         buf.add((canisterId, owner, isPublic));
+      }
+    };
+    buf.toArray()
+  };
+
+  public func accessibleCanistersPage(
+    rt : Runtime.Runtime,
+    caller : Principal,
+    offset : Nat,
+    limit : Nat,
+  ) : Types.DirectoryPage<(Principal, Principal, Bool)> {
+    Paging.page(accessibleCanisters(rt, caller), offset, limit)
+  };
+
+  public func autoUpgradeFor(rt : Runtime.Runtime, owner : Principal) : Bool {
+    rt.autoUpgrade.get(Compare.principalCompare, owner).get(false)
+  };
+
+  public func setAutoUpgrade(rt : Runtime.Runtime, owner : Principal, enabled : Bool) {
+    if (enabled) {
+      rt.autoUpgrade.add(Compare.principalCompare, owner, true);
+    } else {
+      rt.autoUpgrade.remove(Compare.principalCompare, owner);
+    };
+  };
+
+  public func canisterDetailsFor(rt : Runtime.Runtime, owner : Principal, canisterId : Principal) : Types.CanisterDetails {
+    let username = switch (Friends.usernameFor(rt, owner)) {
+      case (?name) { name };
+      case null { owner.toText() };
+    };
+    {
+      canisterId;
+      owner;
+      username;
+      isPublic = Social.isPublicMode(accessModeFor(rt, owner));
+      cycles = null;
+      title = rt.nodeTitles.get(Compare.principalCompare, owner);
+      autoUpgrade = autoUpgradeFor(rt, owner);
+    }
+  };
+
+  public func accessibleCanisterDetails(rt : Runtime.Runtime, caller : Principal) : [Types.CanisterDetails] {
+    let buf = List.empty<Types.CanisterDetails>();
+    for ((owner, canisterId) in rt.registry.entries()) {
+      if (canAccessNode(rt, caller, owner)) {
+        buf.add(canisterDetailsFor(rt, owner, canisterId));
+      }
+    };
+    buf.toArray()
+  };
+
+  public func accessibleCanisterDetailsPage(
+    rt : Runtime.Runtime,
+    caller : Principal,
+    offset : Nat,
+    limit : Nat,
+  ) : Types.DirectoryPage<Types.CanisterDetails> {
+    Paging.page(accessibleCanisterDetails(rt, caller), offset, limit)
+  };
+
+  public func optedInUpgradeTargets(rt : Runtime.Runtime) : [(Principal, Principal)] {
+    let buf = List.empty<(Principal, Principal)>();
+    for ((owner, canisterId) in rt.registry.entries()) {
+      if (autoUpgradeFor(rt, owner)) {
+        buf.add((owner, canisterId));
       }
     };
     buf.toArray()

@@ -29,6 +29,15 @@ module {
     rt.players.size()
   };
 
+  // Query-safe: count unexpired sessions without mutating the player map.
+  public func queryLivePlayerCount(rt : Runtime.Runtime) : Nat {
+    Presence.livePlayerCountAt(rt.players.entries().toArray(), Time.now())
+  };
+
+  public func queryLivePlayers(rt : Runtime.Runtime) : [(Principal, Types.PlayerData)] {
+    Presence.pruneStalePlayers(rt.players.entries().toArray(), Time.now())
+  };
+
   public func settleWorldLifecycle(rt : Runtime.Runtime, lifecycle : Types.WorldLifecycle) : Types.WorldLifecycle {
     let settled = Presence.settledWorldLifecycle(lifecycle, Time.now(), livePlayerCount(rt));
     if (switch (settled.phase) { case (#editing) { true }; case (_) { false } }) {
@@ -43,17 +52,15 @@ module {
   };
 
   public func sessionPlayers(rt : Runtime.Runtime) : [Types.SessionPlayer] {
-    Iter.toArray<Types.SessionPlayer>(
-      rt.players.entries().map<(Principal, Types.PlayerData), Types.SessionPlayer>(
-        func ((principal, data) : (Principal, Types.PlayerData)) : Types.SessionPlayer {
-          {
-            principal;
-            position = data.position;
-            lastUpdate = data.lastUpdate;
-          }
-        }
-      )
-    )
+    let live = queryLivePlayers(rt);
+    Array.tabulate<Types.SessionPlayer>(live.size(), func(i : Nat) : Types.SessionPlayer {
+      let (principal, data) = live[i];
+      {
+        principal;
+        position = data.position;
+        lastUpdate = data.lastUpdate;
+      }
+    })
   };
 
   public func updatePosition(rt : Runtime.Runtime, caller : Principal, pos : Types.Position) {
@@ -78,14 +85,11 @@ module {
 
   public func playerPositions(owner : ?Principal, rt : Runtime.Runtime, caller : Principal) : [(Principal, Types.Position)] {
     if (Presence.canReadPositions(owner, rt.allowedReaders, rt.players, caller) and not Presence.isBanned(rt.bannedUsers, caller)) {
-      Iter.toArray<(Principal, Types.Position)>(
-        rt.players.entries().map<(Principal, Types.PlayerData), (Principal, Types.Position)>(
-          func (entry : (Principal, Types.PlayerData)) : (Principal, Types.Position) {
-            let (p, d) = entry;
-            (p, d.position)
-          }
-        )
-      )
+      let live = queryLivePlayers(rt);
+      Array.tabulate<(Principal, Types.Position)>(live.size(), func(i : Nat) : (Principal, Types.Position) {
+        let (p, d) = live[i];
+        (p, d.position)
+      })
     } else {
       []
     }
@@ -110,23 +114,21 @@ module {
 
   public func nearbyPlayers(rt : Runtime.Runtime, caller : Principal, count : Nat) : [Principal] {
     let limit = Presence.nearbyCount(count);
-    switch (rt.players.get(Compare.principalCompare, caller)) {
-      case (?callerData) {
-        let distances = Iter.toArray<(Principal, Float)>(
-          rt.players.entries().map<(Principal, Types.PlayerData), (Principal, Float)>(
-            func (entry : (Principal, Types.PlayerData)) : (Principal, Float) {
-              let (p, d) = entry;
-              if (p == caller) {
-                (p, 0.0)
-              } else {
-                let dx = d.position.0 - callerData.position.0;
-                let dy = d.position.1 - callerData.position.1;
-                let dz = d.position.2 - callerData.position.2;
-                (p, Float.sqrt(dx * dx + dy * dy + dz * dz))
-              }
-            }
-          )
-        );
+    let live = queryLivePlayers(rt);
+    let callerLive = live.find<(Principal, Types.PlayerData)>(func(entry) { entry.0 == caller });
+    switch (callerLive) {
+      case (?( _, callerData)) {
+        let distances = Array.tabulate<(Principal, Float)>(live.size(), func(i : Nat) : (Principal, Float) {
+          let (p, d) = live[i];
+          if (p == caller) {
+            (p, 0.0)
+          } else {
+            let dx = d.position.0 - callerData.position.0;
+            let dy = d.position.1 - callerData.position.1;
+            let dz = d.position.2 - callerData.position.2;
+            (p, Float.sqrt(dx * dx + dy * dy + dz * dz))
+          }
+        });
         let sorted = distances.sort(func (a : (Principal, Float), b : (Principal, Float)) : Order.Order {
           Float.compare(a.1, b.1)
         });

@@ -33,27 +33,71 @@ module {
     caller : Principal,
     canisterId : Principal,
     khetMetadata : Types.KhetMetadata,
-  ) : { #existing : Text; #new : Text } {
-    assert (canBuild(owner, rt, caller));
-    assert (Types.khetMetadataAllowed(khetMetadata));
-    assert (khetMetadata.gltfDataSize <= Presence.MAX_BLOB_BYTES);
+  ) : Result.Result<Types.KhetUpload, Types.NodeError> {
+    if (Option.isNull(owner)) { return #err(#notFound) };
+    if (not canBuild(owner, rt, caller)) { return #err(#unauthorized) };
+    if (not Types.khetMetadataAllowed(khetMetadata)) { return #err(#invalidInput) };
+    if (khetMetadata.gltfDataSize > Presence.MAX_BLOB_BYTES) { return #err(#invalidInput) };
     if (rt.khets.size() >= Types.MAX_KHETS and rt.khets.get(Text.compare, khetMetadata.khetId) == null and rt.pendingKhets.get(Text.compare, khetMetadata.khetId) == null) {
-      assert (false);
+      return #err(#limitReached);
     };
     let existing = rt.hashToBlobId.get(Text.compare, khetMetadata.hash);
     switch (existing) {
       case (?(blobId, true)) {
         let gltfDataRef = (canisterId, blobId, khetMetadata.gltfDataSize);
         rt.khets.add(Text.compare, khetMetadata.khetId, { khetMetadata with gltfDataRef = ?gltfDataRef });
-        #existing(blobId)
+        #ok(#existing(blobId))
       };
       case (_) {
         let newBlobId = khetMetadata.khetId;
         rt.hashToBlobId.add(Text.compare, khetMetadata.hash, (newBlobId, false));
         let gltfDataRef = (canisterId, newBlobId, khetMetadata.gltfDataSize);
         rt.pendingKhets.add(Text.compare, khetMetadata.khetId, { khetMetadata with gltfDataRef = ?gltfDataRef });
-        #new(newBlobId)
+        #ok(#new(newBlobId))
       };
+    }
+  };
+
+  public func storeChunkChecked(
+    owner : ?Principal,
+    rt : Runtime.Runtime,
+    caller : Principal,
+    blobId : Text,
+    chunkIndex : Nat,
+    chunkData : Blob,
+  ) : Result.Result<(), Types.NodeError> {
+    if (not Access.isWriter(owner, rt.allowedWriters, caller)) { return #err(#unauthorized) };
+    if (not Presence.blobChunkAllowed(blobId, chunkIndex, chunkData.size())) { return #err(#invalidInput) };
+    let existingChunks = rt.blobStore.get(Text.compare, blobId).get([]);
+    if (not Presence.hasChunkIndex(existingChunks, chunkIndex) and existingChunks.size() >= Presence.MAX_BLOB_CHUNKS) {
+      return #err(#limitReached);
+    };
+    storeChunk(rt, blobId, chunkIndex, chunkData);
+    #ok(())
+  };
+
+  public func khetIsPrivate(rt : Runtime.Runtime, khetId : Text) : Bool {
+    switch (rt.khetPermissions.get(Text.compare, khetId)) {
+      case (?(readers, _)) { readers.size() > 0 };
+      case null { false };
+    }
+  };
+
+  public func khetVisibleTo(
+    owner : ?Principal,
+    rt : Runtime.Runtime,
+    caller : Principal,
+    khetId : Text,
+    includePrivate : Bool,
+  ) : Bool {
+    if (includePrivate) { return true };
+    if (not khetIsPrivate(rt, khetId)) { return true };
+    if (Access.isOwner(owner, caller) or canBuild(owner, rt, caller)) { return true };
+    switch (rt.khetPermissions.get(Text.compare, khetId)) {
+      case (?(readers, _)) {
+        Option.isSome(readers.find<Principal>(func(p) { p == caller }))
+      };
+      case null { true };
     }
   };
 
@@ -104,7 +148,7 @@ module {
     blobId : Text,
     totalChunks : Nat,
   ) : ?Text {
-    assert (canBuild(owner, rt, caller));
+    if (not canBuild(owner, rt, caller)) { return ?"Unauthorized" };
     switch (rt.pendingKhets.get(Text.compare, khetId)) {
       case null { ?"Khet not found in pending store" };
       case (?khet) {

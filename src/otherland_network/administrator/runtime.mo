@@ -30,6 +30,7 @@ module {
     var lastSeen : Map.Map<Principal, Int>;
     var presenceWorlds : Map.Map<Principal, Types.PresenceWorld>;
     var treehouseHosts : Map.Map<Principal, Types.TreehouseHost>;
+    var autoUpgrade : Map.Map<Principal, Bool>;
     // Transient lock: one in-flight requestCanister per caller.
     var provisioning : Map.Map<Principal, ()>;
   };
@@ -52,6 +53,7 @@ module {
     lastSeenEntries : [(Principal, Int)];
     presenceWorldEntries : [(Principal, Types.PresenceWorld)];
     treehouseHostEntries : [(Principal, Types.TreehouseHost)];
+    autoUpgradeEntries : [(Principal, Bool)];
   };
 
   func migratedRoleMap(roles : [(Principal, Types.StoredNodeRole)]) : Map.Map<Principal, Types.NodeRole> {
@@ -93,6 +95,7 @@ module {
     lastSeenEntries : [(Principal, Int)],
     presenceWorldEntries : [(Principal, Types.PresenceWorld)],
     treehouseHostEntries : [(Principal, Types.TreehouseHost)],
+    autoUpgradeEntries : [(Principal, Bool)],
   ) : Runtime {
     let usernames = Map.fromIter<Text, Principal>(usernameEntries.values(), Text.compare);
     {
@@ -128,6 +131,7 @@ module {
       var lastSeen = Map.fromIter<Principal, Int>(lastSeenEntries.values(), Compare.principalCompare);
       var presenceWorlds = Map.fromIter<Principal, Types.PresenceWorld>(presenceWorldEntries.values(), Compare.principalCompare);
       var treehouseHosts = Map.fromIter<Principal, Types.TreehouseHost>(treehouseHostEntries.values(), Compare.principalCompare);
+      var autoUpgrade = Map.fromIter<Principal, Bool>(autoUpgradeEntries.values(), Compare.principalCompare);
       var provisioning = Map.empty<Principal, ()>();
     }
   };
@@ -171,6 +175,7 @@ module {
       lastSeenEntries = rt.lastSeen.entries().toArray();
       presenceWorldEntries = rt.presenceWorlds.entries().toArray();
       treehouseHostEntries = rt.treehouseHosts.entries().toArray();
+      autoUpgradeEntries = rt.autoUpgrade.entries().toArray();
     }
   };
 };
