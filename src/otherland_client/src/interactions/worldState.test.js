@@ -44,8 +44,8 @@ vi.mock('../runtime/behaviors.js', () => ({
         applyStates: vi.fn(),
     },
 }));
-vi.mock('../peermesh.js', () => ({ online: { send: vi.fn() } }));
-vi.mock('../nodeManager.js', () => ({ getUserNodeActor: vi.fn() }));
+vi.mock('../network/peermesh.js', () => ({ online: { send: vi.fn() } }));
+vi.mock('../nodes/nodeManager.js', () => ({ getUserNodeActor: vi.fn() }));
 
 import { nodeSettings } from '../runtime/nodeState.js';
 import { interactionEmitRuntime } from './emitRuntime.js';

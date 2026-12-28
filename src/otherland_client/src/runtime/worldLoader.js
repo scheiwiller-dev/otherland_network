@@ -1,7 +1,7 @@
 import { khetController } from '../khet/controller.js';
 import { loadKhet } from '../khet/load.js';
-import { avatarState } from '../avatar.js';
-import { online } from '../peermesh.js';
+import { avatarState } from '../avatars/avatar.js';
+import { online } from '../network/peermesh.js';
 import { nodeSettings } from './nodeState.js';
 import { createLogger } from '../utils/logger.js';
 import { avatarSession } from '../avatars/session.js';
@@ -58,7 +58,7 @@ export const worldController = {
                     peerFolders: online.outlinerFolders || [],
                     peerSceneMeta: online.khetSceneMeta || [],
                     getActor: async () => {
-                        const { getUserNodeActor } = await import('../nodeManager.js');
+                        const { getUserNodeActor } = await import('../nodes/nodeManager.js');
                         return getUserNodeActor();
                     },
                 });
@@ -212,7 +212,7 @@ export const worldController = {
             nodeType: nodeSettings.nodeType,
             peerConfig: online.nodeConfig || online.avatarConfig || null,
             getActor: async () => {
-                const { getUserNodeActor } = await import('../nodeManager.js');
+                const { getUserNodeActor } = await import('../nodes/nodeManager.js');
                 return getUserNodeActor();
             },
         });
@@ -230,7 +230,7 @@ export const worldController = {
             nodeType: nodeSettings.nodeType,
             peerAtmosphere: online.atmosphere || null,
             getActor: async () => {
-                const { getUserNodeActor } = await import('../nodeManager.js');
+                const { getUserNodeActor } = await import('../nodes/nodeManager.js');
                 return getUserNodeActor();
             },
         });

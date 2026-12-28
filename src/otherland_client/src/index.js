@@ -4,7 +4,7 @@ document.getElementById('main-menu').style.display = 'none';
 document.getElementById('username-screen').style.display = 'none';
 
 import './menu.js';
-import { reportAdministratorUnavailable } from './networkStatus.js';
+import { reportAdministratorUnavailable } from './network/networkStatus.js';
 import { registerPwa } from './runtime/pwa.js';
 
 registerPwa();

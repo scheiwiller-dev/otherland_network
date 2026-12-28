@@ -1,13 +1,13 @@
 /** Permanent app top bar for menu and live 3D. Hidden on the start screen and in Editor Mode. */
 import { nodeSettings } from '../runtime/nodeState.js';
 import { user } from '../runtime/userState.js';
-import { currentLifecycle } from '../worldRuntime.js';
+import { currentLifecycle } from '../world/worldRuntime.js';
 import { loadTreehouseLifecycle } from '../storage/treehouseStore.js';
-import { applyStatusBadge, deriveWorldStatus, WORLD_STATUS } from '../worldStatus.js';
-import { nodeHeading } from '../nodeListLabel.js';
-import { formatTopbarIdentity, DEFAULT_REGISTRY_NAME } from '../registryDisplay.js';
-import { getActiveDirectory, onActiveDirectoryChange } from '../directoryRegistry.js';
-import { isDirectoryReachable, onDirectoryReachabilityChange } from '../networkStatus.js';
+import { applyStatusBadge, deriveWorldStatus, WORLD_STATUS } from '../world/worldStatus.js';
+import { nodeHeading } from '../nodes/nodeListLabel.js';
+import { formatTopbarIdentity, DEFAULT_REGISTRY_NAME } from '../nodes/directory/registryDisplay.js';
+import { getActiveDirectory, onActiveDirectoryChange } from '../nodes/directory/directoryRegistry.js';
+import { isDirectoryReachable, onDirectoryReachabilityChange } from '../network/networkStatus.js';
 import { initTopBarStatus } from './topBarStatus.js';
 
 function activeRegistryLabel() {
@@ -143,11 +143,11 @@ export function initAppTopbar() {
     document.getElementById('app-topbar-auth')?.addEventListener('click', async () => {
         const guest = document.getElementById('app-topbar-auth')?.textContent === 'Sign In';
         if (guest) {
-            const { login } = await import('../user.js');
+            const { login } = await import('../identity/user.js');
             await login();
             return;
         }
-        const { logout } = await import('../user.js');
+        const { logout } = await import('../identity/user.js');
         await logout();
         document.getElementById('main-menu').style.display = 'none';
         const { showSignInScreen } = await import('./guestEntry.js');

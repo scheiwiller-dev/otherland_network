@@ -5,7 +5,7 @@
  */
 import { lookState } from '../runtime/cameraController.js';
 import { viewerState } from '../runtime/sceneContext.js';
-import { avatarState } from '../avatar.js';
+import { avatarState } from '../avatars/avatar.js';
 
 export const DEFAULT_RADAR_RANGE = 25;
 export const DEFAULT_RADAR_RADIUS_PX = 72;
@@ -171,7 +171,7 @@ function localPlayerPose() {
 export async function collectRadarEntities() {
     const entities = [];
     try {
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         const friendKind = (peerId) => {
             const principal = online.peerPrincipals?.get(peerId) || peerId;
             return online.friendPrincipals?.has(principal) ? 'friend' : 'user';

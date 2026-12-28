@@ -31,7 +31,7 @@ export async function persistLightsForNode(lights, {
 } = {}) {
     const list = serializeLightList(lights);
     try {
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         online?.send?.('lightlist', list);
     } catch { /* peer sync is best-effort */ }
     if (nodeType === 0) {

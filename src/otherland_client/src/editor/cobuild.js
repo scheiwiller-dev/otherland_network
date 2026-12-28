@@ -1,5 +1,5 @@
 /** Pure co-builder rules: who may edit, and soft per-object locks. */
-import { roleCanBuild, roleCanManageWorld } from '../nodeRoles.js';
+import { roleCanBuild, roleCanManageWorld } from '../nodes/nodeRoles.js';
 
 export function canJoinEditSession({ nodeType = 0, role = 'owner', phase = 'editing' } = {}) {
     if (nodeType === 0 || nodeType === 2) return phase !== 'live';

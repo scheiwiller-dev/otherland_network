@@ -1,7 +1,7 @@
 import { Principal } from '@icp-sdk/core/principal';
-import { getAdministratorActor } from '../nodeManager.js';
-import { getIdentity } from '../user.js';
-import { lookupPersonLabel, renderPerson } from '../principalLabel.js';
+import { getAdministratorActor } from '../nodes/nodeManager.js';
+import { getIdentity } from '../identity/user.js';
+import { lookupPersonLabel, renderPerson } from '../identity/principalLabel.js';
 import { showConfirmDialog, showNoticeDialog } from './dialogs.js';
 import {
     blockConfirmMessage,
@@ -11,8 +11,8 @@ import {
     registeredUserRows,
     setAdminConfirmMessage,
     topUpConfirmMessage,
-} from '../adminDirectory.js';
-import { AUDIT_PAGE_SIZE, auditLogRows } from '../auditLog.js';
+} from '../nodes/directory/adminDirectory.js';
+import { AUDIT_PAGE_SIZE, auditLogRows } from '../nodes/auditLog.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/adminPanel');

@@ -1,6 +1,6 @@
 import { Principal } from '@icp-sdk/core/principal';
 import { nodeSettings } from '../runtime/nodeState.js';
-import { getUserNodeActor } from '../nodeManager.js';
+import { getUserNodeActor } from '../nodes/nodeManager.js';
 import { saveToCache } from '../storage/idbCache.js';
 import { updateKhetTable } from './uiTable.js';
 import { khetMetadataForCanister } from './pose.js';

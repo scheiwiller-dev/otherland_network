@@ -301,7 +301,7 @@ class InteractionEmitRuntime {
 
     async broadcastEmit(event) {
         try {
-            const { online } = await import('../peermesh.js');
+            const { online } = await import('../network/peermesh.js');
             online?.send?.('interactionemit', event);
         } catch { /* peer sync is best-effort */ }
     }

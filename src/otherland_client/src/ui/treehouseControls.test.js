@@ -9,7 +9,7 @@ vi.mock('../runtime/sceneContext.js', () => ({
 vi.mock('../runtime/worldLoader.js', () => ({
     worldController: { loadScene: vi.fn() },
 }));
-vi.mock('../nodeManager.js', () => ({
+vi.mock('../nodes/nodeManager.js', () => ({
     nodeSettings: {
         nodeType: 0,
         worldConnected: false,
@@ -22,7 +22,7 @@ vi.mock('../nodeManager.js', () => ({
     refreshNodeList: vi.fn(),
     getAccessibleCanisters: vi.fn(),
 }));
-vi.mock('../peermesh.js', () => ({
+vi.mock('../network/peermesh.js', () => ({
     online: {
         ownID: 'guest-peer',
         remoteID: 'host-peer',
@@ -30,21 +30,21 @@ vi.mock('../peermesh.js', () => ({
         joinRemoteTreehouse: vi.fn(),
     },
 }));
-vi.mock('../animation.js', () => ({ animator: { stop: vi.fn(), start: vi.fn() } }));
-vi.mock('../movement.js', () => ({ isTouchDevice: false }));
-vi.mock('../canisterIds.js', () => ({ CANISTER_IDS: { OTHERLAND_CLIENT: 'aaaaa-aa' } }));
+vi.mock('../world/animation.js', () => ({ animator: { stop: vi.fn(), start: vi.fn() } }));
+vi.mock('../world/movement.js', () => ({ isTouchDevice: false }));
+vi.mock('../nodes/canisterIds.js', () => ({ CANISTER_IDS: { OTHERLAND_CLIENT: 'aaaaa-aa' } }));
 vi.mock('./gameMenu.js', () => ({ enterViewer: vi.fn() }));
 vi.mock('../editor/sceneEditor.js', () => ({ refreshWorldEditButton: vi.fn() }));
-vi.mock('../user.js', () => ({ getIdentity: vi.fn() }));
+vi.mock('../identity/user.js', () => ({ getIdentity: vi.fn() }));
 vi.mock('./dialogs.js', () => ({ showNoticeDialog: vi.fn() }));
-vi.mock('../worldConnectionRuntime.js', () => ({
+vi.mock('../world/worldConnectionRuntime.js', () => ({
     connectRemoteTreehouseWorld: vi.fn(async () => {}),
 }));
 
 import { initTreehouseControls } from './treehouseControls.js';
-import { nodeSettings } from '../nodeManager.js';
-import { online } from '../peermesh.js';
-import { connectRemoteTreehouseWorld } from '../worldConnectionRuntime.js';
+import { nodeSettings } from '../nodes/nodeManager.js';
+import { online } from '../network/peermesh.js';
+import { connectRemoteTreehouseWorld } from '../world/worldConnectionRuntime.js';
 
 describe('TreeHouse invite Connect button', () => {
     beforeEach(() => {

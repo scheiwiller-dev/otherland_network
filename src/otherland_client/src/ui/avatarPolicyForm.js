@@ -26,7 +26,7 @@ export async function refreshAvatarPolicyForm(ids) {
     const config = await loadWorldAvatarConfig({
         nodeType: nodeSettings.nodeType,
         getActor: async () => {
-            const { getUserNodeActor } = await import('../nodeManager.js');
+            const { getUserNodeActor } = await import('../nodes/nodeManager.js');
             return getUserNodeActor();
         },
     });
@@ -47,7 +47,7 @@ export async function bindAvatarPolicyForm(ids, { statusId } = {}) {
             nodeType: nodeSettings.nodeType,
             canBuild: nodeSettings.canBuild || nodeSettings.nodeType === 0 || nodeSettings.nodeType === 2 || nodeSettings.canManageWorld,
             getActor: async () => {
-                const { getUserNodeActor } = await import('../nodeManager.js');
+                const { getUserNodeActor } = await import('../nodes/nodeManager.js');
                 return getUserNodeActor();
             },
         });

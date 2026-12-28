@@ -77,7 +77,7 @@ async function persistPlacedSceneMeta(khet) {
     try {
         const { khetController } = await import('../khet/controller.js');
         const { persistPlacedKhet } = await import('../editor/outlinerPersist.js');
-        const { getUserNodeActor } = await import('../nodeManager.js');
+        const { getUserNodeActor } = await import('../nodes/nodeManager.js');
         khetController.khets[khet.khetId] = khet;
         await persistPlacedKhet(khet, khetController.khets, {
             getActor: async () => getUserNodeActor(),
@@ -114,7 +114,7 @@ async function placeBytes(bytes, entryName, onMessage, poseOverride = null, coll
 
     if (target === 'treehouse') {
         try {
-            const { saveToCache, khetController, updateKhetTable } = await import('../khet.js');
+            const { saveToCache, khetController, updateKhetTable } = await import('../world/khet.js');
             await saveTreehouseKhet(khet, { saveToCache, nodeSettings, khetController });
             await persistPlacedSceneMeta(khet);
             await updateKhetTable();
@@ -134,7 +134,7 @@ async function placeBytes(bytes, entryName, onMessage, poseOverride = null, coll
         const { khetController } = await import('../khet/controller.js');
         khetController.khets[khet.khetId] = khet;
         await persistPlacedSceneMeta(khet);
-        const { updateKhetTable } = await import('../khet.js');
+        const { updateKhetTable } = await import('../world/khet.js');
         await updateKhetTable();
         reportPlace(`Uploading ${entryName} to this node.`, 'ok', onMessage);
         return khet;

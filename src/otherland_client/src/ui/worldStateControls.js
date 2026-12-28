@@ -20,7 +20,7 @@ export async function resetWorldStateFromUi({ statusId } = {}) {
             nodeType: nodeSettings.nodeType,
             canBuild: nodeSettings.canBuild || nodeSettings.nodeType === 0,
             getActor: async () => {
-                const { getUserNodeActor } = await import('../nodeManager.js');
+                const { getUserNodeActor } = await import('../nodes/nodeManager.js');
                 return getUserNodeActor();
             },
         });

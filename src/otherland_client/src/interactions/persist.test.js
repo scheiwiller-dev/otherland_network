@@ -3,7 +3,7 @@ import { loadTreehouseInteractions, saveTreehouseInteractions } from '../storage
 import { interactionPointFromCanister, interactionPointToCanister } from './definition.js';
 import { loadInteractionPointsForNode, persistInteractionPointsForNode } from './persist.js';
 
-vi.mock('../peermesh.js', () => ({ online: { send: vi.fn() } }));
+vi.mock('../network/peermesh.js', () => ({ online: { send: vi.fn() } }));
 
 function memoryStorage(initial = {}) {
     const data = { ...initial };

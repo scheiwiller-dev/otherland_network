@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { online } from '../peermesh.js';
-import { vrManager } from '../vrui.js';
-import { setupTouchControls } from '../movement.js';
+import { online } from '../network/peermesh.js';
+import { vrManager } from '../vr/vrui.js';
+import { setupTouchControls } from '../world/movement.js';
 import { createLogger } from '../utils/logger.js';
 import { CameraController, lookState } from './cameraController.js';
 import { viewerState } from './sceneContext.js';
@@ -11,7 +11,7 @@ import { applySkyDome, loadAndApplyTreehouseEnvironment } from './environment.js
 import {
     CHARACTER_CONTROLLER_OFFSET,
     configureAvatarCharacterController,
-} from '../avatarStep.js';
+} from '../avatars/avatarStep.js';
 
 const log = createLogger('runtime/viewerInit');
 

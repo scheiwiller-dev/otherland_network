@@ -10,7 +10,7 @@ vi.mock('../runtime/sceneContext.js', () => ({
 vi.mock('../runtime/nodeState.js', () => ({
     nodeSettings: { canInteract: true },
 }));
-vi.mock('../peermesh.js', () => ({
+vi.mock('../network/peermesh.js', () => ({
     online: { send },
 }));
 vi.mock('../khet/controller.js', () => ({

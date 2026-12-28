@@ -111,7 +111,7 @@ function readFriendsSummary() {
 function defaultActions() {
     return {
         async sendChatPhrase(text) {
-            const { chat } = await import('../chat.js');
+            const { chat } = await import('../social/chat.js');
             return chat.sendMessage(text);
         },
         async enterTreeHouse() {
@@ -134,7 +134,7 @@ function defaultActions() {
             await enterWorld({ lockPointer: false });
         },
         async refreshNodes() {
-            const { refreshNodeList } = await import('../nodeManager.js');
+            const { refreshNodeList } = await import('../nodes/nodeManager.js');
             await refreshNodeList();
         },
         async placeLibraryItem(id) {

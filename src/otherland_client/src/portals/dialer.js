@@ -6,7 +6,7 @@ export async function listDialChoices() {
     try {
         const { destinationPreviewFor } = await import('./destinationPreview.js');
         await destinationPreviewFor('__directory__');
-        const { getAccessibleCanisters } = await import('../nodeManager.js');
+        const { getAccessibleCanisters } = await import('../nodes/nodeManager.js');
         const rows = await getAccessibleCanisters();
         nodes = (rows || []).map((row) => {
             const id = row?.canisterId || '';

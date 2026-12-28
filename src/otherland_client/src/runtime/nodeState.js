@@ -1,5 +1,5 @@
 import { loadLocalKhets, saveLocalKhets as persistLocalKhets } from '../storage/treehouseStore.js';
-import { saveTreehouseHosting, treehouseHostingOpen } from '../treehouseHosting.js';
+import { saveTreehouseHosting, treehouseHostingOpen } from '../treehouse/treehouseHosting.js';
 
 export const NODE_TYPE = {
     OWN_TREEHOUSE: 0,
@@ -24,7 +24,7 @@ export const nodeSettings = {
     restoreTreehouseHosting() {
         this.peerNetworkAllowed = treehouseHostingOpen();
         this.syncHostingButtons();
-        import('../treehouseHostAd.js').then(({ advertiseTreehouseHost }) => advertiseTreehouseHost()).catch(() => {});
+        import('../treehouse/treehouseHostAd.js').then(({ advertiseTreehouseHost }) => advertiseTreehouseHost()).catch(() => {});
     },
 
     syncHostingButtons() {
@@ -84,7 +84,7 @@ export const nodeSettings = {
         this.displayNodeConfig();
         import('../ui/worldLists.js').then(({ renderWorldLists }) => renderWorldLists()).catch(() => {});
         import('../ui/appTopbar.js').then(({ refreshAppTopbar }) => refreshAppTopbar()).catch(() => {});
-        import('../treehouseHostAd.js').then(({ advertiseTreehouseHost }) => advertiseTreehouseHost()).catch(() => {});
+        import('../treehouse/treehouseHostAd.js').then(({ advertiseTreehouseHost }) => advertiseTreehouseHost()).catch(() => {});
     },
 
     displayNodeConfig() {

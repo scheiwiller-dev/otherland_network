@@ -1,15 +1,15 @@
-import { getAdministratorActor, getOwnUserNodeActor } from '../nodeManager.js';
-import { user, updateAccountSwitcher, updateProfileDisplay } from '../user.js';
-import { online } from '../peermesh.js';
-import { applyUsername } from '../usernameSync.js';
+import { getAdministratorActor, getOwnUserNodeActor } from '../nodes/nodeManager.js';
+import { user, updateAccountSwitcher, updateProfileDisplay } from '../identity/user.js';
+import { online } from '../network/peermesh.js';
+import { applyUsername } from '../identity/usernameSync.js';
 import { showNoticeDialog } from './dialogs.js';
-import { updateFriendsList, confirmBlockUser } from '../friends.js';
-import { startPresenceHeartbeat } from '../friendsPresence.js';
-import { friendInviteUrl, inviteCopyText } from '../inviteLinks.js';
+import { updateFriendsList, confirmBlockUser } from '../social/friends.js';
+import { startPresenceHeartbeat } from '../social/friendsPresence.js';
+import { friendInviteUrl, inviteCopyText } from '../treehouse/inviteLinks.js';
 import { Principal } from '@icp-sdk/core/principal';
-import { isCopyablePeerId } from '../peerDisplay.js';
+import { isCopyablePeerId } from '../network/peerDisplay.js';
 import { createLogger } from '../utils/logger.js';
-import { actionFailureMessage } from '../friendsHud.js';
+import { actionFailureMessage } from '../social/friendsHud.js';
 
 const log = createLogger('ui/profile');
 

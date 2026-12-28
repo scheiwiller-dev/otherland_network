@@ -1,7 +1,7 @@
-import { getAccessibleCanisters, getAdministratorActor, invalidateAccessibleCanistersCache, nodeSettings, requestNewCanister } from '../nodeManager.js';
-import { getIdentity } from '../user.js';
-import { ADMINISTRATOR_CALL_TIMEOUT_MS, ADMINISTRATOR_UNREACHABLE } from '../network.js';
-import { reportAdministratorUnavailable } from '../networkStatus.js';
+import { getAccessibleCanisters, getAdministratorActor, invalidateAccessibleCanistersCache, nodeSettings, requestNewCanister } from '../nodes/nodeManager.js';
+import { getIdentity } from '../identity/user.js';
+import { ADMINISTRATOR_CALL_TIMEOUT_MS, ADMINISTRATOR_UNREACHABLE } from '../network/network.js';
+import { reportAdministratorUnavailable } from '../network/networkStatus.js';
 import { loadAdminClaimStatus } from './adminClaim.js';
 import { initAdminClaimDialog, promptAdminClaim, refreshAdminClaimEntry } from './adminClaimDialog.js';
 import { refreshAdminAccess } from './adminPanel.js';

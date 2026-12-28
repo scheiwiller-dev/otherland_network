@@ -95,7 +95,7 @@ export async function loadOutlinerStateForNode({
 
 async function broadcastOutliner(folders, sceneMeta) {
     try {
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         online?.send?.('outlinerfolders', serializeFolderList(folders));
         online?.send?.('khetscenemeta', sceneMeta);
     } catch { /* peer sync is best-effort */ }

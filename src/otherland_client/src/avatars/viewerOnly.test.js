@@ -18,7 +18,7 @@ vi.mock('../khet/controller.js', () => ({
     },
 }));
 vi.mock('../khet/load.js', () => ({ loadKhet: vi.fn() }));
-vi.mock('../peermesh.js', () => ({ online: { connected: false, loadRemoteAvatars: vi.fn(), send: vi.fn() } }));
+vi.mock('../network/peermesh.js', () => ({ online: { connected: false, loadRemoteAvatars: vi.fn(), send: vi.fn() } }));
 vi.mock('../runtime/nodeState.js', () => ({ nodeSettings: { nodeType: 0, groundPlane: false } }));
 vi.mock('../runtime/sceneContext.js', () => ({
     animationMixers: [],
@@ -47,7 +47,7 @@ vi.mock('../runtime/peerSync.js', () => ({ peerSync: { unbind() {}, onWorldReloa
 vi.mock('../runtime/spatialAudio.js', () => ({ spatialAudio: { detachAll() {} } }));
 vi.mock('../entities/replicantApi.js', () => ({ replicantRuntime: { clear() {} } }));
 
-import { avatarState } from '../avatar.js';
+import { avatarState } from './avatar.js';
 import { avatarSession } from './session.js';
 import { worldController } from '../runtime/worldLoader.js';
 import { NO_AVATARS_WARNING, applyViewerOnlyState, isViewerOnlyActive } from './viewerOnly.js';

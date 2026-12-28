@@ -49,7 +49,7 @@ async function refreshSessionList() {
     const config = await loadWorldAvatarConfig({
         nodeType: nodeSettings.nodeType,
         getActor: async () => {
-            const { getUserNodeActor } = await import('../nodeManager.js');
+            const { getUserNodeActor } = await import('../nodes/nodeManager.js');
             return getUserNodeActor();
         },
     });

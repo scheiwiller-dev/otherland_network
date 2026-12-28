@@ -1,6 +1,6 @@
-import { refreshNodeList } from '../nodeManager.js';
-import { updateFriendsList } from '../friends.js';
-import { updateProfileDisplay } from '../user.js';
+import { refreshNodeList } from '../nodes/nodeManager.js';
+import { updateFriendsList } from '../social/friends.js';
+import { updateProfileDisplay } from '../identity/user.js';
 import { setLibraryActive } from './libraryPanel.js';
 import { refreshLibraryPlace } from './libraryPlace.js';
 import { refreshAdminDirectory, refreshAuditLog, refreshAdministratorCycles } from './adminPanel.js';

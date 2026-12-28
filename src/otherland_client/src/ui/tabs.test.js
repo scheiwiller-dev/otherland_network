@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../nodeManager.js', () => ({ refreshNodeList: vi.fn() }));
-vi.mock('../friends.js', () => ({ updateFriendsList: vi.fn() }));
-vi.mock('../user.js', () => ({ updateProfileDisplay: vi.fn() }));
-vi.mock('../library.js', () => ({ loadLibraryObjects: vi.fn() }));
+vi.mock('../nodes/nodeManager.js', () => ({ refreshNodeList: vi.fn() }));
+vi.mock('../social/friends.js', () => ({ updateFriendsList: vi.fn() }));
+vi.mock('../identity/user.js', () => ({ updateProfileDisplay: vi.fn() }));
 vi.mock('./adminPanel.js', () => ({
     refreshAdministratorCycles: vi.fn(),
     refreshAdminDirectory: vi.fn(),
@@ -20,8 +19,8 @@ vi.hoisted(() => {
 });
 
 import { showTab } from './tabs.js';
-import { refreshNodeList } from '../nodeManager.js';
-import { updateFriendsList } from '../friends.js';
+import { refreshNodeList } from '../nodes/nodeManager.js';
+import { updateFriendsList } from '../social/friends.js';
 import { refreshAdminDirectory, refreshAuditLog, refreshAdministratorCycles } from './adminPanel.js';
 
 describe('showTab network refresh', () => {

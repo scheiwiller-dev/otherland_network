@@ -2,7 +2,7 @@
  * Contextual live-world action hints for pointer-lock play.
  * Pure resolver is exported for unit tests; the HUD updater reads runtime state.
  */
-import { avatarState } from '../avatar.js';
+import { avatarState } from '../avatars/avatar.js';
 import { sceneObjects, viewerState } from '../runtime/sceneContext.js';
 
 export const LIVE_KEY_LEGEND = '[Tab] Chat · [P] Portal · [,/.] Map Zoom';

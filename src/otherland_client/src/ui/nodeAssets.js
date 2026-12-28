@@ -7,8 +7,8 @@ import {
     currentEditingKhetId,
     editFormSnapshot,
     clearCurrentEditingKhetId,
-} from '../khet.js';
-import { nodeSettings, getUserNodeActor } from '../nodeManager.js';
+} from '../world/khet.js';
+import { nodeSettings, getUserNodeActor } from '../nodes/nodeManager.js';
 import { showNoticeDialog } from './dialogs.js';
 import {
     degreesToRadians,

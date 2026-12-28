@@ -1,12 +1,12 @@
 import { Principal } from '@icp-sdk/core/principal';
-import { nodeSettings, getAdministratorActor, getUserNodeActor, refreshNodeList, invalidateAccessibleCanistersCache } from '../nodeManager.js';
-import { user } from '../user.js';
+import { nodeSettings, getAdministratorActor, getUserNodeActor, refreshNodeList, invalidateAccessibleCanistersCache } from '../nodes/nodeManager.js';
+import { user } from '../identity/user.js';
 import { showTab } from './tabs.js';
-import { lookupPersonLabel, renderPerson } from '../principalLabel.js';
+import { lookupPersonLabel, renderPerson } from '../identity/principalLabel.js';
 import { showConfirmDialog, showNoticeDialog } from './dialogs.js';
-import { friendHasAccess, friendsMissingAccess, principalKey } from '../friendNodes.js';
-import { accessModeKey, accessModeLabel, accessModeVariant } from '../nodeAccess.js';
-import { assignableRolesFor, roleCanAssignAdmin, roleKey, roleLabel, roleVariant } from '../nodeRoles.js';
+import { friendHasAccess, friendsMissingAccess, principalKey } from '../social/friendNodes.js';
+import { accessModeKey, accessModeLabel, accessModeVariant } from '../nodes/nodeAccess.js';
+import { assignableRolesFor, roleCanAssignAdmin, roleKey, roleLabel, roleVariant } from '../nodes/nodeRoles.js';
 import { refreshAvatarPolicyForm } from './avatarPolicyForm.js';
 
 async function updateNodeSettings() {
@@ -380,7 +380,7 @@ export function initNodeSettings() {
                     if (error) error.textContent = message;
                     return;
                 }
-                const { applySavedNodeTitle } = await import('../nodeTitleState.js');
+                const { applySavedNodeTitle } = await import('../nodes/nodeTitleState.js');
                 applySavedNodeTitle(nodeSettings, title);
                 const { refreshAppTopbar } = await import('./appTopbar.js');
                 refreshAppTopbar();
