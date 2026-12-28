@@ -704,6 +704,20 @@ body.editor-mode-active {
   gap: 8px;
 }
 
+#scene-editor-interaction-form label.scene-editor-check-row {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+#scene-editor-interaction-form label.scene-editor-check-row input {
+  width: auto;
+  flex: 0 0 auto;
+}
+
 @media (max-width: 900px) {
   :root {
     --editor-left-width: 220px;

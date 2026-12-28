@@ -243,12 +243,18 @@ export const khetController = {
             delete nodeSettings.localKhets[khetId];
             nodeSettings.saveLocalKhets();
             delete this.khets[khetId];
+            import('../interactions/worldStateRuntime.js').then(({ dropPersistentWorldStateKhet }) => {
+                dropPersistentWorldStateKhet(khetId);
+            }).catch(() => {});
         } else if (nodeSettings.nodeType == 2) {
 
             // Existing logic for Own Node
             const backendActor = await getUserNodeActor();
             await backendActor.removeKhet(khetId);
             delete this.khets[khetId];
+            import('../interactions/worldStateRuntime.js').then(({ dropPersistentWorldStateKhet }) => {
+                dropPersistentWorldStateKhet(khetId);
+            }).catch(() => {});
         } else {
             log.warn(`Cannot remove Khet for nodeType ${nodeSettings.nodeType}`);
         }

@@ -359,6 +359,12 @@
                     <div id="treehouse-standard-avatar-list"></div>
                     <p id="treehouse-standard-avatar-status" role="status"></p>
                 </div>
+                <div class="world-state-panel">
+                    <h2>Living world state</h2>
+                    <p class="library-hint">Persistent interactions stay saved in this browser after you close the TreeHouse and the client.</p>
+                    <button type="button" id="treehouse-reset-world-state">Reset World State</button>
+                    <p id="treehouse-world-state-status" role="status"></p>
+                </div>
             </div>
 
             <!-- Node Settings Tab -->
@@ -420,6 +426,12 @@
                     <button type="button" id="node-standard-avatar-add">Add standard avatar</button>
                     <div id="node-standard-avatar-list"></div>
                     <p id="node-standard-avatar-status" role="status"></p>
+                </div>
+                <div class="world-state-panel">
+                    <h2>Living world state</h2>
+                    <p class="library-hint">Persistent interactions stay on this node after every visitor leaves. Reset returns lamps, doors, and visibility to the authored defaults.</p>
+                    <button type="button" id="node-reset-world-state">Reset World State</button>
+                    <p id="node-world-state-status" role="status"></p>
                 </div>
             </div>
 
@@ -940,6 +952,8 @@
                             <div data-interaction-kind="script">
                                 <label>Handler <input type="text" id="scene-editor-interaction-script-handler" maxlength="80" placeholder="Phase C sandboxed Khet script"></label>
                             </div>
+                            <label class="scene-editor-check-row"><input type="checkbox" id="scene-editor-interaction-persist"> Persist state</label>
+                            <p class="scene-editor-placeholder">Turning this on saves the result across empty worlds and restarts. Leave it off for ephemeral PeerJS-only changes.</p>
                             <button type="button" id="scene-editor-interaction-remove">Remove</button>
                         </div>
                     </div>
@@ -1051,6 +1065,11 @@
                                 <option value="isles">Floating Isles</option>
                             </select>
                         </label>
+                    </div>
+                    <div class="environment-panel">
+                        <div class="scene-panel-title">Living world state</div>
+                        <p class="scene-editor-placeholder">Reset persisted lamps, doors, visibility, and custom variables to the authored defaults.</p>
+                        <button type="button" id="scene-editor-reset-world-state">Reset World State</button>
                     </div>
                 </div>
                 <div id="scene-editor-light-inspector" class="environment-panel hidden">

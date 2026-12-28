@@ -157,6 +157,7 @@ export const online = {
     behaviors: [],
     interactions: [],
     interactionStates: [],
+    worldState: [],
     portals: [],
     khetLoadingProgress: 0,
     khetLoadingGoal: 0,
@@ -461,6 +462,8 @@ export const online = {
         conn.send({ type: 'interactionlist', value: interactions.interactionRuntime.definitions() });
         const emitRuntime = await import('./interactions/emitRuntime.js');
         conn.send({ type: 'interactionstate', value: emitRuntime.snapshotInteractionStates() });
+        const worldState = await import('./interactions/worldStateRuntime.js');
+        conn.send({ type: 'worldstate', value: worldState.snapshotPersistentWorldState() });
         import('./worldRuntime.js').then(({ currentLifecycle }) => {
             conn.send({ type: 'world-lifecycle', value: currentLifecycle() });
         }).catch(() => {});
@@ -770,6 +773,16 @@ export const online = {
                         this.interactionStates = Array.isArray(data.value) ? data.value : [];
                         import('./interactions/emitRuntime.js').then(({ applyRemoteInteractionStates }) => {
                             applyRemoteInteractionStates(this.interactionStates);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "worldstate":
+                    if (this.isJoined) {
+                        this.worldState = Array.isArray(data.value) ? data.value : [];
+                        import('./interactions/worldStateRuntime.js').then(({ worldStateRuntime }) => {
+                            worldStateRuntime.replaceAll(this.worldState);
+                            worldStateRuntime.applyToScene(this.worldState);
                         }).catch(() => {});
                     }
                     break;
@@ -1291,6 +1304,7 @@ export const online = {
         this.joinRejectedReason = '';
         this.nodeConfig = null;
         this.interactionStates = [];
+        this.worldState = [];
         this.pendingHostId = "";
         this.requestedKhets.clear();
         this.pendingGltfData.clear();

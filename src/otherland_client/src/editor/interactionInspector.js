@@ -168,6 +168,8 @@ function writeInteractionForm(point) {
     setValue('scene-editor-interaction-emit-intensity-num', intensity);
     setValue('scene-editor-interaction-emit-color', point.action.payload?.color || DEFAULT_EMISSIVE_COLOR);
     setValue('scene-editor-interaction-script-handler', point.action.handler || '');
+    const persist = el('scene-editor-interaction-persist');
+    if (persist) persist.checked = Boolean(point.persistState);
     refreshInteractionFieldVisibility();
 }
 
@@ -252,6 +254,7 @@ function readInteractionForm(khetId) {
         range: readValue('scene-editor-interaction-range', DEFAULT_INTERACTION_RANGE),
         trigger: readValue('scene-editor-interaction-trigger', 'use'),
         action,
+        persistState: Boolean(el('scene-editor-interaction-persist')?.checked),
     });
 }
 
@@ -331,6 +334,7 @@ export function bindInteractionInspector(getKhetId) {
         'scene-editor-interaction-emit-intensity-num',
         'scene-editor-interaction-emit-color',
         'scene-editor-interaction-script-handler',
+        'scene-editor-interaction-persist',
     ];
     for (const id of fields) {
         bind(id, 'change', () => {

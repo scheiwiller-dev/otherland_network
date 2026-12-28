@@ -236,13 +236,23 @@ class InteractionRuntime {
                 text: action.text,
                 trigger: action.behaviorTrigger,
             });
-            return behaviorRuntime.trigger(point.khetId, { source });
+            const triggered = await behaviorRuntime.trigger(point.khetId, { source });
+            if (triggered && point.persistState) {
+                const { worldStateRuntime } = await import('../interactions/worldStateRuntime.js');
+                await worldStateRuntime.notePersistentChange({
+                    khetIds: [point.khetId],
+                    persistState: true,
+                    emitRuntime: null,
+                });
+            }
+            return triggered;
         }
         if (action.kind === 'emit') {
             const { interactionEmitRuntime } = await import('../interactions/emitRuntime.js');
             const result = await interactionEmitRuntime.executeEmit(action, {
                 sourceKhetId: point.khetId,
                 fromRemote: false,
+                persistState: Boolean(point.persistState),
             });
             return result?.ok !== false;
         }
@@ -460,6 +470,12 @@ export async function syncInteractionsForWorld() {
     if (Array.isArray(online.interactionStates) && online.interactionStates.length) {
         interactionEmitRuntime.applyStates(online.interactionStates);
     }
+    const { hydrateWorldStateForWorld } = await import('../interactions/worldStateRuntime.js');
+    await hydrateWorldStateForWorld({
+        nodeType: nodeSettings.nodeType,
+        peerWorldState: online.worldState || [],
+        getActor,
+    });
     return list;
 }
 

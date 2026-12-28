@@ -11,6 +11,14 @@ const INTERACTIONS_KEY = 'treehouseInteractions';
 const AVATAR_POLICY_KEY = 'treehouseAvatarPolicy';
 const STANDARD_AVATARS_KEY = 'treehouseStandardAvatars';
 const OUTLINER_FOLDERS_KEY = 'treehouseOutlinerFolders';
+const WORLD_STATE_KEY_PREFIX = 'treehouseWorldState';
+export const DEFAULT_TREEHOUSE_WORLD_STATE_ID = 'local';
+
+/** localStorage key for one TreeHouse living-world snapshot. */
+export function treehouseWorldStateKey(treehouseId = DEFAULT_TREEHOUSE_WORLD_STATE_ID) {
+    const id = String(treehouseId || DEFAULT_TREEHOUSE_WORLD_STATE_ID).trim() || DEFAULT_TREEHOUSE_WORLD_STATE_ID;
+    return `${WORLD_STATE_KEY_PREFIX}:${id}`;
+}
 
 /** Read TreeHouse khet metadata from localStorage. */
 export function loadLocalKhets(storage = globalThis.localStorage) {
@@ -223,4 +231,26 @@ export function loadTreehouseOutlinerFolders(storage = globalThis.localStorage) 
 export function saveTreehouseOutlinerFolders(folders, storage = globalThis.localStorage) {
     if (!storage || typeof storage.setItem !== 'function') return;
     storage.setItem(OUTLINER_FOLDERS_KEY, JSON.stringify(Array.isArray(folders) ? folders : []));
+}
+
+/** Read persisted TreeHouse interaction state. Missing key means the authored defaults. */
+export function loadTreehouseWorldState(storage = globalThis.localStorage, treehouseId = DEFAULT_TREEHOUSE_WORLD_STATE_ID) {
+    if (!storage || typeof storage.getItem !== 'function') return [];
+    const saved = storage.getItem(treehouseWorldStateKey(treehouseId));
+    if (!saved) return [];
+    try {
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+/** Persist TreeHouse interaction state so a later browser boot restores the living world. */
+export function saveTreehouseWorldState(entries, storage = globalThis.localStorage, treehouseId = DEFAULT_TREEHOUSE_WORLD_STATE_ID) {
+    if (!storage || typeof storage.setItem !== 'function') return;
+    storage.setItem(
+        treehouseWorldStateKey(treehouseId),
+        JSON.stringify(Array.isArray(entries) ? entries : []),
+    );
 }

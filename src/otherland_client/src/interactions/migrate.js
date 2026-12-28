@@ -88,6 +88,10 @@ export function upsertBehaviorInteractionPoint(points = [], behavior) {
         return point.action.kind !== 'behavior';
     });
     if (nextBehavior.type === 'none') return remaining;
+    const previous = serializeInteractionPointList(points).find((point) => (
+        point.khetId === nextBehavior.khetId && point.action.kind === 'behavior'
+    ));
     const created = interactionPointFromBehavior(nextBehavior);
+    if (created && previous?.persistState) created.persistState = true;
     return serializeInteractionPointList([...remaining, created]);
 }

@@ -17,6 +17,7 @@ import Compare "compare";
 import Access "access";
 import Presence "presence";
 import Identity "identity";
+import WorldState "worldState";
 
 actor UserNode {
 
@@ -38,6 +39,7 @@ actor UserNode {
     type KhetSceneMeta = Types.KhetSceneMeta;
     type ObjectBehavior = Types.ObjectBehavior;
     type InteractionPoint = Types.InteractionPoint;
+    type WorldStateEntry = Types.WorldStateEntry;
     type PortalMetadata = Types.PortalMetadata;
     type AvatarPolicy = Types.AvatarPolicy;
     type StandardAvatar = Types.StandardAvatar;
@@ -77,6 +79,8 @@ actor UserNode {
     // Empty defaults keep existing worlds without folders or custom labels.
     var outlinerFolderStore : [OutlinerFolder] = [];
     var khetSceneMetaStore : [KhetSceneMeta] = [];
+    // Empty default keeps existing worlds without persistent interaction state.
+    var worldStateStore : [WorldStateEntry] = [];
 
     // **In-Memory HashMaps**
     transient var allowedReaders = Map.fromIter<Principal, ()>(allowedReadersEntries.values(), principalCompare);
@@ -92,6 +96,7 @@ actor UserNode {
     transient var mutedUsers = Map.fromIter<Principal, ()>(mutedUsersEntries.values(), principalCompare);
     transient var moderators = Map.fromIter<Principal, ()>(moderatorEntries.values(), principalCompare);
     transient var guests = Map.fromIter<Principal, ()>(guestEntries.values(), principalCompare);
+    transient let worldStateRate = Map.empty<Principal, WorldState.RateBucket>();
 
     transient let MAX_MESSAGES = 100;
 
@@ -139,6 +144,14 @@ actor UserNode {
 
     func canBuild(caller : Principal) : Bool {
         Access.isWriter(owner, allowedWriters, caller) or canModerate(caller)
+    };
+
+    func canInteractPersist(caller : Principal) : Bool {
+        WorldState.canUpdatePersistentState(owner, allowedReaders, players, bannedUsers, guests, caller)
+    };
+
+    func dropWorldStateKhet(khetId : Text) {
+        worldStateStore := WorldState.removeKhet(worldStateStore, khetId);
     };
 
     func livePlayerCount() : Nat {
@@ -479,6 +492,7 @@ actor UserNode {
                 assert (canBuild(caller));
                 khets.remove(Text.compare, khetId);   // Remove from the khets HashMap
                 pendingKhets.remove(Text.compare, khetId); // Clean up any pending Khet with this ID
+                dropWorldStateKhet(khetId);
             };
             case null {
                 assert (false); // Should not happen post-initialization
@@ -493,6 +507,7 @@ actor UserNode {
                 khets := Map.empty<Text, KhetMetadata>();
                 pendingKhets := Map.empty<Text, KhetMetadata>();
                 hashToBlobId := Map.empty<Text, (Text, Bool)>();
+                worldStateStore := [];
             };
             case null {
                 assert (false);
@@ -791,7 +806,8 @@ actor UserNode {
                 if (canBuild(caller)) { 
                     khets.remove(Text.compare, khetId); 
                     pendingKhets.remove(Text.compare, khetId);
-                    khetSceneMetaStore := khetSceneMetaStore.filter(func(meta) { meta.khetId != khetId }); 
+                    khetSceneMetaStore := khetSceneMetaStore.filter(func(meta) { meta.khetId != khetId });
+                    dropWorldStateKhet(khetId); 
                 }; 
             }; 
             case null {}; 
@@ -1085,6 +1101,50 @@ actor UserNode {
             if (not Types.interactionPointAllowed(point)) { return #err("Invalid interaction point") };
         };
         interactionStore := points;
+        #ok(())
+    };
+
+    public query ({ caller }) func getWorldState() : async [WorldStateEntry] {
+        if (not canReadWorld(caller)) { return [] };
+        worldStateStore
+    };
+
+    public shared ({ caller }) func setWorldStateBatch(entries : [WorldStateEntry]) : async Result.Result<(), Text> {
+        if (not canInteractPersist(caller)) { return #err("Unauthorized") };
+        let now = Time.now();
+        let current = switch (worldStateRate.get(principalCompare, caller)) {
+            case (?bucket) { bucket };
+            case null { WorldState.defaultRateBucket(now) };
+        };
+        switch (WorldState.consumeRateToken(current, now)) {
+            case null { return #err("Rate limited") };
+            case (?nextBucket) { worldStateRate.add(principalCompare, caller, nextBucket) };
+        };
+        switch (WorldState.mergeBatch(worldStateStore, entries, now)) {
+            case (#err(message)) { #err(message) };
+            case (#ok(next)) {
+                worldStateStore := next;
+                #ok(())
+            };
+        }
+    };
+
+    public shared ({ caller }) func resetWorldState() : async Result.Result<(), Text> {
+        if (not WorldState.canResetWorldState(owner, allowedWriters, moderators, caller)) {
+            return #err("Unauthorized");
+        };
+        worldStateStore := [];
+        #ok(())
+    };
+
+    public shared ({ caller }) func deleteWorldState(khetId : Text) : async Result.Result<(), Text> {
+        if (not WorldState.canResetWorldState(owner, allowedWriters, moderators, caller)) {
+            return #err("Unauthorized");
+        };
+        if (khetId.size() == 0 or khetId.size() > WorldState.MAX_KHET_ID) {
+            return #err("Invalid khet id");
+        };
+        dropWorldStateKhet(khetId);
         #ok(())
     };
 
