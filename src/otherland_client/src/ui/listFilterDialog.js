@@ -6,7 +6,7 @@ import {
     isDefaultListFilter,
     resetListFilter,
     setListFilter,
-} from '../listFilters.js';
+} from './lists/listFilters.js';
 
 const MODAL_ID = 'list-filter-modal';
 

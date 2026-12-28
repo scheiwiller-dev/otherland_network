@@ -64,7 +64,7 @@ async function loadDirectory() {
     if (directoryPromise) return directoryPromise;
     directoryPromise = (async () => {
         try {
-            const { getAdministratorActor } = await import('../nodeManager.js');
+            const { getAdministratorActor } = await import('../nodes/nodeManager.js');
             const actor = await getAdministratorActor();
             if (!actor?.getAccessibleCanisters) return [];
             const rows = await actor.getAccessibleCanisters();

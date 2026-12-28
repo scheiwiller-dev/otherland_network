@@ -31,7 +31,7 @@ export async function persistBehaviorsForNode(behaviors, {
 } = {}) {
     const list = serializeBehaviorList(behaviors);
     try {
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         online?.send?.('behaviorlist', list);
     } catch { /* peer sync is best-effort */ }
     if (nodeType === 0) {

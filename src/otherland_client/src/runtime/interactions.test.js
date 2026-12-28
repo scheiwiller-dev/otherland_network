@@ -4,7 +4,7 @@ vi.mock('./sceneContext.js', () => ({
     sceneObjects: [],
     viewerState: { sceneEditorActive: false, camera: null, canvas: null, scene: { add() {} } },
 }));
-vi.mock('../avatar.js', () => ({
+vi.mock('../avatars/avatar.js', () => ({
     avatarState: { avatarMesh: { position: { x: 0, y: 0, z: 0 } } },
 }));
 vi.mock('./nodeState.js', () => ({
@@ -26,7 +26,7 @@ vi.mock('../interactions/emitRuntime.js', () => ({
     },
 }));
 
-import { avatarState } from '../avatar.js';
+import { avatarState } from '../avatars/avatar.js';
 import { nodeSettings } from './nodeState.js';
 import { sceneObjects, viewerState } from './sceneContext.js';
 import { behaviorRuntime } from './behaviors.js';

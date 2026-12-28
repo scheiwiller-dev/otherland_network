@@ -1,5 +1,5 @@
-import { getAdministratorActor } from '../nodeManager.js';
-import { getIdentity } from '../user.js';
+import { getAdministratorActor } from '../nodes/nodeManager.js';
+import { getIdentity } from '../identity/user.js';
 import { refreshAdminAccess } from './adminPanel.js';
 import {
     ADMIN_CLAIM_TEXT,

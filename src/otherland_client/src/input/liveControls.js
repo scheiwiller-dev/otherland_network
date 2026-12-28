@@ -71,7 +71,7 @@ export function openChatFromKeyboard() {
     }
     keys.clear();
     focusChatInput();
-    import('../chat.js').then(({ setChatPanelVisible, setChatCollapsed }) => {
+    import('../social/chat.js').then(({ setChatPanelVisible, setChatCollapsed }) => {
         setChatPanelVisible(true);
         setChatCollapsed(false);
         focusChatInput();

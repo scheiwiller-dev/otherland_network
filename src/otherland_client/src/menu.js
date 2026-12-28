@@ -3,8 +3,8 @@
  */
 import { viewerState } from './runtime/sceneContext.js';
 import { initViewer } from './runtime/viewerInit.js';
-import { initChat } from './chat.js';
-import { vrManager } from './vrui.js';
+import { initChat } from './social/chat.js';
+import { vrManager } from './vr/vrui.js';
 
 import { initKeys, keys } from './input/keys.js';
 import { initTabs } from './ui/tabs.js';
@@ -28,7 +28,7 @@ import { initScreenVisitorHud } from './ui/screenVisitor.js';
 import { initPresenceRadar } from './ui/presenceRadar.js';
 import { initLiveControls } from './input/liveControls.js';
 import { initMinimapHud } from './ui/minimap.js';
-import { startPresenceHeartbeat } from './friendsPresence.js';
+import { startPresenceHeartbeat } from './social/friendsPresence.js';
 import { peerSync } from './runtime/peerSync.js';
 import { initAdminWasm } from './ui/adminWasm.js';
 import { initAdminPanel } from './ui/adminPanel.js';

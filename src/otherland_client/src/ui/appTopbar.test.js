@@ -19,27 +19,27 @@ vi.mock('../runtime/userState.js', () => ({
         getUserPrincipal: () => '2vxsx-fae',
     },
 }));
-vi.mock('../worldRuntime.js', () => ({
+vi.mock('../world/worldRuntime.js', () => ({
     currentLifecycle: () => ({ phase: 'live' }),
 }));
 vi.mock('../storage/treehouseStore.js', () => ({
     loadTreehouseLifecycle: () => ({ phase: 'live' }),
 }));
-vi.mock('../networkStatus.js', () => ({
+vi.mock('../network/networkStatus.js', () => ({
     isDirectoryReachable: vi.fn(() => true),
     onDirectoryReachabilityChange: vi.fn(),
 }));
-vi.mock('../directoryRegistry.js', () => ({
+vi.mock('../nodes/directory/directoryRegistry.js', () => ({
     getActiveDirectory: vi.fn(() => ({ builtIn: true, label: 'Otherland', name: 'Otherland' })),
     onActiveDirectoryChange: vi.fn(),
 }));
 
 import { nodeSettings } from '../runtime/nodeState.js';
-import { isDirectoryReachable } from '../networkStatus.js';
-import { getActiveDirectory } from '../directoryRegistry.js';
+import { isDirectoryReachable } from '../network/networkStatus.js';
+import { getActiveDirectory } from '../nodes/directory/directoryRegistry.js';
 import { currentTopbarTitle, currentWorldStatus } from './appTopbar.js';
-import { WORLD_STATUS } from '../worldStatus.js';
-import { setActiveRegistryName, DEFAULT_REGISTRY_NAME } from '../registryDisplay.js';
+import { WORLD_STATUS } from '../world/worldStatus.js';
+import { setActiveRegistryName, DEFAULT_REGISTRY_NAME } from '../nodes/directory/registryDisplay.js';
 
 describe('app top bar registry identity', () => {
     beforeEach(() => {

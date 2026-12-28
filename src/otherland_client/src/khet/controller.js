@@ -1,5 +1,5 @@
 import { nodeSettings } from '../runtime/nodeState.js';
-import { getUserNodeActor } from '../nodeManager.js';
+import { getUserNodeActor } from '../nodes/nodeManager.js';
 import { getFromCache, saveToCache } from '../storage/idbCache.js';
 import { applyKhetPoseDefaults } from './pose.js';
 import { mergeCachedKhetAssets } from '../materials/persistMaterial.js';
@@ -41,7 +41,7 @@ export const khetController = {
             return allKhets;
             
         } else if (nodeSettings.nodeType == 1) {// Friend's TreeHouse: Load from online.khets via PeerJS
-            const { online } = await import('../peermesh.js');
+            const { online } = await import('../network/peermesh.js');
             if (!online.khetsAreLoaded && typeof online.waitForRemoteWorld === 'function') {
                 await online.waitForRemoteWorld();
             }
@@ -185,7 +185,7 @@ export const khetController = {
 
         if (nodeSettings.nodeType == 1) {
             try {
-                const { online } = await import('../peermesh.js');
+                const { online } = await import('../network/peermesh.js');
                 const fullKhet = await online.requestGltfData(khetId);
                 if (fullKhet?.gltfData) {
                     khet.gltfData = fullKhet.gltfData;

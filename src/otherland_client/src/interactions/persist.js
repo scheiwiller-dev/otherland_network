@@ -57,7 +57,7 @@ export async function persistInteractionPointsForNode(points, {
     const list = serializeInteractionPointList(points);
     const behaviors = behaviorsFromInteractionPoints(list);
     try {
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         online?.send?.('interactionlist', list);
         online?.send?.('behaviorlist', behaviors);
     } catch { /* peer sync is best-effort */ }

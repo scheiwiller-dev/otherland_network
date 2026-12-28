@@ -255,7 +255,7 @@ class WorldStateRuntime {
             return { ok: true, skipped: true, writes: 0 };
         }
         const actorFactory = getActor || this.pendingGetActor || (async () => {
-            const { getUserNodeActor } = await import('../nodeManager.js');
+            const { getUserNodeActor } = await import('../nodes/nodeManager.js');
             return getUserNodeActor();
         });
         try {
@@ -304,7 +304,7 @@ class WorldStateRuntime {
             this.storageWrites += 1;
         } else if (isUserNode(nodeType) && (nodeType === 2 || canBuild)) {
             const actorFactory = getActor || (async () => {
-                const { getUserNodeActor } = await import('../nodeManager.js');
+                const { getUserNodeActor } = await import('../nodes/nodeManager.js');
                 return getUserNodeActor();
             });
             const actor = await actorFactory();
@@ -322,7 +322,7 @@ class WorldStateRuntime {
             interactionEmitRuntime.reset();
         } catch { /* ignore */ }
         try {
-            const { online } = await import('../peermesh.js');
+            const { online } = await import('../network/peermesh.js');
             online?.send?.('worldstate', []);
             online?.send?.('interactionstate', []);
         } catch { /* peer sync is best-effort */ }

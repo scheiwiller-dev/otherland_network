@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { viewerState, sceneObjects } from './sceneContext.js';
-import { avatarState } from '../avatar.js';
+import { avatarState } from '../avatars/avatar.js';
 import { nodeSettings } from './nodeState.js';
 import {
     normalizeBehavior,
@@ -287,7 +287,7 @@ class BehaviorRuntime {
     }
 
     broadcastState() {
-        import('../peermesh.js').then(({ online }) => {
+        import('../network/peermesh.js').then(({ online }) => {
             online?.send?.('behaviorstate', this.snapshotStates());
         }).catch(() => {});
     }
@@ -331,12 +331,12 @@ export const behaviorRuntime = new BehaviorRuntime();
 
 export async function syncBehaviorsForWorld() {
     const { loadBehaviorsForNode } = await import('../behaviors/persist.js');
-    const { online } = await import('../peermesh.js');
+    const { online } = await import('../network/peermesh.js');
     const list = await loadBehaviorsForNode({
         nodeType: nodeSettings.nodeType,
         peerBehaviors: online.behaviors || [],
         getActor: async () => {
-            const { getUserNodeActor } = await import('../nodeManager.js');
+            const { getUserNodeActor } = await import('../nodes/nodeManager.js');
             return getUserNodeActor();
         },
     });
@@ -351,7 +351,7 @@ export async function persistBehaviors() {
         nodeType: nodeSettings.nodeType,
         canBuild: nodeSettings.canBuild,
         getActor: async () => {
-            const { getUserNodeActor } = await import('../nodeManager.js');
+            const { getUserNodeActor } = await import('../nodes/nodeManager.js');
             return getUserNodeActor();
         },
     });

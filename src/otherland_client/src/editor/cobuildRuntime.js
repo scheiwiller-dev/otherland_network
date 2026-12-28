@@ -42,7 +42,7 @@ export function localLock(objectId) {
     const owner = lockOwner(locks, objectId);
     if (owner && owner.peerId !== selfId) return owner;
     locks = claimObjectLock(locks, objectId, { id: selfId, name: 'You' });
-    import('../peermesh.js').then(({ online }) => {
+    import('../network/peermesh.js').then(({ online }) => {
         online?.send?.('edit-lock', { objectId, peerId: online.ownID || selfId, name: 'Builder' });
     }).catch(() => {});
     return null;
@@ -50,7 +50,7 @@ export function localLock(objectId) {
 
 export function localUnlock(objectId) {
     if (objectId) delete locks[objectId];
-    import('../peermesh.js').then(({ online }) => {
+    import('../network/peermesh.js').then(({ online }) => {
         online?.send?.('edit-unlock', { objectId, peerId: online.ownID || selfId });
     }).catch(() => {});
 }
@@ -66,7 +66,7 @@ export function remoteUnlock(message = {}) {
 export function broadcastEditDelta(delta) {
     if (!viewerState.sceneEditorActive) return;
     if (!canApplyEditDelta(nodeSettings.nodeRole || (nodeSettings.nodeType === 0 ? 'owner' : 'user'))) return;
-    import('../peermesh.js').then(({ online }) => {
+    import('../network/peermesh.js').then(({ online }) => {
         online?.send?.('edit-delta', delta);
     }).catch(() => {});
 }
@@ -85,7 +85,7 @@ export function applyRemoteDelta(delta = {}) {
 export function pulsePresence() {
     if (!viewerState.sceneEditorActive) return;
     const camera = viewerState.camera;
-    import('../peermesh.js').then(({ online }) => {
+    import('../network/peermesh.js').then(({ online }) => {
         online?.send?.('edit-presence', {
             id: online.ownID || selfId,
             name: 'Builder',

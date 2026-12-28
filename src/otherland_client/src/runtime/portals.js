@@ -873,7 +873,7 @@ export class PortalManager {
 async function runtimeModules() {
     const [{ viewerState }, { avatarState }, { lookState }, { nodeSettings }] = await Promise.all([
         import('./sceneContext.js'),
-        import('../avatar.js'),
+        import('../avatars/avatar.js'),
         import('./cameraController.js'),
         import('./nodeState.js'),
     ]);
@@ -979,12 +979,12 @@ export const portalRuntime = {
         const modules = await this.ensureModules();
         const manager = this.ensure();
         const { loadPortalsForNode } = await import('../portals/persist.js');
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         const list = await loadPortalsForNode({
             nodeType: modules.nodeSettings.nodeType,
             peerPortals: online.portals || [],
             getActor: async () => {
-                const { getUserNodeActor } = await import('../nodeManager.js');
+                const { getUserNodeActor } = await import('../nodes/nodeManager.js');
                 return getUserNodeActor();
             },
         });
@@ -1264,7 +1264,7 @@ export const portalRuntime = {
         if (!nearest) return null;
         const id = nearest.id;
         manager.removePortal(id, { persist: false });
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         online?.send?.('mobile-portal', { action: 'despawn', portalId: id });
         return id;
     },
@@ -1341,7 +1341,7 @@ export const portalRuntime = {
         portal.group.scale.setScalar(1);
         if (manager.scene && portal.group.parent !== manager.scene) manager.scene.add(portal.group);
         portal.syncVisuals();
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         online?.send?.('mobile-portal', { action: 'spawn', portal: serializePortal(portal) });
         return portal;
     },
@@ -1354,11 +1354,11 @@ export const portalRuntime = {
             nodeType: modules.nodeSettings.nodeType,
             canBuild: modules.nodeSettings.canBuild,
             getActor: async () => {
-                const { getUserNodeActor } = await import('../nodeManager.js');
+                const { getUserNodeActor } = await import('../nodes/nodeManager.js');
                 return getUserNodeActor();
             },
         });
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         online?.send?.('portallist', manager.definitions().filter((item) => !item.mobile));
     },
 
@@ -1385,7 +1385,7 @@ export const portalRuntime = {
             linkedPortalId: null,
         });
         await this.commitPortals();
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         online?.send?.('portal-retarget', {
             portalId,
             targetNodeId: entry.id,
@@ -1453,7 +1453,7 @@ export const portalRuntime = {
         const events = manager.update(pose.position, delta);
         for (const event of events) {
             if (event.type === 'expired') {
-                import('../peermesh.js').then(({ online }) => {
+                import('../network/peermesh.js').then(({ online }) => {
                     online?.send?.('mobile-portal', { action: 'despawn', portalId: event.portal.id });
                 }).catch(() => {});
             }

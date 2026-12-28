@@ -23,8 +23,8 @@ import {
     ROTATE_SNAP_DEG,
     SCALE_SNAP,
 } from '../khet/pose.js';
-import { getUserNodeActor } from '../nodeManager.js';
-import { animator } from '../animation.js';
+import { getUserNodeActor } from '../nodes/nodeManager.js';
+import { animator } from '../world/animation.js';
 import { editorHistory } from './history.js';
 import {
     bindOutlinerChrome,
@@ -1412,7 +1412,7 @@ async function persistMaterialEdit(khet) {
         }
     }
     try {
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         if (online.isHosting) online.send('khet-material', peerMaterialPayload(khet));
     } catch (error) {
         log.debug('Peer material broadcast skipped:', error);
@@ -1677,7 +1677,7 @@ async function ensureWorldLoaded() {
     const atmosphere = await loadAtmosphereForNode({
         nodeType: nodeSettings.nodeType,
         getActor: async () => {
-            const { getUserNodeActor } = await import('../nodeManager.js');
+            const { getUserNodeActor } = await import('../nodes/nodeManager.js');
             return getUserNodeActor();
         },
     });
@@ -1950,9 +1950,9 @@ async function fillExitPortalSelect(portal) {
     }
 
     const { nodeSettings } = await import('../runtime/nodeState.js');
-    const { online } = await import('../peermesh.js');
+    const { online } = await import('../network/peermesh.js');
     const { loadTreehousePortals } = await import('../storage/treehouseStore.js');
-    const { queryUserNodePortals } = await import('../nodeManager.js');
+    const { queryUserNodePortals } = await import('../nodes/nodeManager.js');
     const result = await queryDestinationPortals(targetNodeId, {
         currentNodeId: nodeSettings.nodeId,
         currentPortals: portalRuntime.manager?.definitions?.() || [],
@@ -2232,7 +2232,7 @@ async function persistEditorAtmosphere(env) {
         nodeType: nodeSettings.nodeType,
         canBuild: nodeSettings.canBuild,
         getActor: async () => {
-            const { getUserNodeActor } = await import('../nodeManager.js');
+            const { getUserNodeActor } = await import('../nodes/nodeManager.js');
             return getUserNodeActor();
         },
     });
@@ -2566,8 +2566,8 @@ export async function enterSceneEditor() {
         if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
         await ensureWorldLoaded();
         const loaded = await loadOutlinerStateForNode({
-            peerFolders: (await import('../peermesh.js')).online.outlinerFolders || [],
-            peerSceneMeta: (await import('../peermesh.js')).online.khetSceneMeta || [],
+            peerFolders: (await import('../network/peermesh.js')).online.outlinerFolders || [],
+            peerSceneMeta: (await import('../network/peermesh.js')).online.khetSceneMeta || [],
             getActor: async () => getUserNodeActor(),
         });
         applyLoadedSceneState(khetController.khets, loaded);

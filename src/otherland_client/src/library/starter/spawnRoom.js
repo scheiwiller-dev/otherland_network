@@ -137,7 +137,7 @@ export async function spawnRoomTemplate(templateId, {
     }
 
     try {
-        const { getUserNodeActor } = await import('../../nodeManager.js');
+        const { getUserNodeActor } = await import('../../nodes/nodeManager.js');
         await persistOutlinerWorld(khetController.khets, currentOutlinerFolders(), {
             getActor: async () => getUserNodeActor(),
         });
