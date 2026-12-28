@@ -7,6 +7,31 @@ const log = createLogger('nameTags');
 
 export const NAME_TAG_RANGE = 28;
 
+const worldPositionScratch = {
+    x: 0,
+    y: 0,
+    z: 0,
+    setFromMatrixPosition(matrix) {
+        const e = matrix?.elements || [];
+        this.x = e[12] || 0;
+        this.y = e[13] || 0;
+        this.z = e[14] || 0;
+        return this;
+    },
+};
+
+function worldPositionOf(object) {
+    if (!object) return null;
+    if (typeof object.getWorldPosition === 'function') {
+        object.updateMatrixWorld?.(true);
+        object.getWorldPosition(worldPositionScratch);
+        return { x: worldPositionScratch.x || 0, y: worldPositionScratch.y || 0, z: worldPositionScratch.z || 0 };
+    }
+    const position = object.position;
+    if (!position) return null;
+    return { x: position.x || 0, y: position.y || 0, z: position.z || 0 };
+}
+
 export function nearbyNameTags(players, localPos, range = NAME_TAG_RANGE) {
     const origin = localPos || { x: 0, y: 0, z: 0 };
     return (players || []).filter((player) => {
@@ -46,7 +71,9 @@ export async function updateNameTags() {
         const { viewerState } = await import('../runtime/sceneContext.js');
         const { avatarState } = await import('./avatar.js');
         const { user } = await import('../runtime/userState.js');
-        const local = viewerState.playerRig?.position || avatarState.avatarMesh?.position || { x: 0, y: 0, z: 0 };
+        const local = worldPositionOf(viewerState.playerRig)
+            || worldPositionOf(avatarState.avatarMesh)
+            || { x: 0, y: 0, z: 0 };
         const players = [];
         const seen = new Set();
         for (const [id, latest] of online.latestPositions.entries()) {

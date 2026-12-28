@@ -13,6 +13,27 @@ import {
 import { worldLightRuntime } from './worldLights.js';
 
 const INTERACT_DISTANCE = 3.2;
+const worldPositionScratch = new THREE.Vector3();
+
+function worldPositionOf(object) {
+    if (!object) return null;
+    if (typeof object.getWorldPosition === 'function') {
+        object.updateMatrixWorld?.(true);
+        object.getWorldPosition(worldPositionScratch);
+        return worldPositionScratch;
+    }
+    const position = object.position;
+    if (!position) return null;
+    if (typeof position.distanceTo === 'function') return position;
+    return worldPositionScratch.set(position.x || 0, position.y || 0, position.z || 0);
+}
+
+function playerWorldPosition() {
+    return worldPositionOf(avatarState.avatarMesh)
+        || worldPositionOf(viewerState.playerRig)
+        || worldPositionOf(viewerState.camera)
+        || null;
+}
 
 function showToast(message) {
     import('../ui/actionHints.js').then(({ showActionToast }) => {
@@ -260,7 +281,7 @@ class BehaviorRuntime {
         let current = hits[0].object;
         while (current) {
             if (current.userData?.khetId && this.behaviors.has(current.userData.khetId)) {
-                const avatar = avatarState.avatarMesh?.position || camera.position;
+                const avatar = playerWorldPosition() || camera.position;
                 if (avatar.distanceTo(current.position) <= INTERACT_DISTANCE + 2) {
                     return current.userData.khetId;
                 }
@@ -271,7 +292,7 @@ class BehaviorRuntime {
     }
 
     nearbyBehavior() {
-        const avatar = avatarState.avatarMesh?.position || viewerState.camera?.position;
+        const avatar = playerWorldPosition() || viewerState.camera?.position;
         if (!avatar) return null;
         let best = null;
         let bestDist = INTERACT_DISTANCE;
@@ -290,7 +311,7 @@ class BehaviorRuntime {
 
     updateFromViewer() {
         if (viewerState.sceneEditorActive) return;
-        const avatar = avatarState.avatarMesh?.position;
+        const avatar = playerWorldPosition();
         if (!avatar) return;
         // Step teleports are represented as proximity_enter interaction points.
     }
