@@ -77,7 +77,24 @@ export const worldController = {
     lodUpdating: false,
 
     stale(generation) {
-        return generation !== this.loadGeneration;
+        if (generation === this.loadGeneration) return false;
+        if (this.lodStreamer && !this.lodStreamer.aborted && generation === this.lodStreamer.generation) {
+            return false;
+        }
+        return true;
+    },
+
+    nextSyncGeneration(generation) {
+        const streamer = this.lodStreamer;
+        const reused = generation == null
+            || (generation === this.loadGeneration && streamer && streamer.generation === generation);
+        if (reused) {
+            this.loadGeneration += 1;
+            if (this.lodStreamer) this.lodStreamer.generation = this.loadGeneration;
+            return this.loadGeneration;
+        }
+        if (generation != null) return generation;
+        return this.loadGeneration;
     },
 
     ensureLodStreamer() {
@@ -95,7 +112,8 @@ export const worldController = {
         return { sceneObjects, animationMixers, khetState, scene: viewerState.scene, world: viewerState.world };
     },
 
-    async syncWithNode(params, generation = this.loadGeneration) {
+    async syncWithNode(params, generation = null) {
+        generation = this.nextSyncGeneration(generation);
         try {
             log.debug(`Node Type is ${nodeSettings.nodeType}`);
 
@@ -133,12 +151,16 @@ export const worldController = {
 
             const streamer = this.ensureLodStreamer();
             const playerPosition = playerLoadPosition(viewerState.camera || viewerState.playerRig);
-            await streamer.begin({
+            const snap = await streamer.begin({
                 khets: khetController.khets,
                 playerPosition,
                 generation,
                 forceFull: Boolean(viewerState.sceneEditorActive),
             });
+            if (snap?.generation) {
+                generation = snap.generation;
+                this.loadGeneration = Math.max(this.loadGeneration, generation);
+            }
             if (this.stale(generation)) {
                 clearTopBarProgress('world-sync');
                 clearTopBarProgress('world-lod');
@@ -156,12 +178,15 @@ export const worldController = {
         }
     },
 
-    async showDistantKhet(khetId, params, { level } = {}) {
+    async showDistantKhet(khetId, params, { level, generation = this.loadGeneration } = {}) {
+        if (this.stale(generation)) return { mesh: null, body: null, isAvatar: false };
         if (this.loadedKhets.has(khetId)) return this.loadedKhets.get(khetId);
         if (level === LOAD_LOD) {
-            const loaded = await this.loadKhet(khetId, params, { lod: true });
+            const loaded = await this.loadKhet(khetId, params, { lod: true, generation });
+            if (this.stale(generation)) return { mesh: null, body: null, isAvatar: false };
             if (loaded?.mesh) return loaded;
         }
+        if (this.stale(generation)) return { mesh: null, body: null, isAvatar: false };
         const khet = khetController.getKhet(khetId);
         if (!khet) return { mesh: null, body: null, isAvatar: false };
         const mesh = createKhetProxyMesh(khet);
@@ -173,12 +198,12 @@ export const worldController = {
     },
 
     async loadKhet(khetId, params, { lod = false, generation = this.loadGeneration } = {}) {
+        const targetLevel = lod ? LOAD_LOD : LOAD_FULL;
         const existing = this.loadedKhets.get(khetId);
-        if (existing && existing.level === (lod ? LOAD_LOD : LOAD_FULL) && existing.mesh) {
+        if (existing && existing.level === targetLevel && existing.mesh) {
             log.debug(`Khet ${khetId} already loaded`);
             return existing;
         }
-        if (existing) this.unloadKhet(khetId, params.scene, params.world, { keepCatalogue: true });
         const { mesh, body, isAvatar } = await loadKhet(khetId, params, {
             lod,
             signal: khetController.downloadSignal(),
@@ -188,7 +213,11 @@ export const worldController = {
             if (body && params.world) params.world.removeRigidBody(body);
             return { mesh: null, body: null, isAvatar };
         }
-        this.loadedKhets.set(khetId, { mesh, body, isAvatar, level: lod ? LOAD_LOD : LOAD_FULL });
+        if (!mesh) {
+            return existing || { mesh: null, body: null, isAvatar };
+        }
+        if (existing) this.unloadKhet(khetId, params.scene, params.world, { keepCatalogue: true });
+        this.loadedKhets.set(khetId, { mesh, body, isAvatar, level: targetLevel });
         if (mesh && !isAvatar) {
             worldStreaming.register(mesh, { radius: boundingRadiusOf(mesh) });
         }
@@ -279,7 +308,7 @@ export const worldController = {
         applySkyDome(params.scene);
 
             await worldController.syncWithNode(params, generation);
-            if (this.stale(generation)) return;
+            if (this.stale(this.loadGeneration)) return;
             for (const loaded of this.loadedKhets.values()) {
                 if (loaded?.mesh && !loaded.isAvatar && !params.sceneObjects.includes(loaded.mesh)) {
                     params.sceneObjects.push(loaded.mesh);
@@ -402,7 +431,7 @@ export const worldController = {
     updateLodFromViewer(cameraPosition) {
         if (!this.lodStreamer || this.lodStreamer.aborted || !this.lodStreamer.largeWorld) return;
         if (this.lodUpdating) return;
-        const generation = this.loadGeneration;
+        const generation = this.lodStreamer.generation;
         const forceFull = Boolean(viewerState.sceneEditorActive);
         this.lodUpdating = true;
         this.lodStreamer.update(playerLoadPosition(cameraPosition), { generation, forceFull })

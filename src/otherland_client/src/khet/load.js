@@ -10,6 +10,7 @@ import { syncKhetCollider } from './collider.js';
 import { createLogger } from '../utils/logger.js';
 import { applyKhetMaterials } from '../materials/applyMaterial.js';
 import { attachInteractionPoints } from './interactionPoints.js';
+import { khetBytes, lodSkipsPhysics } from './lodBytes.js';
 import {
     clearTopBarProgress,
     showTopBarError,
@@ -55,10 +56,7 @@ export async function loadKhetMeshOnly(khetId, scene) {
     });
 }
 
-function khetBytes(khet, lod) {
-    if (lod && khet?.lodGltfData) return khet.lodGltfData;
-    return khet?.gltfData;
-}
+export { khetBytes, lodSkipsPhysics };
 
 // **Load and Render Khet**
 // Load a Khet by ID and add it to the scene
@@ -152,7 +150,12 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                     const debugPhysics = false;
                     let debugMesh, rigidBody; 
 
-                    if (isAvatar) { // Avatar Physics
+                    if (lodSkipsPhysics(lod)) {
+                        object.userData.khetType = khet.khetType;
+                        object.userData.colliderMode = 'box';
+                        object.userData.skipCollider = true;
+                        rigidBody = null;
+                    } else if (isAvatar) { // Avatar Physics
                         
                         // Sphere for Avatar
                         const radius = size.y / 2;
@@ -222,8 +225,8 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                         }
                     } else { // Scene Objects
                         object.userData.khetType = khet.khetType;
-                        object.userData.colliderMode = lod ? 'box' : normalizeColliderMode(khet.colliderMode);
-                        rigidBody = lod ? null : syncKhetCollider(object, viewerState.world);
+                        object.userData.colliderMode = normalizeColliderMode(khet.colliderMode);
+                        rigidBody = syncKhetCollider(object, viewerState.world);
                     }
 
                     // Common physics properties

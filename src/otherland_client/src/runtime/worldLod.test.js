@@ -66,8 +66,14 @@ describe('WorldLodStreamer', () => {
         const distant = [];
         const unloaded = [];
         const streamer = new WorldLodStreamer({
-            loadFull: vi.fn(async (khetId) => { loaded.push(khetId); }),
-            showDistant: vi.fn(async (khetId, meta) => { distant.push([khetId, meta.level]); }),
+            loadFull: vi.fn(async (khetId) => {
+                loaded.push(khetId);
+                return { mesh: { khetId } };
+            }),
+            showDistant: vi.fn(async (khetId, meta) => {
+                distant.push([khetId, meta.level]);
+                return { mesh: { khetId } };
+            }),
             unload: vi.fn(async (khetId) => { unloaded.push(khetId); }),
         });
         return { streamer, loaded, distant, unloaded };
@@ -108,10 +114,76 @@ describe('WorldLodStreamer', () => {
         await streamer.begin({ khets, playerPosition: [0, 0, 0], generation: 1 });
         expect(loaded).toEqual(['near']);
         await streamer.update([180, 0, 0], { generation: 1 });
-        expect(unloaded).toContain('far');
         expect(loaded).toContain('far');
         expect(streamer.entries.get('far').level).toBe(LOAD_FULL);
         expect(streamer.entries.get('edge').level).toBe(LOAD_PROXY);
+    });
+
+    it('keeps the distant proxy retryable when promotion fails', async () => {
+        const { streamer, unloaded } = harness();
+        streamer.loadFull = vi.fn(async (khetId) => {
+            if (khetId === 'far') return { mesh: null };
+            return { mesh: { khetId } };
+        });
+        const khets = {
+            near: khetAt('near', 0, 0),
+            far: khetAt('far', 180, 0),
+            span: khetAt('span', 0, 220),
+        };
+        await streamer.begin({ khets, playerPosition: [0, 0, 0], generation: 1 });
+        await streamer.update([180, 0, 0], { generation: 1 });
+        expect(unloaded).not.toContain('far');
+        expect(streamer.entries.get('far').level).toBe(LOAD_PROXY);
+        streamer.loadFull = vi.fn(async (khetId) => ({ mesh: { khetId } }));
+        await streamer.update([180, 0, 0], { generation: 1 });
+        expect(streamer.entries.get('far').level).toBe(LOAD_FULL);
+    });
+
+    it('demotes a full-resolution khet after the player walks beyond radius plus hysteresis', async () => {
+        const { streamer, distant, unloaded } = harness();
+        const khets = {
+            near: khetAt('near', 0, 0),
+            far: khetAt('far', 180, 0),
+            span: khetAt('span', 0, 220),
+        };
+        await streamer.begin({ khets, playerPosition: [0, 0, 0], generation: 1 });
+        await streamer.update([180, 0, 0], { generation: 1 });
+        expect(streamer.entries.get('far').level).toBe(LOAD_FULL);
+        await streamer.update([180, 0, 104], { generation: 1 });
+        expect(streamer.entries.get('far').level).toBe(LOAD_FULL);
+        distant.length = 0;
+        await streamer.update([0, 0, 0], { generation: 1 });
+        expect(unloaded).toContain('far');
+        expect(distant).toContainEqual(['far', LOAD_PROXY]);
+        expect(streamer.entries.get('far').level).toBe(LOAD_PROXY);
+        expect(streamer.entries.get('near').level).toBe(LOAD_FULL);
+    });
+
+    it('advances generation on begin so an earlier promotion cannot replace a resync', async () => {
+        let release;
+        const gate = new Promise((resolve) => { release = resolve; });
+        const streamer = new WorldLodStreamer({
+            loadFull: vi.fn(async (khetId) => {
+                if (khetId === 'far') await gate;
+                return { mesh: { khetId } };
+            }),
+            showDistant: vi.fn(async (khetId) => ({ mesh: { khetId } })),
+            unload: vi.fn(async () => {}),
+        });
+        const khets = {
+            near: khetAt('near', 0, 0),
+            far: khetAt('far', 180, 0),
+            span: khetAt('span', 0, 220),
+        };
+        await streamer.begin({ khets, playerPosition: [0, 0, 0], generation: 1 });
+        const pending = streamer.update([180, 0, 0], { generation: 1 });
+        await Promise.resolve();
+        const snap = await streamer.begin({ khets, playerPosition: [0, 0, 0], generation: 1 });
+        expect(snap.generation).toBeGreaterThan(1);
+        release();
+        await pending;
+        expect(streamer.entries.get('far').level).toBe(LOAD_PROXY);
+        expect(streamer.generation).toBe(snap.generation);
     });
 
     it('aborts in-flight work when the node generation changes', async () => {

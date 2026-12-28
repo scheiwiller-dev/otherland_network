@@ -80,8 +80,7 @@ export const signalingMethods = {
             if (parsed.type === 'peer-announce' && typeof parsed.peerId === 'string') {
                 const peerId = parsed.peerId;
                 if (typeof parsed.principal === 'string' && parsed.principal) {
-                    this.peerPrincipals.set(peerId, parsed.principal);
-                    this.peerLabels.set(peerId, parsed.principal);
+                    this.rememberPeerPrincipal(peerId, parsed.principal);
                 }
                 if (peerId === this.ownID || this.connectedPeers.has(peerId)) continue;
                 const conn = this.peer.connect(peerId);

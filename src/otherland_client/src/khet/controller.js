@@ -200,13 +200,21 @@ export const khetController = {
             return true; // Already has data
         }
 
-        // Try cache first
+        // Try cache first. LOD loads must use lodGltfData only — never a cached full GLB.
         const cachedKhet = await getFromCache(lod ? `${khetId}::lod` : khetId);
-        if (cachedKhet && (cachedKhet[dataKey] || cachedKhet.gltfData)) {
-            khet[dataKey] = cachedKhet[dataKey] || cachedKhet.gltfData;
+        if (cachedKhet && cachedKhet[dataKey]) {
+            khet[dataKey] = cachedKhet[dataKey];
             if (!lod) khet.textures = mergeCachedKhetAssets(khet, cachedKhet).textures;
             log.debug(`Loaded ${dataKey} for Khet ${khetId} from cache`);
             return true;
+        }
+        if (lod) {
+            const cachedFull = await getFromCache(khetId);
+            if (cachedFull?.lodGltfData) {
+                khet.lodGltfData = cachedFull.lodGltfData;
+                log.debug(`Loaded lodGltfData for Khet ${khetId} from full-asset cache`);
+                return true;
+            }
         }
         if (!lod) {
             const cachedFull = await getFromCache(khetId);

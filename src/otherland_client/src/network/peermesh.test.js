@@ -119,6 +119,9 @@ function resetOnline() {
     online.gltfDataResolvers = new Map();
     online.remoteAvatarQueue = new Map();
     online.latestPositions = new Map();
+    online.peerPrincipals = new Map();
+    online.peerLabels = new Map();
+    online.sessionPrincipals = null;
     online.khetQueue = [];
     online.currentKhetId = null;
     online.networkMode = false;

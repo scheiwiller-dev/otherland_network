@@ -106,6 +106,7 @@ async function queryPlayerPositions() {
             }
         });
         othersPresent = present.length > 0;
+        online.reconcileSessionPlayers?.(present);
         if (othersPresent) {
             await online.connectToNearbyPeers();
             await online.handleSignaling();
