@@ -1,5 +1,7 @@
-// Compact persistent interaction-state helpers for user_node.
-// Kept free of actor state so Motoko tests can cover query, role, rate, and cap logic.
+/// Compact persistent interaction-state helpers for UserNode.
+/// Rate limiting uses a per-caller token bucket (capacity 4, refill 1/s) so
+/// live interaction writes cannot burn unbounded update cycles.
+/// Kept free of actor state so Motoko tests can cover query, role, rate, and cap logic.
 
 import Principal "mo:core/Principal";
 import Map "mo:core/Map";

@@ -2,11 +2,11 @@ import Test "mo:test";
 import Principal "mo:core/Principal";
 import Text "mo:core/Text";
 import Int "mo:core/Int";
-import Types "../src/otherland_network/types";
-import Social "../src/otherland_network/social";
-import Presence "../src/otherland_network/presence";
-import OpenDirectory "../src/otherland_network/openDirectory";
-import Identity "../src/otherland_network/identity";
+import Types "../src/otherland_network/common/types";
+import Social "../src/otherland_network/common/social";
+import Presence "../src/otherland_network/common/presence";
+import OpenDirectory "../src/otherland_network/common/openDirectory";
+import Identity "../src/otherland_network/common/identity";
 
 Test.suite("Administrator Canister Tests", func() {
 
@@ -221,6 +221,39 @@ Test.suite("Administrator Canister Tests", func() {
     // before any principal parse, so a short name never traps.
     assert (Identity.principalFromTextSafe("Bob") == null);
     assert (Social.usernamesMatch("Bob", "bob"));
+  });
+
+  Test.test("Social - identifier, username, wasm, and friend caps stay bounded", func() {
+    assert (Social.identifierAllowed("Ada"));
+    assert (not Social.identifierAllowed(""));
+    assert (Social.usernameAllowed("Ada"));
+    assert (not Social.usernameAllowed("Al"));
+    assert (Social.wasmModuleAllowed(16));
+    assert (not Social.wasmModuleAllowed(0));
+    assert (not Social.wasmModuleAllowed(Social.MAX_WASM_BYTES + 1));
+    assert (Social.MAX_FRIENDS == 200);
+    assert (Social.MAX_PERSONAL_BLOCKS == 200);
+    assert (Social.inviteTokenAllowed("abc"));
+    assert (not Social.inviteTokenAllowed(""));
+  });
+
+  Test.test("Types - presence titles and finite world coordinates stay bounded", func() {
+    let world : Types.PresenceWorld = {
+      kind = #treehouse;
+      nodeId = null;
+      owner = null;
+      title = "TreeHouse";
+    };
+    assert (Types.presenceWorldAllowed(world));
+    var longTitle = "";
+    var i = 0;
+    while (i < 81) {
+      longTitle #= "x";
+      i += 1;
+    };
+    assert (not Types.presenceWorldAllowed({ world with title = longTitle }));
+    assert (Types.positionAllowed((1.0, 2.0, 3.0)));
+    assert (not Types.positionAllowed((1_000_001.0, 0.0, 0.0)));
   });
 
   Test.test("Text operations - should handle text", func() {

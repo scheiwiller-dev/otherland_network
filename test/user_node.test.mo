@@ -4,13 +4,14 @@ import Blob "mo:core/Blob";
 import Text "mo:core/Text";
 import Nat "mo:core/Nat";
 import Array "mo:core/Array";
-import Types "../src/otherland_network/types";
+import Types "../src/otherland_network/common/types";
 import Map "mo:core/Map";
-import Access "../src/otherland_network/access";
-import Presence "../src/otherland_network/presence";
-import Compare "../src/otherland_network/compare";
-import Identity "../src/otherland_network/identity";
-import WorldState "../src/otherland_network/worldState";
+import Access "../src/otherland_network/common/access";
+import Presence "../src/otherland_network/common/presence";
+import Compare "../src/otherland_network/common/compare";
+import Identity "../src/otherland_network/common/identity";
+import WorldState "../src/otherland_network/common/worldState";
+import Scene "../src/otherland_network/user_node/scene";
 
 Test.suite("User Node Canister Tests", func() {
 
@@ -535,6 +536,41 @@ Test.suite("User Node Canister Tests", func() {
     assert (Identity.canManageReaders(?owner, administrator, administrator));
     assert (not Identity.canManageReaders(?owner, administrator, stranger));
     assert (not Identity.canManageReaders(null, administrator, administrator));
+  });
+
+  Test.test("khet metadata bounds reject empty ids and non-finite poses", func() {
+    let khet : Types.KhetMetadata = {
+      khetId = "khet-1";
+      khetType = "SceneObject";
+      gltfDataSize = 16;
+      gltfDataRef = null;
+      position = (0.0, 0.0, 0.0);
+      originalSize = (1.0, 1.0, 1.0);
+      scale = (1.0, 1.0, 1.0);
+      rotation = null;
+      textures = null;
+      animations = null;
+      code = null;
+      hash = "hash-1";
+    };
+    assert (Types.khetMetadataAllowed(khet));
+    assert (not Types.khetMetadataAllowed({ khet with khetId = "" }));
+    assert (not Types.khetMetadataAllowed({ khet with hash = "" }));
+    assert (Types.MAX_KHETS == 512);
+    assert (Presence.MAX_SESSION_PLAYERS == 128);
+  });
+
+  Test.test("scene validators keep portal and screen collections bounded", func() {
+    switch (Scene.portalsAllowed([])) {
+      case (#ok(())) { assert true };
+      case (#err(_)) { assert false };
+    };
+    switch (Scene.screensAllowed([])) {
+      case (#ok(())) { assert true };
+      case (#err(_)) { assert false };
+    };
+    assert (Scene.screenUrlAllowed("https://example.com"));
+    assert (not Scene.screenUrlAllowed("javascript:alert(1)"));
   });
 
   Test.test("setUsername - same principal may keep an already registered name", func() {

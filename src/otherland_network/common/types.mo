@@ -1,13 +1,26 @@
-// types.mo - Shared types for Otherland Network
-// Import this in both administrator.mo and user_node.mo to avoid duplication
-
+/// Shared Candid-facing and stable-storage types for Administrator and UserNode.
+/// Optional fields and empty-store defaults exist so canister upgrades stay
+/// compatible with worlds saved before later scene features landed.
 import Principal "mo:core/Principal";
 import Text "mo:core/Text";
 import Nat "mo:core/Nat";
 import Int "mo:core/Int";
 import Float "mo:core/Float";
+import Blob "mo:core/Blob";
 
 module {
+  public let MAX_KHET_ID : Nat = 80;
+  public let MAX_KHET_TYPE : Nat = 40;
+  public let MAX_KHET_HASH : Nat = 128;
+  public let MAX_KHET_CODE : Nat = 16_384;
+  public let MAX_KHET_ANIMATIONS : Nat = 32;
+  public let MAX_KHET_TEXTURES : Nat = 16;
+  public let MAX_TEXTURE_NAME : Nat = 40;
+  public let MAX_TEXTURE_BYTES : Nat = 256_000;
+  public let MAX_KHETS : Nat = 512;
+  public let MAX_KHET_ACL : Nat = 50;
+  public let MAX_PRESENCE_TITLE : Nat = 80;
+  public let WORLD_COORD_LIMIT : Float = 1_000_000.0;
 
   public type Position = (Float, Float, Float);
   public type Size     = (Float, Float, Float);
@@ -432,6 +445,71 @@ module {
     meta.khetId.size() > 0 and meta.khetId.size() <= 80
       and meta.customLabel.size() <= 80
       and meta.folderId.size() <= 80
+  };
+
+  public func finiteFloat(value : Float) : Bool {
+    value == value and value <= WORLD_COORD_LIMIT and value >= -WORLD_COORD_LIMIT
+  };
+
+  public func positionAllowed(pos : Position) : Bool {
+    finiteFloat(pos.0) and finiteFloat(pos.1) and finiteFloat(pos.2)
+  };
+
+  public func rotationAllowed(rotation : Rotation) : Bool {
+    finiteFloat(rotation.0) and finiteFloat(rotation.1) and finiteFloat(rotation.2)
+  };
+
+  public func scaleAllowed(scale : Scale) : Bool {
+    finiteFloat(scale.0) and finiteFloat(scale.1) and finiteFloat(scale.2)
+  };
+
+  public func khetIdAllowed(khetId : Text) : Bool {
+    khetId.size() > 0 and khetId.size() <= MAX_KHET_ID
+  };
+
+  func texturesAllowed(textures : ?[(Text, Blob)]) : Bool {
+    switch (textures) {
+      case null { true };
+      case (?rows) {
+        if (rows.size() > MAX_KHET_TEXTURES) { return false };
+        for ((name, bytes) in rows.values()) {
+          if (name.size() == 0 or name.size() > MAX_TEXTURE_NAME) { return false };
+          if (bytes.size() > MAX_TEXTURE_BYTES) { return false };
+        };
+        true
+      };
+    }
+  };
+
+  func animationsAllowed(animations : ?[Text]) : Bool {
+    switch (animations) {
+      case null { true };
+      case (?names) {
+        if (names.size() > MAX_KHET_ANIMATIONS) { return false };
+        for (name in names.values()) {
+          if (name.size() == 0 or name.size() > MAX_KHET_ID) { return false };
+        };
+        true
+      };
+    }
+  };
+
+  /// Reject oversized or non-finite khet records before they enter stable storage.
+  public func khetMetadataAllowed(khet : KhetMetadata) : Bool {
+    khetIdAllowed(khet.khetId)
+      and khet.khetType.size() > 0 and khet.khetType.size() <= MAX_KHET_TYPE
+      and khet.hash.size() > 0 and khet.hash.size() <= MAX_KHET_HASH
+      and positionAllowed(khet.position)
+      and positionAllowed(khet.originalSize)
+      and scaleAllowed(khet.scale)
+      and (switch (khet.rotation) { case null { true }; case (?rotation) { rotationAllowed(rotation) } })
+      and texturesAllowed(khet.textures)
+      and animationsAllowed(khet.animations)
+      and (switch (khet.code) { case null { true }; case (?code) { code.size() <= MAX_KHET_CODE } })
+  };
+
+  public func presenceWorldAllowed(world : PresenceWorld) : Bool {
+    world.title.size() <= MAX_PRESENCE_TITLE
   };
 
 };

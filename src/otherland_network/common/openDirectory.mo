@@ -1,6 +1,6 @@
-// Open Directory Standard types and defaults.
-// Any canister that implements the query methods in docs/open-directory-standard.md
-// can serve as an alternative directory in the Otherland client.
+/// Open Directory Standard types and Otherland defaults.
+/// Any canister that implements the query methods in
+/// `docs/open-directory-standard.md` can serve as an alternative directory.
 
 import Principal "mo:core/Principal";
 import Text "mo:core/Text";

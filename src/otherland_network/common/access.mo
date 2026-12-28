@@ -1,4 +1,5 @@
-// Pure access-control helpers shared by user_node
+/// Pure owner / reader / writer / admin checks used by UserNode and its tests.
+/// These helpers never trap: missing owner or ACL rows simply deny access.
 import Principal "mo:core/Principal";
 import Map "mo:core/Map";
 import Option "mo:core/Option";

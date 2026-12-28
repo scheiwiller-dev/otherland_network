@@ -50,7 +50,7 @@ Returns one registered node when it exists and the caller may inspect it. Otherw
 
 ## Candid
 
-The canonical interface is in [`open-directory-standard.did`](./open-directory-standard.did). Motoko types live in `src/otherland_network/openDirectory.mo`.
+The canonical interface is in [`open-directory-standard.did`](./open-directory-standard.did). Motoko types live in `src/otherland_network/common/openDirectory.mo`.
 
 ```candid
 service : {
