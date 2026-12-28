@@ -275,18 +275,7 @@ class BehaviorRuntime {
         if (viewerState.sceneEditorActive) return;
         const avatar = avatarState.avatarMesh?.position;
         if (!avatar) return;
-        for (const behavior of this.behaviors.values()) {
-            if (behavior.type !== 'teleport_pad' || behavior.trigger !== 'step') continue;
-            const mesh = findKhetMesh(behavior.khetId);
-            if (!mesh) continue;
-            const near = avatar.distanceTo(mesh.position) < 1.1;
-            if (near && !this.stepArmed.has(behavior.khetId)) {
-                this.stepArmed.add(behavior.khetId);
-                this.trigger(behavior.khetId, { source: 'step' });
-            } else if (!near) {
-                this.stepArmed.delete(behavior.khetId);
-            }
-        }
+        // Step teleports are represented as proximity_enter interaction points.
     }
 
     broadcastState() {
@@ -306,8 +295,7 @@ class BehaviorRuntime {
                 this.stand();
             }
             if (key === 'e') {
-                const khetId = this.aimedBehavior() || this.nearbyBehavior();
-                if (khetId) this.trigger(khetId, { source: 'key' });
+                // Unified interaction points own the E trigger in live mode.
             }
         });
         viewerState.canvas?.addEventListener('click', (event) => {
@@ -320,32 +308,14 @@ class BehaviorRuntime {
                 ((event.clientX - rect.left) / rect.width) * 2 - 1,
                 -((event.clientY - rect.top) / rect.height) * 2 + 1,
             );
-            const raycaster = new THREE.Raycaster();
-            raycaster.setFromCamera(pointer, camera);
-            const meshes = sceneObjects.filter((obj) => this.behaviors.has(obj?.userData?.khetId));
-            const hits = raycaster.intersectObjects(meshes, true);
-            let current = hits[0]?.object;
-            while (current) {
-                if (current.userData?.khetId && this.behaviors.has(current.userData.khetId)) {
-                    this.trigger(current.userData.khetId, { source: 'click' });
-                    return;
-                }
-                current = current.parent;
-            }
+            // Click-to-use is routed through the unified interaction-point runtime.
         });
     }
 
     triggerFromRay(raycaster) {
-        const meshes = sceneObjects.filter((obj) => this.behaviors.has(obj?.userData?.khetId));
-        const hits = raycaster.intersectObjects(meshes, true);
-        let current = hits[0]?.object;
-        while (current) {
-            if (current.userData?.khetId && this.behaviors.has(current.userData.khetId)) {
-                return this.trigger(current.userData.khetId, { source: 'vr' });
-            }
-            current = current.parent;
-        }
-        return false;
+        return import('./interactions.js').then(({ interactionRuntime }) => (
+            interactionRuntime.triggerFromRay(raycaster)
+        )).catch(() => false);
     }
 }
 

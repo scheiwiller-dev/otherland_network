@@ -37,7 +37,7 @@ export function assembleKhet({
         textures,
         animations,
         code: code ? [code] : [],
-        supportedInteractions: ['editProperty'],
+        supportedInteractions: [],
         interactionPoints: [],
         hash,
         colliderMode,

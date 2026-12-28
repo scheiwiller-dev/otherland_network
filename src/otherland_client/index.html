@@ -846,6 +846,83 @@
                     </label>
                     <button type="button" id="scene-editor-object-label-apply">Apply Label</button>
                 </div>
+                <div id="scene-editor-interactions" class="environment-panel hidden" data-right-panel="properties" data-available="0">
+                    <div class="scene-panel-title">Interactions</div>
+                    <p id="scene-editor-interaction-empty" class="scene-editor-placeholder">No interaction points on this object.</p>
+                    <div id="scene-editor-interaction-body" class="hidden">
+                        <div id="scene-editor-interaction-list"></div>
+                        <button type="button" id="scene-editor-interaction-add">+ Add Interaction Point</button>
+                        <div id="scene-editor-interaction-form" class="hidden">
+                            <input type="hidden" id="scene-editor-interaction-id">
+                            <label>Label <input type="text" id="scene-editor-interaction-label" maxlength="80" placeholder="Open door"></label>
+                            <label>Offset X <input type="number" id="scene-editor-interaction-offset-x" step="0.05" value="0"></label>
+                            <label>Offset Y <input type="number" id="scene-editor-interaction-offset-y" step="0.05" value="1"></label>
+                            <label>Offset Z <input type="number" id="scene-editor-interaction-offset-z" step="0.05" value="0.45"></label>
+                            <label>Range <input type="number" id="scene-editor-interaction-range" min="0.5" max="15" step="0.1" value="2"></label>
+                            <label>Trigger
+                                <select id="scene-editor-interaction-trigger">
+                                    <option value="use">Use</option>
+                                    <option value="proximity_enter">Proximity Enter</option>
+                                    <option value="proximity_exit">Proximity Exit</option>
+                                </select>
+                            </label>
+                            <label>Action
+                                <select id="scene-editor-interaction-action-kind">
+                                    <option value="behavior">Built-in behavior</option>
+                                    <option value="emit">Emit event</option>
+                                    <option value="script">Script</option>
+                                </select>
+                            </label>
+                            <div data-interaction-kind="behavior">
+                                <label>Behavior
+                                    <select id="scene-editor-interaction-behavior-type">
+                                        <option value="door">Door</option>
+                                        <option value="light_switch">Light Switch</option>
+                                        <option value="seat">Seat</option>
+                                        <option value="teleport_pad">Teleport Pad</option>
+                                        <option value="info_sign">Info Sign</option>
+                                    </select>
+                                </label>
+                                <div data-interaction-behavior="door">
+                                    <label>Motion
+                                        <select id="scene-editor-interaction-door-motion">
+                                            <option value="swing">Swing</option>
+                                            <option value="slide">Slide</option>
+                                        </select>
+                                    </label>
+                                    <label>Auto-close ms <input type="number" id="scene-editor-interaction-autoclose" min="0" max="60000" step="100" value="0"></label>
+                                </div>
+                                <div data-interaction-behavior="light_switch">
+                                    <label>Light IDs <input type="text" id="scene-editor-interaction-light-ids" placeholder="light-a, light-b"></label>
+                                    <label>Light group <input type="text" id="scene-editor-interaction-light-group" maxlength="40"></label>
+                                </div>
+                                <div data-interaction-behavior="seat">
+                                    <label>Seat height <input type="number" id="scene-editor-interaction-seat-height" min="0.1" max="2" step="0.05" value="0.45"></label>
+                                    <label>Facing ° <input type="number" id="scene-editor-interaction-seat-facing" step="1" value="0"></label>
+                                </div>
+                                <div data-interaction-behavior="teleport_pad">
+                                    <label>Target X <input type="number" id="scene-editor-interaction-tp-x" step="0.1" value="0"></label>
+                                    <label>Target Y <input type="number" id="scene-editor-interaction-tp-y" step="0.1" value="0"></label>
+                                    <label>Target Z <input type="number" id="scene-editor-interaction-tp-z" step="0.1" value="2"></label>
+                                    <label>Target yaw ° <input type="number" id="scene-editor-interaction-tp-yaw" step="1" value="0"></label>
+                                </div>
+                                <div data-interaction-behavior="info_sign">
+                                    <label>Title <input type="text" id="scene-editor-interaction-title" maxlength="80"></label>
+                                    <label class="scene-editor-stacked-label">Text<textarea id="scene-editor-interaction-text" maxlength="400" rows="3"></textarea></label>
+                                </div>
+                            </div>
+                            <div data-interaction-kind="emit">
+                                <label>Event <input type="text" id="scene-editor-interaction-emit-event" maxlength="80" placeholder="toggle"></label>
+                                <label>Target object <input type="text" id="scene-editor-interaction-emit-target" maxlength="80" placeholder="Optional khet id"></label>
+                                <label>Target group <input type="text" id="scene-editor-interaction-emit-group" maxlength="40"></label>
+                            </div>
+                            <div data-interaction-kind="script">
+                                <label>Handler <input type="text" id="scene-editor-interaction-script-handler" maxlength="80" placeholder="Reserved for sandboxed scripts"></label>
+                            </div>
+                            <button type="button" id="scene-editor-interaction-remove">Remove</button>
+                        </div>
+                    </div>
+                </div>
                 <div id="scene-editor-screen" class="environment-panel hidden" data-right-panel="properties">
                     <div class="scene-panel-title">Screen / Portal</div>
                     <label>URL <input type="url" id="scene-editor-screen-url" placeholder="https://" autocomplete="off" spellcheck="false"></label>

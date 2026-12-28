@@ -23,7 +23,7 @@ describe('assembleKhet', () => {
             position: [0, 0.5, -4],
             hash: 'abc',
             code: [],
-            supportedInteractions: ['editProperty'],
+            supportedInteractions: [],
             colliderMode: 'auto',
         });
         expect(khet.gltfData).toBe(gltfData);

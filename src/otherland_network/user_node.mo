@@ -37,6 +37,7 @@ actor UserNode {
     type OutlinerFolder = Types.OutlinerFolder;
     type KhetSceneMeta = Types.KhetSceneMeta;
     type ObjectBehavior = Types.ObjectBehavior;
+    type InteractionPoint = Types.InteractionPoint;
     type PortalMetadata = Types.PortalMetadata;
     type AvatarPolicy = Types.AvatarPolicy;
     type StandardAvatar = Types.StandardAvatar;
@@ -67,6 +68,8 @@ actor UserNode {
     var atmosphereStore : ?AtmosphereConfig = null;
     var lightStore : [WorldLight] = [];
     var behaviorStore : [ObjectBehavior] = [];
+    // Empty default keeps existing worlds without interaction points compatible.
+    var interactionStore : [InteractionPoint] = [];
     var portalStore : [PortalMetadata] = [];
     // Null policy means defaults so upgraded nodes stay enterable.
     var avatarPolicyStore : ?AvatarPolicy = null;
@@ -788,7 +791,7 @@ actor UserNode {
                 if (canBuild(caller)) { 
                     khets.remove(Text.compare, khetId); 
                     pendingKhets.remove(Text.compare, khetId);
-                    khetSceneMetaStore := Array.filter<KhetSceneMeta>(khetSceneMetaStore, func(meta) { meta.khetId != khetId }); 
+                    khetSceneMetaStore := khetSceneMetaStore.filter(func(meta) { meta.khetId != khetId }); 
                 }; 
             }; 
             case null {}; 
@@ -1067,6 +1070,21 @@ actor UserNode {
             if (not behaviorAllowed(behavior)) { return #err("Invalid behavior") };
         };
         behaviorStore := behaviors;
+        #ok(())
+    };
+
+    public query ({ caller }) func getInteractionPoints() : async [InteractionPoint] {
+        if (not canReadWorld(caller)) { return [] };
+        interactionStore
+    };
+
+    public shared ({ caller }) func setInteractionPoints(points : [InteractionPoint]) : async Result.Result<(), Text> {
+        if (not canBuild(caller)) { return #err("Unauthorized") };
+        if (points.size() > 128) { return #err("Too many interaction points") };
+        for (point in points.values()) {
+            if (not Types.interactionPointAllowed(point)) { return #err("Invalid interaction point") };
+        };
+        interactionStore := points;
         #ok(())
     };
 

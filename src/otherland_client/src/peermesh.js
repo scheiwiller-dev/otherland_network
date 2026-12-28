@@ -155,6 +155,7 @@ export const online = {
     atmosphere: null,
     nodeConfig: null,
     behaviors: [],
+    interactions: [],
     portals: [],
     khetLoadingProgress: 0,
     khetLoadingGoal: 0,
@@ -455,6 +456,8 @@ export const online = {
         const behaviors = await import('./runtime/behaviors.js');
         conn.send({ type: 'behaviorlist', value: behaviors.behaviorRuntime.definitions() });
         conn.send({ type: 'behaviorstate', value: behaviors.behaviorRuntime.snapshotStates() });
+        const interactions = await import('./runtime/interactions.js');
+        conn.send({ type: 'interactionlist', value: interactions.interactionRuntime.definitions() });
         import('./worldRuntime.js').then(({ currentLifecycle }) => {
             conn.send({ type: 'world-lifecycle', value: currentLifecycle() });
         }).catch(() => {});
@@ -725,6 +728,15 @@ export const online = {
                         this.behaviors = Array.isArray(data.value) ? data.value : [];
                         import('./runtime/behaviors.js').then(({ behaviorRuntime }) => {
                             behaviorRuntime.replaceAll(this.behaviors);
+                        }).catch(() => {});
+                    }
+                    break;
+
+                case "interactionlist":
+                    if (this.isJoined) {
+                        this.interactions = Array.isArray(data.value) ? data.value : [];
+                        import('./runtime/interactions.js').then(({ interactionRuntime }) => {
+                            interactionRuntime.replaceAll(this.interactions);
                         }).catch(() => {});
                     }
                     break;

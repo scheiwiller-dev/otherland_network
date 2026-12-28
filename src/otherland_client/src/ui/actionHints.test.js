@@ -29,7 +29,10 @@ describe('contextual live action hints', () => {
 
     it('falls back to pickup/place and exposes the live key legend', () => {
         expect(resolveActionHint({ holdingObject: true }).text).toBe('[F] Place object');
-        expect(resolveActionHint({ interaction: { action: 'pickupObject' } }).text).toBe('[F] pickupObject');
+        expect(resolveActionHint({ interaction: { label: 'Open door' } }).text).toBe('[E] Open door');
+        expect(resolveActionHint({
+            interaction: { readOnly: true, text: 'Guests can look around, but cannot use world interactions.' },
+        }).kind).toBe('interaction-readonly');
         expect(resolveActionHint({})).toBeNull();
         expect(LIVE_KEY_LEGEND).toContain('[Tab] Chat');
         expect(LIVE_KEY_LEGEND).toContain('[,/.] Map Zoom');

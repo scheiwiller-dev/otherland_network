@@ -7,6 +7,7 @@ const SCREENS_KEY = 'treehouseScreens';
 const LIFECYCLE_KEY = 'treehouseWorldLifecycle';
 const LIGHTS_KEY = 'treehouseLights';
 const BEHAVIORS_KEY = 'treehouseBehaviors';
+const INTERACTIONS_KEY = 'treehouseInteractions';
 const AVATAR_POLICY_KEY = 'treehouseAvatarPolicy';
 const STANDARD_AVATARS_KEY = 'treehouseStandardAvatars';
 const OUTLINER_FOLDERS_KEY = 'treehouseOutlinerFolders';
@@ -146,6 +147,25 @@ export function loadTreehouseBehaviors(storage = globalThis.localStorage) {
 export function saveTreehouseBehaviors(behaviors, storage = globalThis.localStorage) {
     if (!storage || typeof storage.setItem !== 'function') return;
     storage.setItem(BEHAVIORS_KEY, JSON.stringify(Array.isArray(behaviors) ? behaviors : []));
+}
+
+/** Read TreeHouse unified interaction-point metadata. */
+export function loadTreehouseInteractions(storage = globalThis.localStorage) {
+    if (!storage || typeof storage.getItem !== 'function') return [];
+    const saved = storage.getItem(INTERACTIONS_KEY);
+    if (!saved) return [];
+    try {
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+/** Persist TreeHouse unified interaction-point metadata. */
+export function saveTreehouseInteractions(points, storage = globalThis.localStorage) {
+    if (!storage || typeof storage.setItem !== 'function') return;
+    storage.setItem(INTERACTIONS_KEY, JSON.stringify(Array.isArray(points) ? points : []));
 }
 
 /** Read TreeHouse avatar policy. Missing values use allow_custom + viewer-only. */

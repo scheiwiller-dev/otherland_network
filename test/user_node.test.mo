@@ -53,6 +53,40 @@ Test.suite("User Node Canister Tests", func() {
     assert (behavior.kind == "door");
   });
 
+  Test.test("Types - interaction points validate and stay upgrade-safe", func() {
+    let point : Types.InteractionPoint = {
+      id = "ip-door";
+      khetId = "door-1";
+      prompt = "Open door";
+      localOffset = (0.0, 1.0, 0.45);
+      range = 2.0;
+      trigger = "use";
+      actionKind = "behavior";
+      behaviorType = "door";
+      doorMotion = "swing";
+      autoCloseMs = 0.0;
+      lightIds = [];
+      lightGroup = "";
+      seatHeight = 0.45;
+      seatFacing = 0.0;
+      targetPosition = (0.0, 0.0, 2.0);
+      targetRotation = (0.0, 0.0, 0.0);
+      title = "";
+      body = "";
+      behaviorTrigger = "click";
+      targetKhetId = "";
+      targetGroup = "";
+      event = "";
+      handler = "";
+      payloadJson = "";
+    };
+    assert (Types.interactionPointAllowed(point));
+    assert (not Types.interactionPointAllowed({ point with trigger = "click" }));
+    assert (not Types.interactionPointAllowed({ point with actionKind = "legacy" }));
+    assert (Types.interactionPointAllowed({ point with actionKind = "emit"; event = "toggle" }));
+    assert (Types.interactionPointAllowed({ point with actionKind = "script"; handler = "wave" }));
+  });
+
   Test.test("Types - avatar policy defaults stay backwards compatible", func() {
     let policy = Types.defaultAvatarPolicy();
     assert (policy.mode == "allow_custom");

@@ -40,6 +40,7 @@ vi.mock('../runtime/portals.js', () => ({ portalRuntime: { manager: { clear() {}
 vi.mock('../runtime/screens.js', () => ({ screenRuntime: { manager: { clear() {} }, syncWorld: vi.fn() } }));
 vi.mock('../runtime/worldLights.js', () => ({ worldLightRuntime: { manager: { clear() {} }, syncWorld: vi.fn() } }));
 vi.mock('../runtime/behaviors.js', () => ({ syncBehaviorsForWorld: vi.fn() }));
+vi.mock('../runtime/interactions.js', () => ({ syncInteractionsForWorld: vi.fn() }));
 vi.mock('../runtime/instancing.js', () => ({ rebuildWorldBatches: vi.fn() }));
 vi.mock('../runtime/atmospherePersist.js', () => ({ loadAtmosphereForNode: vi.fn(async () => ({})) }));
 vi.mock('../runtime/peerSync.js', () => ({ peerSync: { unbind() {}, onWorldReload() {} } }));

@@ -10,7 +10,6 @@ export const LIVE_KEY_LEGEND = '[Tab] Chat · [P] Portal · [,/.] Map Zoom';
 const BEHAVIOR_RANGE = 3.2;
 const PORTAL_DOOR_RANGE = 2.4;
 const MOBILE_PORTAL_RANGE = 2.8;
-const INTERACTION_RANGE = 1.0;
 
 export function behaviorHintLabel(behavior, state = {}) {
     const type = behavior?.type || '';
@@ -49,8 +48,14 @@ export function resolveActionHint({
         return { text: '[F] Place object', kind: 'place' };
     }
     if (interaction) {
-        const action = interaction.action || interaction.label || 'Interact';
-        return { text: `[F] ${action}`, kind: 'interaction' };
+        if (interaction.readOnly) {
+            return {
+                text: interaction.text || 'Guests can look around, but cannot use world interactions.',
+                kind: 'interaction-readonly',
+            };
+        }
+        const action = interaction.label || interaction.action || 'Interact';
+        return { text: `[E] ${action}`, kind: 'interaction' };
     }
     return null;
 }
@@ -115,34 +120,6 @@ function nearestPortals(manager, position) {
         }
     }
     return { door, mobile };
-}
-
-function nearestInteraction(position) {
-    if (!position) return null;
-    let closest = null;
-    let minDistance = INTERACTION_RANGE;
-    for (const obj of sceneObjects) {
-        const points = obj?.userData?.interactionPoints;
-        if (!Array.isArray(points)) continue;
-        for (const point of points) {
-            if (!point?.position) continue;
-            const world = {
-                x: Number(point.position[0]) || 0,
-                y: Number(point.position[1]) || 0,
-                z: Number(point.position[2]) || 0,
-            };
-            const dist = Math.hypot(
-                (position.x || 0) - world.x,
-                (position.y || 0) - world.y,
-                (position.z || 0) - world.z,
-            );
-            if (dist < minDistance) {
-                closest = point;
-                minDistance = dist;
-            }
-        }
-    }
-    return closest;
 }
 
 let toastUntil = 0;
@@ -216,13 +193,24 @@ export async function updateActionHints() {
 
     const nearbyBehavior = nearestBehavior(behaviorRuntime, position);
     const portals = nearestPortals(portalRuntime?.manager, position);
+    let interactionHint = null;
+    try {
+        const { hintForActiveInteraction } = await import('../runtime/interactions.js');
+        interactionHint = hintForActiveInteraction();
+    } catch { /* hints still resolve portals and seats */ }
     const hint = resolveActionHint({
         seated: Boolean(behaviorRuntime?.seatedKhetId),
-        behavior: nearbyBehavior?.behavior || null,
+        behavior: interactionHint ? null : nearbyBehavior?.behavior || null,
         behaviorState: nearbyBehavior?.state || null,
         portalDoor: portals.door,
         mobilePortal: portals.mobile,
-        interaction: nearestInteraction(position),
+        interaction: interactionHint
+            ? {
+                label: interactionHint.point?.label,
+                readOnly: interactionHint.kind === 'interaction-readonly',
+                text: interactionHint.text,
+            }
+            : null,
         holdingObject: Boolean(avatarState.hasObjectPickedUp),
     });
     renderActionHint(hint);
