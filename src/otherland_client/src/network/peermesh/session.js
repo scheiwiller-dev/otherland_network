@@ -19,6 +19,80 @@ export const sessionMethods = {
         return this.connectedPeers.has(needle) ? needle : null;
     },
 
+    identityForPeer(peerId) {
+        const id = String(peerId || '');
+        if (!id) return '';
+        return this.peerPrincipals.get(id) || id;
+    },
+
+    rememberPeerPrincipal(peerId, principal, label = '') {
+        const id = String(peerId || '');
+        const principalText = String(principal || '');
+        if (!id || !principalText) return;
+        this.peerPrincipals.set(id, principalText);
+        this.peerLabels.set(id, label || principalText);
+        if (id !== principalText && this.latestPositions.has(principalText) && !this.latestPositions.has(id)) {
+            this.latestPositions.set(id, this.latestPositions.get(principalText));
+        }
+        if (id !== principalText) this.latestPositions.delete(principalText);
+        if (id !== principalText && this.remoteAvatars.has(principalText) && !this.remoteAvatars.has(id)) {
+            this.remoteAvatars.set(id, this.remoteAvatars.get(principalText));
+            this.remoteAvatars.delete(principalText);
+        }
+    },
+
+    dropPeerPresence(peerId) {
+        const id = String(peerId || '');
+        if (!id) return;
+        const identity = this.identityForPeer(id);
+        this.latestPositions.delete(id);
+        this.peerLabels.delete(id);
+        this.remoteAvatarQueue.delete(id);
+        const remote = this.remoteAvatars.get(id);
+        if (remote?.mesh && viewerState.scene) viewerState.scene.remove(remote.mesh);
+        this.remoteAvatars.delete(id);
+        const stillMapped = [...this.peerPrincipals.entries()].some(([otherId, principal]) => (
+            otherId !== id && principal === identity
+        ));
+        this.peerPrincipals.delete(id);
+        if (identity && identity !== id && !stillMapped) {
+            this.latestPositions.delete(identity);
+            this.peerLabels.delete(identity);
+            this.remoteAvatars.delete(identity);
+        }
+    },
+
+    /**
+     * Drop peers that are no longer in the node session, even if WebRTC never closed.
+     * `presentPrincipals` is the live remote player list from the canister.
+     */
+    reconcileSessionPlayers(presentPrincipals = []) {
+        const active = new Set((presentPrincipals || []).map((value) => String(value || '')).filter(Boolean));
+        this.sessionPrincipals = active;
+        const knownIds = new Set([
+            ...this.latestPositions.keys(),
+            ...this.connectedPeers.keys(),
+            ...this.remoteAvatars.keys(),
+            ...this.peerPrincipals.keys(),
+            ...this.peerLabels.keys(),
+        ]);
+        for (const id of knownIds) {
+            const identity = this.identityForPeer(id);
+            if (active.has(identity) || active.has(id)) continue;
+            if (this.connectedPeers.has(id)) {
+                const conn = this.connectedPeers.get(id);
+                try { conn?.close?.(); } catch { /* already closed */ }
+                this.removeConnection(id, conn);
+            }
+            this.dropPeerPresence(id);
+        }
+        for (const principal of active) {
+            const peerId = this.peerIdForPrincipal(principal);
+            if (peerId && peerId !== principal) this.rememberPeerPrincipal(peerId, principal);
+        }
+        return active;
+    },
+
     sendDm(targetPeerId, value) {
         this.send('dm', value, targetPeerId);
     },
@@ -54,6 +128,10 @@ export const sessionMethods = {
         this.connectedPeers.clear();
         this.remoteAvatars.clear();
         this.remoteAvatarQueue.clear();
+        this.latestPositions.clear();
+        this.peerPrincipals.clear();
+        this.peerLabels.clear();
+        this.sessionPrincipals = null;
         if (this.peerOpenTimer) {
             clearTimeout(this.peerOpenTimer);
             this.peerOpenTimer = null;

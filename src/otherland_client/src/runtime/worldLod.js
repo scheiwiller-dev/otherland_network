@@ -163,6 +163,7 @@ export class WorldLodStreamer {
         this.largeWorld = false;
         this.entries = new Map();
         this.promoting = new Set();
+        this.demoting = new Set();
         this.khets = {};
     }
 
@@ -174,6 +175,7 @@ export class WorldLodStreamer {
         this.aborted = true;
         this.generation += 1;
         this.promoting.clear();
+        this.demoting.clear();
         this.entries.clear();
         this.khets = {};
         this.largeWorld = false;
@@ -195,10 +197,15 @@ export class WorldLodStreamer {
         forceFull = false,
     } = {}) {
         this.aborted = false;
-        this.generation = generation;
+        const incoming = Number(generation);
+        this.generation = Number.isFinite(incoming) && incoming > this.generation
+            ? incoming
+            : this.generation + 1;
+        generation = this.generation;
         this.khets = khets || {};
         this.entries.clear();
         this.promoting.clear();
+        this.demoting.clear();
         const list = Object.values(this.khets).filter((khet) => khet && khet.khetType !== 'Avatar');
         this.largeWorld = isLargeWorld(list);
         const plan = partitionKhetsForLoad(list, playerPosition, {
@@ -235,6 +242,7 @@ export class WorldLodStreamer {
     async update(playerPosition, { generation = this.generation, forceFull = false } = {}) {
         if (this.stale(generation) || !this.largeWorld) return this.snapshot();
         const promotions = [];
+        const demotions = [];
         for (const [khetId, entry] of this.entries) {
             const khet = this.khets[khetId];
             if (!khet) continue;
@@ -248,27 +256,45 @@ export class WorldLodStreamer {
             });
             if (wantFull && !currentlyFull && !this.promoting.has(khetId)) {
                 promotions.push(khetId);
+            } else if (!wantFull && currentlyFull && !forceFull && !this.demoting.has(khetId)) {
+                demotions.push(khetId);
             }
         }
         for (const khetId of promotions) {
             if (this.stale(generation)) return this.snapshot();
             await this.promote(khetId, generation);
         }
+        for (const khetId of demotions) {
+            if (this.stale(generation)) return this.snapshot();
+            await this.demote(khetId, generation);
+        }
         return this.snapshot();
     }
 
+    loadedMesh(result) {
+        return Boolean(result && result.mesh);
+    }
+
     async promote(khetId, generation = this.generation) {
-        if (this.stale(generation) || this.promoting.has(khetId)) return false;
+        if (this.stale(generation) || this.promoting.has(khetId) || this.demoting.has(khetId)) return false;
         const entry = this.entries.get(khetId);
         if (!entry || entry.level === LOAD_FULL) return false;
         this.promoting.add(khetId);
         this.report('promote', 0, 1, khetId);
         try {
-            await this.unload?.(khetId, { generation, keepCatalogue: true });
-            if (this.stale(generation)) return false;
-            await this.loadFull?.(khetId, { generation });
+            let loaded = null;
+            try {
+                loaded = await this.loadFull?.(khetId, { generation });
+            } catch {
+                loaded = null;
+            }
             if (this.stale(generation)) {
-                await this.unload?.(khetId, { generation, keepCatalogue: true });
+                if (this.loadedMesh(loaded)) {
+                    await this.unload?.(khetId, { generation, keepCatalogue: true });
+                }
+                return false;
+            }
+            if (!this.loadedMesh(loaded)) {
                 return false;
             }
             this.entries.set(khetId, { level: LOAD_FULL, distance: entry.distance });
@@ -276,6 +302,33 @@ export class WorldLodStreamer {
             return true;
         } finally {
             this.promoting.delete(khetId);
+        }
+    }
+
+    async demote(khetId, generation = this.generation) {
+        if (this.stale(generation) || this.demoting.has(khetId) || this.promoting.has(khetId)) return false;
+        const entry = this.entries.get(khetId);
+        if (!entry || entry.level !== LOAD_FULL) return false;
+        const khet = this.khets[khetId];
+        if (!khet) return false;
+        const level = distantRepresentation(khet);
+        this.demoting.add(khetId);
+        this.report('demote', 0, 1, khetId);
+        try {
+            await this.unload?.(khetId, { generation, keepCatalogue: true });
+            if (this.stale(generation)) return false;
+            let shown = null;
+            try {
+                shown = await this.showDistant?.(khetId, { generation, level });
+            } catch {
+                shown = null;
+            }
+            if (this.stale(generation)) return false;
+            this.entries.set(khetId, { level, distance: entry.distance });
+            this.report('demote', 1, 1, khetId);
+            return Boolean(shown?.mesh) || shown == null;
+        } finally {
+            this.demoting.delete(khetId);
         }
     }
 

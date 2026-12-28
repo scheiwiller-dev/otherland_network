@@ -67,6 +67,7 @@ export const online = {
     peerPrincipals: new Map(),
     peerLabels: new Map(),
     friendPrincipals: new Set(),
+    sessionPrincipals: null,
     khetQueue: [],
     currentKhetId: null,
     networkMode: false,

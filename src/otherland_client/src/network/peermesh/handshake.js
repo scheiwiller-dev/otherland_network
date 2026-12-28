@@ -143,6 +143,7 @@ export const handshakeMethods = {
         if (remote && remote.mesh) viewerState.scene.remove(remote.mesh);
         this.remoteAvatars.delete(peerId);
         this.remoteAvatarQueue.delete(peerId);
+        this.dropPeerPresence?.(peerId);
         log.debug(`Disconnected from ${peerId}`);
         if (meshContext.announcedPeers.has(peerId)) {
             meshContext.announcedPeers.delete(peerId);
