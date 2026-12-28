@@ -1,4 +1,4 @@
-// Open Directory Standard v1.0.0
+// Open Directory Standard v1.1.0
 // Discovery and listing methods are query calls and cost 0 cycles.
 
 type DirectoryCapabilities = record {
@@ -22,8 +22,16 @@ type DirectoryNode = record {
   title : opt text;
 };
 
+type DirectoryPage = record {
+  items : vec DirectoryNode;
+  total : nat;
+  offset : nat;
+  limit : nat;
+  hasMore : bool;
+};
+
 service : {
   getDirectoryInfo : () -> (DirectoryInfo) query;
-  listNodes : () -> (vec DirectoryNode) query;
+  listNodes : (offset : nat, limit : nat) -> (DirectoryPage) query;
   getNode : (canisterId : principal) -> (opt DirectoryNode) query;
 };

@@ -45,7 +45,7 @@ describe('khet chunk helpers', () => {
     });
 
     it('uploads chunks and reports progress', async () => {
-        const storeBlobChunk = vi.fn(async () => {});
+        const storeBlobChunk = vi.fn(async () => ({ ok: null }));
         const data = new Uint8Array(5);
         const onProgress = vi.fn();
         const result = await uploadBlobChunks({
@@ -64,7 +64,7 @@ describe('khet chunk helpers', () => {
     it('retries a transient storeBlobChunk failure', async () => {
         const storeBlobChunk = vi.fn()
             .mockRejectedValueOnce(new Error('Failed to fetch'))
-            .mockResolvedValueOnce(undefined);
+            .mockResolvedValueOnce({ ok: null });
         await uploadBlobChunks({
             actor: { storeBlobChunk },
             blobId: 'blob-3',
@@ -73,5 +73,17 @@ describe('khet chunk helpers', () => {
             retry: { attempts: 3, sleep: async () => {} },
         });
         expect(storeBlobChunk).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not retry a permanent unauthorized storeBlobChunk Result', async () => {
+        const storeBlobChunk = vi.fn(async () => ({ err: { unauthorized: null } }));
+        await expect(uploadBlobChunks({
+            actor: { storeBlobChunk },
+            blobId: 'blob-4',
+            data: new Uint8Array([1]),
+            chunkSize: 10,
+            retry: { attempts: 4, sleep: async () => {} },
+        })).rejects.toThrow(/not allowed/);
+        expect(storeBlobChunk).toHaveBeenCalledTimes(1);
     });
 });

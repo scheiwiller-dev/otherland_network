@@ -3,6 +3,8 @@
  * Permanent auth, permission, and validation errors are never retried.
  */
 
+import { isPermanentNodeError, nodeErrorKey, nodeErrorMessage } from './nodeResult.js';
+
 export const DEFAULT_RETRY_ATTEMPTS = 4;
 export const DEFAULT_RETRY_BASE_MS = 250;
 export const DEFAULT_RETRY_MAX_MS = 4000;
@@ -44,6 +46,8 @@ const PERMANENT_HINTS = [
     /no longer have access/i,
     /maintenance/i,
     /closed/i,
+    /limit reached/i,
+    /not found/i,
 ];
 
 /** Best-effort message from an Error, canister Result, or string. */
@@ -52,7 +56,9 @@ export function errorMessage(error) {
     if (typeof error === 'string') return error;
     if (typeof error === 'object') {
         if (typeof error.err === 'string') return error.err;
+        if (error.err && typeof error.err === 'object') return nodeErrorMessage(error.err);
         if (typeof error.message === 'string' && error.message) return error.message;
+        if (nodeErrorKey(error)) return nodeErrorMessage(error);
         if (typeof error.reason === 'string') return error.reason;
     }
     return String(error);
@@ -68,6 +74,7 @@ export function isCanisterErr(result) {
  */
 export function isPermanentError(error) {
     if (error && typeof error === 'object' && error.permanent === true) return true;
+    if (error && typeof error === 'object' && isPermanentNodeError(error.nodeError || error.err)) return true;
     const message = errorMessage(error);
     if (!message) return false;
     if (TRANSIENT_HINTS.some((pattern) => pattern.test(message))) return false;

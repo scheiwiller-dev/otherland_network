@@ -8,8 +8,14 @@ import {
     httpAgentOptions,
     withTimeout,
 } from '../../network/network.js';
+import {
+    DIRECTORY_PAGE_SIZE,
+    fetchAllDirectoryPages,
+    isDirectoryPage,
+    normalizeDirectoryPage,
+} from './directoryPage.js';
 
-export const OPEN_DIRECTORY_PROTOCOL_VERSION = '1.0.0';
+export const OPEN_DIRECTORY_PROTOCOL_VERSION = '1.1.0';
 export const DIRECTORY_UNREACHABLE = 'Directory is unreachable';
 
 export const MINIMAL_DIRECTORY_CAPABILITIES = Object.freeze({
@@ -44,13 +50,26 @@ export function openDirectoryIdlFactory({ IDL }) {
         username: IDL.Text,
         title: IDL.Opt(IDL.Text),
     });
+    const DirectoryPage = IDL.Record({
+        items: IDL.Vec(DirectoryNode),
+        total: IDL.Nat,
+        offset: IDL.Nat,
+        limit: IDL.Nat,
+        hasMore: IDL.Bool,
+    });
     return IDL.Service({
         getDirectoryInfo: IDL.Func([], [DirectoryInfo], ['query']),
-        listNodes: IDL.Func([], [IDL.Vec(DirectoryNode)], ['query']),
+        listNodes: IDL.Func([IDL.Nat, IDL.Nat], [DirectoryPage], ['query']),
         getNode: IDL.Func([IDL.Principal], [IDL.Opt(DirectoryNode)], ['query']),
         getAccessibleCanisters: IDL.Func(
-            [],
-            [IDL.Vec(IDL.Tuple(IDL.Principal, IDL.Principal, IDL.Bool))],
+            [IDL.Nat, IDL.Nat],
+            [IDL.Record({
+                items: IDL.Vec(IDL.Tuple(IDL.Principal, IDL.Principal, IDL.Bool)),
+                total: IDL.Nat,
+                offset: IDL.Nat,
+                limit: IDL.Nat,
+                hasMore: IDL.Bool,
+            })],
             ['query'],
         ),
     });
@@ -110,6 +129,7 @@ export function normalizeDirectoryNode(entry) {
             username: owner,
             cycles: null,
             title: '',
+            autoUpgrade: false,
         };
     }
     const canisterId = principalText(entry.canisterId);
@@ -122,6 +142,7 @@ export function normalizeDirectoryNode(entry) {
         username: String(entry.username || owner || ''),
         cycles: optionalNat(entry.cycles),
         title: optionalText(entry.title),
+        autoUpgrade: Boolean(entry.autoUpgrade),
     };
 }
 
@@ -168,7 +189,11 @@ export async function fetchDirectoryInfo(actor, fallbackName = '') {
         return normalizeDirectoryInfo(info, fallbackName);
     } catch (error) {
         if (typeof actor?.getAccessibleCanisters === 'function') {
-            await callQuery(actor, 'getAccessibleCanisters');
+            try {
+                await callQuery(actor, 'getAccessibleCanisters', [0, 20]);
+            } catch {
+                await callQuery(actor, 'getAccessibleCanisters');
+            }
             return {
                 name: fallbackName || 'Directory',
                 description: '',
@@ -181,14 +206,28 @@ export async function fetchDirectoryInfo(actor, fallbackName = '') {
     }
 }
 
+async function listNodesPage(actor, offset, limit) {
+    try {
+        return await callQuery(actor, 'listNodes', [offset, limit]);
+    } catch (paginatedError) {
+        try {
+            return await callQuery(actor, 'listNodes');
+        } catch {
+            throw paginatedError;
+        }
+    }
+}
+
 /**
  * List nodes from a directory actor.
  * Prefers Open Directory Standard `listNodes()`, then administrator-compatible queries.
+ * Walks every page so search and owned-node lookup still see the full directory.
  */
 export async function listDirectoryNodes(actor) {
     if (typeof actor?.listNodes === 'function') {
         try {
-            return normalizeDirectoryNodes(await callQuery(actor, 'listNodes'));
+            const rows = await fetchAllDirectoryPages((offset, limit) => listNodesPage(actor, offset, limit));
+            return normalizeDirectoryNodes(isDirectoryPage(rows) ? rows.items : rows);
         } catch (error) {
             if (typeof actor.getAccessibleCanisters !== 'function'
                 && typeof actor.getAccessibleCanistersWithDetails !== 'function') {
@@ -197,12 +236,33 @@ export async function listDirectoryNodes(actor) {
         }
     }
     if (typeof actor?.getAccessibleCanistersWithDetails === 'function') {
-        return normalizeDirectoryNodes(await callQuery(actor, 'getAccessibleCanistersWithDetails'));
+        const rows = await fetchAllDirectoryPages((offset, limit) => (
+            callQuery(actor, 'getAccessibleCanistersWithDetails', [offset, limit])
+        ));
+        return normalizeDirectoryNodes(isDirectoryPage(rows) ? rows.items : rows);
     }
     if (typeof actor?.getAccessibleCanisters === 'function') {
-        return normalizeDirectoryNodes(await callQuery(actor, 'getAccessibleCanisters'));
+        try {
+            const rows = await fetchAllDirectoryPages((offset, limit) => (
+                callQuery(actor, 'getAccessibleCanisters', [offset, limit])
+            ));
+            return normalizeDirectoryNodes(isDirectoryPage(rows) ? rows.items : rows);
+        } catch {
+            return normalizeDirectoryNodes(await callQuery(actor, 'getAccessibleCanisters'));
+        }
     }
     throw new Error('This canister does not implement the Open Directory Standard.');
+}
+
+export async function listDirectoryNodesPage(actor, offset = 0, limit = DIRECTORY_PAGE_SIZE) {
+    if (typeof actor?.listNodes === 'function') {
+        const raw = await listNodesPage(actor, offset, limit);
+        const page = normalizeDirectoryPage(raw, { offset, limit });
+        return { ...page, items: normalizeDirectoryNodes(page.items) };
+    }
+    const all = await listDirectoryNodes(actor);
+    const page = normalizeDirectoryPage(all, { offset, limit });
+    return { ...page, items: page.items };
 }
 
 export async function inspectDirectoryNode(actor, canisterId) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyUsername } from '../identity/usernameSync.js';
-import { ownedCanisterIds, ownNodeId } from './ownedNodes.js';
+import { applyOwnNodeCycles, ownedCanisterIds, ownNodeId } from './ownedNodes.js';
 
 describe('owned node selection', () => {
     it('keeps only canisters owned by the signed-in principal', () => {
@@ -12,6 +12,17 @@ describe('owned node selection', () => {
         expect(ownedCanisterIds(nodes, 'player-2')).toEqual(['aaaaa-aa', 'ccccc-cc']);
         expect(ownedCanisterIds(nodes, 'nobody')).toEqual([]);
         expect(ownNodeId([])).toBeNull();
+    });
+
+    it('shows cycle balances only for nodes owned by the signed-in principal', () => {
+        const nodes = [
+            { canisterId: 'aaaaa-aa', owner: 'player-2', cycles: null },
+            { canisterId: 'bbbbb-bb', owner: 'someone-else', cycles: 9n },
+        ];
+        expect(applyOwnNodeCycles(nodes, 'player-2', 42n)).toEqual([
+            { canisterId: 'aaaaa-aa', owner: 'player-2', cycles: 42n },
+            { canisterId: 'bbbbb-bb', owner: 'someone-else', cycles: null },
+        ]);
     });
 
     it('saves a username locally when the user owns no node', async () => {
