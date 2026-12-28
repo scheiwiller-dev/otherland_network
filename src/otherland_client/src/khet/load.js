@@ -71,27 +71,15 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
         applyKhetPoseDefaults(khet);
         if (!khet.gltfData) {
 
-            const downloadContainer = typeof document !== 'undefined'
-                ? document.getElementById('download-container')
-                : null;
-            const downloadBar = typeof document !== 'undefined'
-                ? document.getElementById('download-bar')
-                : null;
-            if (downloadContainer) downloadContainer.style.display = 'block';
             showTopBarProgress({ id: 'khet-download', label: 'Downloading asset…' });
             log.debug(`Fetching gltfData for Khet ${khetId}`);
             const success = await khetController.fetchGltfDataForKhet(khetId);
             if (!success || !khet.gltfData) {
                 log.error(`Failed to fetch gltfData for Khet ${khetId}`);
-                if (downloadBar) downloadBar.innerHTML = 'Error Downloading Asset';
                 clearTopBarProgress('khet-download');
                 showTopBarError('Error downloading asset.');
-                setTimeout(() => {
-                    if (downloadContainer) downloadContainer.style.display = 'none';
-                }, 5000);
                 return result;
             }
-            if (downloadContainer) downloadContainer.style.display = 'none';
             clearTopBarProgress('khet-download');
         }
 

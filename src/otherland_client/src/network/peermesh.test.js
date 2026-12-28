@@ -76,6 +76,7 @@ vi.mock('../ui/dialogs.js', () => ({
 
 import { online } from './peermesh.js';
 import { nodeSettings } from '../runtime/nodeState.js';
+import { currentTopBarStatus, resetTopBarStatus } from '../ui/topBarStatus.js';
 
 const HOST_ID = 'host-peer';
 const GUEST_ID = 'guest-peer';
@@ -83,8 +84,6 @@ const GUEST_ID = 'guest-peer';
 function installDom() {
     const elements = {
         'enter-treehouse-btn': { disabled: false },
-        'download-container': { style: { display: 'none' } },
-        'download-bar': { innerText: '' },
         'peerid-display': { textContent: '' },
     };
     globalThis.document = {
@@ -145,6 +144,7 @@ async function finishOutgoingJoin(peer) {
 describe('TreeHouse invite join handshake', () => {
     beforeEach(() => {
         installDom();
+        resetTopBarStatus();
         resetOnline();
         nodeSettings.nodeType = 0;
         nodeSettings.nodeId = 'TreeHouse';
@@ -253,7 +253,7 @@ describe('TreeHouse invite join handshake', () => {
         });
 
         expect(online.khetsAreLoaded).toBe(true);
-        expect(document.getElementById('download-bar').innerText).toBe('Download finished');
+        expect(currentTopBarStatus().mode).toBe('idle');
         expect(document.getElementById('enter-treehouse-btn').disabled).toBe(false);
     });
 

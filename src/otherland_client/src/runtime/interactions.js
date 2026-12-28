@@ -15,11 +15,7 @@ import {
     normalizeInteractionPoint,
     serializeInteractionPointList,
 } from '../interactions/definition.js';
-import {
-    behaviorsFromInteractionPoints,
-    mergeInteractionPointsWithBehaviors,
-    upsertBehaviorInteractionPoint,
-} from '../interactions/migrate.js';
+import { behaviorsFromInteractionPoints } from '../interactions/behaviorBridge.js';
 import {
     distance3,
     glowBand,
@@ -141,12 +137,6 @@ class InteractionRuntime {
             khetId,
             ...extras,
         });
-    }
-
-    applyBehaviorBridge(behavior) {
-        const next = upsertBehaviorInteractionPoint(this.definitions(), behavior);
-        this.replaceAll(next);
-        return next;
     }
 
     syncBehaviorBridge() {
@@ -462,24 +452,16 @@ export const interactionRuntime = new InteractionRuntime();
 
 export async function syncInteractionsForWorld() {
     const { loadInteractionPointsForNode } = await import('../interactions/persist.js');
-    const { loadBehaviorsForNode } = await import('../behaviors/persist.js');
     const { online } = await import('../network/peermesh.js');
     const getActor = async () => {
         const { getUserNodeActor } = await import('../nodes/nodeManager.js');
         return getUserNodeActor();
     };
-    const behaviors = await loadBehaviorsForNode({
-        nodeType: nodeSettings.nodeType,
-        peerBehaviors: online.behaviors || [],
-        getActor,
-    });
-    const loaded = await loadInteractionPointsForNode({
+    const list = await loadInteractionPointsForNode({
         nodeType: nodeSettings.nodeType,
         peerInteractions: online.interactions || [],
-        peerBehaviors: online.behaviors || behaviors,
         getActor,
     });
-    const list = mergeInteractionPointsWithBehaviors(loaded, behaviors);
     interactionRuntime.replaceAll(list);
     interactionRuntime.bindInput();
     const { interactionEmitRuntime } = await import('../interactions/emitRuntime.js');

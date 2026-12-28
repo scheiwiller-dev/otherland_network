@@ -1,51 +1,39 @@
+/**
+ * Load and persist unified interaction points for TreeHouse, peers, and user nodes.
+ * Derived behaviors are written alongside so behaviorRuntime can execute doors and seats.
+ */
 import {
-    loadTreehouseBehaviors,
     loadTreehouseInteractions,
     saveTreehouseBehaviors,
     saveTreehouseInteractions,
 } from '../storage/treehouseStore.js';
-import { behaviorFromCanister, serializeBehaviorList } from '../behaviors/definition.js';
 import {
     interactionPointFromCanister,
     interactionPointToCanister,
     serializeInteractionPointList,
 } from './definition.js';
-import {
-    behaviorsFromInteractionPoints,
-    mergeInteractionPointsWithBehaviors,
-} from './migrate.js';
+import { behaviorsFromInteractionPoints } from './behaviorBridge.js';
 
 export async function loadInteractionPointsForNode({
     nodeType,
     storage = globalThis.localStorage,
     peerInteractions = [],
-    peerBehaviors = [],
     getActor = null,
 } = {}) {
-    let points = [];
-    let behaviors = [];
-    if (nodeType === 0) {
-        points = serializeInteractionPointList(loadTreehouseInteractions(storage));
-        behaviors = serializeBehaviorList(loadTreehouseBehaviors(storage));
-    } else if (nodeType === 1) {
-        points = serializeInteractionPointList(peerInteractions);
-        behaviors = serializeBehaviorList(peerBehaviors);
-    } else if (typeof getActor === 'function') {
+    if (nodeType === 0) return serializeInteractionPointList(loadTreehouseInteractions(storage));
+    if (nodeType === 1) return serializeInteractionPointList(peerInteractions);
+    if (typeof getActor === 'function') {
         try {
             const actor = await getActor();
             if (actor?.getInteractionPoints) {
                 const remote = await actor.getInteractionPoints();
-                points = serializeInteractionPointList((remote || []).map(interactionPointFromCanister));
-            }
-            if (actor?.getObjectBehaviors) {
-                const remoteBehaviors = await actor.getObjectBehaviors();
-                behaviors = serializeBehaviorList((remoteBehaviors || []).map(behaviorFromCanister));
+                return serializeInteractionPointList((remote || []).map(interactionPointFromCanister));
             }
         } catch {
             return [];
         }
     }
-    return mergeInteractionPointsWithBehaviors(points, behaviors);
+    return [];
 }
 
 export async function persistInteractionPointsForNode(points, {
