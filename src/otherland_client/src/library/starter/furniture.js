@@ -255,6 +255,18 @@ export function generateLargeRug() {
     return finish(group);
 }
 
+export function generateWallSwitch() {
+    const group = starterGroup('wall-switch');
+    placeBox(group, {
+        width: 0.12, height: 0.18, depth: 0.03, material: STARTER_MATERIALS.metal(), name: 'plate',
+    });
+    const toggle = placeBox(group, {
+        width: 0.035, height: 0.07, depth: 0.025, material: STARTER_MATERIALS.brass(), name: 'toggle', y: 0.055, z: 0.024,
+    });
+    toggle.userData.preserveMaterial = true;
+    return finish(group);
+}
+
 export function generateLampPost() {
     const group = starterGroup('lamp-post');
     placeCylinder(group, {

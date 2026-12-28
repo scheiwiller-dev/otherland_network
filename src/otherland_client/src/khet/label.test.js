@@ -55,11 +55,15 @@ describe('custom khet labels', () => {
     });
 
     it('gives prefabricated room pieces descriptive labels', () => {
-        expect(roomPieceLabel({ starterId: 'wall-doorway-4x3', role: 'wall' })).toBe('Doorway Wall');
+        expect(roomPieceLabel({ starterId: 'wall-doorway-4x3', role: 'wall' })).toBe('Entry Door');
         expect(roomPieceLabel({ starterId: 'floor-slab-8x8', role: 'floor' })).toBe('Large Floor Slab');
         const cozy = labelRoomPieces(getRoomTemplate('cozy-room').pieces);
         expect(cozy.every((piece) => piece.label && piece.label !== 'Scene Object')).toBe(true);
-        expect(cozy.some((piece) => piece.label === 'Doorway Wall')).toBe(true);
+        expect(cozy.some((piece) => piece.label === 'Entry Door')).toBe(true);
+        expect(cozy.some((piece) => piece.label === 'Wall Light Switch')).toBe(true);
+        expect(cozy.some((piece) => piece.label === 'Floor Lamp')).toBe(true);
+        expect(cozy.some((piece) => piece.label === 'Reading Chair')).toBe(true);
+        expect(cozy.some((piece) => piece.label === 'Room Plaque')).toBe(true);
         expect(cozy.some((piece) => /Sofa/.test(piece.label))).toBe(true);
         const walls = cozy.filter((piece) => piece.starterId === 'solid-wall-4x3');
         expect(walls.length).toBeGreaterThan(1);
