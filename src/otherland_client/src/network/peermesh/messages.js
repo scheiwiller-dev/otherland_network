@@ -15,8 +15,14 @@ import { asUint8Array, prepareForSending, restoreAfterReceiving } from './codec.
 import { CHUNK_SIZE, computeSHA256, splitIntoChunks } from './chunks.js';
 import { isPeerMuted, meshContext } from './context.js';
 import { startPeerDownloadProgress, updatePeerDownloadProgress } from './progress.js';
+import { connectPeer } from './peerConnect.js';
 
 const log = createLogger('peermesh');
+
+/** TreeHouse join rejection notices apply only to guests visiting a hosted TreeHouse. */
+export function shouldShowTreehouseJoinRejected({ nodeType, isJoined } = {}) {
+    return Boolean(isJoined) && Number(nodeType) === 1;
+}
 
 export const messageMethods = {
     incomingData: async function (peerId, data) {
@@ -24,7 +30,11 @@ export const messageMethods = {
         if (typeof data === 'object' && data.type) {
             switch (data.type) {
                 case "join-rejected":
-                    if (this.isJoined) {
+                    // Network-node visitors also set isJoined; only TreeHouse guests should see this notice.
+                    if (shouldShowTreehouseJoinRejected({
+                        nodeType: nodeSettings.nodeType,
+                        isJoined: this.isJoined,
+                    })) {
                         this.joinRejectedReason = String(data.value?.reason || 'This TreeHouse is not open for visitors.');
                         showTopBarError(this.joinRejectedReason);
                         import('../../ui/dialogs.js').then(({ showNoticeDialog }) => {
@@ -386,7 +396,8 @@ export const messageMethods = {
                         const peerList = data.value;
                         for (const otherPeerId of peerList) {
                             if (!this.connectedPeers.has(otherPeerId)) {
-                                const conn = this.peer.connect(otherPeerId);
+                                const conn = connectPeer(this.peer, otherPeerId);
+                                if (!conn) continue;
                                 conn.on('open', () => this.addConnection(conn));
                             }
                         }

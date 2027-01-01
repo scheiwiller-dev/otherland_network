@@ -78,7 +78,10 @@ npm run build
 
 # Motoko typecheck and canister tests
 mops check -- -Werror
-mops test --mode wasi
+mops test --mode interpreter
+
+# Browser E2E against a local replica (starts or reuses the network)
+npm run e2e
 ```
 
 (`mops test` also works directly on `ic-mops >= 3.9`; `--mode wasi` avoids an interpreter flag mismatch on older `mops` CLI builds with `moc 2.3.1`.)

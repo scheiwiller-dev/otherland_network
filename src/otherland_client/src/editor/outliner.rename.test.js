@@ -67,7 +67,7 @@ function createElement(tag) {
         },
         addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
         dispatch(type, event = {}) {
-            const payload = { type, preventDefault() {}, ...event };
+            const payload = { type, preventDefault() {}, stopPropagation() {}, ...event };
             for (const fn of listeners[type] || []) fn(payload);
         },
         focus() {},
@@ -121,5 +121,21 @@ describe('outliner inline rename', () => {
         expect(root.children[0]).toBe(button);
         input.parentNode = null;
         expect(() => input.dispatch('blur')).not.toThrow();
+    });
+
+    it('lets Escape cancel even when blur fires first', async () => {
+        const button = createElement('button');
+        button.textContent = 'Lamp';
+        root.appendChild(button);
+        const onCommit = vi.fn();
+        startInlineRename(button, 'Lamp', onCommit);
+        const input = root.children[0];
+        input.value = 'Should Cancel';
+        input.dispatch('blur');
+        input.dispatch('keydown', { key: 'Escape' });
+        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(onCommit).not.toHaveBeenCalled();
+        expect(root.children[0]).toBe(button);
     });
 });
