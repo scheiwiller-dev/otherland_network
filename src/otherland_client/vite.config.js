@@ -1,10 +1,46 @@
 import { defineConfig } from 'vite';
-import { fileURLToPath, URL } from 'url';
 import environment from 'vite-plugin-environment';
 import dotenv from 'dotenv';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 dotenv.config({ path: '../../.env' });
+
+const clientRoot = path.dirname(fileURLToPath(import.meta.url));
+
+/** Custom II derivation origin, or empty so II verifies the page's own origin. */
+export function iiDerivationOriginFromEnv(env = process.env) {
+  return String(env.ICP_II_DERIVATION_ORIGIN || '').trim();
+}
+
+function writeIiDerivationOrigin(outDir, origin) {
+  const dir = path.join(outDir, '.well-known');
+  const file = path.join(dir, 'ii-derivation-origin');
+  if (!origin) {
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+    return;
+  }
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(file, origin);
+}
+
+function serveIiDerivationOrigin(req, res, next) {
+  if (req.url && req.url.split('?')[0] === '/.well-known/ii-derivation-origin') {
+    const origin = iiDerivationOriginFromEnv();
+    if (!origin) {
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.end(origin);
+    return;
+  }
+  next();
+}
 
 export default defineConfig({
   build: {
@@ -24,39 +60,50 @@ export default defineConfig({
   server: {
     // proxy: {
     //  "/api": {
-    //    target: "http://127.0.0.1:4943",
+    //    target: "http://127.0.0.1:8000",
     //    changeOrigin: true,
     //  },
     //},
   },
   publicDir: "assets",
   plugins: [
-    environment("all", { prefix: "CANISTER_" }),
-    environment("all", { prefix: "DFX_" }),
+    {
+      name: 'ii-derivation-origin',
+      configureServer(server) {
+        server.middlewares.use(serveIiDerivationOrigin);
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use(serveIiDerivationOrigin);
+      },
+      closeBundle() {
+        writeIiDerivationOrigin(path.join(clientRoot, 'dist'), iiDerivationOriginFromEnv());
+      },
+    },
+    environment("all", { prefix: "ICP_" }),
     viteStaticCopy({
       targets: [
         {
           src: '.ic-assets.json5',
+          dest: '.'
+        },
+        {
+          src: 'public/*',
+          dest: '.'
+        },
+        {
+          src: 'manifest.json',
           dest: '.'
         }
       ]
     })
   ],
   define: {
-    'process.env.USER_NODE_CANISTER_ID': JSON.stringify(process.env.USER_NODE_CANISTER_ID || process.env.CANISTER_ID_USER_NODE),
-    'process.env.CARDINAL_CANISTER_ID':   JSON.stringify(process.env.CARDINAL_CANISTER_ID   || process.env.CANISTER_ID_CARDINAL),
-    'process.env.INTERNET_IDENTITY_CANISTER_ID': JSON.stringify(process.env.INTERNET_IDENTITY_CANISTER_ID || process.env.CANISTER_ID_INTERNET_IDENTITY),
-    'process.env.OTHERLAND_CLIENT_CANISTER_ID': JSON.stringify(process.env.OTHERLAND_CLIENT_CANISTER_ID || process.env.CANISTER_ID_OTHERLAND_CLIENT),
+    'process.env.ICP_CLI_NETWORK': JSON.stringify(process.env.ICP_CLI_NETWORK || 'local'),
+    'process.env.ICP_CLI_CID_USER_NODE': JSON.stringify(process.env.ICP_CLI_CID_USER_NODE || ''),
+    'process.env.ICP_CLI_CID_ADMINISTRATOR': JSON.stringify(process.env.ICP_CLI_CID_ADMINISTRATOR || ''),
+    'process.env.ICP_CLI_CID_OTHERLAND_CLIENT': JSON.stringify(process.env.ICP_CLI_CID_OTHERLAND_CLIENT || ''),
   },
   resolve: {
-    alias: [
-      {
-        find: "declarations",
-        replacement: fileURLToPath(
-          new URL("../declarations", import.meta.url)
-        ),
-      },
-    ],
     dedupe: ['@icp-sdk/core'],
   },
 });

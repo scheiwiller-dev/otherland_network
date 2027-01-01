@@ -1,0 +1,251 @@
+type TreehouseHost = 
+ record {
+   open: bool;
+   peerId: text;
+ };
+type Result_2 = 
+ variant {
+   err: text;
+   ok: principal;
+ };
+type Result_1 = 
+ variant {
+   err: text;
+   ok: nat;
+ };
+type Result = 
+ variant {
+   err: text;
+   ok;
+ };
+type PresenceWorldKind = 
+ variant {
+   menu;
+   node;
+   treehouse;
+ };
+type PresenceWorld = 
+ record {
+   kind: PresenceWorldKind;
+   nodeId: opt principal;
+   owner: opt principal;
+   title: text;
+ };
+type PresenceStatus = 
+ variant {
+   away;
+   offline;
+   online;
+ };
+type NodeStatus = 
+ record {
+   canisterId: principal;
+   cycles: nat;
+   isPublic: bool;
+ };
+type NodeRole = 
+ variant {
+   admin;
+   builder;
+   guest;
+   owner;
+   user;
+ };
+type NodeAccessRequest = 
+ record {
+   from: principal;
+   owner: principal;
+   timestamp: int;
+ };
+type NodeAccessMode = 
+ variant {
+   allowlist;
+   friends;
+   public;
+ };
+type Invitation = 
+ record {
+   expiration: int;
+   inviter: principal;
+ };
+type FriendTreehouse = 
+ record {
+   friend: principal;
+   host: TreehouseHost;
+ };
+type FriendRequest = 
+ record {
+   from: principal;
+   timestamp: int;
+   to: principal;
+ };
+type FriendPresence = 
+ record {
+   friend: principal;
+   lastSeen: int;
+   status: PresenceStatus;
+   world: opt PresenceWorld;
+ };
+type DirectoryPage_2 = 
+ record {
+   hasMore: bool;
+   items: vec record {
+                principal;
+                principal;
+                bool;
+              };
+   limit: nat;
+   offset: nat;
+   total: nat;
+ };
+type DirectoryPage_1 = 
+ record {
+   hasMore: bool;
+   items: vec CanisterDetails;
+   limit: nat;
+   offset: nat;
+   total: nat;
+ };
+type DirectoryPage = 
+ record {
+   hasMore: bool;
+   items: vec DirectoryNode;
+   limit: nat;
+   offset: nat;
+   total: nat;
+ };
+type DirectoryNode = 
+ record {
+   canisterId: principal;
+   isPublic: bool;
+   owner: principal;
+   title: opt text;
+   username: text;
+ };
+type DirectoryInfo = 
+ record {
+   capabilities: DirectoryCapabilities;
+   description: text;
+   name: text;
+   protocolVersion: text;
+ };
+type DirectoryCapabilities = 
+ record {
+   adminManagement: bool;
+   provisioning: bool;
+   wasmRegistry: bool;
+ };
+type CanisterDetails = 
+ record {
+   autoUpgrade: bool;
+   canisterId: principal;
+   cycles: opt nat;
+   isPublic: bool;
+   owner: principal;
+   title: opt text;
+   username: text;
+ };
+type AuditLogEntry = 
+ record {
+   action: text;
+   details: text;
+   timestamp: int;
+   user: principal;
+ };
+service : {
+  acceptFriendInvitation: (token: text) -> (Result);
+  acceptFriendRequest: (from: principal) -> (Result);
+  addAllowedUser: (nodeId: principal, user: principal) -> (Result);
+  addAllowedUsers: (nodeId: principal, users: vec principal) -> (Result_1);
+  addFriend: (friend: principal) -> ();
+  blockPersonalUser: (user: principal) -> (Result);
+  blockUser: (user: principal, block: bool) -> ();
+  callerCanAccessNode: (owner: principal) -> (bool) query;
+  callerIsAdmin: () -> (bool) query;
+  canPrincipalAccessNode: (visitor: principal, owner: principal) ->
+   (bool) query;
+  cancelFriendRequest: (to: principal) -> (Result);
+  cancelInvitation: (token: text) -> (Result);
+  claimAdmin: (token: text) -> (Result);
+  declineFriendRequest: (from: principal) -> (Result);
+  generateFriendInvitation: () -> (text);
+  getAccessibleCanisters: (offset: nat, limit: nat) ->
+   (DirectoryPage_2) query;
+  getAccessibleCanistersWithDetails: (offset: nat, limit: nat) ->
+   (DirectoryPage_1) query;
+  getAllRegisteredUsers: () -> (vec record {
+                                      principal;
+                                      principal;
+                                    }) query;
+  getAllowedUsers: () -> (vec principal) query;
+  getAllowedUsersFor: (owner: principal) -> (vec principal) query;
+  getAuditLog: (offset: nat, limit: nat) -> (vec AuditLogEntry) query;
+  getBlockedUsers: () -> (vec principal) query;
+  getCanisterId: (user: principal) -> (opt principal) query;
+  getCyclesBalance: () -> (opt nat) query;
+  getDirectoryInfo: () -> (DirectoryInfo) query;
+  getFriendPresence: () -> (vec FriendPresence) query;
+  getFriendTreehouses: () -> (vec FriendTreehouse) query;
+  getFriends: () -> (vec principal) query;
+  getMyNodeRole: (owner: principal) -> (NodeRole) query;
+  getNode: (canisterId: principal) -> (opt DirectoryNode) query;
+  getNodeAccessMode: () -> (opt NodeAccessMode) query;
+  getNodeAccessModeFor: (owner: principal) -> (opt NodeAccessMode) query;
+  getNodeAccessRequests: () -> (vec NodeAccessRequest) query;
+  getNodeAutoUpgrade: () -> (opt bool) query;
+  getNodeRoles: () -> (vec record {
+                             principal;
+                             NodeRole;
+                           }) query;
+  getNodeRolesFor: (owner: principal) ->
+   (vec record {
+          principal;
+          NodeRole;
+        }) query;
+  getNodeStatus: (user: principal) -> (opt NodeStatus);
+  getNodeTitle: () -> (opt text) query;
+  getNodeTitleFor: (owner: principal) -> (opt text) query;
+  getNodeVisibility: () -> (opt bool) query;
+  getOutgoingFriendRequests: () -> (vec FriendRequest) query;
+  getOwnNodeCycles: () -> (opt nat);
+  getOwnedNodeCycles: (canisterId: principal) -> (opt nat);
+  getPendingFriendRequests: () -> (vec FriendRequest) query;
+  getPendingInvitations: () -> (vec record {
+                                      text;
+                                      Invitation;
+                                    }) query;
+  getUsername: (user: principal) -> (opt text) query;
+  isAdminConfigured: () -> (bool) query;
+  isBlocked: (user: principal) -> (bool) query;
+  isFriendWith: (userA: principal, userB: principal) -> (bool) query;
+  isUsernameTaken: (name: text) -> (bool) query;
+  listNodes: (offset: nat, limit: nat) -> (DirectoryPage) query;
+  lookupInvitation: (token: text) -> (opt Invitation) query;
+  recordHeartbeat: () -> ();
+  recordPresence: (world: PresenceWorld) -> ();
+  recordTreehouseHost: (peerId: text, open: bool) -> ();
+  registerUsername: (name: text, user: principal) -> (Result);
+  removeAllowed: (allowed: principal) -> (Result);
+  removeFriend: (friend: principal) -> ();
+  requestCanister: () -> (Result_2);
+  requestNodeAccess: (identifier: text) -> (Result);
+  resolveUsername: (name: text) -> (opt principal) query;
+  respondToNodeAccessRequest: (from: principal, approve: bool) -> (Result);
+  sendFriendRequest: (identifier: text) -> (Result);
+  setAdmin: (newAdmin: principal) -> ();
+  setNodeAccessMode: (mode: NodeAccessMode) -> (Result);
+  setNodeAccessModeFor: (owner: principal, mode: NodeAccessMode) -> (Result);
+  setNodeAutoUpgrade: (enabled: bool) -> (Result);
+  setNodeRole: (user: principal, role: NodeRole) -> (Result);
+  setNodeRoleFor: (owner: principal, user: principal, role: NodeRole) ->
+   (Result);
+  setNodeTitle: (title: text) -> (Result);
+  setNodeTitleFor: (owner: principal, title: text) -> (Result);
+  setNodeVisibility: (isPublic: bool) -> ();
+  topUpNodeCycles: (user: principal, amount: nat) -> ();
+  unblockPersonalUser: (user: principal) -> (Result);
+  upgradeAutoUpgradeNodes: () -> (Result_1);
+  upgradeCanister: () -> (Result);
+  upgradeNode: (canisterId: principal) -> (Result);
+  uploadWasmModule: (wasmModuleBlob: blob) -> (Result);
+}

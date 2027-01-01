@@ -1,0 +1,361 @@
+type WorldStateEntry = 
+ record {
+   customVars: vec record {
+                     text;
+                     text;
+                   };
+   emissiveColor: opt text;
+   khetId: text;
+   lightOn: opt bool;
+   luminosity: opt float64;
+   open: opt bool;
+   updatedAt: int;
+   visible: opt bool;
+ };
+type WorldPhase = 
+ variant {
+   editing;
+   ejecting;
+   live;
+ };
+type WorldLight = 
+ record {
+   angle: float64;
+   castShadow: bool;
+   color: text;
+   distance: float64;
+   emissive: text;
+   fixture: text;
+   group: text;
+   intensity: float64;
+   kind: text;
+   lightId: text;
+   penumbra: float64;
+   position: Position;
+   rotation: Rotation;
+ };
+type WorldLifecycle = 
+ record {
+   ejectAt: int;
+   phase: WorldPhase;
+ };
+type StandardAvatar = 
+ record {
+   avatarId: text;
+   hash: text;
+   khetId: text;
+   libraryId: text;
+   name: text;
+ };
+type Size = 
+ record {
+   float64;
+   float64;
+   float64;
+ };
+type SessionPlayer = 
+ record {
+   lastUpdate: int;
+   position: Position;
+   "principal": principal;
+ };
+type ScreenMetadata = 
+ record {
+   aspect: text;
+   autoplay: bool;
+   interactive: bool;
+   loopVideo: bool;
+   mode: text;
+   muted: bool;
+   position: Position;
+   rotation: Rotation;
+   scale: Scale;
+   screenId: text;
+   title: text;
+   url: text;
+ };
+type Scale = 
+ record {
+   float64;
+   float64;
+   float64;
+ };
+type Rotation = 
+ record {
+   float64;
+   float64;
+   float64;
+ };
+type Result_4 = 
+ variant {
+   err: text;
+   ok: WorldLifecycle;
+ };
+type Result_3 = 
+ variant {
+   err: NodeError;
+   ok: KhetUpload;
+ };
+type Result_2 = 
+ variant {
+   err: NodeError;
+   ok: principal;
+ };
+type Result_1 = 
+ variant {
+   err: NodeError;
+   ok;
+ };
+type Result = 
+ variant {
+   err: text;
+   ok;
+ };
+type Position = 
+ record {
+   float64;
+   float64;
+   float64;
+ };
+type PortalMetadata = 
+ record {
+   closeRange: float64;
+   destinationLabel: text;
+   destinationMode: text;
+   hostKhetId: text;
+   linkedPortalId: text;
+   mode: text;
+   openRange: float64;
+   portalId: text;
+   position: Position;
+   rotation: Rotation;
+   targetNodeId: text;
+   targetPortalId: opt text;
+   windowHeight: float64;
+   windowOffset: Position;
+   windowWidth: float64;
+ };
+type OutlinerFolder = 
+ record {
+   collapsed: bool;
+   folderId: text;
+   name: text;
+   parentId: text;
+ };
+type ObjectBehavior = 
+ record {
+   autoCloseMs: float64;
+   body: text;
+   doorMotion: text;
+   khetId: text;
+   kind: text;
+   lightGroup: text;
+   lightIds: vec text;
+   seatFacing: float64;
+   seatHeight: float64;
+   targetPosition: Position;
+   targetRotation: Rotation;
+   title: text;
+   trigger: text;
+ };
+type NodeError = 
+ variant {
+   conflict;
+   internal: text;
+   invalidInput;
+   limitReached;
+   notFound;
+   unauthorized;
+ };
+type Message = 
+ record {
+   sender: text;
+   "text": text;
+   timestamp: int;
+ };
+type KhetUpload = 
+ variant {
+   existing: text;
+   new: text;
+ };
+type KhetSceneMeta = 
+ record {
+   customLabel: text;
+   folderId: text;
+   khetId: text;
+ };
+type KhetMetadata = 
+ record {
+   animations: opt vec text;
+   code: opt text;
+   gltfDataRef: opt record {
+                      principal;
+                      text;
+                      nat;
+                    };
+   gltfDataSize: nat;
+   hash: text;
+   khetId: text;
+   khetType: text;
+   originalSize: Size;
+   position: Position;
+   rotation: opt Rotation;
+   scale: Scale;
+   textures: opt vec record {
+                       text;
+                       blob;
+                     };
+ };
+type KhetBackup = record {khets: vec KhetMetadata;};
+type InteractionPoint = 
+ record {
+   actionKind: text;
+   autoCloseMs: float64;
+   behaviorTrigger: text;
+   behaviorType: text;
+   body: text;
+   doorMotion: text;
+   event: text;
+   handler: text;
+   id: text;
+   khetId: text;
+   lightGroup: text;
+   lightIds: vec text;
+   localOffset: Position;
+   payloadJson: text;
+   persistState: opt bool;
+   prompt: text;
+   range: float64;
+   seatFacing: float64;
+   seatHeight: float64;
+   targetGroup: text;
+   targetKhetId: text;
+   targetPosition: Position;
+   targetRotation: Rotation;
+   title: text;
+   trigger: text;
+ };
+type AvatarPolicy = 
+ record {
+   allowViewerOnly: bool;
+   mode: text;
+ };
+type AtmosphereConfig = 
+ record {
+   ambientColor: text;
+   ambientIntensity: float64;
+   fogColor: text;
+   fogDensity: float64;
+   fogEnabled: bool;
+   fogFar: float64;
+   fogNear: float64;
+   ground: text;
+   hemisphereGround: text;
+   hemisphereIntensity: float64;
+   hemisphereSky: text;
+   horizon: text;
+   horizonShell: text;
+   skyPreset: text;
+   sunAzimuth: float64;
+   sunColor: text;
+   sunElevation: float64;
+   sunIntensity: float64;
+   zenith: text;
+ };
+service : {
+  abortKhetUpload: (khetId: text) -> (Result_1);
+  acceptCycles: () -> ();
+  addReader: (reader: principal) -> (Result_1);
+  addReaders: (readers: vec principal) -> (Result_1);
+  backupKhets: () -> (KhetBackup) query;
+  banUser: (user: principal) -> (Result);
+  beginWorldEject: (graceNs: int) -> (Result_4);
+  clearAllKhets: () -> (Result_1);
+  clearBlobs: () -> (Result_1);
+  completeWorldEject: () -> (Result_4);
+  deleteBlob: (blobId: text) -> (Result_1);
+  deleteKhet: (khetId: text) -> ();
+  deleteWorldState: (khetId: text) -> (Result);
+  finalizeBlob: (blobId: text, totalSize: nat, totalChunks: nat) ->
+   (opt text);
+  finalizeKhetUpload: (khetId: text, blobId: text, totalChunks: nat) ->
+   (opt text);
+  flagWorldEditing: () -> (Result_4);
+  flagWorldLive: () -> (Result_4);
+  getAllKhets: () -> (vec KhetMetadata) query;
+  getAllPlayerPositions: () -> (vec record {
+                                      principal;
+                                      Position;
+                                    }) query;
+  getAllScreens: () -> (vec ScreenMetadata) query;
+  getAtmosphere: () -> (opt AtmosphereConfig) query;
+  getAvatarPolicy: () -> (AvatarPolicy) query;
+  getBannedUsers: () -> (vec principal) query;
+  getBlobChunk: (blobId: text, chunkIndex: nat) -> (opt blob) query;
+  getBlobSize: (blobId: text) -> (opt nat) query;
+  getChatHistory: () -> (vec Message) query;
+  getCyclesBalance: () -> (nat) query;
+  getInteractionPoints: () -> (vec InteractionPoint) query;
+  getKhet: (khetId: text) -> (opt KhetMetadata) query;
+  getKhetSceneMeta: () -> (vec KhetSceneMeta) query;
+  getKhetsByType: (khetType: text, includePrivate: bool) ->
+   (vec KhetMetadata) query;
+  getLivePlayerCount: () -> (nat) query;
+  getMutedUsers: () -> (vec principal) query;
+  getNearbyPlayers: (count: nat) -> (vec principal) query;
+  getNodePublic: () -> (bool) query;
+  getObjectBehaviors: () -> (vec ObjectBehavior) query;
+  getOutlinerFolders: () -> (vec OutlinerFolder) query;
+  getPortals: () -> (vec PortalMetadata) query;
+  getSceneObjectKhets: () -> (vec KhetMetadata) query;
+  getSessionPlayers: () -> (vec SessionPlayer) query;
+  getSignalingMessages: () -> (vec record {
+                                     principal;
+                                     text;
+                                   }) query;
+  getStandardAvatars: () -> (vec StandardAvatar) query;
+  getStorageUsage: () -> (nat) query;
+  getUsername: () -> (opt text) query;
+  getWorldLifecycle: () -> (WorldLifecycle) query;
+  getWorldLights: () -> (vec WorldLight) query;
+  getWorldState: () -> (vec WorldStateEntry) query;
+  grantReadAccess: (user: principal) -> ();
+  grantWriteAccess: (user: principal) -> ();
+  init: (ownerPrincipal: principal) -> ();
+  initKhetUpload: (khetMetadata: KhetMetadata) -> (Result_3);
+  joinSession: () -> (Result_2);
+  kickUser: (user: principal) -> (Result);
+  leaveSession: () -> ();
+  muteUser: (user: principal) -> (Result);
+  removeKhet: (khetId: text) -> (Result_1);
+  removeReader: (reader: principal) -> (Result_1);
+  resetWorldState: () -> (Result);
+  revokeReadAccess: (user: principal) -> ();
+  revokeWriteAccess: (user: principal) -> ();
+  sendChatMessage: (message: Message) -> (Result_1);
+  sendSignalingMessage: (to: principal, message: text) -> ();
+  setAdministratorId: (newAdministrator: principal) -> (Result);
+  setAtmosphere: (config: AtmosphereConfig) -> (Result);
+  setAvatarPolicy: (policy: AvatarPolicy) -> (Result);
+  setGuest: (user: principal, enabled: bool) -> ();
+  setInteractionPoints: (points: vec InteractionPoint) -> (Result);
+  setKhetSceneMeta: (entries: vec KhetSceneMeta) -> (Result);
+  setModerator: (user: principal, enabled: bool) -> ();
+  setNodePublic: (isPublic: bool) -> (Result_1);
+  setObjectBehaviors: (behaviors: vec ObjectBehavior) -> (Result);
+  setOutlinerFolders: (folders: vec OutlinerFolder) -> (Result);
+  setPortals: (portals: vec PortalMetadata) -> (Result);
+  setScreens: (screens: vec ScreenMetadata) -> (Result);
+  setStandardAvatars: (avatars: vec StandardAvatar) -> (Result);
+  setUsername: (newName: text) -> (Result);
+  setWorldLights: (lights: vec WorldLight) -> (Result);
+  setWorldStateBatch: (entries: vec WorldStateEntry) -> (Result);
+  storeBlobChunk: (blobId: text, chunkIndex: nat, chunkData: blob) ->
+   (Result_1);
+  unbanUser: (user: principal) -> (Result);
+  unmuteUser: (user: principal) -> (Result);
+  updateKhetMetadata: (khetId: text, newMetadata: KhetMetadata) -> (Result);
+  updateKhetPermission: (khetId: text, allowedReadersList: vec principal,
+   allowedWritersList: vec principal) -> (Result);
+  updatePosition: (pos: Position) -> ();
+}

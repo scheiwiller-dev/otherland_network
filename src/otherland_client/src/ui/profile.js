@@ -1,6 +1,17 @@
-import { getCardinalActor, getUserNodeActor } from '../nodeManager.js';
-import { user, updateAccountSwitcher, updateProfileDisplay } from '../user.js';
-import { online } from '../peermesh.js';
+import { getAdministratorActor, getOwnUserNodeActor } from '../nodes/nodeManager.js';
+import { user, updateAccountSwitcher, updateProfileDisplay } from '../identity/user.js';
+import { online } from '../network/peermesh.js';
+import { applyUsername } from '../identity/usernameSync.js';
+import { showNoticeDialog } from './dialogs.js';
+import { updateFriendsList, confirmBlockUser } from '../social/friends.js';
+import { startPresenceHeartbeat } from '../social/friendsPresence.js';
+import { friendInviteUrl, inviteCopyText } from '../treehouse/inviteLinks.js';
+import { Principal } from '@icp-sdk/core/principal';
+import { isCopyablePeerId } from '../network/peerDisplay.js';
+import { createLogger } from '../utils/logger.js';
+import { actionFailureMessage } from '../social/friendsHud.js';
+
+const log = createLogger('ui/profile');
 
 async function copyWithFeedback(btn, text) {
     await navigator.clipboard.writeText(text);
@@ -13,58 +24,86 @@ async function copyWithFeedback(btn, text) {
     }, 1000);
 }
 
-/** Generate a friend invitation link and show it in #invitation-link. */
+/** Generate a friend invitation link and show it once in the Invite Links list. */
 export async function generateFriendInviteLink() {
-    const actor = await getCardinalActor();
+    const actor = await getAdministratorActor();
     const token = await actor.generateFriendInvitation();
-    const invitationLink = `${window.location.origin}/?invite=${token}`;
-    document.getElementById('invitation-link').textContent = invitationLink;
+    if (!token) {
+        await showNoticeDialog({
+            title: 'Friends',
+            message: 'Could not create an invite link. You may already have the maximum number of active links.',
+        });
+        return;
+    }
+    const invitationLink = friendInviteUrl(window.location.origin, token);
+    const linkEl = document.getElementById('invitation-link');
+    if (linkEl) {
+        linkEl.textContent = '';
+        delete linkEl.dataset.copyUrl;
+    }
+    const copyBtn = document.getElementById('copy-invitation-btn');
+    if (copyBtn) copyBtn.classList.add('hidden');
+    await updateFriendsList();
+    try {
+        await navigator.clipboard.writeText(invitationLink);
+    } catch (err) {
+        log.warn('Could not copy invite link:', err);
+    }
 }
 
 /** Username edit, copy username/principal/peerid, friend invite/request UI. */
 export function initProfile() {
+    startPresenceHeartbeat();
+    const profileBtn = document.getElementById('profile-btn');
+    if (profileBtn) {
+        profileBtn.addEventListener('click', () => {
+            updateFriendsList().catch(() => {});
+        });
+    }
     const invitationLinkBtn = document.getElementById('invitationLinkBtn');
-    const generateInviteBtn = document.getElementById('generateInviteBtn');
-    const addFriendBtn = document.getElementById('add-friend-btn');
 
     if (invitationLinkBtn) {
         invitationLinkBtn.addEventListener('click', () => generateFriendInviteLink());
     }
-    if (generateInviteBtn) {
-        generateInviteBtn.addEventListener('click', () => generateFriendInviteLink());
-    }
-    if (addFriendBtn) {
-        addFriendBtn.addEventListener('click', () => {
-            document.getElementById('add-friend-row').classList.remove('hidden');
-            addFriendBtn.classList.add('hidden');
+    const copyInvitationBtn = document.getElementById('copy-invitation-btn');
+    if (copyInvitationBtn) {
+        copyInvitationBtn.addEventListener('click', async () => {
+            const linkEl = document.getElementById('invitation-link');
+            const displayed = linkEl?.textContent || '';
+            const link = inviteCopyText(displayed, linkEl?.dataset?.copyUrl || '');
+            if (!link) return;
+            try {
+                await copyWithFeedback(copyInvitationBtn, link);
+            } catch (err) {
+                log.error('Failed to copy invite link:', err);
+            }
         });
     }
-
     const sendFriendRequestBtn = document.getElementById('send-friend-request-btn');
     if (sendFriendRequestBtn) {
         sendFriendRequestBtn.addEventListener('click', async () => {
             const identifier = document.getElementById('friend-identifier-input').value.trim();
             if (!identifier) return;
 
-            const actor = await getCardinalActor();
-            const result = await actor.sendFriendRequest(identifier);
-            if ('ok' in result) {
-                alert('Friend request sent!');
-                document.getElementById('friend-identifier-input').value = '';
-                document.getElementById('add-friend-row').classList.add('hidden');
-                if (addFriendBtn) addFriendBtn.classList.remove('hidden');
-            } else {
-                alert('Error: ' + result.err);
+            try {
+                const actor = await getAdministratorActor();
+                const result = await actor.sendFriendRequest(identifier);
+                if (result && typeof result === 'object' && 'ok' in result) {
+                    await showNoticeDialog({ title: 'Friends', message: 'Friend request sent!' });
+                    document.getElementById('friend-identifier-input').value = '';
+                    await updateFriendsList();
+                } else {
+                    const message = result && typeof result === 'object' && 'err' in result
+                        ? result.err
+                        : 'Could not send friend request';
+                    await showNoticeDialog({ title: 'Friends', message: 'Error: ' + message });
+                }
+            } catch (error) {
+                await showNoticeDialog({
+                    title: 'Friends',
+                    message: 'Error: ' + actionFailureMessage(error, 'Could not send friend request'),
+                });
             }
-        });
-    }
-
-    const cancelAddFriendBtn = document.getElementById('cancel-add-friend-btn');
-    if (cancelAddFriendBtn) {
-        cancelAddFriendBtn.addEventListener('click', () => {
-            document.getElementById('friend-identifier-input').value = '';
-            document.getElementById('add-friend-row').classList.add('hidden');
-            if (addFriendBtn) addFriendBtn.classList.remove('hidden');
         });
     }
 
@@ -90,22 +129,36 @@ export function initProfile() {
             }
 
             try {
-                const actor = await getUserNodeActor();
-                if (actor) {
-                    await actor.setUsername(newUsername);
+                const actor = await getOwnUserNodeActor();
+                let administrator = null;
+                try {
+                    administrator = await getAdministratorActor();
+                } catch {
+                    administrator = null;
+                }
+                const principalText = user.getUserPrincipal();
+                const outcome = await applyUsername(newUsername, {
+                    actor,
+                    storage: localStorage,
+                    user,
+                    administrator,
+                    principal: principalText ? Principal.fromText(principalText) : null,
+                });
+                if (!outcome.ok) {
+                    errorEl.textContent = outcome.message;
+                    errorEl.classList.remove('hidden');
+                    return;
                 }
 
-                localStorage.setItem('username', newUsername);
-                user.setUserName(newUsername);
-
-                console.log('Username updated successfully:', newUsername);
+                log.info('Username updated successfully:', newUsername);
 
                 document.getElementById('edit-username-row').classList.add('hidden');
+                errorEl.classList.add('hidden');
                 updateProfileDisplay();
                 updateAccountSwitcher(false);
             } catch (err) {
-                console.error('Failed to update username:', err);
-                errorEl.textContent = 'Failed to update username. Please try again.';
+                log.error('Failed to update username:', err);
+                errorEl.textContent = err && err.message ? err.message : 'Failed to update username. Please try again.';
                 errorEl.classList.remove('hidden');
             }
         });
@@ -127,7 +180,7 @@ export function initProfile() {
                 try {
                     await copyWithFeedback(copyUsernameBtn, username);
                 } catch (err) {
-                    console.error('Failed to copy username:', err);
+                    log.error('Failed to copy username:', err);
                 }
             }
         });
@@ -141,9 +194,32 @@ export function initProfile() {
                 try {
                     await copyWithFeedback(copyPrincipalBtn, principal);
                 } catch (err) {
-                    console.error('Failed to copy principal:', err);
+                    log.error('Failed to copy principal:', err);
                 }
             }
+        });
+    }
+
+    const blockUserBtn = document.getElementById('block-user-btn');
+    if (blockUserBtn) {
+        blockUserBtn.addEventListener('click', async () => {
+            const identifier = document.getElementById('block-user-input')?.value.trim();
+            if (!identifier) return;
+            const actor = await getAdministratorActor();
+            let principal = null;
+            try {
+                principal = Principal.fromText(identifier);
+            } catch {
+                const resolved = actor.resolveUsername ? await actor.resolveUsername(identifier) : [];
+                principal = Array.isArray(resolved) ? resolved[0] : resolved;
+            }
+            if (!principal) {
+                await showNoticeDialog({ title: 'Block user', message: 'Username not found or invalid principal.' });
+                return;
+            }
+            await confirmBlockUser(principal, identifier);
+            const input = document.getElementById('block-user-input');
+            if (input) input.value = '';
         });
     }
 
@@ -153,11 +229,11 @@ export function initProfile() {
             const peerId =
                 online.ownID ||
                 document.getElementById('peerid-display')?.textContent;
-            if (!peerId || peerId.includes('Generating')) return;
+            if (!isCopyablePeerId(peerId)) return;
             try {
                 await copyWithFeedback(copyPeeridBtn, peerId);
             } catch (err) {
-                console.error('Failed to copy peer ID:', err);
+                log.error('Failed to copy peer ID:', err);
             }
         });
     }

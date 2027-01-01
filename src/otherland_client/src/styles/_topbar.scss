@@ -1,0 +1,289 @@
+@use 'variables' as *;
+
+#app-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  box-sizing: border-box;
+  background: rgba(8, 14, 20, 0.82);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(62, 224, 197, 0.35);
+  color: $secondary-color;
+
+  &.hidden {
+    display: none;
+  }
+
+  &.is-live {
+    background: transparent;
+    border-bottom: 0;
+    backdrop-filter: none;
+    pointer-events: none;
+  }
+
+  #app-topbar-left,
+  #app-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+    min-width: 0;
+  }
+
+  #app-topbar-left {
+    flex: 0 1 auto;
+    max-width: 42%;
+  }
+
+  #app-topbar-right {
+    flex: 0 0 auto;
+    max-width: 42%;
+  }
+
+  #app-topbar-center {
+    flex: 1 1 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 0 12px;
+    pointer-events: none;
+  }
+
+  #app-topbar-center.is-idle {
+    visibility: hidden;
+  }
+
+  #app-topbar-status-slot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    max-width: min(420px, 100%);
+    min-width: 0;
+    overflow: hidden;
+    pointer-events: auto;
+  }
+
+  #app-topbar-status-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+
+  #app-topbar-progress {
+    flex: 0 0 88px;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+  }
+
+  #app-topbar-progress.hidden,
+  #app-topbar-status-dismiss.hidden {
+    display: none;
+  }
+
+  #app-topbar-progress-fill {
+    height: 100%;
+    width: 0;
+    background: #3ee0c5;
+    transition: width 0.15s ease;
+  }
+
+  #app-topbar-center.is-error #app-topbar-status-label,
+  #app-topbar-center.is-warning #app-topbar-status-label {
+    color: #ffd4d4;
+  }
+
+  #app-topbar-status-dismiss {
+    padding: 0 6px;
+    min-width: 22px;
+    line-height: 20px;
+    background: transparent;
+    border-color: rgba(255, 255, 255, 0.35);
+  }
+
+  &.is-live #app-topbar-left,
+  &.is-live #app-topbar-right,
+  &.is-live #app-topbar-center:not(.is-idle) #app-topbar-status-slot {
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(8, 14, 20, 0.55);
+    border: 1px solid rgba(62, 224, 197, 0.35);
+    backdrop-filter: blur(10px);
+  }
+
+  &.is-live #app-topbar-center.is-error #app-topbar-status-slot,
+  &.is-live #app-topbar-center.is-warning #app-topbar-status-slot {
+    border-color: rgba(255, 140, 140, 0.55);
+  }
+
+  button {
+    padding: 4px 10px;
+    background: #111;
+    color: $secondary-color;
+    border: 1px solid $primary-color;
+    border-radius: 999px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 720px) {
+  #app-topbar {
+    padding: 0 8px;
+    gap: 6px;
+  }
+
+  #app-topbar-world,
+  #app-topbar-user {
+    max-width: 28vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #app-topbar-center {
+    padding: 0 4px;
+  }
+
+  #app-topbar #app-topbar-progress {
+    flex: 0 1 40px;
+    min-width: 28px;
+  }
+
+  #app-topbar-user,
+  #app-topbar-profile {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  #app-topbar-status {
+    display: none;
+  }
+}
+
+#app-topbar-mark {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #3ee0c5;
+  color: #041014;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.world-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.world-status-badge.is-online {
+  background: #1f7a3a;
+  color: #e8fff0;
+}
+
+.world-status-badge.is-maintenance {
+  background: #8a6a12;
+  color: #fff6d8;
+}
+
+.world-status-badge.is-offline {
+  background: #3a4148;
+  color: #c5ced6;
+}
+
+body.main-menu-open #guiLayer,
+body.editor-mode-active #app-topbar {
+  display: none !important;
+}
+
+#quick-connect-invitation.treehouse-invite-card {
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid $primary-color;
+  border-radius: 12px;
+  background: rgba(8, 16, 22, 0.92);
+}
+
+.treehouse-invite-kicker {
+  margin: 0 0 6px;
+  color: $primary-color;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+#profile-tab .flex-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#profile-tab .flex-row h2,
+#profile-tab .flex-row button {
+  margin: 0;
+}
+
+#game-menu:has(#avatar-page.active) {
+  max-width: 520px;
+  width: min(520px, 92vw);
+}
+
+#game-menu #avatar-page.active {
+  display: grid;
+  gap: 8px;
+}
+
+#game-menu #avatar-page label {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+#game-menu #avatar-page label.avatar-file-label {
+  grid-template-columns: 1fr;
+  white-space: nowrap;
+}
+
+#game-menu #avatar-page select,
+#game-menu #avatar-page input[type='text'],
+#game-menu #avatar-page input[type='file'],
+#game-menu #avatar-page input[type='color'] {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: #1a1f24;
+  color: $secondary-color;
+  border: 1px solid $primary-color;
+  border-radius: 5px;
+  padding: 6px;
+}
+
+#game-menu #avatar-page label:has(#avatar-nametag) {
+  grid-template-columns: 110px 1fr;
+}

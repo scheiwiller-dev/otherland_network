@@ -1,18 +1,21 @@
 import { khetController } from './controller.js';
 import { setCurrentEditingKhetId } from './editingState.js';
+import { applyKhetPoseDefaults, radiansToDegrees } from './pose.js';
+import { createLogger } from '../utils/logger.js';
 
-// Open / Close KhetEditor
+const log = createLogger('khet/uiTable');
+
+// The asset editor sits in normal document flow. Opening it scrolls the
+// panel into view; it is not a viewport-fixed drawer.
 export function changekhetEditorDrawer(goal) {
-    if (goal == "open") {
-        document.getElementById("khet-editor").style.bottom = "240px";
-        document.getElementById("draw-up-btn").style.display = "none";
-        document.getElementById("draw-close-btn").style.display = "block";
-    } else if (goal == "close") {
-        document.getElementById("khet-editor").style.bottom = "-20px";
-        document.getElementById("draw-up-btn").style.display = "block";
-        document.getElementById("draw-close-btn").style.display = "none";
+    const editor = document.getElementById("khet-editor");
+    if (!editor) {
+        return;
     }
-    return;
+    editor.style.bottom = "";
+    if (goal == "open") {
+        editor.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
 }
 
 // Update Khet Table
@@ -36,6 +39,7 @@ export async function updateKhetTable() {
         document.getElementById("khet-table").style.display = "block";
         document.getElementById("clear-khets-btn").style.display = "block";
         for (const khet of khets) {
+            applyKhetPoseDefaults(khet);
             const tr = document.createElement('tr');
             
             // KhetID column
@@ -57,6 +61,11 @@ export async function updateKhetTable() {
             const tdScale = document.createElement('td');
             tdScale.textContent = `[${khet.scale.join(', ')}]`;
             tr.appendChild(tdScale);
+
+            // Rotation column (degrees)
+            const tdRotation = document.createElement('td');
+            tdRotation.textContent = `[${radiansToDegrees(khet.rotation).map((deg) => deg.toFixed(1)).join(', ')}]`;
+            tr.appendChild(tdRotation);
             
             // Code column
             const tdCode = document.createElement('td');
@@ -68,7 +77,11 @@ export async function updateKhetTable() {
             const editKhetButton = document.createElement('button');
             editKhetButton.textContent = "Edit";
             editKhetButton.addEventListener('click', async () => {
-                setCurrentEditingKhetId(khet.khetId);
+                setCurrentEditingKhetId(khet.khetId, {
+                    position: [khet.position[0], khet.position[1], khet.position[2]],
+                    rotation: [khet.rotation[0], khet.rotation[1], khet.rotation[2]],
+                    scale: [khet.scale[0], khet.scale[1], khet.scale[2]],
+                });
 
                 // Switch to Edit Display
                 changekhetEditorDrawer('open');
@@ -86,6 +99,10 @@ export async function updateKhetTable() {
                 document.getElementById('scale-x').value = khet.scale[0];
                 document.getElementById('scale-y').value = khet.scale[1];
                 document.getElementById('scale-z').value = khet.scale[2];
+                const rotationDeg = radiansToDegrees(khet.rotation);
+                document.getElementById('rot-x').value = rotationDeg[0];
+                document.getElementById('rot-y').value = rotationDeg[1];
+                document.getElementById('rot-z').value = rotationDeg[2];
             });
             
             tdEdit.appendChild(editKhetButton);
@@ -99,7 +116,7 @@ export async function updateKhetTable() {
 
                 // Delete Khet from Khetcontroller, keep asset in cache
                 await khetController.removeEntry(khet.khetId);
-                console.log('Khet deleted'); // Log confirmation
+                log.debug('Khet deleted'); // Log confirmation
                 await updateKhetTable();
             });
             tdDelete.appendChild(deleteKhetButton);

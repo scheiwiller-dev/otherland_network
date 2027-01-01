@@ -1,15 +1,44 @@
-import { nodeSettings, getUserNodeActor } from '../nodeManager.js';
-import { online } from '../peermesh.js';
+import { nodeSettings } from '../runtime/nodeState.js';
+import { getUserNodeActor } from '../nodes/nodeManager.js';
 import { getFromCache, saveToCache } from '../storage/idbCache.js';
+import { applyKhetPoseDefaults } from './pose.js';
+import { mergeCachedKhetAssets } from '../materials/persistMaterial.js';
+import { createLogger } from '../utils/logger.js';
+import { withRetry } from '../utils/retry.js';
+import { blobRefParts, downloadBlobChunks } from './chunks.js';
+import {
+    clearTopBarProgress,
+    showTopBarError,
+    showTopBarProgress,
+} from '../ui/topBarStatus.js';
 
-// Khet Controller
+const log = createLogger('khet/controller');
+
+// In-memory khet catalogue for the active world. gltfFetches coalesces duplicate downloads.
 export const khetController = {
     khets: {}, // { khetId: khet }
+    gltfFetches: new Map(),
+    downloadAbort: null,
 
-    // Load all Khets from the backend
-    async loadAllKhets() {
+    abortDownloads() {
+        this.downloadAbort?.abort?.();
+        this.downloadAbort = null;
+        this.gltfFetches.clear();
+    },
+
+    downloadSignal() {
+        if (!this.downloadAbort || this.downloadAbort.signal?.aborted) {
+            this.downloadAbort = typeof AbortController === 'function' ? new AbortController() : null;
+        }
+        return this.downloadAbort?.signal || null;
+    },
+
+    // Load khets for TreeHouse (local/PeerJS) or a user_node (queries + cached blobs).
+    async loadAllKhets({ downloadBlobs = true } = {}) {
         let allKhets = [];
         this.khets = {};
+        this.abortDownloads();
+        this.downloadSignal();
     
         if (nodeSettings.nodeType == 0) { // Own TreeHouse: Load khets from local storage
             for (const [khetId, khetMetadata] of Object.entries(nodeSettings.localKhets)) {
@@ -17,32 +46,37 @@ export const khetController = {
                 // Get 3D data from cache
                 const cachedKhet = await getFromCache(khetId);
                 if (cachedKhet && cachedKhet.gltfData) {
-                    const khet = { ...khetMetadata, gltfData: cachedKhet.gltfData };
+                    const khet = applyKhetPoseDefaults(mergeCachedKhetAssets(khetMetadata, cachedKhet));
                     this.khets[khetId] = khet;
                     allKhets.push(khet);
                 } else {
-                    console.warn(`Khet ${khetId} in localKhets missing gltfData in cache`);
+                    log.warn(`Khet ${khetId} in localKhets missing gltfData in cache`);
                 }
             }
-            console.log(`Loaded ${allKhets.length} Khets from TreeHouse`);
+            log.debug(`Loaded ${allKhets.length} Khets from TreeHouse`);
             return allKhets;
             
         } else if (nodeSettings.nodeType == 1) {// Friend's TreeHouse: Load from online.khets via PeerJS
-            for (const [khetId, khet] of Object.entries(online.khets)) {
-                khetController.khets[khetId] = { ...khetController.khets[khetId], gltfData: khet.gltfData };
+            const { online } = await import('../network/peermesh.js');
+            if (!online.khetsAreLoaded && typeof online.waitForRemoteWorld === 'function') {
+                await online.waitForRemoteWorld();
             }
             if (online.khetsAreLoaded) {
-                console.log("Loading Khets from Peer Network");
+                log.debug("Loading Khets from Peer Network");
                 this.khets = { ...online.khets }; // Clone to avoid direct reference issues
+                for (const khet of Object.values(this.khets)) {
+                    applyKhetPoseDefaults(khet);
+                }
                 allKhets = Object.values(this.khets);
     
                 // Ensure gltfData is present; fetch from cache or request from peer if missing
                 for (const [khetId, khet] of Object.entries(this.khets)) {
+                    if (!downloadBlobs) continue;
                     if (!khet.gltfData) {
                         const cachedKhet = await getFromCache(khetId);
                         if (cachedKhet && cachedKhet.gltfData) {
                             khet.gltfData = cachedKhet.gltfData;
-                            console.log(`Loaded gltfData for Khet ${khetId} from cache`);
+                            log.debug(`Loaded gltfData for Khet ${khetId} from cache`);
                         } else {
 
                             // Request gltfData from the peer (host)
@@ -51,12 +85,12 @@ export const khetController = {
                                 if (fullKhet && fullKhet.gltfData) {
                                     khet.gltfData = fullKhet.gltfData;
                                     await saveToCache(khetId, khet);
-                                    console.log(`Fetched gltfData for Khet ${khetId} from peer`);
+                                    log.debug(`Fetched gltfData for Khet ${khetId} from peer`);
                                 } else {
-                                    console.warn(`Failed to fetch gltfData for Khet ${khetId} from peer`);
+                                    log.warn(`Failed to fetch gltfData for Khet ${khetId} from peer`);
                                 }
                             } catch (error) {
-                                console.error(`Error fetching gltfData for Khet ${khetId}:`, error);
+                                log.error(`Error fetching gltfData for Khet ${khetId}:`, error);
                             }
                         }
                     } else {
@@ -65,113 +99,182 @@ export const khetController = {
                 }
                 return allKhets;
             } else {
-                console.log("Still loading Khets from Peer Network");
+                log.debug("Still loading Khets from Peer Network");
                 return [];
             }
         } else { // Own Node (2) or Otherland Node (3): Load from user_node
-            console.log("Loading Khet List from Node Backend");
+            log.debug("Loading Khet List from Node Backend");
             const backendActor = await getUserNodeActor();
             try {
-                const backendKhets = await backendActor.getAllKhets();
-                console.log(`Backend returned ${backendKhets.length} Khets`);
+                const backendKhets = await withRetry(() => backendActor.getAllKhets());
+                log.debug(`Backend returned ${backendKhets.length} Khets`);
+                showTopBarProgress({
+                    id: 'world-download',
+                    label: downloadBlobs ? 'Downloading world…' : 'Loading world catalogue…',
+                    current: 0,
+                    total: backendKhets.length,
+                });
+                let loadedCount = 0;
                 for (const khet of backendKhets) {
+                    applyKhetPoseDefaults(khet);
                     this.khets[khet.khetId] = khet;
 
-                    // Get 3D data from cache
+                    // Prefer the local hash cache so join does not re-query every blob.
                     const cachedKhet = await getFromCache(khet.khetId);
                     if (cachedKhet && cachedKhet.gltfData) {
                         khet.gltfData = cachedKhet.gltfData;
-                        console.log(`Loaded gltfData for Khet ${khet.khetId} from cache`);
-
-                    } else { // Get 3D data from user_node
-                        const [[nodeId, blobId, gltfDataSize]] = khet.gltfDataRef;
-                        const CHUNK_SIZE = 2000000; // Must match upload chunk size
-                        const totalChunks = Math.ceil(Number(gltfDataSize) / CHUNK_SIZE);
-                        let gltfDataChunks = [];
-                        for (let i = 0; i < totalChunks; i++) {
-                            const chunkOpt = await backendActor.getBlobChunk(blobId, i);
-                            if (chunkOpt && chunkOpt.length > 0) {
-                                gltfDataChunks.push(chunkOpt[0]);
-                            } else {
-                                console.warn(`Failed to fetch chunk ${i} for Khet ${khet.khetId}`);
-                                break;
+                        if (cachedKhet.textures) {
+                            khet.textures = mergeCachedKhetAssets(khet, cachedKhet).textures;
+                        }
+                        if (!khet.label && cachedKhet.label) khet.label = cachedKhet.label;
+                        if (!khet.folderId && cachedKhet.folderId) khet.folderId = cachedKhet.folderId;
+                        if (!khet.name && cachedKhet.name) khet.name = cachedKhet.name;
+                        if (!khet.starterId && cachedKhet.starterId) khet.starterId = cachedKhet.starterId;
+                        if (cachedKhet.lodGltfData) khet.lodGltfData = cachedKhet.lodGltfData;
+                        log.debug(`Loaded gltfData for Khet ${khet.khetId} from cache`);
+                    } else if (downloadBlobs) {
+                        const ref = blobRefParts(khet.gltfDataRef);
+                        if (!ref) {
+                            log.warn(`Khet ${khet.khetId} is missing a blob reference`);
+                        } else {
+                            try {
+                                khet.gltfData = await downloadBlobChunks({
+                                    actor: backendActor,
+                                    blobId: ref.blobId,
+                                    size: ref.size,
+                                    signal: this.downloadSignal(),
+                                });
+                                await saveToCache(khet.khetId, khet);
+                            } catch (error) {
+                                if (error?.aborted || error?.name === 'AbortError') throw error;
+                                log.warn(`Failed to fetch gltfData for Khet ${khet.khetId}`, error);
                             }
                         }
-                        if (gltfDataChunks.length === totalChunks) {
-                            khet.gltfData = new Uint8Array(Number(gltfDataSize));
-                            let offset = 0;
-                            for (const chunk of gltfDataChunks) {
-                                khet.gltfData.set(new Uint8Array(chunk), offset);
-                                offset += chunk.length;
-                            } 
-                        }
-                        await saveToCache(khet.khetId, khet);
                     }
+                    loadedCount += 1;
+                    showTopBarProgress({
+                        id: 'world-download',
+                        label: downloadBlobs ? 'Downloading world…' : 'Loading world catalogue…',
+                        current: loadedCount,
+                        total: backendKhets.length,
+                    });
                     allKhets.push(khet);
                 }
-                console.log(`Total Khets loaded from backend: ${allKhets.length}`);
+                clearTopBarProgress('world-download');
+                log.debug(`Total Khets loaded from backend: ${allKhets.length}`);
                 return allKhets;
             } catch (error) {
-                console.error('Error loading all Khets from backend:', error);
+                clearTopBarProgress('world-download');
+                if (error?.aborted || error?.name === 'AbortError') {
+                    log.debug('World download aborted');
+                    return [];
+                }
+                log.error('Error loading all Khets from backend:', error);
+                showTopBarError('Could not download this world.');
                 return [];
             }
         }
     },
 
     // Fetch gltfData for a specific khet if not already loaded
-    async fetchGltfDataForKhet(khetId) {
+    async fetchGltfDataForKhet(khetId, { lod = false } = {}) {
+        const key = lod ? `${khetId}::lod` : khetId;
+        if (this.gltfFetches.has(key)) {
+            return this.gltfFetches.get(key);
+        }
+        const pending = this.loadGltfDataForKhet(khetId, { lod }).finally(() => {
+            this.gltfFetches.delete(key);
+        });
+        this.gltfFetches.set(key, pending);
+        return pending;
+    },
+
+    async loadGltfDataForKhet(khetId, { lod = false } = {}) {
         const khet = this.khets[khetId];
         if (!khet) {
-            console.error(`Khet ${khetId} not found`);
+            log.error(`Khet ${khetId} not found`);
             return false;
         }
-        if (khet.gltfData) {
+        const dataKey = lod ? 'lodGltfData' : 'gltfData';
+        if (khet[dataKey]) {
             return true; // Already has data
         }
 
-        // Try cache first
-        const cachedKhet = await getFromCache(khetId);
-        if (cachedKhet && cachedKhet.gltfData) {
-            khet.gltfData = cachedKhet.gltfData;
-            console.log(`Loaded gltfData for Khet ${khetId} from cache`);
+        // Try cache first. LOD loads must use lodGltfData only — never a cached full GLB.
+        const cachedKhet = await getFromCache(lod ? `${khetId}::lod` : khetId);
+        if (cachedKhet && cachedKhet[dataKey]) {
+            khet[dataKey] = cachedKhet[dataKey];
+            if (!lod) khet.textures = mergeCachedKhetAssets(khet, cachedKhet).textures;
+            log.debug(`Loaded ${dataKey} for Khet ${khetId} from cache`);
             return true;
         }
-
-        // Fetch from node
-        if (khet.gltfDataRef && khet.gltfDataRef.length > 0) {
-            const backendActor = await getUserNodeActor();
-            const [[nodeId, blobId, gltfDataSize]] = khet.gltfDataRef;
-
-            console.log(khet.gltfDataRef);
-
-            const CHUNK_SIZE = 2000000; // Must match upload chunk size
-            const totalChunks = Math.ceil(Number(gltfDataSize) / CHUNK_SIZE);
-            let gltfDataChunks = [];
-
-            console.log(totalChunks);
-            
-            for (let i = 0; i < totalChunks; i++) {
-                const chunkOpt = await backendActor.getBlobChunk(blobId, i);
-                if (chunkOpt && chunkOpt.length > 0) {
-                    gltfDataChunks.push(chunkOpt[0]);
-                } else {
-                    console.warn(`Failed to fetch chunk ${i} for Khet ${khetId}`);
-                    return false;
-                }
-            }
-            if (gltfDataChunks.length === totalChunks) {
-                khet.gltfData = new Uint8Array(Number(gltfDataSize));
-                let offset = 0;
-                for (const chunk of gltfDataChunks) {
-                    khet.gltfData.set(new Uint8Array(chunk), offset);
-                    offset += chunk.length;
-                }
-                await saveToCache(khetId, khet);
-                console.log(`Fetched and cached gltfData for Khet ${khetId}`);
+        if (lod) {
+            const cachedFull = await getFromCache(khetId);
+            if (cachedFull?.lodGltfData) {
+                khet.lodGltfData = cachedFull.lodGltfData;
+                log.debug(`Loaded lodGltfData for Khet ${khetId} from full-asset cache`);
                 return true;
             }
         }
+        if (!lod) {
+            const cachedFull = await getFromCache(khetId);
+            if (cachedFull?.lodGltfData) khet.lodGltfData = cachedFull.lodGltfData;
+        }
+
+        if (nodeSettings.nodeType == 1) {
+            try {
+                const { online } = await import('../network/peermesh.js');
+                const fullKhet = await online.requestGltfData(khetId);
+                if (fullKhet?.gltfData) {
+                    khet.gltfData = fullKhet.gltfData;
+                    if (fullKhet.lodGltfData) khet.lodGltfData = fullKhet.lodGltfData;
+                    await saveToCache(khetId, khet);
+                    return Boolean(khet[dataKey]);
+                }
+            } catch (error) {
+                log.error(`Error fetching gltfData for Khet ${khetId} from peer:`, error);
+            }
+            return false;
+        }
+
+        // Fetch from node
+        const ref = blobRefParts(lod ? khet.lodGltfDataRef : khet.gltfDataRef);
+        if (ref) {
+            const backendActor = await getUserNodeActor();
+            try {
+                if (!lod) showTopBarProgress({ id: 'khet-download', label: 'Downloading asset…', percent: 0 });
+                khet[dataKey] = await downloadBlobChunks({
+                    actor: backendActor,
+                    blobId: ref.blobId,
+                    size: ref.size,
+                    signal: this.downloadSignal(),
+                    onProgress: lod ? null : ({ current, total, percent }) => {
+                        showTopBarProgress({
+                            id: 'khet-download',
+                            label: 'Downloading asset…',
+                            current,
+                            total,
+                            percent,
+                        });
+                    },
+                });
+                await saveToCache(lod ? `${khetId}::lod` : khetId, lod ? { lodGltfData: khet.lodGltfData } : khet);
+                if (!lod) clearTopBarProgress('khet-download');
+                log.debug(`Fetched and cached ${dataKey} for Khet ${khetId}`);
+                return true;
+            } catch (error) {
+                if (!lod) clearTopBarProgress('khet-download');
+                if (error?.aborted || error?.name === 'AbortError') return false;
+                log.warn(`Failed to fetch ${dataKey} for Khet ${khetId}`, error);
+                if (!lod) showTopBarError('Could not download this asset.');
+                return false;
+            }
+        }
         return false;
+    },
+
+    async fetchLodGltfDataForKhet(khetId) {
+        return this.fetchGltfDataForKhet(khetId, { lod: true });
     },
 
     // Get a specific Khet by ID
@@ -181,9 +284,9 @@ export const khetController = {
 
     // Get all avatars
     getAvatars() {
-        console.log('All Khets before filtering:', khetController.khets);
+        log.debug('All Khets before filtering:', khetController.khets);
         const avatars = Object.values(this.khets).filter(khet => khet.khetType === 'Avatar');
-        console.log('Filtered Avatars:', avatars);
+        log.debug('Filtered Avatars:', avatars);
         return avatars;
     },
 
@@ -195,14 +298,21 @@ export const khetController = {
             delete nodeSettings.localKhets[khetId];
             nodeSettings.saveLocalKhets();
             delete this.khets[khetId];
+            import('../interactions/worldStateRuntime.js').then(({ dropPersistentWorldStateKhet }) => {
+                dropPersistentWorldStateKhet(khetId);
+            }).catch(() => {});
         } else if (nodeSettings.nodeType == 2) {
 
             // Existing logic for Own Node
             const backendActor = await getUserNodeActor();
-            await backendActor.removeKhet(khetId);
+            const { unwrapNodeResult } = await import('../utils/nodeResult.js');
+            unwrapNodeResult(await backendActor.removeKhet(khetId));
             delete this.khets[khetId];
+            import('../interactions/worldStateRuntime.js').then(({ dropPersistentWorldStateKhet }) => {
+                dropPersistentWorldStateKhet(khetId);
+            }).catch(() => {});
         } else {
-            console.warn(`Cannot remove Khet for nodeType ${nodeSettings.nodeType}`);
+            log.warn(`Cannot remove Khet for nodeType ${nodeSettings.nodeType}`);
         }
     },
 
@@ -213,6 +323,7 @@ export const khetController = {
             nodeSettings.saveLocalKhets();
         }
         this.khets = {};
+        this.abortDownloads();
         return;
     }
 };

@@ -1,0 +1,442 @@
+@use 'variables' as *;
+
+#main-menu {
+  #tab-content {
+    #otherland-tab {
+
+      #treehouse-list,
+      #node-list {
+        display: none;
+
+        table {
+          width: 100%;
+        }
+        table tr th {
+          text-align: left;
+        }
+        table tr td:nth-child(2) {
+          width: 320px;
+        }
+        table tr td {
+          padding-right: 20px;
+          padding-bottom: 20px;
+        }
+        table tr td:last-child {
+          padding-right: 0;
+        }
+
+        table tr td button {
+          margin: 0 8px 0 0;
+          width: 125px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          text-align: center;
+        }
+
+        table tr td button.connect-btn {
+          width: 125px;
+        }
+
+        table tr td.row-actions {
+          white-space: nowrap;
+        }
+
+        table tr.is-owner-row {
+          background: rgba(0, 212, 255, 0.08);
+          box-shadow: inset 3px 0 0 #00d4ff;
+        }
+
+        table tr.is-connected-row td:first-child {
+          color: #3ee0c5;
+        }
+      }
+
+      .owner-pill,
+      .invite-pill,
+      .friend-pill {
+        display: inline-flex;
+        align-items: center;
+        margin-left: 8px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .owner-pill {
+        border: 1px solid #00d4ff;
+        color: #00d4ff;
+        background: rgba(0, 212, 255, 0.12);
+      }
+
+      .invite-pill {
+        border: 1px solid #3ee0c5;
+        color: #3ee0c5;
+      }
+
+      .friend-pill {
+        border: 1px solid #c9a227;
+        color: #f3d27a;
+        background: rgba(201, 162, 39, 0.12);
+      }
+
+      .list-pagination,
+      #friends-pagination {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0 0 24px;
+
+        &.hidden {
+          display: none;
+        }
+
+        button {
+          margin: 0;
+          width: auto;
+        }
+
+        .list-page-label {
+          color: #c5ced6;
+        }
+      }
+      h1 {
+        margin-top: 28px;
+      }
+
+      h1:first-of-type {
+        margin-top: 0;
+      }
+
+      #treehouse-lead {
+        margin: 0 0 8px;
+        line-height: 1.4;
+      }
+
+      #network-status,
+      #directory-feature-note {
+        color: #c5ced6;
+        margin: 0 0 12px;
+        min-height: 1.2em;
+        line-height: 1.4;
+      }
+
+      .list-action-row,
+      #treehouse-list-actions,
+      #friends-action-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 12px;
+      }
+
+      #nodes-directory-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 100%;
+
+        label {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip: rect(0 0 0 0);
+        }
+
+        #nodes-directory-active {
+          color: #c5ced6;
+        }
+
+        select {
+          width: 180px;
+          min-width: 0;
+          max-width: 100%;
+          padding: 8px;
+          flex: 1 1 140px;
+        }
+      }
+
+      #treehouse-buttons,
+      #node-buttons,
+      #treehouse-list-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 12px;
+
+        button {
+          margin: 0;
+          flex-shrink: 0;
+          white-space: nowrap;
+          width: auto;
+        }
+      }
+
+      button.is-filter-active {
+        border-color: #3ee0c5;
+        color: #3ee0c5;
+      }
+      #node-buttons {
+        #enter-node-btn {
+          display: none;
+        }
+        #edit-node-btn {
+          display: none;
+        }
+        #node-settings-btn {
+          display: none;
+        }
+      }
+      #node-request-error {
+        color: #ff6b6b;
+        margin: 0;
+        min-height: 0;
+      }
+      #treehouse-buttons {
+        #peer-info {
+          display: none;
+        }
+        #share-th-link-btn {
+          display: none;
+        }
+      }
+      
+      #quickconnect-buttons {
+        display: flex;
+        
+        #enter-friends-treehouse {
+          display: none;
+        }
+      }
+    }
+
+    #quick-connect-invitation {
+      display: none;
+    }
+
+    #profile-tab {
+      #friends-pagination {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 12px 0 24px;
+
+        &.hidden {
+          display: none;
+        }
+
+        button {
+          margin: 0;
+          width: auto;
+        }
+      }
+
+      #user-profile {
+        .profile-row {
+          display: flex;
+          align-items: center;
+
+          &.hidden {
+            display: none;
+          }
+
+          label {
+            min-width: 100px;
+            margin-right: 40px;
+            color: $secondary-color;
+          }
+
+          span {
+            flex: 1;
+            color: $secondary-color;
+            margin-right: 40px;
+            max-width: 370px;
+          }
+
+          #peerid-display {
+            max-width: 250px;
+          }
+
+          button[id^="copy-"] {
+            @include button-style;
+            width: 85px;
+            height: 44px;
+          }
+        }
+        
+        #edit-username-row {
+          margin-bottom: 0px;
+        }
+
+        #edit-username-row {
+          margin-left: 125px;
+          margin-bottom: 15px;
+
+          input {
+            width: 360px;
+            padding: 14px;
+            margin-right: 40px;
+            margin-bottom: 20px;
+            font-size: 16px;
+            background: black;
+            color: $secondary-color;
+            border: 1px solid $primary-color;
+            border-radius: 6px;
+          }
+
+          button {
+            margin-right: 40px;
+            width: 110px;
+          }
+          
+          #save-edit-username-btn {
+            width: 85px;
+          }
+        }
+      }
+
+      #friends-action-row {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 12px;
+
+        button {
+          margin: 0;
+          flex-shrink: 0;
+          white-space: nowrap;
+          width: auto;
+        }
+
+        input {
+          flex-shrink: 0;
+        }
+      }
+
+      #add-friend-row,
+      #block-user-row {
+        display: inline-flex;
+        flex: 0 0 auto;
+        width: max-content;
+        max-width: 100%;
+      }
+
+      #friends-action-row button.is-filter-active {
+        border-color: #3ee0c5;
+        color: #3ee0c5;
+      }
+
+      #add-friend-row,
+      #block-user-row {
+        display: inline-flex;
+        flex-wrap: nowrap;
+        gap: 8px;
+        align-items: center;
+        margin: 0;
+        width: max-content;
+        max-width: 100%;
+
+        input {
+          width: 220px;
+          min-width: 180px;
+          padding: 8px;
+          background: #222;
+          color: $secondary-color;
+          border: 1px solid $primary-color;
+          border-radius: 5px;
+        }
+
+        button {
+          min-width: 7.5rem;
+        }
+      }
+
+      .friend-world {
+        color: #9aa3ad;
+        font-size: 12px;
+        margin-top: 4px;
+      }
+
+      .friends-table {
+        border: 1px solid $primary-color;
+        border-collapse: collapse;
+        width: 100%;
+        margin-top: 10px;
+
+        th, td {
+          border: 1px solid $primary-color;
+          padding: 8px;
+          text-align: left;
+        }
+
+        th {
+          background: $background-dark;
+          color: $primary-color;
+        }
+
+        td {
+          color: $secondary-color;
+        }
+
+        button {
+          margin: 2px;
+        }
+      }
+    }
+
+    #assets-tab {
+      box-sizing: border-box;
+      height: calc(100vh - 100px);
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding-bottom: 28px;
+    }
+
+    #khet-list {
+
+      max-height: max(120px, calc(100vh - 640px));
+      width: 100%;
+      height: auto;
+      overflow-y: auto;
+      padding-right: 17px;
+      box-sizing: border-box;
+
+      table tr th {
+        text-align: left;
+      }
+      table tr td:first-child {
+        width: 220px;
+      }
+      table tr td {
+        padding-right: 20px;
+        padding-bottom: 20px;
+      }
+      table tr td:last-child {
+        padding-right: 0;
+      }
+
+      table tr td button {
+        margin: 0;
+        width: 125px;
+      }
+    }
+  }
+}
+
+@media (max-width: 900px) {
+  #main-menu #tab-content #otherland-tab #treehouse-buttons,
+  #main-menu #tab-content #otherland-tab #node-buttons,
+  #main-menu #tab-content #profile-tab #friends-action-row {
+    flex-wrap: wrap;
+  }
+}
