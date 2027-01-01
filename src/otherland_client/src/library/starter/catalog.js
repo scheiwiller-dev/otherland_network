@@ -590,19 +590,39 @@ export const STARTER_ITEMS = [
 
 const ITEMS_BY_ID = new Map(STARTER_ITEMS.map((entry) => [entry.id, entry]));
 
+/**
+ * Return starter item.
+ * @param {string} id
+ * @returns {*}
+ */
 export function getStarterItem(id) {
     return ITEMS_BY_ID.get(id) || null;
 }
 
+/**
+ * List starter items.
+ * @returns {*}
+ */
 export function listStarterItems() {
     return STARTER_ITEMS.slice();
 }
 
+/**
+ * Starter category label.
+ * @param {string} categoryId
+ * @returns {*}
+ */
 export function starterCategoryLabel(categoryId) {
     const match = STARTER_CATEGORIES.find((category) => category.id === categoryId);
     return match ? match.label : categoryId;
 }
 
+/**
+ * Filter starter items.
+ * @param {Array} items
+ * @param {object} options Fields: query, category.
+ * @returns {void}
+ */
 export function filterStarterItems(items = STARTER_ITEMS, { query = '', category = STARTER_ALL_CATEGORIES } = {}) {
     const needle = String(query || '').trim().toLowerCase();
     const categoryFilter = !category || category === STARTER_ALL_CATEGORIES ? null : category;
@@ -618,6 +638,11 @@ export function filterStarterItems(items = STARTER_ITEMS, { query = '', category
     });
 }
 
+/**
+ * Build starter object.
+ * @param {string} id
+ * @returns {*|null}
+ */
 export function buildStarterObject(id) {
     const entry = getStarterItem(id);
     if (!entry) return null;

@@ -3,14 +3,29 @@
 export const DEFAULT_MOBILE_MS = 60000;
 const BOOKMARK_KEY = 'portalBookmarks';
 
+/**
+ * Normalize destination mode.
+ * @param {*} value
+ * @returns {*}
+ */
 export function normalizeDestinationMode(value) {
     return value === 'dialable' ? 'dialable' : 'fixed';
 }
 
+/**
+ * Return whether redial portal is allowed.
+ * @param {object} options Fields: destinationMode, canInteract.
+ * @returns {boolean}
+ */
 export function canRedialPortal({ destinationMode, canInteract = true } = {}) {
     return normalizeDestinationMode(destinationMode) === 'dialable' && canInteract !== false;
 }
 
+/**
+ * Return whether deploy mobile portal is allowed.
+ * @param {object} options Fields: canInteract.
+ * @returns {boolean}
+ */
 export function canDeployMobilePortal({ canInteract = true } = {}) {
     return canInteract !== false;
 }
@@ -19,6 +34,11 @@ function text(value, max = 80) {
     return String(value || '').trim().slice(0, max);
 }
 
+/**
+ * Normalize directory entry.
+ * @param {object} raw
+ * @returns {void}
+ */
 export function normalizeDirectoryEntry(raw = {}) {
     const id = text(raw.id || raw.canisterId || raw.targetNodeId, 80);
     if (!id) return null;
@@ -32,6 +52,11 @@ export function normalizeDirectoryEntry(raw = {}) {
     };
 }
 
+/**
+ * Merge directory.
+ * @param {object} options Fields: nodes, bookmarks, directId.
+ * @returns {void}
+ */
 export function mergeDirectory({ nodes = [], bookmarks = [], directId = '' } = {}) {
     const seen = new Set();
     const out = [];
@@ -47,6 +72,12 @@ export function mergeDirectory({ nodes = [], bookmarks = [], directId = '' } = {
     return out;
 }
 
+/**
+ * Load bookmarks.
+ * @param {*} storage
+ * @returns {Array}
+ * Side effect: Reads or writes browser storage.
+ */
 export function loadBookmarks(storage = globalThis.localStorage) {
     if (!storage?.getItem) return [];
     try {
@@ -57,6 +88,13 @@ export function loadBookmarks(storage = globalThis.localStorage) {
     }
 }
 
+/**
+ * Save bookmark.
+ * @param {number} entry
+ * @param {*} storage
+ * @returns {Array}
+ * Side effect: Reads or writes browser storage.
+ */
 export function saveBookmark(entry, storage = globalThis.localStorage) {
     if (!storage?.setItem) return [];
     const next = mergeDirectory({ bookmarks: [...loadBookmarks(storage), entry] });
@@ -64,6 +102,11 @@ export function saveBookmark(entry, storage = globalThis.localStorage) {
     return next;
 }
 
+/**
+ * Sky from node id.
+ * @param {string} nodeId
+ * @returns {object}
+ */
 export function skyFromNodeId(nodeId = '') {
     let hash = 0;
     for (const char of String(nodeId)) hash = (hash * 33 + char.charCodeAt(0)) >>> 0;
@@ -72,6 +115,12 @@ export function skyFromNodeId(nodeId = '') {
     return { zenith, horizon, ground: '#3d5a4c' };
 }
 
+/**
+ * Preview for node.
+ * @param {string} nodeId
+ * @param {number} directory
+ * @returns {*}
+ */
 export function previewForNode(nodeId, directory = []) {
     const match = directory.find((entry) => entry.id === nodeId);
     const sky = skyFromNodeId(nodeId);
@@ -92,11 +141,23 @@ export function previewForNode(nodeId, directory = []) {
     };
 }
 
+/**
+ * Mobile expires at.
+ * @param {*} now
+ * @param {Array} durationMs
+ * @returns {*}
+ */
 export function mobileExpiresAt(now = Date.now(), durationMs = DEFAULT_MOBILE_MS) {
     const duration = Number.isFinite(Number(durationMs)) ? Math.max(1000, Number(durationMs)) : DEFAULT_MOBILE_MS;
     return now + duration;
 }
 
+/**
+ * Return whether mobile expired.
+ * @param {*} portal
+ * @param {*} now
+ * @returns {boolean}
+ */
 export function isMobileExpired(portal, now = Date.now()) {
     if (!portal?.mobile && !portal?.definition?.mobile) return false;
     const expiresAt = portal.expiresAt || portal.definition?.expiresAt || 0;

@@ -371,14 +371,28 @@ function configureMap(texture) {
     texture.userData.otherlandShared = true;
 }
 
+/**
+ * Return whether procedural preset.
+ * @param {string} id
+ * @returns {boolean}
+ */
 export function isProceduralPreset(id) {
     return Boolean(id && PROCEDURAL_PRESETS[id]);
 }
 
+/**
+ * Return procedural preset.
+ * @param {string} id
+ * @returns {*}
+ */
 export function getProceduralPreset(id) {
     return PROCEDURAL_PRESETS[id] || null;
 }
 
+/**
+ * List procedural presets.
+ * @returns {*}
+ */
 export function listProceduralPresets() {
     return PROCEDURAL_PRESET_IDS.map((id) => PROCEDURAL_PRESETS[id]);
 }
@@ -400,6 +414,12 @@ export function getProceduralMaps(presetId, size = PROCEDURAL_TEXTURE_SIZE) {
     return maps;
 }
 
+/**
+ * Clone procedural maps.
+ * @param {string} presetId
+ * @param {number} size
+ * @returns {object}
+ */
 export function cloneProceduralMaps(presetId, size = PROCEDURAL_TEXTURE_SIZE) {
     const source = getProceduralMaps(presetId, size);
     if (!source) return null;
@@ -415,11 +435,21 @@ export function cloneProceduralMaps(presetId, size = PROCEDURAL_TEXTURE_SIZE) {
     return { albedo, bump };
 }
 
+/**
+ * Generate procedural pixels.
+ * @param {string} presetId
+ * @param {number} size
+ * @returns {*|null}
+ */
 export function generateProceduralPixels(presetId, size = PROCEDURAL_TEXTURE_SIZE) {
     if (!isProceduralPreset(presetId)) return null;
     return fillPreset(presetId, size);
 }
 
+/**
+ * Clear procedural texture cache.
+ * @returns {void}
+ */
 export function clearProceduralTextureCache() {
     for (const maps of mapCache.values()) {
         maps.albedo?.dispose?.();
@@ -428,6 +458,10 @@ export function clearProceduralTextureCache() {
     mapCache.clear();
 }
 
+/**
+ * Procedural cache size.
+ * @returns {*}
+ */
 export function proceduralCacheSize() {
     return mapCache.size;
 }

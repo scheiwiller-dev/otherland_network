@@ -52,6 +52,12 @@ function withStore(mode, work) {
     }));
 }
 
+/**
+ * Return the KhetCache IndexedDB record for an id, or null.
+ * @param {string} id Cache key, usually a khet id.
+ * @returns {Promise<*|null>}
+ * Side effect: Reads IndexedDB database KhetCache.
+ */
 export async function getFromCache(id) {
     return withStore('readonly', (store, finish, resolve, reject) => {
         const request = store.get(id);
@@ -66,6 +72,13 @@ export async function getFromCache(id) {
     });
 }
 
+/**
+ * Store an asset record in KhetCache IndexedDB.
+ * @param {string} id Cache key, usually a khet id.
+ * @param {*} data Record to persist, including GLB bytes when present.
+ * @returns {Promise<void>}
+ * Side effect: Writes IndexedDB database KhetCache.
+ */
 export async function saveToCache(id, data) {
     return withStore('readwrite', (store, finish, resolve, reject) => {
         const request = store.put({ id, data });

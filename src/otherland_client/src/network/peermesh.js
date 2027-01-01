@@ -25,6 +25,11 @@ export {
     setPeerPresenceHandler,
 };
 
+/**
+ * Return whether peer muted.
+ * @param {string} peerId
+ * @returns {boolean}
+ */
 export function isPeerMuted(peerId) {
     return isPeerMutedFor(peerId, online.peerPrincipals);
 }

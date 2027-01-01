@@ -4,6 +4,11 @@
 import { screenRuntime } from '../runtime/screens.js';
 import { nodeSettings } from '../runtime/nodeState.js';
 
+/**
+ * Initialize screen visitor hud.
+ * @param {*} doc
+ * @returns {*}
+ */
 export function initScreenVisitorHud(doc = globalThis.document) {
     if (!doc) return;
     const bind = (selector, handler) => {

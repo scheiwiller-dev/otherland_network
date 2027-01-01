@@ -123,6 +123,11 @@ function sortOptions(kind) {
     return options;
 }
 
+/**
+ * Refresh filter buttons.
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function refreshFilterButtons() {
     if (typeof document === 'undefined') return;
     const buttons = [
@@ -140,6 +145,12 @@ export function refreshFilterButtons() {
     }
 }
 
+/**
+ * Show list filter dialog.
+ * @param {string} kind
+ * @param {object} options Fields: title.
+ * @returns {void}
+ */
 export function showListFilterDialog(kind, { title = 'Filter' } = {}) {
     const doc = currentDocument();
     if (!doc) return Promise.resolve(null);

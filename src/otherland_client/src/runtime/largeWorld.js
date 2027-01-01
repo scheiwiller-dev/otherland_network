@@ -10,6 +10,12 @@ export const RADIUS_VIEW_SCALE = 10;
 export const DETAIL_DISTANCE = 48;
 export const SMALL_PROP_RADIUS = 1.5;
 
+/**
+ * View distance for radius.
+ * @param {Array} radius
+ * @param {object} options Fields: baseViewDistance, radiusScale.
+ * @returns {void}
+ */
 export function viewDistanceForRadius(radius, {
     baseViewDistance = BASE_VIEW_DISTANCE,
     radiusScale = RADIUS_VIEW_SCALE,
@@ -18,6 +24,11 @@ export function viewDistanceForRadius(radius, {
     return baseViewDistance + r * radiusScale;
 }
 
+/**
+ * Lod visibility.
+ * @param {object} options Fields: radius, distance, smallWorld, viewDistance, detailDistance.
+ * @returns {void}
+ */
 export function lodVisibility({
     radius = 1,
     distance = 0,
@@ -31,6 +42,11 @@ export function lodVisibility({
     return true;
 }
 
+/**
+ * Bounding radius of.
+ * @param {*} object
+ * @returns {number}
+ */
 export function boundingRadiusOf(object) {
     if (!object) return 1;
     const box = new THREE.Box3().setFromObject(object);
@@ -39,6 +55,9 @@ export function boundingRadiusOf(object) {
     return Math.max(size.length() / 2, 0.25);
 }
 
+/**
+ * World Streaming Manager helper.
+ */
 export class WorldStreamingManager {
     constructor({
         smallWorldLimit = SMALL_WORLD_LIMIT,
@@ -114,6 +133,12 @@ export class WorldStreamingManager {
 
 export const worldStreaming = new WorldStreamingManager();
 
+/**
+ * Create asset LOD.
+ * @param {*} highObject
+ * @param {object} options Fields: far, proxyColor.
+ * @returns {void}
+ */
 export function createAssetLOD(highObject, { far = 40, proxyColor = 0x8899aa } = {}) {
     const lod = new THREE.LOD();
     if (highObject) lod.addLevel(highObject, 0);
@@ -128,6 +153,13 @@ export function createAssetLOD(highObject, { far = 40, proxyColor = 0x8899aa } =
     return lod;
 }
 
+/**
+ * Create instanced group.
+ * @param {number} geometry
+ * @param {*} material
+ * @param {Array} transforms
+ * @returns {*}
+ */
 export function createInstancedGroup(geometry, material, transforms = []) {
     const count = Array.isArray(transforms) ? transforms.length : 0;
     const mesh = new THREE.InstancedMesh(geometry, material, Math.max(count, 1));

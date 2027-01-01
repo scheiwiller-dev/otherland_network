@@ -60,6 +60,11 @@ function cloneJson(value) {
     return JSON.parse(JSON.stringify(value));
 }
 
+/**
+ * Parse backup text.
+ * @param {string} text
+ * @returns {object}
+ */
 export function parseBackupText(text) {
     if (typeof text !== 'string' || !text.trim()) {
         return { ok: false, message: BACKUP_MESSAGES.invalid };
@@ -71,6 +76,11 @@ export function parseBackupText(text) {
     }
 }
 
+/**
+ * Validate backup bundle.
+ * @param {object} raw
+ * @returns {object}
+ */
 export function validateBackupBundle(raw) {
     if (!raw || typeof raw !== 'object') {
         return { ok: false, message: BACKUP_MESSAGES.invalid };
@@ -101,6 +111,11 @@ export function validateBackupBundle(raw) {
     };
 }
 
+/**
+ * Build library backup.
+ * @param {object} options Fields: includeTreehouse, listEntries, getBytes, loadKhets, readCache, now.
+ * @returns {Promise<void>}
+ */
 export async function buildLibraryBackup({
     includeTreehouse = true,
     listEntries = listLibraryEntries,
@@ -166,6 +181,12 @@ function sanitizeImportedEntry(raw) {
     return entry;
 }
 
+/**
+ * Import library backup.
+ * @param {*} bundle
+ * @param {object} options Fields: confirmDuplicate, getEntry, saveEntry, loadKhets, saveKhets, writeCache, readCache.
+ * @returns {Promise<void>}
+ */
 export async function importLibraryBackup(bundle, {
     confirmDuplicate,
     getEntry = getLibraryEntry,
@@ -243,11 +264,23 @@ export async function importLibraryBackup(bundle, {
     };
 }
 
+/**
+ * Backup file name.
+ * @param {*} now
+ * @returns {*}
+ */
 export function backupFileName(now = new Date()) {
     const stamp = now.toISOString().slice(0, 19).replace(/[:T]/g, '-');
     return `otherland-library-${stamp}.json`;
 }
 
+/**
+ * Download backup bundle.
+ * @param {*} bundle
+ * @param {string} filename
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function downloadBackupBundle(bundle, filename = backupFileName()) {
     const blob = new Blob([JSON.stringify(bundle)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);

@@ -87,14 +87,27 @@ function hideWorldActionButtons() {
     if (enterFriends) enterFriends.style.display = 'none';
 }
 
+/**
+ * Current world connection.
+ * @returns {*}
+ */
 export function currentWorldConnection() {
     return currentSnapshot();
 }
 
+/**
+ * World connect label.
+ * @param {*} connected
+ * @returns {*}
+ */
 export function worldConnectLabel(connected) {
     return connectButtonLabel(connected);
 }
 
+/**
+ * Disconnect active world.
+ * @returns {Promise<*>}
+ */
 export async function disconnectActiveWorld() {
     const previous = currentSnapshot();
     await flushPendingWorldState();
@@ -126,6 +139,10 @@ async function applyConnectedState(next) {
     nodeSettings.worldConnected = true;
 }
 
+/**
+ * Connect own treehouse world.
+ * @returns {Promise<*>}
+ */
 export async function connectOwnTreehouseWorld() {
     const { previous, next, switched } = transitionConnection(currentSnapshot(), {
         type: 'connect-own-treehouse',
@@ -136,6 +153,12 @@ export async function connectOwnTreehouseWorld() {
     return currentSnapshot();
 }
 
+/**
+ * Connect remote treehouse world.
+ * @param {string} peerId
+ * @param {object} options Fields: label.
+ * @returns {Promise<void>}
+ */
 export async function connectRemoteTreehouseWorld(peerId, { label } = {}) {
     const id = String(peerId || '').trim();
     if (!id) return currentSnapshot();
@@ -173,6 +196,11 @@ export async function connectRemoteTreehouseWorld(peerId, { label } = {}) {
     return currentSnapshot();
 }
 
+/**
+ * Connect network node world.
+ * @param {*} node
+ * @returns {Promise<*>}
+ */
 export async function connectNetworkNodeWorld(node) {
     const canisterId = String(node?.canisterId || node?.id || '').trim();
     if (!canisterId) return currentSnapshot();
@@ -195,6 +223,11 @@ export async function connectNetworkNodeWorld(node) {
     return currentSnapshot();
 }
 
+/**
+ * Toggle treehouse connection.
+ * @param {number} entry
+ * @returns {Promise<*>}
+ */
 export async function toggleTreehouseConnection(entry) {
     const snapshot = currentSnapshot();
     const connected = entry?.kind === 'own'
@@ -205,6 +238,11 @@ export async function toggleTreehouseConnection(entry) {
     return connectRemoteTreehouseWorld(entry?.peerId, { label: entry?.label });
 }
 
+/**
+ * Toggle node connection.
+ * @param {*} node
+ * @returns {Promise<*>}
+ */
 export async function toggleNodeConnection(node) {
     const snapshot = currentSnapshot();
     if (snapshot.worldConnected && snapshot.nodeId === node?.canisterId && (snapshot.nodeType === 2 || snapshot.nodeType === 3)) {

@@ -33,6 +33,13 @@ function distanceXZ(a, b) {
     return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0));
 }
 
+/**
+ * Filter perceived entities.
+ * @param {number} origin
+ * @param {Array} entities
+ * @param {Array} radius
+ * @returns {boolean}
+ */
 export function filterPerceivedEntities(origin, entities = [], radius = DEFAULT_PERCEPTION_RADIUS) {
     const from = asVec3(origin);
     const range = Math.max(0, Number(radius) || DEFAULT_PERCEPTION_RADIUS);
@@ -43,6 +50,14 @@ export function filterPerceivedEntities(origin, entities = [], radius = DEFAULT_
     });
 }
 
+/**
+ * Step move toward.
+ * @param {number} position
+ * @param {*} target
+ * @param {*} speed
+ * @param {*} dt
+ * @returns {object}
+ */
 export function stepMoveToward(position, target, speed, dt) {
     const from = asVec3(position);
     const to = asVec3(target);
@@ -66,6 +81,12 @@ export function stepMoveToward(position, target, speed, dt) {
     };
 }
 
+/**
+ * Yaw toward.
+ * @param {*} from
+ * @param {*} target
+ * @returns {*}
+ */
 export function yawToward(from, target) {
     const a = asVec3(from);
     const b = asVec3(target);
@@ -126,6 +147,11 @@ function createSpeechBadge(text) {
     return sprite;
 }
 
+/**
+ * On replicant say.
+ * @param {*} listener
+ * @returns {*}
+ */
 export function onReplicantSay(listener) {
     if (typeof listener === 'function') sayListeners.add(listener);
     return () => sayListeners.delete(listener);
@@ -137,6 +163,9 @@ function emitSay(event) {
     }
 }
 
+/**
+ * Replicant helper.
+ */
 export class Replicant {
     constructor(options = {}, registry = null) {
         this.registry = registry;
@@ -336,6 +365,9 @@ export class Replicant {
     }
 }
 
+/**
+ * Replicant Registry helper.
+ */
 export class ReplicantRegistry {
     constructor() {
         this.entities = new Map();
@@ -384,6 +416,10 @@ export class ReplicantRegistry {
     }
 }
 
+/**
+ * Create demo replicant behavior.
+ * @returns {object}
+ */
 export function createDemoReplicantBehavior() {
     let greeted = false;
     let patrolIndex = 0;

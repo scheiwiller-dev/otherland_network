@@ -8,10 +8,19 @@ export const WORLD_PHASE = {
 
 export const GRACE_MINUTES = [1, 2, 5, 15, 30, 60];
 
+/**
+ * Default lifecycle.
+ * @returns {object}
+ */
 export function defaultLifecycle() {
     return { phase: WORLD_PHASE.LIVE, ejectAt: 0 };
 }
 
+/**
+ * Phase key.
+ * @param {*} phase
+ * @returns {*}
+ */
 export function phaseKey(phase) {
     if (!phase) return WORLD_PHASE.LIVE;
     if (typeof phase === 'string') {
@@ -26,6 +35,11 @@ export function phaseKey(phase) {
     return WORLD_PHASE.LIVE;
 }
 
+/**
+ * Normalize lifecycle.
+ * @param {object} raw
+ * @returns {object}
+ */
 export function normalizeLifecycle(raw) {
     if (!raw || typeof raw !== 'object') return defaultLifecycle();
     const phase = phaseKey(raw.phase ?? raw[0] ?? raw);
@@ -33,22 +47,44 @@ export function normalizeLifecycle(raw) {
     return { phase, ejectAt };
 }
 
+/**
+ * Grace ms.
+ * @param {Array} minutes
+ * @returns {number}
+ */
 export function graceMs(minutes) {
     const value = Number(minutes);
     if (!GRACE_MINUTES.includes(value)) return 0;
     return value * 60 * 1000;
 }
 
+/**
+ * Grace ns.
+ * @param {Array} minutes
+ * @returns {*}
+ */
 export function graceNs(minutes) {
     return BigInt(graceMs(minutes)) * 1_000_000n;
 }
 
+/**
+ * Remaining ms.
+ * @param {*} lifecycle
+ * @param {*} now
+ * @returns {number}
+ */
 export function remainingMs(lifecycle, now = Date.now()) {
     const state = normalizeLifecycle(lifecycle);
     if (state.phase !== WORLD_PHASE.EJECTING) return 0;
     return Math.max(0, state.ejectAt - now);
 }
 
+/**
+ * Settle lifecycle.
+ * @param {*} lifecycle
+ * @param {object} options Fields: now, liveCount.
+ * @returns {void}
+ */
 export function settleLifecycle(lifecycle, { now = Date.now(), liveCount = 0 } = {}) {
     const state = normalizeLifecycle(lifecycle);
     if (state.phase !== WORLD_PHASE.EJECTING) return state;
@@ -58,10 +94,20 @@ export function settleLifecycle(lifecycle, { now = Date.now(), liveCount = 0 } =
     return state;
 }
 
+/**
+ * Live join allowed.
+ * @param {*} lifecycle
+ * @returns {*}
+ */
 export function liveJoinAllowed(lifecycle) {
     return normalizeLifecycle(lifecycle).phase === WORLD_PHASE.LIVE;
 }
 
+/**
+ * Live join block message.
+ * @param {*} lifecycle
+ * @returns {string}
+ */
 export function liveJoinBlockMessage(lifecycle) {
     const phase = normalizeLifecycle(lifecycle).phase;
     if (phase === WORLD_PHASE.EDITING) {
@@ -73,6 +119,12 @@ export function liveJoinBlockMessage(lifecycle) {
     return '';
 }
 
+/**
+ * Format grace duration.
+ * @param {Array} minutes
+ * @param {Array} overrideSeconds
+ * @returns {*}
+ */
 export function formatGraceDuration(minutes, overrideSeconds = 0) {
     const seconds = Number(overrideSeconds);
     if (Number.isFinite(seconds) && seconds > 0) {
@@ -93,6 +145,11 @@ export function visitorMaintenanceAction(lifecycle, { inWorld = false, canStay =
     return 'stay';
 }
 
+/**
+ * Format countdown.
+ * @param {Array} ms
+ * @returns {*}
+ */
 export function formatCountdown(ms) {
     const total = Math.max(0, Math.ceil(ms / 1000));
     const minutes = Math.floor(total / 60);
@@ -100,6 +157,11 @@ export function formatCountdown(ms) {
     return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
+/**
+ * Candid lifecycle.
+ * @param {*} lifecycle
+ * @returns {object}
+ */
 export function candidLifecycle(lifecycle) {
     const state = normalizeLifecycle(lifecycle);
     const phase = state.phase === WORLD_PHASE.EJECTING
@@ -113,6 +175,11 @@ export function candidLifecycle(lifecycle) {
     };
 }
 
+/**
+ * Lifecycle from canister.
+ * @param {object} raw
+ * @returns {*}
+ */
 export function lifecycleFromCanister(raw) {
     if (!raw) return defaultLifecycle();
     const ejectAtNs = raw.ejectAt ?? 0;

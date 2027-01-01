@@ -8,6 +8,11 @@ import { unwrapNodeResult } from '../utils/nodeResult.js';
 
 export const KHET_CHUNK_SIZE = 2000000;
 
+/**
+ * Parse a canister gltfDataRef into node id, blob id, and byte size.
+ * @param {*} gltfDataRef Candid optional blob reference.
+ * @returns {{nodeId: *, blobId: string, size: number}|null}
+ */
 export function blobRefParts(gltfDataRef) {
     const ref = Array.isArray(gltfDataRef) ? gltfDataRef[0] : null;
     if (!Array.isArray(ref) || ref.length < 3) return null;
@@ -16,6 +21,12 @@ export function blobRefParts(gltfDataRef) {
     return { nodeId: ref[0], blobId: ref[1], size };
 }
 
+/**
+ * Return how many chunks a byte length needs.
+ * @param {number} byteLength Payload size.
+ * @param {number} chunkSize Chunk size in bytes.
+ * @returns {number}
+ */
 export function chunkCount(byteLength, chunkSize = KHET_CHUNK_SIZE) {
     const size = Number(byteLength) || 0;
     if (size <= 0) return 0;

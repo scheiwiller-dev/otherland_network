@@ -263,99 +263,183 @@ type AtmosphereConfig =
    zenith: text;
  };
 service : {
+  /// Update: drop a pending khet upload.
   abortKhetUpload: (khetId: text) -> (Result_1);
+  /// Update: accept cycles attached to this call.
   acceptCycles: () -> ();
+  /// Update: administrator or owner adds a reader.
   addReader: (reader: principal) -> (Result_1);
+  /// Update: administrator or owner adds readers.
   addReaders: (readers: vec principal) -> (Result_1);
+  /// Query (0 cycles): owner-only khet metadata backup.
   backupKhets: () -> (KhetBackup) query;
+  /// Update: moderator bans a user.
   banUser: (user: principal) -> (Result);
+  /// Update: builder starts a live-to-editing eject with a grace period.
   beginWorldEject: (graceNs: int) -> (Result_4);
+  /// Update: owner wipes khets, worldState, and related scene metadata.
   clearAllKhets: () -> (Result_1);
+  /// Update: owner clears blob storage.
   clearBlobs: () -> (Result_1);
+  /// Update: builder finishes an eject and settles lifecycle.
   completeWorldEject: () -> (Result_4);
+  /// Update: delete a blob the caller may remove.
   deleteBlob: (blobId: text) -> (Result_1);
+  /// Update: builder deletes a khet. Silent no-op when unauthorized.
   deleteKhet: (khetId: text) -> ();
+  /// Update: writer or admin deletes one khet's worldState entry.
   deleteWorldState: (khetId: text) -> (Result);
+  /// Update: commit a standalone blob. Returns opt error text.
   finalizeBlob: (blobId: text, totalSize: nat, totalChunks: nat) ->
    (opt text);
+  /// Update: commit a pending khet after chunks land. Returns opt error text.
   finalizeKhetUpload: (khetId: text, blobId: text, totalChunks: nat) ->
    (opt text);
+  /// Update: builder marks the world as editing.
   flagWorldEditing: () -> (Result_4);
+  /// Update: builder marks the world as live.
   flagWorldLive: () -> (Result_4);
+  /// Query (0 cycles): all readable khet metadata.
   getAllKhets: () -> (vec KhetMetadata) query;
+  /// Query (0 cycles): live player positions when the caller can read them.
   getAllPlayerPositions: () -> (vec record {
                                       principal;
                                       Position;
                                     }) query;
+  /// Query (0 cycles): screen metadata when the caller can read the world.
   getAllScreens: () -> (vec ScreenMetadata) query;
+  /// Query (0 cycles): atmosphere config when the caller can read the world.
   getAtmosphere: () -> (opt AtmosphereConfig) query;
+  /// Query (0 cycles): avatar policy when the caller can read the world.
   getAvatarPolicy: () -> (AvatarPolicy) query;
+  /// Query (0 cycles): banned principals. Moderator only; otherwise empty.
   getBannedUsers: () -> (vec principal) query;
+  /// Query (0 cycles): one blob chunk when the caller can read the world.
   getBlobChunk: (blobId: text, chunkIndex: nat) -> (opt blob) query;
+  /// Query (0 cycles): blob byte size when the caller can read the world.
   getBlobSize: (blobId: text) -> (opt nat) query;
+  /// Query (0 cycles): chat history when the caller can read the world.
   getChatHistory: () -> (vec Message) query;
+  /// Query (0 cycles): this node's cycle balance. Any caller.
   getCyclesBalance: () -> (nat) query;
+  /// Query (0 cycles): interaction points when the caller can read the world.
   getInteractionPoints: () -> (vec InteractionPoint) query;
+  /// Query (0 cycles): one khet metadata record when the caller can read the world.
   getKhet: (khetId: text) -> (opt KhetMetadata) query;
+  /// Query (0 cycles): khet labels and folders when the caller can read the world.
   getKhetSceneMeta: () -> (vec KhetSceneMeta) query;
+  /// Query (0 cycles): readable khets of one type; private rows need includePrivate.
   getKhetsByType: (khetType: text, includePrivate: bool) ->
    (vec KhetMetadata) query;
+  /// Query (0 cycles): live player count. Moderator or builder only; otherwise 0.
   getLivePlayerCount: () -> (nat) query;
+  /// Query (0 cycles): muted principals. Moderator or in-session caller; otherwise empty.
   getMutedUsers: () -> (vec principal) query;
+  /// Query (0 cycles): closest live principals, capped at 20. No distance cutoff.
   getNearbyPlayers: (count: nat) -> (vec principal) query;
+  /// Query (0 cycles): whether this node is public.
   getNodePublic: () -> (bool) query;
+  /// Query (0 cycles): object behaviors when the caller can read the world.
   getObjectBehaviors: () -> (vec ObjectBehavior) query;
+  /// Query (0 cycles): outliner folders when the caller can read the world.
   getOutlinerFolders: () -> (vec OutlinerFolder) query;
+  /// Query (0 cycles): portals. Public nodes allow pre-join reads; private nodes require authorized readers.
   getPortals: () -> (vec PortalMetadata) query;
+  /// Query (0 cycles): readable scene-object khets.
   getSceneObjectKhets: () -> (vec KhetMetadata) query;
+  /// Query (0 cycles): live session players. Moderator or in-session caller; otherwise empty.
   getSessionPlayers: () -> (vec SessionPlayer) query;
+  /// Query (0 cycles): the caller's signaling inbox. Does not clear the inbox.
   getSignalingMessages: () -> (vec record {
                                      principal;
                                      text;
                                    }) query;
+  /// Query (0 cycles): standard avatar list when the caller can read the world.
   getStandardAvatars: () -> (vec StandardAvatar) query;
+  /// Query (0 cycles): sum of stored blob bytes.
   getStorageUsage: () -> (nat) query;
+  /// Query (0 cycles): owner-only node username.
   getUsername: () -> (opt text) query;
+  /// Query (0 cycles): settled world lifecycle phase.
   getWorldLifecycle: () -> (WorldLifecycle) query;
+  /// Query (0 cycles): world lights when the caller can read the world.
   getWorldLights: () -> (vec WorldLight) query;
+  /// Query (0 cycles): persistent worldState entries when the caller can read the world.
   getWorldState: () -> (vec WorldStateEntry) query;
+  /// Update: owner grants read access. Silent no-op when unauthorized.
   grantReadAccess: (user: principal) -> ();
+  /// Update: owner or administrator grants write access. Silent no-op when unauthorized.
   grantWriteAccess: (user: principal) -> ();
+  /// Update: one-shot owner init. Callable only by a canister; traps if already initialized.
   init: (ownerPrincipal: principal) -> ();
+  /// Update: start a khet upload, or reuse an existing blob when the hash matches.
   initKhetUpload: (khetMetadata: KhetMetadata) -> (Result_3);
+  /// Update: join the live session. Returns the caller principal or a typed NodeError.
   joinSession: () -> (Result_2);
+  /// Update: moderator kicks a user from the session.
   kickUser: (user: principal) -> (Result);
+  /// Update: leave the live session and settle world lifecycle.
   leaveSession: () -> ();
+  /// Update: moderator mutes a user.
   muteUser: (user: principal) -> (Result);
+  /// Update: builder deletes a khet and drops an unreferenced blob.
   removeKhet: (khetId: text) -> (Result_1);
+  /// Update: administrator or owner removes a reader.
   removeReader: (reader: principal) -> (Result_1);
+  /// Update: writer or admin clears all persistent worldState.
   resetWorldState: () -> (Result);
+  /// Update: owner revokes read access. Silent no-op when unauthorized.
   revokeReadAccess: (user: principal) -> ();
+  /// Update: owner or administrator revokes write access. Silent no-op when unauthorized.
   revokeWriteAccess: (user: principal) -> ();
+  /// Update: append a chat message when the caller may speak.
   sendChatMessage: (message: Message) -> (Result_1);
+  /// Update: enqueue a signaling payload for another in-session principal.
   sendSignalingMessage: (to: principal, message: text) -> ();
+  /// Update: retarget the administrator principal. Owner or current administrator.
   setAdministratorId: (newAdministrator: principal) -> (Result);
+  /// Update: builder replaces atmosphere config.
   setAtmosphere: (config: AtmosphereConfig) -> (Result);
+  /// Update: builder replaces avatar policy.
   setAvatarPolicy: (policy: AvatarPolicy) -> (Result);
+  /// Update: owner or administrator sets the guest mirror. Silent no-op when unauthorized.
   setGuest: (user: principal, enabled: bool) -> ();
+  /// Update: builder replaces interaction points.
   setInteractionPoints: (points: vec InteractionPoint) -> (Result);
+  /// Update: builder replaces khet scene metadata.
   setKhetSceneMeta: (entries: vec KhetSceneMeta) -> (Result);
+  /// Update: owner or administrator sets the moderator mirror. Silent no-op when unauthorized.
   setModerator: (user: principal, enabled: bool) -> ();
+  /// Update: owner or administrator sets the public flag used by getPortals.
   setNodePublic: (isPublic: bool) -> (Result_1);
+  /// Update: builder replaces object behaviors.
   setObjectBehaviors: (behaviors: vec ObjectBehavior) -> (Result);
+  /// Update: builder replaces outliner folders.
   setOutlinerFolders: (folders: vec OutlinerFolder) -> (Result);
+  /// Update: builder replaces portal metadata (capped).
   setPortals: (portals: vec PortalMetadata) -> (Result);
+  /// Update: builder replaces screen metadata.
   setScreens: (screens: vec ScreenMetadata) -> (Result);
+  /// Update: builder replaces the standard avatar list.
   setStandardAvatars: (avatars: vec StandardAvatar) -> (Result);
+  /// Update: owner sets the node username and registers it with administrator.
   setUsername: (newName: text) -> (Result);
+  /// Update: builder replaces world lights.
   setWorldLights: (lights: vec WorldLight) -> (Result);
+  /// Update: merge a rate-limited persistent worldState batch.
   setWorldStateBatch: (entries: vec WorldStateEntry) -> (Result);
+  /// Update: store one blob chunk (idempotent write).
   storeBlobChunk: (blobId: text, chunkIndex: nat, chunkData: blob) ->
    (Result_1);
+  /// Update: moderator lifts a ban.
   unbanUser: (user: principal) -> (Result);
+  /// Update: moderator lifts a mute.
   unmuteUser: (user: principal) -> (Result);
+  /// Update: builder updates khet transform metadata without replacing the blob.
   updateKhetMetadata: (khetId: text, newMetadata: KhetMetadata) -> (Result);
+  /// Update: builder sets per-khet reader and writer lists.
   updateKhetPermission: (khetId: text, allowedReadersList: vec principal,
    allowedWritersList: vec principal) -> (Result);
+  /// Update: store the caller's session position keepalive.
   updatePosition: (pos: Position) -> ();
 }

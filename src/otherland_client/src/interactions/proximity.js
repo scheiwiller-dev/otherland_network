@@ -5,10 +5,21 @@ import { clampInteractionRange, DEFAULT_INTERACTION_RANGE } from './definition.j
 
 export const GLOW_FAR_MULTIPLIER = 1.5;
 
+/**
+ * Glow far distance.
+ * @param {*} range
+ * @returns {*}
+ */
 export function glowFarDistance(range = DEFAULT_INTERACTION_RANGE) {
     return clampInteractionRange(range) * GLOW_FAR_MULTIPLIER;
 }
 
+/**
+ * Glow band.
+ * @param {number} distance
+ * @param {*} range
+ * @returns {string}
+ */
 export function glowBand(distance, range = DEFAULT_INTERACTION_RANGE) {
     const dist = Number(distance);
     const radius = clampInteractionRange(range);
@@ -17,6 +28,13 @@ export function glowBand(distance, range = DEFAULT_INTERACTION_RANGE) {
     return 'in_range';
 }
 
+/**
+ * Glow opacity.
+ * @param {number} distance
+ * @param {*} range
+ * @param {object} options Fields: active.
+ * @returns {void}
+ */
 export function glowOpacity(distance, range = DEFAULT_INTERACTION_RANGE, { active = false } = {}) {
     const dist = Number(distance);
     const radius = clampInteractionRange(range);
@@ -29,6 +47,13 @@ export function glowOpacity(distance, range = DEFAULT_INTERACTION_RANGE, { activ
     return active ? 0.82 : 0.55;
 }
 
+/**
+ * Next proximity crossing.
+ * @param {*} wasInside
+ * @param {number} distance
+ * @param {*} range
+ * @returns {object}
+ */
 export function nextProximityCrossing(wasInside, distance, range = DEFAULT_INTERACTION_RANGE) {
     const inside = Number(distance) <= clampInteractionRange(range);
     let event = null;
@@ -37,6 +62,13 @@ export function nextProximityCrossing(wasInside, distance, range = DEFAULT_INTER
     return { inside, event };
 }
 
+/**
+ * World position from local offset.
+ * @param {*} object
+ * @param {number} localOffset
+ * @param {*} transformLocal
+ * @returns {object}
+ */
 export function worldPositionFromLocalOffset(object, localOffset = [0, 1, 0.45], transformLocal = null) {
     const offset = Array.isArray(localOffset) ? localOffset : [0, 1, 0.45];
     const local = {
@@ -56,6 +88,12 @@ export function worldPositionFromLocalOffset(object, localOffset = [0, 1, 0.45],
     };
 }
 
+/**
+ * Distance3.
+ * @param {*} a
+ * @param {*} b
+ * @returns {*}
+ */
 export function distance3(a, b) {
     const ax = a?.x || 0;
     const ay = a?.y || 0;

@@ -35,6 +35,11 @@ function parseGlb(buffer) {
     });
 }
 
+/**
+ * Create library preview.
+ * @param {Array} canvas
+ * @returns {*}
+ */
 export function createLibraryPreview(canvas) {
     let renderer = null;
     let scene = null;

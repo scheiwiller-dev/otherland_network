@@ -16,14 +16,28 @@ const log = createLogger('networkSession');
 let joinedNodeId = null;
 let unloadBound = false;
 
+/**
+ * Return whether the node type is a live user node (own or visited).
+ * @param {number} nodeType nodeSettings.nodeType value.
+ * @returns {boolean}
+ */
 export function isNetworkNodeType(nodeType = nodeSettings.nodeType) {
     return nodeType === 2 || nodeType === 3;
 }
 
+/**
+ * Return the user-node id of the current joined session, or null.
+ * @returns {string|null}
+ */
 export function currentJoinedNodeId() {
     return joinedNodeId;
 }
 
+/**
+ * Join the current user node, unwrap joinSession, and open PeerJS.
+ * @returns {Promise<*|null>} Joined principal, or null when no network node is selected.
+ * Side effect: Calls user_node.joinSession, updates #app-topbar-center, and opens the PeerJS mesh.
+ */
 export async function joinNetworkSession() {
     if (!isNetworkNodeType() || !isCanisterId(nodeSettings.nodeId)) {
         return null;
@@ -43,6 +57,11 @@ export async function joinNetworkSession() {
     return principal;
 }
 
+/**
+ * Leave the current user-node session when one is joined.
+ * @returns {Promise<void>}
+ * Side effect: Calls user_node.leaveSession.
+ */
 export async function leaveNetworkSession() {
     if (!joinedNodeId) return;
     const leavingId = joinedNodeId;
@@ -56,6 +75,11 @@ export async function leaveNetworkSession() {
     }
 }
 
+/**
+ * Refresh node role.
+ * @returns {Promise<*>}
+ * Side effect: Calls a canister actor.
+ */
 export async function refreshNodeRole() {
     const { roleCanBuild, roleCanInteract, roleCanManageWorld, roleCanModerate, roleKey } = await import('../nodes/nodeRoles.js');
     if (nodeSettings.nodeType === 0) {
@@ -115,6 +139,11 @@ function bindUnloadCleanup() {
     window.addEventListener('beforeunload', cleanup);
 }
 
+/**
+ * Ensure network session.
+ * @returns {Promise<*|null>}
+ * Side effect: Updates #app-topbar-center status.
+ */
 export async function ensureNetworkSession() {
     if (!isNetworkNodeType()) {
         await leaveNetworkSession();

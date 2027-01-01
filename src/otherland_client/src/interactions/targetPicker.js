@@ -5,12 +5,23 @@
  */
 import { displayKhetLabel, normalizeKhetLabel } from '../khet/label.js';
 
+/**
+ * Short object id.
+ * @param {string} id
+ * @returns {string}
+ */
 export function shortObjectId(id) {
     const text = String(id || '').trim();
     if (!text) return '';
     return text.length <= 8 ? text : text.slice(0, 8);
 }
 
+/**
+ * Format target picker label.
+ * @param {*} object
+ * @param {object} options Fields: duplicate.
+ * @returns {void}
+ */
 export function formatTargetPickerLabel(object = {}, { duplicate = false } = {}) {
     const custom = normalizeKhetLabel(object.label || object.customLabel);
     const shortId = shortObjectId(object.khetId || object.lightId || object.id);
@@ -24,6 +35,11 @@ export function formatTargetPickerLabel(object = {}, { duplicate = false } = {})
     return readable || shortId || 'Scene Object';
 }
 
+/**
+ * List target picker options.
+ * @param {object} options Fields: khets, lights.
+ * @returns {void}
+ */
 export function listTargetPickerOptions({ khets = {}, lights = [] } = {}) {
     const raw = [];
     for (const khet of Object.values(khets || {})) {

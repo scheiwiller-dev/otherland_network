@@ -10,20 +10,40 @@ export function formatInviteExpiry(expiration) {
     return `Expires ${new Date(ms).toLocaleString()}`;
 }
 
+/**
+ * Invite path.
+ * @param {number} token
+ * @returns {*}
+ */
 export function invitePath(token) {
     const value = String(token || '').trim();
     return value ? `/?invite=${value}` : '';
 }
 
+/**
+ * Return whether legacy invite token.
+ * @param {number} token
+ * @returns {boolean}
+ */
 export function isLegacyInviteToken(token) {
     return String(token || '').includes('-');
 }
 
+/**
+ * Invitation token.
+ * @param {number} entry
+ * @returns {*}
+ */
 export function invitationToken(entry) {
     if (Array.isArray(entry)) return String(entry[0] || '');
     return String(entry && entry.token ? entry.token : '');
 }
 
+/**
+ * Invitation record.
+ * @param {number} entry
+ * @returns {*}
+ */
 export function invitationRecord(entry) {
     if (Array.isArray(entry)) return entry[1] || {};
     return entry && entry.invitation ? entry.invitation : entry || {};
@@ -41,6 +61,12 @@ export function inviteCopyText(displayed, fallbackUrl = '') {
     return fallback || withoutExpiry;
 }
 
+/**
+ * Friend invite url.
+ * @param {number} origin
+ * @param {number} token
+ * @returns {*}
+ */
 export function friendInviteUrl(origin, token) {
     const base = String(origin || '').replace(/\/$/, '');
     const path = invitePath(token);

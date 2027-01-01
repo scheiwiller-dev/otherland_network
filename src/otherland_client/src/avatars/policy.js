@@ -10,6 +10,11 @@ export const DEFAULT_AVATAR_POLICY = Object.freeze({
     allowViewerOnly: true,
 });
 
+/**
+ * Normalize avatar mode.
+ * @param {*} value
+ * @returns {*}
+ */
 export function normalizeAvatarMode(value) {
     return value === AVATAR_MODE_WORLD_ONLY ? AVATAR_MODE_WORLD_ONLY : AVATAR_MODE_ALLOW_CUSTOM;
 }
@@ -28,6 +33,11 @@ export function normalizeAvatarPolicy(input = {}) {
     };
 }
 
+/**
+ * Policy from canister.
+ * @param {*} value
+ * @returns {object}
+ */
 export function policyFromCanister(value) {
     if (value == null) return { ...DEFAULT_AVATAR_POLICY };
     const record = Array.isArray(value) ? value[0] : value;
@@ -35,25 +45,50 @@ export function policyFromCanister(value) {
     return normalizeAvatarPolicy(record);
 }
 
+/**
+ * Policy allows custom.
+ * @param {number} policy
+ * @returns {*}
+ */
 export function policyAllowsCustom(policy) {
     return normalizeAvatarPolicy(policy).mode === AVATAR_MODE_ALLOW_CUSTOM;
 }
 
+/**
+ * Return whether viewer avatar id.
+ * @param {string} avatarId
+ * @returns {boolean}
+ */
 export function isViewerAvatarId(avatarId) {
     return avatarId === VIEWER_AVATAR_ID || avatarId === '' || avatarId == null;
 }
 
+/**
+ * Custom avatar sync id.
+ * @param {string} customId
+ * @returns {string}
+ */
 export function customAvatarSyncId(customId) {
     const id = String(customId || '').trim();
     if (!id) return '';
     return id.startsWith(CUSTOM_AVATAR_PREFIX) ? id : `${CUSTOM_AVATAR_PREFIX}${id}`;
 }
 
+/**
+ * Custom id from sync id.
+ * @param {string} avatarId
+ * @returns {*}
+ */
 export function customIdFromSyncId(avatarId) {
     const text = String(avatarId || '');
     return text.startsWith(CUSTOM_AVATAR_PREFIX) ? text.slice(CUSTOM_AVATAR_PREFIX.length) : '';
 }
 
+/**
+ * Return whether custom avatar sync id.
+ * @param {string} avatarId
+ * @returns {boolean}
+ */
 export function isCustomAvatarSyncId(avatarId) {
     return String(avatarId || '').startsWith(CUSTOM_AVATAR_PREFIX);
 }
@@ -71,6 +106,11 @@ export function resolveJoinPolicy(policy, { standardCount = 0, customCount = 0 }
     return { ...next, forcedViewerFallback: false };
 }
 
+/**
+ * Policy to canister.
+ * @param {number} policy
+ * @returns {object}
+ */
 export function policyToCanister(policy) {
     const next = normalizeAvatarPolicy(policy);
     return {
@@ -79,6 +119,11 @@ export function policyToCanister(policy) {
     };
 }
 
+/**
+ * Policy to peer config.
+ * @param {number} policy
+ * @returns {object}
+ */
 export function policyToPeerConfig(policy) {
     const next = normalizeAvatarPolicy(policy);
     return {

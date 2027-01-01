@@ -8,6 +8,12 @@ import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('portals/crossing');
 
+/**
+ * Read player pose sync.
+ * @param {*} viewerState
+ * @param {*} avatarState
+ * @returns {object}
+ */
 export function readPlayerPoseSync(viewerState, avatarState) {
     const isVR = Boolean(viewerState.renderer?.xr?.isPresenting);
     const body = avatarState.avatarBody;
@@ -35,6 +41,12 @@ export function readPlayerPoseSync(viewerState, avatarState) {
     return { position, quaternion, velocity };
 }
 
+/**
+ * Apply player teleport sync.
+ * @param {*} transformed
+ * @param {object} options Fields: viewerState, avatarState, lookState.
+ * @returns {void}
+ */
 export function applyPlayerTeleportSync(transformed, { viewerState, avatarState, lookState }) {
     if (!transformed) return;
     const { position, quaternion, velocity } = transformed;
@@ -65,6 +77,14 @@ export function applyPlayerTeleportSync(transformed, { viewerState, avatarState,
     }
 }
 
+/**
+ * Handle portal door event.
+ * @param {*} manager
+ * @param {*} portal
+ * @param {*} runtime
+ * @param {object} options Fields: confirm.
+ * @returns {Promise<void>}
+ */
 export async function handlePortalDoorEvent(manager, portal, runtime, { confirm = true } = {}) {
     if (!portal || portal.definition.mode !== 'door') return false;
     if (confirm && portal.definition.confirmEntry) {
@@ -111,6 +131,11 @@ export async function handlePortalDoorEvent(manager, portal, runtime, { confirm 
     return true;
 }
 
+/**
+ * Apply pending arrival.
+ * @param {*} runtime
+ * @returns {Promise<boolean>}
+ */
 export async function applyPendingArrival(runtime) {
     const pending = runtime.pendingArrival;
     if (!pending?.targetPortalId) {
@@ -135,6 +160,13 @@ export async function applyPendingArrival(runtime) {
     return true;
 }
 
+/**
+ * Handle portal cross.
+ * @param {*} runtime
+ * @param {*} portal
+ * @param {*} pose
+ * @returns {Promise<*>}
+ */
 export async function handlePortalCross(runtime, portal, pose) {
     if (!portal) return;
     const manager = runtime.ensure();
@@ -154,6 +186,12 @@ export async function handlePortalCross(runtime, portal, pose) {
     }
 }
 
+/**
+ * Maybe interact portal.
+ * @param {*} runtime
+ * @param {*} pose
+ * @returns {*}
+ */
 export function maybeInteractPortal(runtime, pose) {
     if (!keys.has('f') || runtime.crossingBusy) return;
     const manager = runtime.ensure();

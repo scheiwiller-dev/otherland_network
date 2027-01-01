@@ -28,6 +28,11 @@ const NODE_ERROR_KEYS = Object.freeze([
     'internal',
 ]);
 
+/**
+ * Return the typed NodeError variant key, or an empty string.
+ * @param {*} err Candid NodeError variant or other failure value.
+ * @returns {string}
+ */
 export function nodeErrorKey(err) {
     if (err == null) return '';
     if (typeof err === 'string') return '';
@@ -35,6 +40,11 @@ export function nodeErrorKey(err) {
     return NODE_ERROR_KEYS.find((key) => Object.prototype.hasOwnProperty.call(err, key)) || '';
 }
 
+/**
+ * Map a NodeError or string failure to in-app copy.
+ * @param {*} err Candid NodeError variant, string, or null.
+ * @returns {string}
+ */
 export function nodeErrorMessage(err) {
     if (err == null) return 'The node rejected the request.';
     if (typeof err === 'string') return err;
@@ -48,6 +58,11 @@ export function nodeErrorMessage(err) {
     return NODE_ERROR_MESSAGES[key] || 'The node rejected the request.';
 }
 
+/**
+ * Return whether a node error should not be retried.
+ * @param {*} err Candid NodeError variant or other failure value.
+ * @returns {boolean}
+ */
 export function isPermanentNodeError(err) {
     return PERMANENT_NODE_ERRORS.includes(nodeErrorKey(err));
 }
@@ -76,10 +91,21 @@ export function joinSessionErrorMessage(error) {
     return 'Could not reach this node. Check the connection and try again.';
 }
 
+/**
+ * Return whether a canister reply is a Candid err Result.
+ * @param {*} result Actor return value.
+ * @returns {boolean}
+ */
 export function isNodeErr(result) {
     return Boolean(result && typeof result === 'object' && 'err' in result);
 }
 
+/**
+ * Return the ok payload of a Candid Result, or throw a typed Error.
+ * @param {*} result Actor return value.
+ * @returns {*}
+ * Side effect: Throws when the Result is err. The error carries nodeError and permanent.
+ */
 export function unwrapNodeResult(result) {
     if (isNodeErr(result)) {
         const error = new Error(nodeErrorMessage(result.err));

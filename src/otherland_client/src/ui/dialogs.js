@@ -412,6 +412,11 @@ export function showPromptDialog({
     }));
 }
 
+/**
+ * Show picker dialog.
+ * @param {object} options Fields: title, message, choices, cancelLabel.
+ * @returns {void}
+ */
 export function showPickerDialog({
     title = 'Choose',
     message = '',

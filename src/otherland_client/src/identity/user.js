@@ -45,6 +45,11 @@ function syncIdentityFromAuthStatus() {
 }
 
 // Initialize the authentication client
+/**
+ * Initialize Internet Identity, or a localhost e2e identity when requested.
+ * @returns {Promise<*>} Current identity.
+ * Side effect: Sets the signed-in or anonymous identity used by canister actors.
+ */
 export async function initAuth() {
     try {
         const e2eIdentity = localE2eIdentity();
@@ -72,6 +77,10 @@ authReady = initAuth();
 setAuthReady(authReady);
 
 // Get the current identity
+/**
+ * Return the current identity, which may still be anonymous.
+ * @returns {*}
+ */
 export function getIdentity() {
     const identity = readIdentity();
     if (!identity) {
@@ -81,6 +90,11 @@ export function getIdentity() {
 }
 
 // Trigger Internet Identity login
+/**
+ * Start Internet Identity sign-in, or reuse the localhost e2e identity.
+ * @returns {Promise<*>}
+ * Side effect: Invalidates cached actors and may claim admin or set up a username.
+ */
 export async function login() {
     try {
         const e2eIdentity = localE2eIdentity();
@@ -124,6 +138,11 @@ export async function login() {
 }
 
 // Logout and revert to anonymous identity
+/**
+ * Sign out, drop cached actors, and return to the guest/sign-in UI.
+ * @returns {Promise<void>}
+ * Side effect: Clears the auth client session and invalidates actors.
+ */
 export async function logout() {
     try {
         if (authClient) {

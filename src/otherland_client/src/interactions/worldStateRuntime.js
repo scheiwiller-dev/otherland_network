@@ -352,28 +352,61 @@ class WorldStateRuntime {
 
 export const worldStateRuntime = new WorldStateRuntime();
 
+/**
+ * Load persistent worldState and apply it to the current scene.
+ * @param {object} options Load options for the current node or TreeHouse.
+ * @returns {Promise<Array>} Loaded worldState entries.
+ * Side effect: Reads TreeHouse storage or user_node.getWorldState and mutates scene objects.
+ */
 export async function hydrateWorldStateForWorld(options = {}) {
     const loaded = await worldStateRuntime.load(options);
     await worldStateRuntime.applyToScene(loaded);
     return loaded;
 }
 
+/**
+ * Flush dirty persistent worldState to TreeHouse storage or the user node.
+ * @param {object} options Flush options, including getActor for user nodes.
+ * @returns {Promise<*>}
+ * Side effect: Writes localStorage or calls user_node.setWorldStateBatch.
+ */
 export async function flushWorldState(options = {}) {
     return worldStateRuntime.flush(options);
 }
 
+/**
+ * Reset persistent worldState to authored defaults.
+ * @param {object} options Reset options, including nodeType, canBuild, and getActor.
+ * @returns {Promise<object>} Result with ok flag and optional error.
+ * Side effect: Clears TreeHouse worldState or calls user_node.resetWorldState, then restores the scene.
+ */
 export async function resetPersistentWorldState(options = {}) {
     return worldStateRuntime.reset(options);
 }
 
+/**
+ * Drop persistent world state khet.
+ * @param {string} khetId
+ * @param {object} options
+ * @returns {void}
+ */
 export function dropPersistentWorldStateKhet(khetId, options = {}) {
     return worldStateRuntime.dropKhet(khetId, options);
 }
 
+/**
+ * Snapshot persistent world state.
+ * @returns {*}
+ */
 export function snapshotPersistentWorldState() {
     return worldStateRuntime.snapshot();
 }
 
+/**
+ * Custom vars for khet.
+ * @param {string} khetId
+ * @returns {*}
+ */
 export function customVarsForKhet(khetId) {
     return worldStateRuntime.customVarsFor(khetId);
 }

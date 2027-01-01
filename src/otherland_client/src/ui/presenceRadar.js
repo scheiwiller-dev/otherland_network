@@ -84,6 +84,13 @@ export function radarOverlayLayout({
     };
 }
 
+/**
+ * Filter radar entities.
+ * @param {Array} entities
+ * @param {Array} playerPos
+ * @param {*} maxRange
+ * @returns {boolean}
+ */
 export function filterRadarEntities(entities = [], playerPos, maxRange = DEFAULT_RADAR_RANGE) {
     const player = asVec3(playerPos);
     const range = Math.max(0.001, Number(maxRange) || DEFAULT_RADAR_RANGE);
@@ -95,10 +102,19 @@ export function filterRadarEntities(entities = [], playerPos, maxRange = DEFAULT
     });
 }
 
+/**
+ * Set autonomous radar entities.
+ * @param {Array} entities
+ * @returns {void}
+ */
 export function setAutonomousRadarEntities(entities = []) {
     autonomousEntities = Array.isArray(entities) ? entities : [];
 }
 
+/**
+ * Return autonomous radar entities.
+ * @returns {*}
+ */
 export function getAutonomousRadarEntities() {
     return autonomousEntities;
 }
@@ -131,6 +147,12 @@ function inWorldHud() {
     return Boolean(guiLayer && guiLayer.style.display !== 'none');
 }
 
+/**
+ * Set radar visible.
+ * @param {boolean} visible
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function setRadarVisible(visible) {
     radarVisible = Boolean(visible);
     persistVisible(radarVisible);
@@ -148,10 +170,19 @@ export function setRadarVisible(visible) {
     return radarVisible;
 }
 
+/**
+ * Return whether radar visible.
+ * @returns {boolean}
+ */
 export function isRadarVisible() {
     return radarVisible;
 }
 
+/**
+ * Set radar range.
+ * @param {*} range
+ * @returns {*}
+ */
 export function setRadarRange(range) {
     const next = Number(range);
     radarRange = Number.isFinite(next) && next > 0 ? next : DEFAULT_RADAR_RANGE;
@@ -190,6 +221,10 @@ function localPlayerPose() {
     };
 }
 
+/**
+ * Collect radar entities.
+ * @returns {Promise<*>}
+ */
 export async function collectRadarEntities() {
     const entities = [];
     try {
@@ -281,6 +316,12 @@ function drawShape(ctx, shape, x, y, color) {
     }
 }
 
+/**
+ * Draw radar.
+ * @param {Array} entities
+ * @param {object} options Fields: playerPos, playerYaw, maxRange, canvas.
+ * @returns {void}
+ */
 export function drawRadar(entities, {
     playerPos,
     playerYaw,
@@ -330,6 +371,11 @@ export function drawRadar(entities, {
     }
 }
 
+/**
+ * Update presence radar.
+ * @returns {Promise<*>}
+ * Side effect: Touches the DOM.
+ */
 export async function updatePresenceRadar() {
     setRadarVisible(radarVisible);
     if (!radarVisible || !inWorldHud()) return;
@@ -384,6 +430,10 @@ function bindRadarChrome() {
     }
 }
 
+/**
+ * Initialize presence radar.
+ * @returns {void}
+ */
 export function initPresenceRadar() {
     radarVisible = readStoredVisible();
     bindRadarChrome();

@@ -28,10 +28,20 @@ import {
 
 const log = createLogger('library/starter/spawnRoom');
 
+/**
+ * Count placed scene objects.
+ * @param {Array} khets
+ * @returns {*}
+ */
 export function countPlacedSceneObjects(khets = khetController.khets) {
     return Object.values(khets || {}).filter((khet) => khet && khet.khetType !== 'Avatar').length;
 }
 
+/**
+ * Confirm room spawn if occupied.
+ * @param {object} options Fields: occupiedCount, templateName.
+ * @returns {Promise<void>}
+ */
 export async function confirmRoomSpawnIfOccupied({
     occupiedCount = countPlacedSceneObjects(),
     templateName = 'this room',
@@ -52,6 +62,12 @@ function report(onProgress, text, current, total) {
     if (typeof onProgress === 'function') onProgress({ text, current, total });
 }
 
+/**
+ * Spawn room template.
+ * @param {string} templateId
+ * @param {object} options Fields: origin, onProgress, skipConfirm.
+ * @returns {Promise<void>}
+ */
 export async function spawnRoomTemplate(templateId, {
     origin = [0, 0, 0],
     onProgress,
@@ -226,6 +242,12 @@ export function resolveSpawnedInteractionBindings(template, placed = []) {
     }).filter((binding) => binding.khetId);
 }
 
+/**
+ * Associate spawned room lights.
+ * @param {*} placed
+ * @param {Array} lights
+ * @returns {*}
+ */
 export function associateSpawnedRoomLights(placed = [], lights = []) {
     for (const khet of placed) {
         if (LIGHT_FIXTURE_IDS.has(khet?.starterId)) khet.linkedLightIds = [];
@@ -361,6 +383,12 @@ async function placeTemplateLights(template, origin = [0, 0, 0], group = '') {
     }
 }
 
+/**
+ * Restore spawned khets.
+ * @param {Array} snapshots
+ * @returns {Promise<*>}
+ * Side effect: Reads or writes IndexedDB.
+ */
 export async function restoreSpawnedKhets(snapshots = []) {
     const restored = [];
     for (const snapshot of snapshots) {
@@ -382,6 +410,11 @@ export async function restoreSpawnedKhets(snapshots = []) {
     return restored;
 }
 
+/**
+ * Remove spawned khets.
+ * @param {Array} khetIds
+ * @returns {Promise<void>}
+ */
 export async function removeSpawnedKhets(khetIds = []) {
     for (const khetId of khetIds) {
         if (!khetId) continue;
@@ -390,6 +423,11 @@ export async function removeSpawnedKhets(khetIds = []) {
     await dropInteractionsForKhets(khetIds);
 }
 
+/**
+ * Snapshot spawned khets.
+ * @param {Array} khets
+ * @returns {*}
+ */
 export function snapshotSpawnedKhets(khets = []) {
     return (khets || []).map((khet) => ({
         khetId: khet.khetId,

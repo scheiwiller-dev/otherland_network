@@ -35,15 +35,31 @@ SKY_PRESETS.nebula = SKY_PRESETS.neon;
 
 export const DEFAULT_ENVIRONMENT = { ...DEFAULT_ATMOSPHERE };
 
+/**
+ * Normalize environment settings.
+ * @param {object} input
+ * @returns {void}
+ */
 export function normalizeEnvironmentSettings(input = {}) {
     return normalizeAtmosphere(input);
 }
 
+/**
+ * Sky preset colors.
+ * @param {string} preset
+ * @returns {*}
+ */
 export function skyPresetColors(preset = 'day') {
     const key = preset === 'nebula' ? 'neon' : preset;
     return SKY_PRESETS[key] || SKY_PRESETS.day;
 }
 
+/**
+ * Apply sky dome.
+ * @param {*} scene
+ * @returns {*|null}
+ * Side effect: Mutates the Three.js or Rapier scene.
+ */
 export function applySkyDome(scene = viewerState.scene) {
     if (!scene) return null;
     let dome = scene.getObjectByName(SKY_NAME);
@@ -166,6 +182,12 @@ function ensureHorizonShell(scene, env) {
     return group;
 }
 
+/**
+ * Apply environment settings.
+ * @param {object} settings
+ * @param {object} options Fields: scene, ambientLight, sunLight.
+ * @returns {void}
+ */
 export function applyEnvironmentSettings(settings, {
     scene = viewerState.scene,
     ambientLight = viewerState.ambientLight,
@@ -218,17 +240,33 @@ export function applyEnvironmentSettings(settings, {
     return env;
 }
 
+/**
+ * Load and apply treehouse environment.
+ * @param {*} storage
+ * @returns {*}
+ */
 export function loadAndApplyTreehouseEnvironment(storage) {
     const env = normalizeEnvironmentSettings(loadTreehouseEnvironment(storage));
     return applyEnvironmentSettings(env);
 }
 
+/**
+ * Persist and apply environment.
+ * @param {object} settings
+ * @param {*} storage
+ * @returns {*}
+ */
 export function persistAndApplyEnvironment(settings, storage) {
     const env = normalizeEnvironmentSettings(settings);
     saveTreehouseEnvironment(env, storage);
     return applyEnvironmentSettings(env);
 }
 
+/**
+ * Create open ground.
+ * @param {object} options Fields: size, color, world.
+ * @returns {void}
+ */
 export function createOpenGround({ size = 50, color = 0x6f8f62, world = viewerState.world } = {}) {
     const geometry = new THREE.PlaneGeometry(size, size);
     const material = new THREE.MeshLambertMaterial({ color });
@@ -251,6 +289,13 @@ export function createOpenGround({ size = 50, color = 0x6f8f62, world = viewerSt
     return { mesh, body };
 }
 
+/**
+ * Ensure edit grid.
+ * @param {*} scene
+ * @param {number} size
+ * @returns {*|null}
+ * Side effect: Mutates the Three.js or Rapier scene.
+ */
 export function ensureEditGrid(scene = viewerState.scene, size = 50) {
     if (!scene) return null;
     let grid = scene.getObjectByName(GRID_NAME);
@@ -263,12 +308,23 @@ export function ensureEditGrid(scene = viewerState.scene, size = 50) {
     return grid;
 }
 
+/**
+ * Set edit grid visible.
+ * @param {boolean} visible
+ * @param {*} scene
+ * @returns {*}
+ */
 export function setEditGridVisible(visible, scene = viewerState.scene) {
     const grid = ensureEditGrid(scene);
     if (grid) grid.visible = Boolean(visible);
     return grid;
 }
 
+/**
+ * Hide edit grid.
+ * @param {*} scene
+ * @returns {void}
+ */
 export function hideEditGrid(scene = viewerState.scene) {
     const grid = scene?.getObjectByName(GRID_NAME);
     if (grid) grid.visible = false;

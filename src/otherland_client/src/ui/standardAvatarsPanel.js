@@ -57,6 +57,12 @@ async function refreshSessionList() {
     return config.standardAvatars;
 }
 
+/**
+ * Render standard avatar list.
+ * @param {string} listId
+ * @returns {Promise<*>}
+ * Side effect: Touches the DOM.
+ */
 export async function renderStandardAvatarList(listId) {
     const list = document.getElementById(listId);
     if (!list) return;
@@ -120,6 +126,10 @@ function bindPanel({ selectId, nameId, addId, listId, statusId }) {
     });
 }
 
+/**
+ * Initialize standard avatars panel.
+ * @returns {Promise<void>}
+ */
 export async function initStandardAvatarsPanel() {
     bindPanel({
         selectId: 'world-standard-avatar-library',

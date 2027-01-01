@@ -54,6 +54,10 @@ async function enterEditModeNow() {
     return enterSceneEditor();
 }
 
+/**
+ * Request edit world.
+ * @returns {Promise<boolean>}
+ */
 export async function requestEditWorld() {
     if (!nodeSettings.worldConnected) {
         await showNoticeDialog({
@@ -124,6 +128,10 @@ export async function requestEditWorld() {
     }
 }
 
+/**
+ * Request flag live.
+ * @returns {Promise<*>}
+ */
 export async function requestFlagLive() {
     await refreshNodeRole();
     if (!canManageWorld()) {
@@ -146,6 +154,11 @@ export async function requestFlagLive() {
     }
 }
 
+/**
+ * Request enter live world.
+ * @param {object} options
+ * @returns {Promise<boolean>}
+ */
 export async function requestEnterLiveWorld(options) {
     const allowed = await assertLiveJoinAllowed();
     if (!allowed) return false;
@@ -153,6 +166,11 @@ export async function requestEnterLiveWorld(options) {
     return enterWorld(options);
 }
 
+/**
+ * Refresh world lifecycle buttons.
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function refreshWorldLifecycleButtons() {
     const editTreehouse = document.getElementById('edit-treehouse-btn');
     const editNode = document.getElementById('edit-node-btn');
@@ -185,6 +203,11 @@ export function refreshWorldLifecycleButtons() {
     import('./appTopbar.js').then(({ refreshAppTopbar }) => refreshAppTopbar()).catch(() => {});
 }
 
+/**
+ * Return from edit mode.
+ * @returns {Promise<void>}
+ * Side effect: Touches the DOM.
+ */
 export async function returnFromEditMode() {
     const { exitSceneEditor } = await import('../editor/sceneEditor.js');
     exitSceneEditor({ restoreWorld: false });
@@ -207,6 +230,11 @@ export async function returnFromEditMode() {
     refreshWorldLifecycleButtons();
 }
 
+/**
+ * Initialize world lifecycle ui.
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function initWorldLifecycleUi() {
     startLifecycleBroadcastListener();
     onLifecycleChange(() => {

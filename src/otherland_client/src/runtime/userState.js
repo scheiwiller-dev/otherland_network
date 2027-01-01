@@ -23,14 +23,28 @@ export const authState = {
     identity: null,
 };
 
+/**
+ * Return identity.
+ * @returns {*}
+ */
 export function getIdentity() {
     return authState.identity;
 }
 
+/**
+ * Set identity.
+ * @param {number} nextIdentity
+ * @returns {void}
+ */
 export function setIdentity(nextIdentity) {
     authState.identity = nextIdentity;
 }
 
+/**
+ * Set auth ready.
+ * @param {*} promise
+ * @returns {void}
+ */
 export function setAuthReady(promise) {
     authState.ready = promise;
 }

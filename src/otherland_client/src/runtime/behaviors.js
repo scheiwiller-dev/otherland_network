@@ -359,6 +359,11 @@ class BehaviorRuntime {
 
 export const behaviorRuntime = new BehaviorRuntime();
 
+/**
+ * Sync behaviors for world.
+ * @returns {Promise<*>}
+ * Side effect: Calls a canister actor.
+ */
 export async function syncBehaviorsForWorld() {
     const { loadBehaviorsForNode } = await import('../behaviors/persist.js');
     const { online } = await import('../network/peermesh.js');
@@ -375,6 +380,11 @@ export async function syncBehaviorsForWorld() {
     return list;
 }
 
+/**
+ * Persist behaviors.
+ * @returns {Promise<*>}
+ * Side effect: Calls a canister actor.
+ */
 export async function persistBehaviors() {
     const { persistBehaviorsForNode } = await import('../behaviors/persist.js');
     return persistBehaviorsForNode(behaviorRuntime.definitions(), {

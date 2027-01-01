@@ -3,6 +3,12 @@
  */
 import * as THREE from 'three';
 
+/**
+ * Make fallback texture.
+ * @param {object} options Fields: title, message, action.
+ * @param {*} doc
+ * @returns {void}
+ */
 export function makeFallbackTexture({
     title = 'Screen',
     message = 'Content unavailable',

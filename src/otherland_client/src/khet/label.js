@@ -7,17 +7,32 @@ import { getStarterItem, STARTER_ITEMS } from '../library/starter/catalog.js';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const MAX_KHET_LABEL = 80;
 
+/**
+ * Normalize khet label.
+ * @param {*} value
+ * @returns {string}
+ */
 export function normalizeKhetLabel(value) {
     const text = String(value || '').trim().replace(/\s+/g, ' ');
     if (!text || UUID_RE.test(text)) return '';
     return text.slice(0, MAX_KHET_LABEL);
 }
 
+/**
+ * Starter display name.
+ * @param {string} starterId
+ * @returns {*}
+ */
 export function starterDisplayName(starterId) {
     const starter = getStarterItem(starterId);
     return starter?.name ? normalizeKhetLabel(starter.name) : '';
 }
 
+/**
+ * Infer starter id.
+ * @param {string} khet
+ * @returns {void}
+ */
 export function inferStarterId(khet = {}) {
     if (khet.starterId && getStarterItem(khet.starterId)) return khet.starterId;
     const haystack = `${khet.khetId || ''} ${khet.hash || ''} ${khet.name || ''}`.toLowerCase();
@@ -61,6 +76,11 @@ export function displayKhetLabel(khet = {}) {
     });
 }
 
+/**
+ * Apply khet label defaults.
+ * @param {string} khet
+ * @returns {*}
+ */
 export function applyKhetLabelDefaults(khet) {
     if (!khet || typeof khet !== 'object') return khet;
     khet.label = normalizeKhetLabel(khet.label) || normalizeKhetLabel(khet.name);
@@ -102,6 +122,11 @@ export function roomPieceLabel(piece = {}, { index = 1, total = 1 } = {}) {
     return normalizeKhetLabel(base);
 }
 
+/**
+ * Label room pieces.
+ * @param {Array} pieces
+ * @returns {object}
+ */
 export function labelRoomPieces(pieces = []) {
     const totals = new Map();
     for (const piece of pieces) {

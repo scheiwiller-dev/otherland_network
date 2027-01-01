@@ -11,6 +11,11 @@ function optionalCycles(cycles) {
     return cycles;
 }
 
+/**
+ * Format node cycles.
+ * @param {Array} cycles
+ * @returns {string}
+ */
 export function formatNodeCycles(cycles) {
     const value = optionalCycles(cycles);
     if (value === null || value === undefined) return '—';
@@ -18,6 +23,12 @@ export function formatNodeCycles(cycles) {
     return `${cyclesNum.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'")} M`;
 }
 
+/**
+ * Node directory status.
+ * @param {*} node
+ * @param {object} options Fields: phase, reachable.
+ * @returns {void}
+ */
 export function nodeDirectoryStatus(node, { phase = null, reachable = true } = {}) {
     return deriveWorldStatus({
         kind: 'node',
@@ -26,6 +37,12 @@ export function nodeDirectoryStatus(node, { phase = null, reachable = true } = {
     });
 }
 
+/**
+ * Node directory row.
+ * @param {*} node
+ * @param {object} options
+ * @returns {void}
+ */
 export function nodeDirectoryRow(node, options = {}) {
     const status = nodeDirectoryStatus(node, options);
     return {

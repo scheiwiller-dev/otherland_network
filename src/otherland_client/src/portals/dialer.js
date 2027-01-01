@@ -1,6 +1,10 @@
 import { loadBookmarks, mergeDirectory, saveBookmark } from './directory.js';
 import { unlockPointerForChat } from '../ui/gameMenu.js';
 
+/**
+ * List dial choices.
+ * @returns {Promise<*>}
+ */
 export async function listDialChoices() {
     let nodes = [];
     try {
@@ -18,6 +22,11 @@ export async function listDialChoices() {
     return mergeDirectory({ nodes, bookmarks: loadBookmarks() });
 }
 
+/**
+ * Open portal dialer.
+ * @param {object} options Fields: title, offerDeploy.
+ * @returns {void}
+ */
 export function openPortalDialer({ title = 'World Directory', offerDeploy = false } = {}) {
     return new Promise((resolve) => {
         const doc = document;

@@ -19,6 +19,11 @@ function editorWorldTitle() {
     return nodeSettings.nodeOwner ? `Node of ${nodeSettings.nodeOwner}` : 'World';
 }
 
+/**
+ * Editor viewport metrics.
+ * @param {*} view
+ * @returns {void}
+ */
 export function editorViewportMetrics(view = globalThis.window || { innerWidth: 1280, innerHeight: 800 }) {
     const width = Number(view.innerWidth) || 1280;
     const height = Number(view.innerHeight) || 800;
@@ -34,6 +39,11 @@ export function editorViewportMetrics(view = globalThis.window || { innerWidth: 
     };
 }
 
+/**
+ * Sync editor viewport.
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function syncEditorViewport() {
     if (!viewerState.renderer || !viewerState.camera) return;
     if (!viewerState.sceneEditorActive) {
@@ -79,6 +89,12 @@ function hideLiveWorldHud() {
     }
 }
 
+/**
+ * Set editor mode chrome.
+ * @param {boolean} active
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function setEditorModeChrome(active) {
     document.body?.classList.toggle('editor-mode-active', Boolean(active));
     document.body?.classList.toggle('editor-left-collapsed', Boolean(active) && leftCollapsed);
@@ -149,14 +165,29 @@ function applyRightTab(tab) {
     }
 }
 
+/**
+ * Set editor left tab.
+ * @param {*} tab
+ * @returns {void}
+ */
 export function setEditorLeftTab(tab) {
     applyLeftTab(tab);
 }
 
+/**
+ * Set editor right tab.
+ * @param {*} tab
+ * @returns {void}
+ */
 export function setEditorRightTab(tab) {
     applyRightTab(tab);
 }
 
+/**
+ * Toggle editor left collapsed.
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function toggleEditorLeftCollapsed() {
     leftCollapsed = !leftCollapsed;
     document.body?.classList.toggle('editor-left-collapsed', leftCollapsed);
@@ -165,6 +196,11 @@ export function toggleEditorLeftCollapsed() {
     syncEditorViewport();
 }
 
+/**
+ * Bind editor chrome.
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function bindEditorChrome() {
     document.querySelectorAll('#scene-editor-left-tabs [data-left-tab]').forEach((button) => {
         if (button.dataset.bound === '1') return;

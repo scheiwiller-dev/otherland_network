@@ -7,14 +7,29 @@ export function isOwnedNode(node, { userPrincipal = '', ownedIds = [] } = {}) {
     return Array.isArray(ownedIds) && Boolean(node.canisterId) && ownedIds.includes(node.canisterId);
 }
 
+/**
+ * Return whether owned treehouse.
+ * @param {number} entry
+ * @returns {boolean}
+ */
 export function isOwnedTreehouse(entry) {
     return Boolean(entry && (entry.owned || entry.kind === 'own'));
 }
 
+/**
+ * Owner row class.
+ * @param {*} owned
+ * @returns {*}
+ */
 export function ownerRowClass(owned) {
     return owned ? 'is-owner-row' : '';
 }
 
+/**
+ * Owner badge html.
+ * @param {*} owned
+ * @returns {*}
+ */
 export function ownerBadgeHtml(owned) {
     return owned ? '<span class="owner-pill">Owner</span>' : '';
 }

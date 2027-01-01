@@ -37,6 +37,12 @@ function ensureModal(doc) {
     return modal;
 }
 
+/**
+ * Show add screen dialog.
+ * @param {*} doc
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function showAddScreenDialog(doc = globalThis.document) {
     if (!doc || typeof doc.getElementById !== 'function') {
         return Promise.resolve(null);

@@ -7,15 +7,30 @@ export const MAX_OUTLINER_FOLDERS = 128;
 export const MAX_FOLDER_NAME = 80;
 export const ROOT_FOLDER_ID = '';
 
+/**
+ * Normalize folder name.
+ * @param {*} value
+ * @returns {*}
+ */
 export function normalizeFolderName(value) {
     const text = String(value || '').trim().replace(/\s+/g, ' ');
     return text.slice(0, MAX_FOLDER_NAME);
 }
 
+/**
+ * Normalize folder id.
+ * @param {*} value
+ * @returns {*}
+ */
 export function normalizeFolderId(value) {
     return String(value || '').trim().slice(0, 80);
 }
 
+/**
+ * Normalize folder.
+ * @param {object} raw
+ * @returns {void}
+ */
 export function normalizeFolder(raw = {}) {
     const folderId = normalizeFolderId(raw.folderId || raw.id);
     const name = normalizeFolderName(raw.name || raw.label) || 'Folder';
@@ -28,6 +43,11 @@ export function normalizeFolder(raw = {}) {
     };
 }
 
+/**
+ * Normalize folder list.
+ * @param {*} list
+ * @returns {*}
+ */
 export function normalizeFolderList(list = []) {
     const seen = new Set();
     const folders = [];
@@ -45,17 +65,35 @@ export function normalizeFolderList(list = []) {
     }));
 }
 
+/**
+ * Folder by id.
+ * @param {Array} folders
+ * @param {string} folderId
+ * @returns {*|null}
+ */
 export function folderById(folders, folderId) {
     const id = normalizeFolderId(folderId);
     if (!id) return null;
     return (folders || []).find((folder) => folder.folderId === id) || null;
 }
 
+/**
+ * Child folders.
+ * @param {Array} folders
+ * @param {string} parentId
+ * @returns {*}
+ */
 export function childFolders(folders, parentId = ROOT_FOLDER_ID) {
     const parent = normalizeFolderId(parentId);
     return normalizeFolderList(folders).filter((folder) => folder.parentId === parent);
 }
 
+/**
+ * Ancestor ids.
+ * @param {Array} folders
+ * @param {string} folderId
+ * @returns {*}
+ */
 export function ancestorIds(folders, folderId) {
     const list = normalizeFolderList(folders);
     const ids = [];
@@ -69,6 +107,13 @@ export function ancestorIds(folders, folderId) {
     return ids;
 }
 
+/**
+ * Would create cycle.
+ * @param {Array} folders
+ * @param {string} folderId
+ * @param {string} parentId
+ * @returns {boolean}
+ */
 export function wouldCreateCycle(folders, folderId, parentId) {
     const id = normalizeFolderId(folderId);
     const parent = normalizeFolderId(parentId);
@@ -77,6 +122,10 @@ export function wouldCreateCycle(folders, folderId, parentId) {
     return ancestorIds(folders, parent).includes(id) || parent === id;
 }
 
+/**
+ * Create folder id.
+ * @returns {*}
+ */
 export function createFolderId() {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
         return `folder-${crypto.randomUUID()}`;
@@ -84,6 +133,12 @@ export function createFolderId() {
     return `folder-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/**
+ * Create folder.
+ * @param {Array} folders
+ * @param {object} options Fields: name, parentId, folderId.
+ * @returns {void}
+ */
 export function createFolder(folders, { name = 'Folder', parentId = ROOT_FOLDER_ID, folderId } = {}) {
     const list = normalizeFolderList(folders);
     if (list.length >= MAX_OUTLINER_FOLDERS) {
@@ -105,6 +160,13 @@ export function createFolder(folders, { name = 'Folder', parentId = ROOT_FOLDER_
     return { ok: true, folders: [...list, folder], folder };
 }
 
+/**
+ * Rename folder.
+ * @param {Array} folders
+ * @param {string} folderId
+ * @param {string} name
+ * @returns {object}
+ */
 export function renameFolder(folders, folderId, name) {
     const list = normalizeFolderList(folders);
     const nextName = normalizeFolderName(name);
@@ -117,6 +179,13 @@ export function renameFolder(folders, folderId, name) {
     };
 }
 
+/**
+ * Set folder collapsed.
+ * @param {Array} folders
+ * @param {string} folderId
+ * @param {*} collapsed
+ * @returns {object}
+ */
 export function setFolderCollapsed(folders, folderId, collapsed) {
     const list = normalizeFolderList(folders);
     const id = normalizeFolderId(folderId);
@@ -129,6 +198,13 @@ export function setFolderCollapsed(folders, folderId, collapsed) {
     };
 }
 
+/**
+ * Nest folder.
+ * @param {Array} folders
+ * @param {string} folderId
+ * @param {string} parentId
+ * @returns {object}
+ */
 export function nestFolder(folders, folderId, parentId) {
     const list = normalizeFolderList(folders);
     const id = normalizeFolderId(folderId);
@@ -146,6 +222,13 @@ export function nestFolder(folders, folderId, parentId) {
     };
 }
 
+/**
+ * Assign item folder.
+ * @param {string} khet
+ * @param {string} folderId
+ * @param {Array} folders
+ * @returns {*}
+ */
 export function assignItemFolder(khet, folderId, folders = []) {
     if (!khet) return khet;
     const id = normalizeFolderId(folderId);
@@ -184,18 +267,35 @@ export function deleteFolderSafely(folders, folderId, khets = []) {
     };
 }
 
+/**
+ * Items in folder.
+ * @param {Array} khets
+ * @param {string} folderId
+ * @returns {*}
+ */
 export function itemsInFolder(khets, folderId) {
     const id = normalizeFolderId(folderId);
     return (Array.isArray(khets) ? khets : Object.values(khets || {}))
         .filter((khet) => khet?.khetId && normalizeFolderId(khet.folderId) === id);
 }
 
+/**
+ * Unfiled khets.
+ * @param {Array} khets
+ * @param {Array} folders
+ * @returns {*}
+ */
 export function unfiledKhets(khets, folders) {
     const ids = new Set(normalizeFolderList(folders).map((folder) => folder.folderId));
     return (Array.isArray(khets) ? khets : Object.values(khets || {}))
         .filter((khet) => khet?.khetId && !ids.has(normalizeFolderId(khet.folderId)));
 }
 
+/**
+ * Serialize folder list.
+ * @param {Array} folders
+ * @returns {*}
+ */
 export function serializeFolderList(folders) {
     return normalizeFolderList(folders).map((folder) => ({
         folderId: folder.folderId,
@@ -205,10 +305,20 @@ export function serializeFolderList(folders) {
     }));
 }
 
+/**
+ * Folder from canister.
+ * @param {string} folder
+ * @returns {void}
+ */
 export function folderFromCanister(folder = {}) {
     return normalizeFolder(folder);
 }
 
+/**
+ * Folder to canister.
+ * @param {string} folder
+ * @returns {void}
+ */
 export function folderToCanister(folder = {}) {
     const next = normalizeFolder(folder);
     return {
@@ -219,6 +329,11 @@ export function folderToCanister(folder = {}) {
     };
 }
 
+/**
+ * Scene meta from khet.
+ * @param {string} khet
+ * @returns {void}
+ */
 export function sceneMetaFromKhet(khet = {}) {
     return {
         khetId: String(khet.khetId || ''),
@@ -227,6 +342,12 @@ export function sceneMetaFromKhet(khet = {}) {
     };
 }
 
+/**
+ * Apply scene meta to khet.
+ * @param {string} khet
+ * @param {object} meta
+ * @returns {*}
+ */
 export function applySceneMetaToKhet(khet, meta) {
     if (!khet) return khet;
     const customLabel = meta?.customLabel || meta?.label;
@@ -237,6 +358,13 @@ export function applySceneMetaToKhet(khet, meta) {
     return khet;
 }
 
+/**
+ * Unique folder name.
+ * @param {Array} folders
+ * @param {string} baseName
+ * @param {string} parentId
+ * @returns {*}
+ */
 export function uniqueFolderName(folders, baseName, parentId = ROOT_FOLDER_ID) {
     const base = normalizeFolderName(baseName) || 'Folder';
     const siblings = childFolders(folders, parentId).map((folder) => folder.name.toLowerCase());

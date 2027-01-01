@@ -153,99 +153,177 @@ type AuditLogEntry =
    user: principal;
  };
 service : {
+  /// Update: accept a friend-invite token.
   acceptFriendInvitation: (token: text) -> (Result);
+  /// Update: accept an incoming friend request and add mutual friendship.
   acceptFriendRequest: (from: principal) -> (Result);
+  /// Update: add one allow-list principal and sync the node reader.
   addAllowedUser: (nodeId: principal, user: principal) -> (Result);
+  /// Update: add up to 50 allow-list principals and sync node readers.
   addAllowedUsers: (nodeId: principal, users: vec principal) -> (Result_1);
+  /// Update: accept a pending request by adding a mutual friendship. Silent guards.
   addFriend: (friend: principal) -> ();
+  /// Update: add a personal block for the caller.
   blockPersonalUser: (user: principal) -> (Result);
+  /// Update: set or clear a global block. Admin-only; silent no-op otherwise.
   blockUser: (user: principal, block: bool) -> ();
+  /// Query (0 cycles): true when the caller may access the owner's node.
   callerCanAccessNode: (owner: principal) -> (bool) query;
+  /// Query (0 cycles): true when the caller is the current admin principal.
   callerIsAdmin: () -> (bool) query;
+  /// Query (0 cycles): true when visitor may access owner's node. Used by user_node join.
   canPrincipalAccessNode: (visitor: principal, owner: principal) ->
    (bool) query;
+  /// Update: cancel an outgoing friend request.
   cancelFriendRequest: (to: principal) -> (Result);
+  /// Update: cancel an invite created by the caller.
   cancelInvitation: (token: text) -> (Result);
+  /// Update: one-time setup-token claim of the admin principal.
   claimAdmin: (token: text) -> (Result);
+  /// Update: decline an incoming friend request.
   declineFriendRequest: (from: principal) -> (Result);
+  /// Update: mint a friend-invite token. Empty text on failure.
   generateFriendInvitation: () -> (text);
+  /// Query (0 cycles): legacy page of accessible (id, owner, isPublic) rows.
   getAccessibleCanisters: (offset: nat, limit: nat) ->
    (DirectoryPage_2) query;
+  /// Query (0 cycles): details page. cycles is always null; look up own-node cycles separately.
   getAccessibleCanistersWithDetails: (offset: nat, limit: nat) ->
    (DirectoryPage_1) query;
+  /// Query (0 cycles): full owner-to-node registry. Admin-only; otherwise empty.
   getAllRegisteredUsers: () -> (vec record {
                                       principal;
                                       principal;
                                     }) query;
+  /// Query (0 cycles): the caller's node allow-list.
   getAllowedUsers: () -> (vec principal) query;
+  /// Query (0 cycles): allow-list for a node. Manager only.
   getAllowedUsersFor: (owner: principal) -> (vec principal) query;
+  /// Query (0 cycles): paged admin audit log. Admin-only; otherwise empty.
   getAuditLog: (offset: nat, limit: nat) -> (vec AuditLogEntry) query;
+  /// Query (0 cycles): the caller's personal block list.
   getBlockedUsers: () -> (vec principal) query;
+  /// Query (0 cycles): a user's node id when the caller may access that node.
   getCanisterId: (user: principal) -> (opt principal) query;
+  /// Query (0 cycles): Administrator cycle balance. Admin-only; otherwise null.
   getCyclesBalance: () -> (opt nat) query;
+  /// Query (0 cycles): Open Directory Standard metadata for this directory.
   getDirectoryInfo: () -> (DirectoryInfo) query;
+  /// Query (0 cycles): presence rows for the caller's friends.
   getFriendPresence: () -> (vec FriendPresence) query;
+  /// Query (0 cycles): open TreeHouse hosts for the caller's friends.
   getFriendTreehouses: () -> (vec FriendTreehouse) query;
+  /// Query (0 cycles): the caller's friend list.
   getFriends: () -> (vec principal) query;
+  /// Query (0 cycles): the caller's role on the given owner's node.
   getMyNodeRole: (owner: principal) -> (NodeRole) query;
+  /// Query (0 cycles): one visible directory node, or null.
   getNode: (canisterId: principal) -> (opt DirectoryNode) query;
+  /// Query (0 cycles): the caller's node access mode, or null if none.
   getNodeAccessMode: () -> (opt NodeAccessMode) query;
+  /// Query (0 cycles): access mode for a node. Manager only.
   getNodeAccessModeFor: (owner: principal) -> (opt NodeAccessMode) query;
+  /// Query (0 cycles): pending access requests for the caller's node.
   getNodeAccessRequests: () -> (vec NodeAccessRequest) query;
+  /// Query (0 cycles): the caller's auto-upgrade flag, or null if no node.
   getNodeAutoUpgrade: () -> (opt bool) query;
+  /// Query (0 cycles): roles on the caller's node.
   getNodeRoles: () -> (vec record {
                              principal;
                              NodeRole;
                            }) query;
+  /// Query (0 cycles): roles on a node. Manager or owner only.
   getNodeRolesFor: (owner: principal) ->
    (vec record {
           principal;
           NodeRole;
         }) query;
+  /// Update: node id, public flag, and cycles. Admin or that user only.
   getNodeStatus: (user: principal) -> (opt NodeStatus);
+  /// Query (0 cycles): the caller's node title, or null.
   getNodeTitle: () -> (opt text) query;
+  /// Query (0 cycles): title for a node. Manager only.
   getNodeTitleFor: (owner: principal) -> (opt text) query;
+  /// Query (0 cycles): the caller's node visibility, or null if none.
   getNodeVisibility: () -> (opt bool) query;
+  /// Query (0 cycles): outgoing friend requests from the caller.
   getOutgoingFriendRequests: () -> (vec FriendRequest) query;
+  /// Update: cycle balance of the caller's own node only.
   getOwnNodeCycles: () -> (opt nat);
+  /// Update: cycle balance when canisterId is the caller's own node; otherwise null.
   getOwnedNodeCycles: (canisterId: principal) -> (opt nat);
+  /// Query (0 cycles): incoming friend requests for the caller.
   getPendingFriendRequests: () -> (vec FriendRequest) query;
+  /// Query (0 cycles): the caller's active invite tokens.
   getPendingInvitations: () -> (vec record {
                                       text;
                                       Invitation;
                                     }) query;
+  /// Query (0 cycles): username for a principal, or null.
   getUsername: (user: principal) -> (opt text) query;
+  /// Query (0 cycles): true after the first admin claim.
   isAdminConfigured: () -> (bool) query;
+  /// Query (0 cycles): true when the principal is globally blocked.
   isBlocked: (user: principal) -> (bool) query;
+  /// Query (0 cycles): true when the two principals are mutual friends.
   isFriendWith: (userA: principal, userB: principal) -> (bool) query;
+  /// Query (0 cycles): true when the username is already registered.
   isUsernameTaken: (name: text) -> (bool) query;
+  /// Query (0 cycles): page of nodes the caller may see. Default 20, clamp 50.
   listNodes: (offset: nat, limit: nat) -> (DirectoryPage) query;
+  /// Query (0 cycles): public lookup of an invite token.
   lookupInvitation: (token: text) -> (opt Invitation) query;
+  /// Update: refresh the caller's last-seen presence timestamp.
   recordHeartbeat: () -> ();
+  /// Update: record the caller's current world for friend presence.
   recordPresence: (world: PresenceWorld) -> ();
+  /// Update: advertise or clear the caller's TreeHouse PeerJS host.
   recordTreehouseHost: (peerId: text, open: bool) -> ();
+  /// Update: register a username for a user, admin, or that user's node.
   registerUsername: (name: text, user: principal) -> (Result);
+  /// Update: remove an allow-list principal and sync the node reader.
   removeAllowed: (allowed: principal) -> (Result);
+  /// Update: drop a mutual friendship for the caller.
   removeFriend: (friend: principal) -> ();
+  /// Update: return the caller's existing node, or create one if WASM is ready.
   requestCanister: () -> (Result_2);
+  /// Update: ask a node owner for allow-list access.
   requestNodeAccess: (identifier: text) -> (Result);
+  /// Query (0 cycles): principal for a username, or null.
   resolveUsername: (name: text) -> (opt principal) query;
+  /// Update: approve or deny an access request and sync the node reader.
   respondToNodeAccessRequest: (from: principal, approve: bool) -> (Result);
+  /// Update: send a friend request by username or principal text.
   sendFriendRequest: (identifier: text) -> (Result);
+  /// Update: transfer admin. Admin-only; silent no-op otherwise.
   setAdmin: (newAdmin: principal) -> ();
+  /// Update: set the caller's node access mode (public, friends, or allowlist).
   setNodeAccessMode: (mode: NodeAccessMode) -> (Result);
+  /// Update: manager sets access mode for an owner's node.
   setNodeAccessModeFor: (owner: principal, mode: NodeAccessMode) -> (Result);
+  /// Update: owner opts the node into or out of auto-upgrade.
   setNodeAutoUpgrade: (enabled: bool) -> (Result);
+  /// Update: owner assigns a role on their own node.
   setNodeRole: (user: principal, role: NodeRole) -> (Result);
+  /// Update: assign a role on the given owner's node.
   setNodeRoleFor: (owner: principal, user: principal, role: NodeRole) ->
    (Result);
+  /// Update: set the caller's node title (length-capped).
   setNodeTitle: (title: text) -> (Result);
+  /// Update: manager sets title for an owner's node.
   setNodeTitleFor: (owner: principal, title: text) -> (Result);
+  /// Update: set the caller's node public or private and sync the node flag.
   setNodeVisibility: (isPublic: bool) -> ();
+  /// Update: admin sends cycles to a registered node.
   topUpNodeCycles: (user: principal, amount: nat) -> ();
+  /// Update: remove a personal block for the caller.
   unblockPersonalUser: (user: principal) -> (Result);
+  /// Update: admin upgrades the next batch of up to 25 opted-in nodes.
   upgradeAutoUpgradeNodes: () -> (Result_1);
+  /// Update: owner upgrades their own node to the stored WASM.
   upgradeCanister: () -> (Result);
+  /// Update: owner or admin upgrades one node to the stored WASM.
   upgradeNode: (canisterId: principal) -> (Result);
+  /// Update: admin stores user_node WASM and upgrades up to 25 opted-in nodes.
   uploadWasmModule: (wasmModuleBlob: blob) -> (Result);
 }

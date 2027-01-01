@@ -5,6 +5,11 @@ import { VIEWER_AVATAR_ID } from './policy.js';
 
 export const NO_AVATARS_WARNING = 'No avatars available to select automatically.';
 
+/**
+ * Apply viewer only state.
+ * @param {object} state
+ * @returns {*}
+ */
 export function applyViewerOnlyState(state = avatarState) {
     state.setAvatarBody(null);
     state.setAvatarMesh(null);
@@ -17,15 +22,31 @@ export function applyViewerOnlyState(state = avatarState) {
     return state;
 }
 
+/**
+ * Clear viewer only state.
+ * @param {object} state
+ * @returns {*}
+ */
 export function clearViewerOnlyState(state = avatarState) {
     state.viewerOnly = false;
     return state;
 }
 
+/**
+ * Return whether viewer only active.
+ * @param {object} state
+ * @returns {boolean}
+ */
 export function isViewerOnlyActive(state = avatarState) {
     return Boolean(state?.viewerOnly) || state?.selectedAvatarId === VIEWER_AVATAR_ID;
 }
 
+/**
+ * Viewer camera pose.
+ * @param {*} camera
+ * @param {*} playerRig
+ * @returns {object}
+ */
 export function viewerCameraPose(camera, playerRig) {
     const source = playerRig?.position || camera?.position;
     if (!source) return null;

@@ -102,6 +102,11 @@ function friendBadgeHtml() {
     return '<span class="friend-pill">Friend</span>';
 }
 
+/**
+ * Refresh world action buttons.
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function refreshWorldActionButtons() {
     if (typeof document === 'undefined') return;
     const connection = currentWorldConnection();
@@ -177,6 +182,11 @@ async function friendLookup() {
     return { principals, usernames };
 }
 
+/**
+ * Render treehouse list.
+ * @returns {Promise<*>}
+ * Side effect: Touches the DOM.
+ */
 export async function renderTreehouseList() {
     const table = document.getElementById('treehouse-table');
     if (!table) return;
@@ -302,6 +312,11 @@ export async function renderTreehouseList() {
     });
 }
 
+/**
+ * Render node list.
+ * @returns {Promise<object>}
+ * Side effect: Touches the DOM.
+ */
 export async function renderNodeList() {
     const table = document.getElementById('node-table');
     if (!table) return;
@@ -436,6 +451,11 @@ export async function renderNodeList() {
     });
 }
 
+/**
+ * Bind world list controls.
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function bindWorldListControls() {
     if (controlsBound || typeof document === 'undefined') return;
     controlsBound = true;
@@ -460,6 +480,10 @@ export function bindWorldListControls() {
     refreshFilterButtons();
 }
 
+/**
+ * Render world lists.
+ * @returns {void}
+ */
 export function renderWorldLists() {
     bindWorldListControls();
     renderTreehouseList();

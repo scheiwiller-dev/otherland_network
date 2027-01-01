@@ -2,6 +2,11 @@
 
 export const REMOTE_WORLD_TIMEOUT_MS = 20_000;
 
+/**
+ * Remote world ready.
+ * @param {Function} online
+ * @returns {boolean}
+ */
 export function remoteWorldReady(online) {
     if (!online?.nodeConfig || !online.khetsAreLoaded) return false;
     const loaded = online.khetGltfDataLoaded;
@@ -9,6 +14,11 @@ export function remoteWorldReady(online) {
     return [...loaded.values()].every(Boolean);
 }
 
+/**
+ * Remote join failure message.
+ * @param {Function} online
+ * @returns {string}
+ */
 export function remoteJoinFailureMessage(online) {
     if (online?.joinRejectedReason) return String(online.joinRejectedReason);
     if (!online?.connectedPeers?.size) {
@@ -20,6 +30,12 @@ export function remoteJoinFailureMessage(online) {
     return 'The TreeHouse world did not finish downloading.';
 }
 
+/**
+ * Wait for remote treehouse world.
+ * @param {Function} online
+ * @param {object} options Fields: timeoutMs, now, sleep.
+ * @returns {Promise<void>}
+ */
 export async function waitForRemoteTreehouseWorld(online, {
     timeoutMs = REMOTE_WORLD_TIMEOUT_MS,
     now = () => Date.now(),

@@ -12,6 +12,11 @@ function searchParams(search = typeof location !== 'undefined' ? location.search
     }
 }
 
+/**
+ * Local peer options.
+ * @param {object} options Fields: hostname, search.
+ * @returns {void}
+ */
 export function localPeerOptions({
     hostname,
     search,
@@ -39,6 +44,11 @@ export function localPeerOptions({
     };
 }
 
+/**
+ * Local e2e grace seconds.
+ * @param {object} options Fields: hostname, search.
+ * @returns {void}
+ */
 export function localE2eGraceSeconds({
     hostname,
     search,

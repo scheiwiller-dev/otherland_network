@@ -6,11 +6,21 @@ export const CANISTER_CACHE_TTL_MS = 10_000;
 export const USERNAME_CACHE_TTL_MS = 60_000;
 export const SIGNALING_REANNOUNCE_MS = 15_000;
 
+/**
+ * Tab is visible.
+ * @param {*} doc
+ * @returns {boolean}
+ */
 export function tabIsVisible(doc = typeof document !== 'undefined' ? document : null) {
     if (!doc) return true;
     return doc.visibilityState === 'visible';
 }
 
+/**
+ * Return whether run background canister work.
+ * @param {object} options Fields: signedIn, inNetworkNode, visible.
+ * @returns {boolean}
+ */
 export function shouldRunBackgroundCanisterWork({
     signedIn = true,
     inNetworkNode = false,
@@ -19,6 +29,13 @@ export function shouldRunBackgroundCanisterWork({
     return Boolean(signedIn && inNetworkNode && visible);
 }
 
+/**
+ * Positions close.
+ * @param {*} a
+ * @param {*} b
+ * @param {number} epsilon
+ * @returns {boolean}
+ */
 export function positionsClose(a, b, epsilon = POSITION_EPSILON) {
     if (!a || !b) return false;
     return Math.abs(Number(a.x) - Number(b.x)) <= epsilon
@@ -48,6 +65,11 @@ export function shouldSendPositionUpdate({
     return (now - lastSentAt) >= keepaliveMs;
 }
 
+/**
+ * Return whether announce peer.
+ * @param {object} options Fields: connected, lastAnnouncedAt, now, intervalMs.
+ * @returns {boolean}
+ */
 export function shouldAnnouncePeer({
     connected = false,
     lastAnnouncedAt = 0,
@@ -59,6 +81,11 @@ export function shouldAnnouncePeer({
     return (now - lastAnnouncedAt) >= intervalMs;
 }
 
+/**
+ * Create ttl cache.
+ * @param {Array} ttlMs
+ * @returns {object}
+ */
 export function createTtlCache(ttlMs) {
     let value;
     let storedAt = 0;

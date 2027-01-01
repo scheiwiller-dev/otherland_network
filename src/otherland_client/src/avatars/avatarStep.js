@@ -17,15 +17,32 @@ export const CHARACTER_CONTROLLER_OFFSET = 0.01;
 const STEP_HEIGHT_EPSILON = 0.025;
 const PROBE_AHEAD_PAD = 0.1;
 
+/**
+ * Return the slope angle in degrees from rise over run.
+ * @param {number} rise Vertical change.
+ * @param {number} run Horizontal change.
+ * @returns {number} Angle in degrees, or 90 when the inputs are unusable.
+ */
 export function slopeAngleDegrees(rise, run) {
     if (!Number.isFinite(rise) || !Number.isFinite(run) || run === 0) return 90;
     return Math.abs(Math.atan(rise / run) * 180 / Math.PI);
 }
 
+/**
+ * Return whether a slope angle is within the climb limit.
+ * @param {number} angleDeg Slope angle in degrees.
+ * @param {number} maxClimbDeg Maximum walkable angle.
+ * @returns {boolean}
+ */
 export function isWalkableSlope(angleDeg, maxClimbDeg = MAX_SLOPE_CLIMB_DEG) {
     return Number.isFinite(angleDeg) && angleDeg <= maxClimbDeg + 1e-6;
 }
 
+/**
+ * Return whether an obstacle is short enough to auto-step and has headroom.
+ * @param {object} options Fields: obstacleHeight, maxStepHeight, headroom, requiredHeadroom.
+ * @returns {boolean}
+ */
 export function canAutoStep({
     obstacleHeight,
     maxStepHeight = MAX_STEP_HEIGHT,
@@ -40,6 +57,11 @@ export function canAutoStep({
     return true;
 }
 
+/**
+ * Configure avatar character controller.
+ * @param {*} controller
+ * @returns {*}
+ */
 export function configureAvatarCharacterController(controller) {
     if (!controller) return controller;
     controller.setMaxSlopeClimbAngle((MAX_SLOPE_CLIMB_DEG * Math.PI) / 180);
@@ -49,6 +71,11 @@ export function configureAvatarCharacterController(controller) {
     return controller;
 }
 
+/**
+ * Collider support radius.
+ * @param {*} collider
+ * @returns {number}
+ */
 export function colliderSupportRadius(collider) {
     if (!collider) return 0.5;
     if (typeof collider.radius === 'function') {
@@ -68,6 +95,16 @@ export function colliderSupportRadius(collider) {
     return 0.5;
 }
 
+/**
+ * Sample support height.
+ * @param {*} world
+ * @param {*} collider
+ * @param {number} x
+ * @param {number} z
+ * @param {number} fromY
+ * @param {number} maxDistance
+ * @returns {*|null}
+ */
 export function sampleSupportHeight(world, collider, x, z, fromY, maxDistance = 4) {
     if (!world || typeof world.castRay !== 'function') return null;
     const ray = new RAPIER.Ray({ x, y: fromY, z }, { x: 0, y: -1, z: 0 });
@@ -141,10 +178,23 @@ export function obstacleRiseAhead({
     return ahead - here;
 }
 
+/**
+ * Return whether allow autostep.
+ * @param {number} rise
+ * @param {number} maxStepHeight
+ * @returns {boolean}
+ */
 export function shouldAllowAutostep(rise, maxStepHeight = MAX_STEP_HEIGHT) {
     return !Number.isFinite(rise) || rise <= maxStepHeight + STEP_HEIGHT_EPSILON;
 }
 
+/**
+ * Probe grounded.
+ * @param {*} controller
+ * @param {*} collider
+ * @param {number} down
+ * @returns {boolean}
+ */
 export function probeGrounded(controller, collider, down = 0.01) {
     if (!controller || !collider) return false;
     controller.computeColliderMovement(collider, new RAPIER.Vector3(0, -Math.abs(down), 0));
@@ -241,6 +291,11 @@ export function applyGroundedLocomotion({
     };
 }
 
+/**
+ * Create step smoother.
+ * @param {number} initialY
+ * @returns {object}
+ */
 export function createStepSmoother(initialY = 0) {
     return {
         visualY: initialY,
@@ -293,6 +348,12 @@ export function smoothStepHeight(state, {
     return next;
 }
 
+/**
+ * Visual avatar Y.
+ * @param {object} state
+ * @param {number} physicsY
+ * @returns {*}
+ */
 export function visualAvatarY(state, physicsY) {
     if (state && state.initialized && Number.isFinite(state.visualY)) {
         return state.visualY;

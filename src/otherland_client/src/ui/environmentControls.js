@@ -7,6 +7,12 @@ import {
 import { presetAtmosphere } from '../runtime/atmosphere.js';
 import { loadTreehouseEnvironment } from '../storage/treehouseStore.js';
 
+/**
+ * Read environment form.
+ * @param {Array} ids
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function readEnvironmentForm(ids) {
     const value = (id) => document.getElementById(id);
     return normalizeEnvironmentSettings({
@@ -32,6 +38,13 @@ export function readEnvironmentForm(ids) {
     });
 }
 
+/**
+ * Write environment form.
+ * @param {Array} ids
+ * @param {object} settings
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function writeEnvironmentForm(ids, settings = loadTreehouseEnvironment()) {
     const env = normalizeEnvironmentSettings({ ...DEFAULT_ENVIRONMENT, ...settings });
     const set = (id, next, prop = 'value') => {
@@ -65,6 +78,12 @@ export function writeEnvironmentForm(ids, settings = loadTreehouseEnvironment())
     return env;
 }
 
+/**
+ * Bind environment form.
+ * @param {Array} ids
+ * @param {object} options Fields: live, onSave, persist.
+ * @returns {void}
+ */
 export function bindEnvironmentForm(ids, { live = true, onSave, persist } = {}) {
     let applying = false;
     const apply = async () => {

@@ -10,12 +10,25 @@ import {
     treehouseMetadataFromKhet,
 } from './materialConfig.js';
 
+/**
+ * Assign material to khet.
+ * @param {string} khet
+ * @param {object} config
+ * @param {Array} albedoBytes
+ * @returns {*}
+ */
 export function assignMaterialToKhet(khet, config, albedoBytes = null) {
     if (!khet) return khet;
     khet.textures = serializeMaterialToTextures(config, albedoBytes, khet.textures);
     return khet;
 }
 
+/**
+ * Persist treehouse material.
+ * @param {string} khet
+ * @param {object} options Fields: nodeSettings, saveToCache.
+ * @returns {Promise<void>}
+ */
 export async function persistTreehouseMaterial(khet, {
     nodeSettings,
     saveToCache,
@@ -30,6 +43,12 @@ export async function persistTreehouseMaterial(khet, {
     return metadata;
 }
 
+/**
+ * Persist canister material.
+ * @param {string} khet
+ * @param {object} options Fields: actor, khetMetadataForCanister, pose.
+ * @returns {Promise<void>}
+ */
 export async function persistCanisterMaterial(khet, {
     actor,
     khetMetadataForCanister,
@@ -46,6 +65,11 @@ export async function persistCanisterMaterial(khet, {
     return true;
 }
 
+/**
+ * Peer material payload.
+ * @param {string} khet
+ * @returns {object}
+ */
 export function peerMaterialPayload(khet) {
     return {
         khetId: khet?.khetId || '',
@@ -53,6 +77,12 @@ export function peerMaterialPayload(khet) {
     };
 }
 
+/**
+ * Merge cached khet assets.
+ * @param {*} metadata
+ * @param {*} cached
+ * @returns {*}
+ */
 export function mergeCachedKhetAssets(metadata, cached) {
     const next = { ...(metadata || {}) };
     if (cached?.gltfData) next.gltfData = cached.gltfData;
@@ -60,6 +90,11 @@ export function mergeCachedKhetAssets(metadata, cached) {
     return next;
 }
 
+/**
+ * Material state from khet.
+ * @param {string} khet
+ * @returns {*}
+ */
 export function materialStateFromKhet(khet) {
     return parseMaterialFromTextures(khet?.textures);
 }

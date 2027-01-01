@@ -32,14 +32,29 @@ function vec3(value, fallback = [0, 0, 0]) {
     return [...fallback];
 }
 
+/**
+ * Normalize aspect.
+ * @param {*} aspect
+ * @returns {*}
+ */
 export function normalizeAspect(aspect) {
     return SCREEN_ASPECTS.includes(aspect) ? aspect : '16:9';
 }
 
+/**
+ * Size for aspect.
+ * @param {*} aspect
+ * @returns {object}
+ */
 export function sizeForAspect(aspect) {
     return { ...ASPECT_SIZE[normalizeAspect(aspect)] };
 }
 
+/**
+ * Normalize screen definition.
+ * @param {object} raw
+ * @returns {void}
+ */
 export function normalizeScreenDefinition(raw = {}) {
     const aspect = normalizeAspect(raw.aspect);
     const size = sizeForAspect(aspect);
@@ -66,6 +81,11 @@ export function normalizeScreenDefinition(raw = {}) {
     };
 }
 
+/**
+ * Serialize screen.
+ * @param {number} screen
+ * @returns {object}
+ */
 export function serializeScreen(screen) {
     const def = screen?.definition || screen;
     const normalized = normalizeScreenDefinition(def);
@@ -88,10 +108,20 @@ export function serializeScreen(screen) {
     };
 }
 
+/**
+ * Serialize screen list.
+ * @param {Array} screens
+ * @returns {*}
+ */
 export function serializeScreenList(screens = []) {
     return (Array.isArray(screens) ? screens : []).slice(0, MAX_SCREENS).map((entry) => serializeScreen(entry));
 }
 
+/**
+ * Screen to canister.
+ * @param {number} screen
+ * @returns {object}
+ */
 export function screenToCanister(screen) {
     const def = serializeScreen(screen);
     return {
@@ -110,6 +140,11 @@ export function screenToCanister(screen) {
     };
 }
 
+/**
+ * Screen from canister.
+ * @param {object} raw
+ * @returns {void}
+ */
 export function screenFromCanister(raw = {}) {
     return serializeScreen({
         id: raw.screenId || raw.id,
@@ -127,6 +162,11 @@ export function screenFromCanister(raw = {}) {
     });
 }
 
+/**
+ * Clone screen definition.
+ * @param {number} screen
+ * @returns {*}
+ */
 export function cloneScreenDefinition(screen) {
     return serializeScreen(screen);
 }

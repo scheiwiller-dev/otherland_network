@@ -40,6 +40,9 @@ const PRIMARY = new Set(CONVERTIBLE_FORMATS);
 const COMPANION = new Set(COMPANION_EXTENSIONS);
 const TEXTURE_EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tga']);
 
+/**
+ * Convert Error helper.
+ */
 export class ConvertError extends Error {
     constructor(message) {
         super(message);
@@ -89,6 +92,11 @@ function ensureFileReader() {
     };
 }
 
+/**
+ * File extension.
+ * @param {string} name
+ * @returns {string}
+ */
 export function fileExtension(name) {
     if (typeof name !== 'string') return '';
     const base = name.trim().split(/[/\\]/).pop() || '';
@@ -97,6 +105,11 @@ export function fileExtension(name) {
     return base.slice(dot + 1).toLowerCase();
 }
 
+/**
+ * File base name.
+ * @param {string} name
+ * @returns {string}
+ */
 export function fileBaseName(name) {
     if (typeof name !== 'string' || !name.trim()) return 'model';
     const base = name.trim().split(/[/\\]/).pop() || 'model';
@@ -104,6 +117,12 @@ export function fileBaseName(name) {
     return (dot > 0 ? base.slice(0, dot) : base) || 'model';
 }
 
+/**
+ * Detect source format.
+ * @param {string} name
+ * @param {Array} bytes
+ * @returns {string}
+ */
 export function detectSourceFormat(name, bytes) {
     const ext = fileExtension(name);
     if (PRIMARY.has(ext)) return ext;
@@ -111,15 +130,30 @@ export function detectSourceFormat(name, bytes) {
     return null;
 }
 
+/**
+ * Return whether companion file name.
+ * @param {string} name
+ * @returns {boolean}
+ */
 export function isCompanionFileName(name) {
     return COMPANION.has(fileExtension(name));
 }
 
+/**
+ * Conversion status text.
+ * @param {*} format
+ * @returns {string}
+ */
 export function conversionStatusText(format) {
     if (!format || format === 'glb') return 'Checking `.glb`…';
     return `Converting \`.${format}\` to \`.glb\`…`;
 }
 
+/**
+ * Conversion warnings.
+ * @param {object} options Fields: triangleCount, byteLength, missingTextures.
+ * @returns {void}
+ */
 export function conversionWarnings({ triangleCount = 0, byteLength = 0, missingTextures = [] } = {}) {
     const warnings = [];
     if (triangleCount > CONVERT_TRIANGLE_WARN) {
@@ -135,6 +169,11 @@ export function conversionWarnings({ triangleCount = 0, byteLength = 0, missingT
     return warnings;
 }
 
+/**
+ * Glb file name.
+ * @param {string} sourceName
+ * @returns {*}
+ */
 export function glbFileName(sourceName) {
     return `${fileBaseName(sourceName)}.glb`;
 }
@@ -353,6 +392,11 @@ function asScene(object) {
     return scene;
 }
 
+/**
+ * Compute scene stats.
+ * @param {*} root
+ * @returns {object}
+ */
 export function computeSceneStats(root) {
     let meshCount = 0;
     let triangleCount = 0;

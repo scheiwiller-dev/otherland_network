@@ -39,10 +39,21 @@ export function showSignInScreen() {
     }
 }
 
+/**
+ * Return whether show walk prompt.
+ * @param {number} win
+ * @returns {boolean}
+ */
 export function shouldShowWalkPrompt(win = globalThis.window) {
     return !win || !('ontouchstart' in win);
 }
 
+/**
+ * Walk prompt text.
+ * @param {string} nodeType
+ * @param {string} worldName
+ * @returns {string}
+ */
 export function walkPromptText(nodeType, worldName = '') {
     if (nodeType === 2 || nodeType === 3) {
         return worldName ? `Click to look around ${worldName}` : 'Click to look around';
@@ -50,6 +61,11 @@ export function walkPromptText(nodeType, worldName = '') {
     return 'Click to look around your TreeHouse';
 }
 
+/**
+ * Show walk prompt.
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function showWalkPrompt() {
     const prompt = document.getElementById('walk-prompt');
     if (!prompt) return;
@@ -63,6 +79,11 @@ export function showWalkPrompt() {
     });
 }
 
+/**
+ * Hide walk prompt.
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function hideWalkPrompt() {
     const prompt = document.getElementById('walk-prompt');
     if (prompt) prompt.classList.add('hidden');

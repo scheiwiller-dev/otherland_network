@@ -6,6 +6,10 @@ export const CONNECTION_KIND = {
     NODE: 'node',
 };
 
+/**
+ * Idle connection.
+ * @returns {object}
+ */
 export function idleConnection() {
     return {
         kind: CONNECTION_KIND.REGISTRY,
@@ -17,6 +21,10 @@ export function idleConnection() {
     };
 }
 
+/**
+ * Connect own treehouse.
+ * @returns {object}
+ */
 export function connectOwnTreehouse() {
     return {
         kind: CONNECTION_KIND.TREEHOUSE,
@@ -28,6 +36,11 @@ export function connectOwnTreehouse() {
     };
 }
 
+/**
+ * Connect remote treehouse.
+ * @param {string} peerId
+ * @returns {object}
+ */
 export function connectRemoteTreehouse(peerId) {
     const id = String(peerId || '').trim();
     return {
@@ -40,6 +53,11 @@ export function connectRemoteTreehouse(peerId) {
     };
 }
 
+/**
+ * Connect network node.
+ * @param {object} options Fields: canisterId, owned.
+ * @returns {void}
+ */
 export function connectNetworkNode({ canisterId, owned = false } = {}) {
     const id = String(canisterId || '').trim();
     return {
@@ -52,10 +70,19 @@ export function connectNetworkNode({ canisterId, owned = false } = {}) {
     };
 }
 
+/**
+ * Disconnect world.
+ * @returns {*}
+ */
 export function disconnectWorld() {
     return idleConnection();
 }
 
+/**
+ * Snapshot from settings.
+ * @param {object} settings
+ * @returns {void}
+ */
 export function snapshotFromSettings(settings = {}) {
     if (!settings.worldConnected) return idleConnection();
     const type = settings.nodeType;
@@ -67,22 +94,44 @@ export function snapshotFromSettings(settings = {}) {
     return idleConnection();
 }
 
+/**
+ * Return whether connected to own treehouse.
+ * @param {object} state
+ * @returns {boolean}
+ */
 export function isConnectedToOwnTreehouse(state) {
     return Boolean(state?.worldConnected && state.nodeType === 0);
 }
 
+/**
+ * Return whether connected to remote treehouse.
+ * @param {object} state
+ * @param {string} peerId
+ * @returns {boolean}
+ */
 export function isConnectedToRemoteTreehouse(state, peerId) {
     if (!state?.worldConnected || state.nodeType !== 1) return false;
     if (!peerId) return true;
     return String(state.peerId || '') === String(peerId);
 }
 
+/**
+ * Return whether connected to node.
+ * @param {object} state
+ * @param {boolean} canisterId
+ * @returns {boolean}
+ */
 export function isConnectedToNode(state, canisterId) {
     if (!state?.worldConnected || (state.nodeType !== 2 && state.nodeType !== 3)) return false;
     if (!canisterId) return true;
     return String(state.nodeId || state.canisterId || '') === String(canisterId);
 }
 
+/**
+ * Connect button label.
+ * @param {*} connected
+ * @returns {*}
+ */
 export function connectButtonLabel(connected) {
     return connected ? 'Disconnect' : 'Connect';
 }

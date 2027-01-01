@@ -27,6 +27,11 @@ function normalizeEntry(entry) {
     };
 }
 
+/**
+ * Load visited treehouses.
+ * @param {*} storage
+ * @returns {Array}
+ */
 export function loadVisitedTreehouses(storage) {
     const store = storageOrNull(storage);
     if (!store || typeof store.getItem !== 'function') return [];
@@ -54,6 +59,12 @@ function saveVisitedTreehouses(entries, storage) {
     return entries;
 }
 
+/**
+ * Remember visited treehouse.
+ * @param {object} options Fields: peerId, label, lastVisitedAt, ownerPrincipal, ownerUsername.
+ * @param {*} storage
+ * @returns {void}
+ */
 export function rememberVisitedTreehouse({
     peerId,
     label,
@@ -75,6 +86,12 @@ export function rememberVisitedTreehouse({
     return saveVisitedTreehouses(current, storage);
 }
 
+/**
+ * Forget visited treehouse.
+ * @param {string} peerId
+ * @param {*} storage
+ * @returns {*}
+ */
 export function forgetVisitedTreehouse(peerId, storage) {
     const id = String(peerId || '').trim();
     const next = loadVisitedTreehouses(storage).filter((entry) => entry.peerId !== id);

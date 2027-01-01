@@ -2,6 +2,11 @@ import { atmosphereFromCanister, normalizeAtmosphere } from './atmosphere.js';
 import { applyEnvironmentSettings, persistAndApplyEnvironment } from './environment.js';
 import { loadTreehouseEnvironment, saveTreehouseEnvironment } from '../storage/treehouseStore.js';
 
+/**
+ * Load atmosphere for node.
+ * @param {object} options Fields: nodeType, storage, peerAtmosphere, getActor.
+ * @returns {Promise<void>}
+ */
 export async function loadAtmosphereForNode({
     nodeType,
     storage = globalThis.localStorage,
@@ -25,6 +30,12 @@ export async function loadAtmosphereForNode({
     return normalizeAtmosphere();
 }
 
+/**
+ * Persist atmosphere for node.
+ * @param {object} settings
+ * @param {object} options Fields: nodeType, canBuild, storage, getActor.
+ * @returns {Promise<void>}
+ */
 export async function persistAtmosphereForNode(settings, {
     nodeType,
     canBuild = false,
@@ -57,6 +68,12 @@ export async function persistAtmosphereForNode(settings, {
     }
 }
 
+/**
+ * Persist treehouse atmosphere.
+ * @param {object} settings
+ * @param {*} storage
+ * @returns {*}
+ */
 export function persistTreehouseAtmosphere(settings, storage) {
     return persistAndApplyEnvironment(normalizeAtmosphere(settings), storage);
 }

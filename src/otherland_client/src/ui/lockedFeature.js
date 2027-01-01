@@ -34,6 +34,11 @@ export const LOCKED_FEATURES = {
     },
 };
 
+/**
+ * Locked feature copy.
+ * @param {string} id
+ * @returns {*}
+ */
 export function lockedFeatureCopy(id) {
     return LOCKED_FEATURES[id] || {
         title: 'Locked',
@@ -41,6 +46,12 @@ export function lockedFeatureCopy(id) {
     };
 }
 
+/**
+ * Open locked feature.
+ * @param {string} id
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function openLockedFeature(id) {
     const copy = lockedFeatureCopy(id);
     const modal = document.getElementById('locked-feature-modal');
@@ -52,6 +63,11 @@ export function openLockedFeature(id) {
     modal.classList.remove('hidden');
 }
 
+/**
+ * Close locked feature.
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function closeLockedFeature() {
     const modal = document.getElementById('locked-feature-modal');
     if (modal) modal.classList.add('hidden');

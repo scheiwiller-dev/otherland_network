@@ -44,6 +44,10 @@ function activeWorldName() {
     return 'Otherland';
 }
 
+/**
+ * Current world status.
+ * @returns {*}
+ */
 export function currentWorldStatus() {
     if (!nodeSettings.worldConnected && !liveMode()) {
         return isDirectoryReachable() ? WORLD_STATUS.ONLINE : WORLD_STATUS.OFFLINE;
@@ -66,6 +70,10 @@ export function currentWorldStatus() {
     });
 }
 
+/**
+ * Current topbar title.
+ * @returns {*}
+ */
 export function currentTopbarTitle() {
     const worldConnected = Boolean(nodeSettings.worldConnected) || liveMode();
     return formatTopbarIdentity({
@@ -76,6 +84,11 @@ export function currentTopbarTitle() {
     }).title;
 }
 
+/**
+ * Refresh app topbar.
+ * @param {object} options Fields: guest.
+ * @returns {void}
+ */
 export function refreshAppTopbar({ guest = null } = {}) {
     if (typeof document === 'undefined') return;
     const bar = document.getElementById('app-topbar');
@@ -125,6 +138,11 @@ export function refreshAppTopbar({ guest = null } = {}) {
     if (profileBtn) profileBtn.classList.toggle('hidden', liveMode());
 }
 
+/**
+ * Initialize app topbar.
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function initAppTopbar() {
     if (typeof document === 'undefined') return;
     const bar = document.getElementById('app-topbar');

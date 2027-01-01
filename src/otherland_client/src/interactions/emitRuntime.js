@@ -465,10 +465,20 @@ class InteractionEmitRuntime {
 
 export const interactionEmitRuntime = new InteractionEmitRuntime();
 
+/**
+ * Apply remote interaction emit.
+ * @param {*} event
+ * @returns {Promise<*>}
+ */
 export async function applyRemoteInteractionEmit(event) {
     return interactionEmitRuntime.applyRemoteEmit(event);
 }
 
+/**
+ * Apply remote interaction states.
+ * @param {*} list
+ * @returns {*}
+ */
 export function applyRemoteInteractionStates(list) {
     if (!Array.isArray(list) || !list.length) {
         return interactionEmitRuntime.restoreAuthoredDefaults();
@@ -476,6 +486,10 @@ export function applyRemoteInteractionStates(list) {
     return interactionEmitRuntime.applyStates(list);
 }
 
+/**
+ * Snapshot interaction states.
+ * @returns {*}
+ */
 export function snapshotInteractionStates() {
     return interactionEmitRuntime.snapshotStates();
 }

@@ -116,12 +116,22 @@ async function idbList() {
     });
 }
 
+/**
+ * Hash texture bytes.
+ * @param {Array} bytes
+ * @returns {Promise<string>}
+ */
 export async function hashTextureBytes(bytes) {
     const view = bytesView(bytes);
     if (!view || !view.byteLength) return '';
     return computeSHA256(view);
 }
 
+/**
+ * Save texture entry.
+ * @param {object} options Fields: name, mime, bytes, now.
+ * @returns {Promise<void>}
+ */
 export async function saveTextureEntry({
     name,
     mime,
@@ -151,6 +161,11 @@ export async function saveTextureEntry({
     return { ...record, reused: Boolean(existing) };
 }
 
+/**
+ * Return texture entry.
+ * @param {boolean} hash
+ * @returns {Promise<*|null>}
+ */
 export async function getTextureEntry(hash) {
     if (!hash) return null;
     if (hasIndexedDb()) {
@@ -165,6 +180,10 @@ export async function getTextureEntry(hash) {
     return memory ? normalizeTextureRecord(memory) : null;
 }
 
+/**
+ * List texture entries.
+ * @returns {Promise<*>}
+ */
 export async function listTextureEntries() {
     let rows = [];
     if (hasIndexedDb()) {
@@ -183,6 +202,12 @@ export async function listTextureEntries() {
         .sort((a, b) => String(b.lastUsedAt).localeCompare(String(a.lastUsedAt)));
 }
 
+/**
+ * Touch texture entry.
+ * @param {boolean} hash
+ * @param {*} now
+ * @returns {Promise<*|null>}
+ */
 export async function touchTextureEntry(hash, now = new Date().toISOString()) {
     const existing = await getTextureEntry(hash);
     if (!existing) return null;

@@ -81,6 +81,11 @@ export async function refreshAdminNodeStatus() {
     }
 }
 
+/**
+ * Describe upgrade error.
+ * @param {string} message
+ * @returns {string}
+ */
 export function describeUpgradeError(message) {
     if (message === 'No canister found for this user.') return NO_NODE_MESSAGE;
     if (message === 'WASM module not available.') {
@@ -89,6 +94,12 @@ export function describeUpgradeError(message) {
     return message;
 }
 
+/**
+ * Initialize admin wasm.
+ * @returns {*}
+ * Side effect: Calls a canister actor.
+ * Side effect: Touches the DOM.
+ */
 export function initAdminWasm() {
     initAdminClaimDialog();
 

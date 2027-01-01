@@ -67,6 +67,10 @@ async function getRow(storeName, id) {
     });
 }
 
+/**
+ * List library entries.
+ * @returns {Promise<*>}
+ */
 export async function listLibraryEntries() {
     const db = await openDb();
     const rows = await new Promise((resolve, reject) => {
@@ -81,11 +85,21 @@ export async function listLibraryEntries() {
     return sortLibraryEntries(rows.map(normalizeLibraryEntry));
 }
 
+/**
+ * Return library entry.
+ * @param {string} id
+ * @returns {Promise<*>}
+ */
 export async function getLibraryEntry(id) {
     const row = await getRow(ENTRIES, id);
     return row ? normalizeLibraryEntry(row) : null;
 }
 
+/**
+ * Return library bytes.
+ * @param {string} id
+ * @returns {Promise<*|null>}
+ */
 export async function getLibraryBytes(id) {
     const row = await getRow(BLOBS, id);
     if (!row || row.data == null) return null;
@@ -98,6 +112,12 @@ export async function getLibraryBytes(id) {
     return null;
 }
 
+/**
+ * Save library entry.
+ * @param {number} entry
+ * @param {Array} bytes
+ * @returns {Promise<*>}
+ */
 export async function saveLibraryEntry(entry, bytes) {
     const db = await openDb();
     const record = normalizeLibraryEntry(entry);
@@ -111,6 +131,11 @@ export async function saveLibraryEntry(entry, bytes) {
     });
 }
 
+/**
+ * Delete library entry.
+ * @param {string} id
+ * @returns {Promise<*>}
+ */
 export async function deleteLibraryEntry(id) {
     const db = await openDb();
     return new Promise((resolve, reject) => {

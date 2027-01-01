@@ -4,6 +4,11 @@
  */
 import * as THREE from 'three';
 
+/**
+ * Return whether instance mesh is allowed.
+ * @param {*} mesh
+ * @returns {boolean}
+ */
 export function canInstanceMesh(mesh) {
     if (!mesh?.isMesh || !mesh.geometry || !mesh.material) return false;
     if (Array.isArray(mesh.material)) return false;
@@ -38,6 +43,11 @@ function geometrySignature(geometry) {
     ].join(':');
 }
 
+/**
+ * Instance key.
+ * @param {*} mesh
+ * @returns {Array}
+ */
 export function instanceKey(mesh) {
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     const size = mesh.geometry.boundingBox.getSize(new THREE.Vector3());
@@ -65,6 +75,9 @@ function sourceGeometryAndMaterial(entry) {
     return { geometry: mesh.geometry, material: mesh.material };
 }
 
+/**
+ * Static Batcher helper.
+ */
 export class StaticBatcher {
     constructor() {
         this.batches = [];
@@ -180,10 +193,21 @@ export class StaticBatcher {
 
 export const staticBatcher = new StaticBatcher();
 
+/**
+ * Rebuild world batches.
+ * @param {Array} meshes
+ * @param {*} scene
+ * @returns {*}
+ */
 export function rebuildWorldBatches(meshes = [], scene) {
     return staticBatcher.rebuild(meshes, scene);
 }
 
+/**
+ * Format batch stats.
+ * @param {Array} stats
+ * @returns {*}
+ */
 export function formatBatchStats(stats = staticBatcher.stats()) {
     return `Draws ${stats.drawCalls} · Batches ${stats.batches} · Instances ${stats.instances}`;
 }

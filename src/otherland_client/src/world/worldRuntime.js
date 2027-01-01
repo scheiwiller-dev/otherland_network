@@ -26,11 +26,22 @@ let listeners = new Set();
 const nodeLifecycleById = new Map();
 let ejectingVisitor = false;
 
+/**
+ * Remember node lifecycle.
+ * @param {boolean} canisterId
+ * @param {*} next
+ * @returns {*}
+ */
 export function rememberNodeLifecycle(canisterId, next) {
     if (!canisterId) return;
     nodeLifecycleById.set(canisterId, normalizeLifecycle(next));
 }
 
+/**
+ * Known node lifecycle.
+ * @param {boolean} canisterId
+ * @returns {*}
+ */
 export function knownNodeLifecycle(canisterId) {
     return nodeLifecycleById.get(canisterId) || null;
 }
@@ -43,10 +54,19 @@ function isNetworkNode() {
     return nodeSettings.nodeType === 2 || nodeSettings.nodeType === 3;
 }
 
+/**
+ * Current lifecycle.
+ * @returns {*}
+ */
 export function currentLifecycle() {
     return normalizeLifecycle(lifecycle);
 }
 
+/**
+ * On lifecycle change.
+ * @param {*} handler
+ * @returns {*}
+ */
 export function onLifecycleChange(handler) {
     if (typeof handler === 'function') listeners.add(handler);
     return () => listeners.delete(handler);
@@ -80,6 +100,11 @@ async function peerMesh() {
     return online;
 }
 
+/**
+ * Live user count.
+ * @returns {Promise<number>}
+ * Side effect: Calls a canister actor.
+ */
 export async function liveUserCount() {
     if (isNetworkNode()) {
         try {
@@ -106,6 +131,11 @@ export async function liveUserCount() {
     }
 }
 
+/**
+ * Refresh lifecycle.
+ * @returns {Promise<*>}
+ * Side effect: Calls a canister actor.
+ */
 export async function refreshLifecycle() {
     if (isTreehouseHost()) {
         const stored = settleLifecycle(loadTreehouseLifecycle(), {
@@ -158,6 +188,11 @@ async function enforceVisitorMaintenance() {
     }
 }
 
+/**
+ * Apply remote lifecycle.
+ * @param {object} raw
+ * @returns {void}
+ */
 export function applyRemoteLifecycle(raw) {
     setLifecycle(lifecycleFromCanister(raw) || normalizeLifecycle(raw));
 }
@@ -218,6 +253,10 @@ function syncTicker() {
     }, 1000);
 }
 
+/**
+ * Tick lifecycle.
+ * @returns {Promise<*>}
+ */
 export async function tickLifecycle() {
     const liveCount = await liveUserCount();
     const settled = settleLifecycle(currentLifecycle(), { liveCount });
@@ -249,6 +288,10 @@ function canisterError(result) {
     return null;
 }
 
+/**
+ * Flag world editing.
+ * @returns {Promise<*>}
+ */
 export async function flagWorldEditing() {
     if (isNetworkNode()) {
         const result = await persistNodeLifecycle('flagWorldEditing');
@@ -261,6 +304,10 @@ export async function flagWorldEditing() {
     return currentLifecycle();
 }
 
+/**
+ * Flag world live.
+ * @returns {Promise<*>}
+ */
 export async function flagWorldLive() {
     if (isNetworkNode()) {
         const result = await persistNodeLifecycle('flagWorldLive');
@@ -273,6 +320,11 @@ export async function flagWorldLive() {
     return currentLifecycle();
 }
 
+/**
+ * Begin world eject.
+ * @param {Array} minutes
+ * @returns {Promise<*>}
+ */
 export async function beginWorldEject(minutes) {
     if (!GRACE_MINUTES.includes(Number(minutes))) {
         throw new Error('Choose a grace period of 1, 2, 5, 15, 30, or 60 minutes.');
@@ -316,6 +368,10 @@ async function ejectLiveUsers() {
     }
 }
 
+/**
+ * Finish eject.
+ * @returns {Promise<*>}
+ */
 export async function finishEject() {
     await ejectLiveUsers();
     if (isNetworkNode()) {
@@ -341,6 +397,12 @@ export async function finishEject() {
     return currentLifecycle();
 }
 
+/**
+ * Clean menu after world exit.
+ * @param {*} doc
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function cleanMenuAfterWorldExit(doc = typeof document !== 'undefined' ? document : null) {
     if (!doc) return;
     const mainMenu = doc.getElementById('main-menu');
@@ -370,6 +432,11 @@ export function cleanMenuAfterWorldExit(doc = typeof document !== 'undefined' ? 
     }
 }
 
+/**
+ * Return live user to menu.
+ * @param {string} message
+ * @returns {Promise<void>}
+ */
 export async function returnLiveUserToMenu(message) {
     const { showNoticeDialog } = await import('../ui/dialogs.js');
     try {
@@ -391,6 +458,10 @@ export async function returnLiveUserToMenu(message) {
     }
 }
 
+/**
+ * Assert live join allowed.
+ * @returns {Promise<boolean>}
+ */
 export async function assertLiveJoinAllowed() {
     await refreshLifecycle();
     const state = currentLifecycle();
@@ -403,11 +474,20 @@ export async function assertLiveJoinAllowed() {
     return false;
 }
 
+/**
+ * Start lifecycle broadcast listener.
+ * @returns {void}
+ */
 export function startLifecycleBroadcastListener() {
     onLifecycleChange(() => {});
     updateBanner();
 }
 
+/**
+ * Handle lifecycle peer message.
+ * @param {*} value
+ * @returns {Promise<*>}
+ */
 export async function handleLifecyclePeerMessage(value) {
     applyRemoteLifecycle(value);
     const state = currentLifecycle();

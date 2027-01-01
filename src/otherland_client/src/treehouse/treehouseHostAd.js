@@ -4,6 +4,11 @@ import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('treehouseHostAd');
 
+/**
+ * Treehouse host advertisement.
+ * @param {object} options Fields: peerId, hostingOpen, nodeType.
+ * @returns {void}
+ */
 export function treehouseHostAdvertisement({
     peerId = '',
     hostingOpen = false,
@@ -14,6 +19,11 @@ export function treehouseHostAdvertisement({
     return { peerId: id, open };
 }
 
+/**
+ * Advertise treehouse host.
+ * @returns {Promise<boolean>}
+ * Side effect: Calls a canister actor.
+ */
 export async function advertiseTreehouseHost() {
     try {
         const { getAdministratorActor } = await import('../nodes/nodeManager.js');
@@ -34,6 +44,11 @@ export async function advertiseTreehouseHost() {
     }
 }
 
+/**
+ * Normalize friend treehouse.
+ * @param {*} row
+ * @returns {object}
+ */
 export function normalizeFriendTreehouse(row) {
     if (!row || typeof row !== 'object') return null;
     const friend = row.friend?.toText ? row.friend.toText() : String(row.friend || '').trim();
@@ -47,6 +62,11 @@ export function normalizeFriendTreehouse(row) {
     };
 }
 
+/**
+ * Fetch friend treehouses.
+ * @returns {Promise<Array>}
+ * Side effect: Calls a canister actor.
+ */
 export async function fetchFriendTreehouses() {
     try {
         const { getAdministratorActor } = await import('../nodes/nodeManager.js');

@@ -13,6 +13,11 @@ const _position = new THREE.Vector3();
 const _quaternion = new THREE.Quaternion();
 const _scale = new THREE.Vector3();
 
+/**
+ * Create css3d renderer.
+ * @param {*} doc
+ * @returns {*|null}
+ */
 export function createCss3dRenderer(doc = globalThis.document) {
     if (!doc || typeof doc.createElement !== 'function') return null;
     const renderer = new CSS3DRenderer();
@@ -27,6 +32,13 @@ export function createCss3dRenderer(doc = globalThis.document) {
     return renderer;
 }
 
+/**
+ * Create screen iframe.
+ * @param {number} definition
+ * @param {string} displayUrl
+ * @param {*} doc
+ * @returns {*|null}
+ */
 export function createScreenIframe(definition, displayUrl, doc = globalThis.document) {
     if (!doc || typeof doc.createElement !== 'function') return null;
     const iframe = doc.createElement('iframe');
@@ -47,6 +59,12 @@ export function createScreenIframe(definition, displayUrl, doc = globalThis.docu
     return iframe;
 }
 
+/**
+ * Create css3d screen object.
+ * @param {*} element
+ * @param {number} definition
+ * @returns {*}
+ */
 export function createCss3dScreenObject(element, definition) {
     const object = new CSS3DObject(element);
     const width = definition?.width || 1.6;
@@ -56,6 +74,12 @@ export function createCss3dScreenObject(element, definition) {
     return object;
 }
 
+/**
+ * Sync css3d object.
+ * @param {*} cssObject
+ * @param {*} group
+ * @returns {*}
+ */
 export function syncCss3dObject(cssObject, group) {
     if (!cssObject || !group) return;
     group.updateMatrixWorld(true);
@@ -66,20 +90,43 @@ export function syncCss3dObject(cssObject, group) {
     cssObject.scale.set(base * _scale.x, base * _scale.y, base * _scale.z);
 }
 
+/**
+ * Resize css3d renderer.
+ * @param {*} renderer
+ * @param {number} width
+ * @param {number} height
+ * @returns {*}
+ */
 export function resizeCss3dRenderer(renderer, width, height) {
     if (!renderer) return;
     renderer.setSize(width, height);
 }
 
+/**
+ * Set css3d visible.
+ * @param {*} renderer
+ * @param {boolean} visible
+ * @returns {*}
+ */
 export function setCss3dVisible(renderer, visible) {
     if (!renderer?.domElement) return;
     renderer.domElement.style.display = visible ? 'block' : 'none';
 }
 
+/**
+ * Create css3d scene.
+ * @returns {*}
+ */
 export function createCss3dScene() {
     return new THREE.Scene();
 }
 
+/**
+ * Set iframe interactive.
+ * @param {*} iframe
+ * @param {*} interactive
+ * @returns {*}
+ */
 export function setIframeInteractive(iframe, interactive) {
     if (!iframe) return;
     iframe.style.pointerEvents = interactive ? 'auto' : 'none';

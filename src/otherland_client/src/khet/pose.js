@@ -41,26 +41,57 @@ export function normalizeVec3(value, fallback = DEFAULT_POSITION) {
     return [...fallback];
 }
 
+/**
+ * Normalize position.
+ * @param {*} value
+ * @returns {*}
+ */
 export function normalizePosition(value) {
     return normalizeVec3(value, DEFAULT_POSITION);
 }
 
+/**
+ * Normalize rotation.
+ * @param {*} value
+ * @returns {*}
+ */
 export function normalizeRotation(value) {
     return normalizeVec3(value, DEFAULT_ROTATION);
 }
 
+/**
+ * Normalize scale.
+ * @param {*} value
+ * @returns {*}
+ */
 export function normalizeScale(value) {
     return normalizeVec3(value, DEFAULT_SCALE);
 }
 
+/**
+ * Degrees to radians.
+ * @param {Array} degrees
+ * @returns {*}
+ */
 export function degreesToRadians(degrees) {
     return normalizeVec3(degrees, DEFAULT_ROTATION).map((deg) => deg * DEG);
 }
 
+/**
+ * Radians to degrees.
+ * @param {Array} radians
+ * @returns {*}
+ */
 export function radiansToDegrees(radians) {
     return normalizeRotation(radians).map((rad) => rad * RAD);
 }
 
+/**
+ * Snap value.
+ * @param {*} value
+ * @param {*} step
+ * @returns {number}
+ */
 export function snapValue(value, step) {
     const n = Number(value);
     const s = Number(step);
@@ -69,6 +100,12 @@ export function snapValue(value, step) {
     return Math.round(n / s) * s;
 }
 
+/**
+ * Snap vec3.
+ * @param {Array} values
+ * @param {*} step
+ * @returns {*}
+ */
 export function snapVec3(values, step) {
     return normalizeVec3(values).map((value) => snapValue(value, step));
 }
@@ -86,6 +123,11 @@ export function applyKhetPoseDefaults(khet) {
 
 export const COLLIDER_MODES = ['auto', 'trimesh', 'box', 'sphere', 'none'];
 
+/**
+ * Normalize collider mode.
+ * @param {*} value
+ * @returns {*}
+ */
 export function normalizeColliderMode(value) {
     return COLLIDER_MODES.includes(value) ? value : 'auto';
 }
@@ -119,6 +161,11 @@ export function candidOptVec(value, isItem = (item) => item != null) {
     return [inner];
 }
 
+/**
+ * Candid opt textures.
+ * @param {*} value
+ * @returns {*}
+ */
 export function candidOptTextures(value) {
     return candidOptVec(normalizeTexturesForCanister(value), isTexturePair);
 }

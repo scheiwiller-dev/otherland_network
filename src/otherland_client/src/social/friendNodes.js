@@ -5,12 +5,24 @@ export function listOwnedNodes(nodes, userPrincipal) {
     return nodes.filter((node) => node && node.owner === owner && node.canisterId);
 }
 
+/**
+ * Find friend node.
+ * @param {Array} nodes
+ * @param {string} friendPrincipal
+ * @returns {*|null}
+ */
 export function findFriendNode(nodes, friendPrincipal) {
     const friend = String(friendPrincipal || '');
     if (!friend || !Array.isArray(nodes)) return null;
     return nodes.find((node) => node && node.owner === friend && node.canisterId) || null;
 }
 
+/**
+ * Visit node state.
+ * @param {Array} nodes
+ * @param {string} friendPrincipal
+ * @returns {object}
+ */
 export function visitNodeState(nodes, friendPrincipal) {
     const node = findFriendNode(nodes, friendPrincipal);
     if (node) {
@@ -23,6 +35,11 @@ export function visitNodeState(nodes, friendPrincipal) {
     };
 }
 
+/**
+ * Invite node plan.
+ * @param {Array} ownedNodes
+ * @returns {object}
+ */
 export function inviteNodePlan(ownedNodes) {
     const owned = Array.isArray(ownedNodes) ? ownedNodes.filter((node) => node && node.canisterId) : [];
     if (owned.length === 0) {
@@ -38,6 +55,12 @@ export function inviteNodePlan(ownedNodes) {
     return { kind: 'pick', nodes: owned, reason: '' };
 }
 
+/**
+ * Node share link.
+ * @param {number} origin
+ * @param {boolean} canisterId
+ * @returns {*}
+ */
 export function nodeShareLink(origin, canisterId) {
     const base = String(origin || '').replace(/\/$/, '');
     const id = String(canisterId || '').trim();
@@ -45,6 +68,11 @@ export function nodeShareLink(origin, canisterId) {
     return `${base}/?node=${encodeURIComponent(id)}`;
 }
 
+/**
+ * Principal key.
+ * @param {*} value
+ * @returns {string}
+ */
 export function principalKey(value) {
     if (!value) return '';
     if (typeof value === 'string') return value;
@@ -52,6 +80,11 @@ export function principalKey(value) {
     return String(value);
 }
 
+/**
+ * Allowed principal set.
+ * @param {Array} allowedUsers
+ * @returns {*}
+ */
 export function allowedPrincipalSet(allowedUsers) {
     return new Set((allowedUsers || []).map(principalKey).filter(Boolean));
 }
@@ -71,10 +104,21 @@ export function friendsMissingAccess(friends, allowedUsers, ownerPrincipal) {
     return missing;
 }
 
+/**
+ * Friend has access.
+ * @param {*} friend
+ * @param {Array} allowedUsers
+ * @returns {*}
+ */
 export function friendHasAccess(friend, allowedUsers) {
     return allowedPrincipalSet(allowedUsers).has(principalKey(friend));
 }
 
+/**
+ * Node picker label.
+ * @param {*} node
+ * @returns {*}
+ */
 export function nodePickerLabel(node) {
     const title = node && typeof node.title === 'string' ? node.title.trim() : '';
     if (title) return title;

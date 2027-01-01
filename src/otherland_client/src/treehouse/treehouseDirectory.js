@@ -6,6 +6,11 @@ export function shortPeerLabel(peerId) {
     return id.length > 12 ? `TreeHouse ${id.slice(0, 8)}…` : `TreeHouse ${id}`;
 }
 
+/**
+ * Build treehouse entries.
+ * @param {object} options Fields: ownLabel, invitePeerId, inviteLabel, visited, friends.
+ * @returns {void}
+ */
 export function buildTreehouseEntries({
     ownLabel = 'My TreeHouse',
     invitePeerId = '',
@@ -91,6 +96,12 @@ export function buildTreehouseEntries({
     return entries;
 }
 
+/**
+ * Treehouse entry connected.
+ * @param {number} entry
+ * @param {number} connection
+ * @returns {boolean}
+ */
 export function treehouseEntryConnected(entry, connection) {
     if (!entry || !connection?.worldConnected) return false;
     if (entry.kind === 'own') return connection.nodeType === 0;

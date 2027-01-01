@@ -9,6 +9,11 @@ export function openTreehouseSettings() {
     showTab(TREEHOUSE_SETTINGS_TAB_ID);
 }
 
+/**
+ * Initialize treehouse settings.
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function initTreehouseSettings() {
     const button = document.getElementById('node-config-btn');
     if (button) {

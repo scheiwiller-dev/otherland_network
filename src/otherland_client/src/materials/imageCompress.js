@@ -8,11 +8,22 @@ export const MAX_INPUT_BYTES = 12 * 1024 * 1024;
 export const MAX_OUTPUT_BYTES = 1.5 * 1024 * 1024;
 export const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
+/**
+ * File extension.
+ * @param {string} name
+ * @returns {*}
+ */
 export function fileExtension(name = '') {
     const match = String(name).toLowerCase().match(/\.([a-z0-9]+)$/);
     return match ? match[1] : '';
 }
 
+/**
+ * Mime from name.
+ * @param {string} name
+ * @param {string} fallback
+ * @returns {string}
+ */
 export function mimeFromName(name = '', fallback = '') {
     const ext = fileExtension(name);
     if (ext === 'png') return 'image/png';
@@ -22,6 +33,11 @@ export function mimeFromName(name = '', fallback = '') {
     return fallback;
 }
 
+/**
+ * Validate image file.
+ * @param {*} file
+ * @returns {object}
+ */
 export function validateImageFile(file) {
     if (!file) return { ok: false, error: 'Choose a PNG, JPG, WebP, or GIF image.' };
     const mime = String(file.type || mimeFromName(file.name) || '').toLowerCase();
@@ -37,6 +53,13 @@ export function validateImageFile(file) {
     return { ok: true, mime: mime || mimeFromName(file.name, 'image/png') };
 }
 
+/**
+ * Compute target size.
+ * @param {number} width
+ * @param {number} height
+ * @param {*} maxEdge
+ * @returns {object}
+ */
 export function computeTargetSize(width, height, maxEdge = MAX_IMAGE_EDGE) {
     const w = Math.max(1, Math.round(Number(width) || 1));
     const h = Math.max(1, Math.round(Number(height) || 1));
@@ -159,6 +182,12 @@ export async function compressImageFile(file, { maxEdge = MAX_IMAGE_EDGE } = {})
     };
 }
 
+/**
+ * Texture from image bytes.
+ * @param {Array} bytes
+ * @param {string} mime
+ * @returns {Promise<*>}
+ */
 export async function textureFromImageBytes(bytes, mime = 'image/webp') {
     const THREE = await import('three');
     const blob = new Blob([bytes], { type: mime || 'image/webp' });

@@ -12,6 +12,12 @@ const BEHAVIOR_RANGE = 3.2;
 const PORTAL_DOOR_RANGE = 2.4;
 const MOBILE_PORTAL_RANGE = 2.8;
 
+/**
+ * Behavior hint label.
+ * @param {*} behavior
+ * @param {object} state
+ * @returns {void}
+ */
 export function behaviorHintLabel(behavior, state = {}) {
     const type = behavior?.type || '';
     if (type === 'seat') return 'Sit on Chair';
@@ -22,6 +28,11 @@ export function behaviorHintLabel(behavior, state = {}) {
     return 'Interact';
 }
 
+/**
+ * Resolve action hint.
+ * @param {object} options Fields: seated, behavior, behaviorState, portalDoor, mobilePortal, interaction, holdingObject.
+ * @returns {void}
+ */
 export function resolveActionHint({
     seated = false,
     behavior = null,
@@ -87,6 +98,10 @@ function worldPositionOf(object) {
     return { x: position.x || 0, y: position.y || 0, z: position.z || 0 };
 }
 
+/**
+ * Player world position.
+ * @returns {*}
+ */
 export function playerWorldPosition() {
     return worldPositionOf(avatarState.avatarMesh)
         || worldPositionOf(viewerState.playerRig)
@@ -140,12 +155,22 @@ function nearestPortals(manager, position) {
 let toastUntil = 0;
 let toastText = '';
 
+/**
+ * Show action toast.
+ * @param {string} message
+ * @param {Array} durationMs
+ * @returns {void}
+ */
 export function showActionToast(message, durationMs = 2200) {
     toastText = String(message || '');
     toastUntil = Date.now() + durationMs;
     renderActionHint({ text: toastText, kind: 'toast' });
 }
 
+/**
+ * Action toast active.
+ * @returns {*}
+ */
 export function actionToastActive() {
     return Date.now() < toastUntil && Boolean(toastText);
 }
@@ -158,6 +183,12 @@ function legendElement() {
     return typeof document === 'undefined' ? null : document.getElementById('live-key-legend');
 }
 
+/**
+ * Render action hint.
+ * @param {*} hint
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function renderActionHint(hint) {
     const el = hintElement();
     if (!el) return;
@@ -172,6 +203,12 @@ export function renderActionHint(hint) {
     el.style.display = 'block';
 }
 
+/**
+ * Set live key legend visible.
+ * @param {boolean} visible
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function setLiveKeyLegendVisible(visible) {
     const legend = legendElement();
     if (!legend) return;
@@ -182,6 +219,11 @@ export function setLiveKeyLegendVisible(visible) {
     legend.hidden = !show;
 }
 
+/**
+ * Update action hints.
+ * @returns {Promise<object>}
+ * Side effect: Touches the DOM.
+ */
 export async function updateActionHints() {
     if (typeof document === 'undefined') return null;
     const gui = document.getElementById('guiLayer');

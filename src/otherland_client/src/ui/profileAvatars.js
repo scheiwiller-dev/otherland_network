@@ -38,6 +38,11 @@ async function fillLibrarySelect() {
     if (previous) select.value = previous;
 }
 
+/**
+ * Render profile avatars.
+ * @returns {Promise<*>}
+ * Side effect: Touches the DOM.
+ */
 export async function renderProfileAvatars() {
     const list = document.getElementById('profile-avatar-list');
     if (!list) return;
@@ -80,6 +85,11 @@ export async function renderProfileAvatars() {
     }
 }
 
+/**
+ * Initialize profile avatars.
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function initProfileAvatars() {
     const addBtn = document.getElementById('profile-avatar-add');
     if (addBtn && addBtn.dataset.bound !== '1') {

@@ -143,6 +143,11 @@ function fillSelector(select) {
     }
 }
 
+/**
+ * Render directory settings.
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function renderDirectorySettings() {
     restoreActiveDirectory();
     renderDirectoryRows(document.getElementById('directory-list'));
@@ -224,6 +229,11 @@ async function refreshActiveDirectoryInfo() {
     }
 }
 
+/**
+ * Initialize directory settings.
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function initDirectorySettings() {
     restoreActiveDirectory();
     renderDirectorySettings();
@@ -255,6 +265,11 @@ export function initDirectorySettings() {
     refreshActiveDirectoryInfo().catch(() => {});
 }
 
+/**
+ * Guard administrator feature.
+ * @param {string} featureLabel
+ * @returns {Promise<boolean>}
+ */
 export async function guardAdministratorFeature(featureLabel) {
     const active = getActiveDirectory();
     if (active?.builtIn || active?.capabilities?.provisioning) return true;
