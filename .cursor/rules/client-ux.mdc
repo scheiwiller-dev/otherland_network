@@ -1,0 +1,12 @@
+---
+description: Client UX, HUD, and dialog rules
+alwaysApply: true
+---
+
+Follow `AGENTS.md`.
+
+- In-app dialogs only. Never use browser `alert`, `confirm`, or `prompt`.
+- Greyed-out buttons keep their labels and open an unlock dialog.
+- TreeHouse Settings always stays unlocked.
+- Show sync progress and errors in `#app-topbar-center`.
+- Be careful with chunked asset upload, PeerJS sync, physics, and `KhetCache`.
