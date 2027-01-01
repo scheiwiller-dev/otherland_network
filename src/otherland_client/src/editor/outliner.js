@@ -164,10 +164,7 @@ export function startInlineRename(target, current, onCommit) {
             finish(false);
         }
     });
-    // Defer blur commits so Escape can cancel before the detached input blurs.
-    input.addEventListener('blur', () => {
-        setTimeout(() => finish(true), 0);
-    });
+    input.addEventListener('blur', () => finish(true));
     target.replaceWith(input);
     input.focus();
     input.select();

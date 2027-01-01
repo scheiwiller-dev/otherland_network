@@ -50,21 +50,27 @@ export const test = base.extend({
         const context = await browser.newContext();
         const page = await context.newPage();
         const failures = attachErrorGuard(page);
-        await signIn(page, USERS.alice);
-        await use(page);
-        await releasePage(page);
-        expect(failures, failures.join('\n')).toEqual([]);
-        await context.close();
+        try {
+            await signIn(page, USERS.alice);
+            await use(page);
+            await releasePage(page);
+            expect(failures, failures.join('\n')).toEqual([]);
+        } finally {
+            await context.close();
+        }
     },
     bobPage: async ({ browser }, use) => {
         const context = await browser.newContext();
         const page = await context.newPage();
         const failures = attachErrorGuard(page);
-        await signIn(page, USERS.bob);
-        await use(page);
-        await releasePage(page);
-        expect(failures, failures.join('\n')).toEqual([]);
-        await context.close();
+        try {
+            await signIn(page, USERS.bob);
+            await use(page);
+            await releasePage(page);
+            expect(failures, failures.join('\n')).toEqual([]);
+        } finally {
+            await context.close();
+        }
     },
 });
 

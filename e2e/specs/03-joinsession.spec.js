@@ -18,6 +18,7 @@ test('joinSession returns ok, conflict, and unauthorized', async ({ alicePage, b
     await alice.call('bringWorldOnline');
 
     const ok = await alice.call('joinSession', nodeId);
+    expect(ok?.err).toBeUndefined();
     expect(ok?.ok || ok).toBeTruthy();
 
     await setNodeAccessMode(alicePage, 'allowlist');
@@ -25,6 +26,7 @@ test('joinSession returns ok, conflict, and unauthorized', async ({ alicePage, b
 
     await setNodePublic(alicePage);
     const bobOk = await bob.call('joinSession', nodeId);
+    expect(bobOk?.err).toBeUndefined();
     expect(bobOk?.ok || bobOk).toBeTruthy();
 
     await alice.call('leaveSession', nodeId);

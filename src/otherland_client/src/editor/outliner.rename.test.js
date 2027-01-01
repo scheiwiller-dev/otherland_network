@@ -123,19 +123,16 @@ describe('outliner inline rename', () => {
         expect(() => input.dispatch('blur')).not.toThrow();
     });
 
-    it('lets Escape cancel even when blur fires first', async () => {
+    it('commits a rename on blur before a later click handler runs', () => {
         const button = createElement('button');
         button.textContent = 'Lamp';
         root.appendChild(button);
         const onCommit = vi.fn();
         startInlineRename(button, 'Lamp', onCommit);
         const input = root.children[0];
-        input.value = 'Should Cancel';
+        input.value = 'Desk Lamp';
         input.dispatch('blur');
-        input.dispatch('keydown', { key: 'Escape' });
-        await Promise.resolve();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        expect(onCommit).not.toHaveBeenCalled();
+        expect(onCommit).toHaveBeenCalledWith('Desk Lamp');
         expect(root.children[0]).toBe(button);
     });
 });
