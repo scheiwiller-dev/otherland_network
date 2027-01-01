@@ -118,13 +118,15 @@ test('rename diffs keep both the original and destination paths', () => {
     git(['init']);
     git(['config', 'user.email', 'e2e@example.test']);
     git(['config', 'user.name', 'E2E']);
+    git(['config', 'commit.gpgsign', 'false']);
+    git(['config', 'tag.gpgsign', 'false']);
     fs.mkdirSync(path.join(cwd, 'e2e'), { recursive: true });
     fs.mkdirSync(path.join(cwd, 'src/otherland_client/src/portals'), { recursive: true });
     fs.writeFileSync(path.join(cwd, 'e2e/helpers.js'), 'export const helper = 1;\n');
     git(['add', 'e2e/helpers.js']);
-    git(['commit', '-m', 'add helper']);
+    git(['commit', '--no-gpg-sign', '-m', 'add helper']);
     git(['mv', 'e2e/helpers.js', 'src/otherland_client/src/portals/helpers.js']);
-    git(['commit', '-m', 'rename helper']);
+    git(['commit', '--no-gpg-sign', '-m', 'rename helper']);
     const changed = listChangedFiles({ base: 'HEAD~1', cwd });
     assert.equal(changed.includes('e2e/helpers.js'), true);
     assert.equal(changed.includes('src/otherland_client/src/portals/helpers.js'), true);
