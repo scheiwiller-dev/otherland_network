@@ -80,7 +80,9 @@ export function selectE2e(files, map = loadAffectedMap()) {
             continue;
         }
 
-        if (file === 'src' || file.startsWith('src/')) {
+        if (file === 'src' || file.startsWith('src/')
+            || file === 'e2e' || file.startsWith('e2e/')
+            || file.startsWith('scripts/e2e')) {
             return { mode: 'full', grep: 'FULL', tags: [], files: changed, reason: file };
         }
     }
@@ -94,8 +96,8 @@ export function selectE2e(files, map = loadAffectedMap()) {
     };
 }
 
-function gitLines(args) {
-    const result = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
+function gitLines(args, cwd = ROOT) {
+    const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
     if (result.status !== 0) {
         const detail = (result.stderr || result.stdout || '').trim();
         throw new Error(`git ${args.join(' ')} failed${detail ? `: ${detail}` : ''}`);
@@ -103,12 +105,13 @@ function gitLines(args) {
     return (result.stdout || '').split('\n').map((line) => line.trim()).filter(Boolean);
 }
 
-export function listChangedFiles({ base = process.env.E2E_AFFECTED_BASE || 'origin/dev', files } = {}) {
+export function listChangedFiles({ base = process.env.E2E_AFFECTED_BASE || 'origin/dev', files, cwd = ROOT } = {}) {
     if (files?.length) return files.map(normalizePath);
-    const committed = gitLines(['diff', '--name-only', `${base}...HEAD`]);
-    const unstaged = gitLines(['diff', '--name-only']);
-    const staged = gitLines(['diff', '--name-only', '--cached']);
-    const untracked = gitLines(['ls-files', '--others', '--exclude-standard']);
+    // --no-renames keeps both sides of a move so a FULL trigger cannot hide behind a narrower destination.
+    const committed = gitLines(['diff', '--name-only', '--no-renames', `${base}...HEAD`], cwd);
+    const unstaged = gitLines(['diff', '--name-only', '--no-renames'], cwd);
+    const staged = gitLines(['diff', '--name-only', '--no-renames', '--cached'], cwd);
+    const untracked = gitLines(['ls-files', '--others', '--exclude-standard'], cwd);
     return [...new Set([...committed, ...unstaged, ...staged, ...untracked].map(normalizePath))];
 }
 

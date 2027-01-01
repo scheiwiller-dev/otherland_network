@@ -1,8 +1,12 @@
 /** Unit tests for selective Playwright E2E tag selection. */
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
-import { loadAffectedMap, matchesGlob, selectE2e } from './e2e-affected.mjs';
+import { listChangedFiles, loadAffectedMap, matchesGlob, selectE2e } from './e2e-affected.mjs';
 
 const map = loadAffectedMap();
 
@@ -81,6 +85,15 @@ test('unmapped files under src run the full suite', () => {
     assert.equal(selection.grep, 'FULL');
 });
 
+test('unmapped e2e specs and helpers run the full suite', () => {
+    assert.equal(selectE2e(['e2e/specs/14-new-flow.spec.js'], map).grep, 'FULL');
+    assert.equal(selectE2e(['e2e/new-helper.js'], map).grep, 'FULL');
+});
+
+test('shared IndexedDB cache changes run the full suite', () => {
+    assert.equal(selectE2e(['src/otherland_client/src/storage/idbCache.js'], map).grep, 'FULL');
+});
+
 test('a mapped file plus a full-suite trigger still runs FULL', () => {
     const selection = selectE2e([
         'src/otherland_client/src/portals/manager.js',
@@ -94,4 +107,26 @@ test('glob matching supports folders, stars, and nested did files', () => {
     assert.equal(matchesGlob('src/otherland_client/src/runtime/worldLoader.test.js', 'src/otherland_client/src/runtime/worldLoader*'), true);
     assert.equal(matchesGlob('src/otherland_network/user_node.did', '**/*.did'), true);
     assert.equal(matchesGlob('README.md', 'src/otherland_client/src/portals/**'), false);
+});
+
+test('rename diffs keep both the original and destination paths', () => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-affected-'));
+    const git = (args) => {
+        const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+        assert.equal(result.status, 0, result.stderr || result.stdout);
+    };
+    git(['init']);
+    git(['config', 'user.email', 'e2e@example.test']);
+    git(['config', 'user.name', 'E2E']);
+    fs.mkdirSync(path.join(cwd, 'e2e'), { recursive: true });
+    fs.mkdirSync(path.join(cwd, 'src/otherland_client/src/portals'), { recursive: true });
+    fs.writeFileSync(path.join(cwd, 'e2e/helpers.js'), 'export const helper = 1;\n');
+    git(['add', 'e2e/helpers.js']);
+    git(['commit', '-m', 'add helper']);
+    git(['mv', 'e2e/helpers.js', 'src/otherland_client/src/portals/helpers.js']);
+    git(['commit', '-m', 'rename helper']);
+    const changed = listChangedFiles({ base: 'HEAD~1', cwd });
+    assert.equal(changed.includes('e2e/helpers.js'), true);
+    assert.equal(changed.includes('src/otherland_client/src/portals/helpers.js'), true);
+    assert.equal(selectE2e(changed, map).grep, 'FULL');
 });

@@ -46,7 +46,7 @@ npm run e2e:deploy
 
 Playwright specs carry area tags such as `@smoke`, `@join`, `@portals`, and `@editor`. `e2e/affected-map.json` maps source globs to those tags. `scripts/e2e-affected.mjs` diffs against `origin/dev` (or a CI base) and prints `@smoke`, a `--grep` pattern, or `FULL`.
 
-PRs into `dev` run the affected selection. The full suite runs on PRs into `main`, pushes to `dev`, the nightly schedule, and `workflow_dispatch`. Docs-only changes run `@smoke`. Unmapped files under `src/`, canister or Candid changes, lockfiles, Playwright fixtures/config, CI workflows, and shared core (`network/`, `worldLoader*`, `worldLod*`, `khet/`, `identity/`, app bootstrap) run `FULL`.
+PRs into `dev` run the affected selection. The full suite runs on PRs into `main`, pushes to `dev`, the nightly schedule, and `workflow_dispatch`. Docs-only changes run `@smoke`. Unmapped files under `src/` or `e2e/`, canister or Candid changes, lockfiles, Playwright fixtures/config, CI workflows, shared cache (`storage/idbCache*`), and shared core (`network/`, `worldLoader*`, `worldLod*`, `khet/`, `identity/`, app bootstrap) run `FULL`.
 
 Local replica: `npm run network:start` then `npm run deploy`. Frontend: `http://otherland_client.local.localhost:8000`. E2E sign-in uses `?e2e=1&e2eUser=alice` or `bob` on localhost only.
 
