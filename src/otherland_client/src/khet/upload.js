@@ -1,32 +1,44 @@
 import { Principal } from '@icp-sdk/core/principal';
 import { nodeSettings } from '../runtime/nodeState.js';
-import { getUserNodeActor } from '../nodeManager.js';
+import { getUserNodeActor } from '../nodes/nodeManager.js';
 import { saveToCache } from '../storage/idbCache.js';
 import { updateKhetTable } from './uiTable.js';
 import { khetMetadataForCanister } from './pose.js';
 import { createLogger } from '../utils/logger.js';
+import { withRetry } from '../utils/retry.js';
+import { unwrapNodeResult } from '../utils/nodeResult.js';
+import { KHET_CHUNK_SIZE, uploadBlobChunks } from './chunks.js';
+import {
+    clearTopBarProgress,
+    showTopBarError,
+    showTopBarNotice,
+    showTopBarProgress,
+} from '../ui/topBarStatus.js';
 
 const log = createLogger('khet/upload');
+const UPLOAD_PROGRESS_ID = 'khet-upload';
 
-// **Upload Khet to Canisters**
-// Upload the Khet to the storage and backend canisters
+async function cleanupFailedUpload(backendActor, khet, blobId) {
+    try {
+        if (blobId) unwrapNodeResult(await backendActor.deleteBlob(blobId));
+    } catch (error) {
+        log.warn('Could not delete blob after a failed upload', error);
+    }
+    try {
+        if (khet?.khetId) unwrapNodeResult(await backendActor.abortKhetUpload(khet.khetId));
+    } catch (error) {
+        log.warn('Could not abort khet upload after a failure', error);
+    }
+}
+
+// Upload the Khet to the user_node canister in 2 MB chunks.
 export async function uploadKhet(khet) {
-
-    // Wait for authentication to complete
     const backendActor = await getUserNodeActor();
-
-    const CHUNK_SIZE = 2000000; // Little below 2MB chunk size for uploading large files
     const gltfData = khet.gltfData;
-    const totalChunks = Math.ceil(gltfData.byteLength / CHUNK_SIZE); // Calculate number of chunks
 
-    // const blobId = crypto.randomUUID(); // Generate a unique blob ID
-    // khet.gltfDataRef = [Principal.fromText(storageCanisterId), blobId, khet.gltfDataSize];
-
-    // Save Khet to cache immediately
     await saveToCache(khet.khetId, khet);
     log.debug(`Khet ${khet.khetId} cached for immediate use`);
 
-    // Create a metadata-only khet object (exclude the large gltfData)
     const khetMetadata = {
         ...khetMetadataForCanister({
             ...khet,
@@ -36,71 +48,76 @@ export async function uploadKhet(khet) {
         supportedInteractions: khet.supportedInteractions,
         interactionPoints: khet.interactionPoints,
     };
-    const result = await backendActor.initKhetUpload(khetMetadata);
 
-    // Initialize Khet upload in backend with hash check
+    showTopBarProgress({ id: UPLOAD_PROGRESS_ID, label: 'Uploading asset…', percent: 0 });
+
+    let result;
+    try {
+        result = unwrapNodeResult(await withRetry(() => backendActor.initKhetUpload(khetMetadata)));
+    } catch (error) {
+        clearTopBarProgress(UPLOAD_PROGRESS_ID);
+        showTopBarError(error?.message ? `Asset upload failed: ${error.message}` : 'Could not start the asset upload.');
+        throw error;
+    }
+
     let blobId;
     if (result.existing) {
         blobId = result.existing;
         khet.gltfDataRef = [[Principal.fromText(nodeSettings.nodeId), blobId, khet.gltfDataSize]];
-        log.debug(`Khet ${khet.khetId} reusing existing blobId ${blobId}`); // No upload needed; asset already exists
-        
-
-        // Hide the progress bar
-        document.getElementById("upload-bar").innerHTML = "Asset Already Uploaded";
-        setTimeout(() => {
-            document.getElementById('upload-container').style.display = 'none';
-        }, 2000);
-
+        log.debug(`Khet ${khet.khetId} reusing existing blobId ${blobId}`);
+        clearTopBarProgress(UPLOAD_PROGRESS_ID);
+        showTopBarNotice('Asset already uploaded.');
         return khet;
-
-    } else if (result.new) {
+    }
+    if (result.new) {
         blobId = result.new;
         khet.gltfDataRef = [[Principal.fromText(nodeSettings.nodeId), blobId, khet.gltfDataSize]];
         log.debug(`Khet ${khet.khetId} initialized with new blobId ${blobId}`);
     } else {
+        clearTopBarProgress(UPLOAD_PROGRESS_ID);
+        showTopBarError('Could not start the asset upload.');
         throw new Error('Unexpected response from initKhetUpload');
     }
 
-    // Perform upload in the background
+    // Finish the chunk writes in the background so placement stays responsive.
     (async () => {
         try {
-            const totalChunks = Math.ceil(gltfData.byteLength / CHUNK_SIZE);
-            for (let i = 0; i < totalChunks; i++) {
-                const start = i * CHUNK_SIZE;
-                const end = Math.min(start + CHUNK_SIZE, gltfData.byteLength);
-                const chunk = gltfData.subarray(start, end);
-                const chunkBlob = new Blob([chunk]);
-                log.debug(`Uploading chunk ${i + 1} of ${totalChunks} for blobId: ${blobId}, size: ${chunk.length} bytes`);
-                await backendActor.storeBlobChunk(blobId, i, new Uint8Array(await chunkBlob.arrayBuffer()));
-            }
+            await uploadBlobChunks({
+                actor: backendActor,
+                blobId,
+                data: gltfData,
+                onProgress: ({ current, total, percent }) => {
+                    showTopBarProgress({
+                        id: UPLOAD_PROGRESS_ID,
+                        label: 'Uploading asset…',
+                        current,
+                        total,
+                        percent,
+                    });
+                },
+            });
 
-            // Finalize the Khet upload
-            const finalizeResult = await backendActor.finalizeKhetUpload(khet.khetId, blobId, totalChunks);
+            const totalChunks = Math.ceil(gltfData.byteLength / KHET_CHUNK_SIZE);
+            const finalizeResult = await withRetry(() => backendActor.finalizeKhetUpload(khet.khetId, blobId, totalChunks));
             if (finalizeResult && finalizeResult.length > 0) {
                 throw new Error(`Finalize failed: ${finalizeResult[0]}`);
             }
 
-            // Hide the progress bar
-            document.getElementById("upload-bar").innerHTML = "Asset Upload Complete";
-            setTimeout(() => {
-                document.getElementById('upload-container').style.display = 'none';
-            }, 2000);
-
+            clearTopBarProgress(UPLOAD_PROGRESS_ID);
+            showTopBarNotice('Asset upload complete.');
             log.debug(`Khet ${khet.khetId} upload finalized successfully`);
             await updateKhetTable();
         } catch (error) {
             log.error('Background upload failed:', error);
-            await backendActor.deleteBlob(blobId); // Clean up on failure
-            await backendActor.abortKhetUpload(khet.khetId); // Clean up pending khet
-
-            // Hide the progress bar
-            document.getElementById("upload-bar").innerHTML = "Error Uploading Asset";
-            setTimeout(() => {
-                document.getElementById('upload-container').style.display = 'none';
-            }, 2000);
+            await cleanupFailedUpload(backendActor, khet, blobId);
+            clearTopBarProgress(UPLOAD_PROGRESS_ID);
+            showTopBarError(error?.message ? `Asset upload failed: ${error.message}` : 'Error uploading asset.');
         }
-    })();
+    })().catch((error) => {
+        log.error('Background upload cleanup failed:', error);
+        clearTopBarProgress(UPLOAD_PROGRESS_ID);
+        showTopBarError('Error uploading asset.');
+    });
 
-    return khet; // Return immediately with the cached reference
+    return khet;
 }

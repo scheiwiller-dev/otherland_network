@@ -1,16 +1,22 @@
 import Test "mo:test";
 import Principal "mo:core/Principal";
 import Blob "mo:core/Blob";
+import Int "mo:core/Int";
 import Text "mo:core/Text";
 import Nat "mo:core/Nat";
 import Array "mo:core/Array";
-import Types "../src/otherland_network/types";
+import Types "../src/otherland_network/common/types";
 import Map "mo:core/Map";
-import Access "../src/otherland_network/access";
-import Presence "../src/otherland_network/presence";
-import Compare "../src/otherland_network/compare";
-import Identity "../src/otherland_network/identity";
-import WorldState "../src/otherland_network/worldState";
+import Access "../src/otherland_network/common/access";
+import Presence "../src/otherland_network/common/presence";
+import Compare "../src/otherland_network/common/compare";
+import Identity "../src/otherland_network/common/identity";
+import WorldState "../src/otherland_network/common/worldState";
+import Scene "../src/otherland_network/user_node/scene";
+import NodeError "../src/otherland_network/common/nodeError";
+import Assets "../src/otherland_network/user_node/assets";
+import Moderation "../src/otherland_network/user_node/moderation";
+import Runtime "../src/otherland_network/user_node/runtime";
 
 Test.suite("User Node Canister Tests", func() {
 
@@ -535,6 +541,143 @@ Test.suite("User Node Canister Tests", func() {
     assert (Identity.canManageReaders(?owner, administrator, administrator));
     assert (not Identity.canManageReaders(?owner, administrator, stranger));
     assert (not Identity.canManageReaders(null, administrator, administrator));
+  });
+
+  Test.test("khet metadata bounds reject empty ids and non-finite poses", func() {
+    let khet : Types.KhetMetadata = {
+      khetId = "khet-1";
+      khetType = "SceneObject";
+      gltfDataSize = 16;
+      gltfDataRef = null;
+      position = (0.0, 0.0, 0.0);
+      originalSize = (1.0, 1.0, 1.0);
+      scale = (1.0, 1.0, 1.0);
+      rotation = null;
+      textures = null;
+      animations = null;
+      code = null;
+      hash = "hash-1";
+    };
+    assert (Types.khetMetadataAllowed(khet));
+    assert (not Types.khetMetadataAllowed({ khet with khetId = "" }));
+    assert (not Types.khetMetadataAllowed({ khet with hash = "" }));
+    assert (Types.MAX_KHETS == 512);
+    assert (Presence.MAX_SESSION_PLAYERS == 128);
+  });
+
+  Test.test("scene validators keep portal and screen collections bounded", func() {
+    switch (Scene.portalsAllowed([])) {
+      case (#ok(())) { assert true };
+      case (#err(_)) { assert false };
+    };
+    switch (Scene.screensAllowed([])) {
+      case (#ok(())) { assert true };
+      case (#err(_)) { assert false };
+    };
+    assert (Scene.screenUrlAllowed("https://example.com"));
+    assert (not Scene.screenUrlAllowed("javascript:alert(1)"));
+  });
+
+  Test.test("typed NodeError labels stay permanent for domain failures", func() {
+    assert (NodeError.errorLabel(#unauthorized) == "Unauthorized");
+    assert (NodeError.errorLabel(#notFound) == "Not found");
+    assert (NodeError.errorLabel(#limitReached) == "Limit reached");
+    assert (NodeError.errorLabel(#invalidInput) == "Invalid input");
+    assert (NodeError.isPermanent(#unauthorized));
+    assert (NodeError.isPermanent(#invalidInput));
+    assert (not NodeError.isPermanent(#conflict));
+    assert (not NodeError.isPermanent(#internal("busy")));
+  });
+
+  Test.test("addReader and initUpload return typed Results instead of trapping", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let administrator = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let stranger = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai");
+    let rt = Runtime.empty();
+    switch (Moderation.addReader(?owner, administrator, rt, stranger, stranger)) {
+      case (#err(#unauthorized)) { assert true };
+      case (_) { assert false };
+    };
+    switch (Moderation.addReader(?owner, administrator, rt, owner, stranger)) {
+      case (#ok(())) { assert true };
+      case (_) { assert false };
+    };
+    switch (Moderation.addReader(null, administrator, rt, owner, stranger)) {
+      case (#err(#notFound)) { assert true };
+      case (_) { assert false };
+    };
+    let khet : Types.KhetMetadata = {
+      khetId = "khet-1";
+      khetType = "SceneObject";
+      gltfDataSize = 16;
+      gltfDataRef = null;
+      position = (0.0, 0.0, 0.0);
+      originalSize = (1.0, 1.0, 1.0);
+      scale = (1.0, 1.0, 1.0);
+      rotation = null;
+      textures = null;
+      animations = null;
+      code = null;
+      hash = "hash-1";
+    };
+    switch (Assets.initUpload(?owner, rt, stranger, owner, khet)) {
+      case (#err(#unauthorized)) { assert true };
+      case (_) { assert false };
+    };
+    switch (Assets.storeChunkChecked(?owner, rt, stranger, "blob", 0, Blob.fromArray([1]))) {
+      case (#err(#unauthorized)) { assert true };
+      case (_) { assert false };
+    };
+    switch (Assets.storeChunkChecked(?owner, rt, owner, "", 0, Blob.fromArray([1]))) {
+      case (#err(#invalidInput)) { assert true };
+      case (_) { assert false };
+    };
+  });
+
+  Test.test("getKhetsByType honors includePrivate using per-khet reader lists", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let rt = Runtime.empty();
+    rt.khetPermissions.add(Text.compare, "secret", ([owner], []));
+    assert (Assets.khetIsPrivate(rt, "secret"));
+    assert (not Assets.khetVisibleTo(?owner, rt, visitor, "secret", false));
+    assert (Assets.khetVisibleTo(?owner, rt, visitor, "secret", true));
+    assert (Assets.khetVisibleTo(?owner, rt, owner, "secret", false));
+    assert (Assets.khetVisibleTo(?owner, rt, visitor, "open", false));
+  });
+
+  Test.test("public nodes expose portals before join while private nodes stay gated", func() {
+    let owner = Principal.fromText("aaaaa-aa");
+    let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let readers = Map.empty<Principal, ()>();
+    let players = Map.empty<Principal, Types.PlayerData>();
+    let banned = Map.empty<Principal, ()>();
+    assert (Presence.canReadPortals(?owner, readers, players, banned, visitor, true));
+    assert (not Presence.canReadPortals(?owner, readers, players, banned, visitor, false));
+    readers.add(Compare.principalCompare, visitor, ());
+    assert (Presence.canReadPortals(?owner, readers, players, banned, visitor, false));
+    banned.add(Compare.principalCompare, visitor, ());
+    assert (not Presence.canReadPortals(?owner, readers, players, banned, visitor, true));
+  });
+
+  Test.test("query presence counts drop expired sessions without a prune write", func() {
+    let visitor = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let now : Int = Presence.SESSION_TTL_NS + 50;
+    let fresh : Types.PlayerData = {
+      principal = visitor;
+      position = (0.0, 0.0, 0.0);
+      signalingMessages = [];
+      lastUpdate = now - 10;
+    };
+    let stale : Types.PlayerData = {
+      principal = visitor;
+      position = (1.0, 0.0, 0.0);
+      signalingMessages = [];
+      lastUpdate = 0;
+    };
+    assert (Presence.livePlayerCountAt([(visitor, fresh), (visitor, stale)], now) == 1);
+    let settled = Presence.settledWorldLifecycle({ phase = #ejecting; ejectAt = now + 10 }, now, 0);
+    assert (settled.phase == #editing);
   });
 
   Test.test("setUsername - same principal may keep an already registered name", func() {

@@ -35,6 +35,10 @@ vi.mock('./emitRuntime.js', () => ({
         applyStates: vi.fn(function applyStates(list) {
             for (const item of list || []) this.states.set(item.khetId, { ...item });
         }),
+        restoreAuthoredDefaults: vi.fn(async function restoreAuthoredDefaults() {
+            this.states.clear();
+            this.reset();
+        }),
         reset: vi.fn(),
     },
 }));
@@ -42,10 +46,11 @@ vi.mock('../runtime/behaviors.js', () => ({
     behaviorRuntime: {
         states: new Map(),
         applyStates: vi.fn(),
+        resetToAuthoredDefaults: vi.fn(),
     },
 }));
-vi.mock('../peermesh.js', () => ({ online: { send: vi.fn() } }));
-vi.mock('../nodeManager.js', () => ({ getUserNodeActor: vi.fn() }));
+vi.mock('../network/peermesh.js', () => ({ online: { send: vi.fn() } }));
+vi.mock('../nodes/nodeManager.js', () => ({ getUserNodeActor: vi.fn() }));
 
 import { nodeSettings } from '../runtime/nodeState.js';
 import { interactionEmitRuntime } from './emitRuntime.js';
@@ -250,5 +255,54 @@ describe('TreeHouse and user_node worldState runtime', () => {
         expect(lamp.customVars).toEqual({ scene: 'night' });
         expect(door.doorOpen).toBe(true);
         expect(worldStateRuntime.customVarsFor('lamp-1')).toEqual({ scene: 'night' });
+    });
+
+    it('re-queues dirty user_node state after a transient flush failure', async () => {
+        const setWorldStateBatch = vi.fn()
+            .mockRejectedValueOnce(new Error('Failed to fetch'))
+            .mockRejectedValueOnce(new Error('Failed to fetch'))
+            .mockRejectedValueOnce(new Error('Failed to fetch'))
+            .mockRejectedValueOnce(new Error('Failed to fetch'))
+            .mockResolvedValue({ ok: null });
+        const getActor = async () => ({ setWorldStateBatch });
+        nodeSettings.nodeType = 2;
+        interactionEmitRuntime.stateFor('lamp-1').luminosityOn = true;
+        await worldStateRuntime.notePersistentChange({
+            khetIds: ['lamp-1'],
+            persistState: true,
+            nodeType: 2,
+            getActor,
+            emitRuntime: interactionEmitRuntime,
+        });
+        const flushPromise = worldStateRuntime.flush({ nodeType: 2, getActor });
+        await vi.advanceTimersByTimeAsync(250 + 500 + 1000);
+        const failed = await flushPromise;
+        expect(failed.ok).toBe(false);
+        expect(worldStateRuntime.dirty.size).toBe(1);
+
+        const recovered = await worldStateRuntime.flush({ nodeType: 2, getActor });
+        expect(recovered.ok).toBe(true);
+        expect(worldStateRuntime.dirty.size).toBe(0);
+    });
+
+    it('does not keep retrying a permanent worldState permission error', async () => {
+        const setWorldStateBatch = vi.fn(async () => ({ err: 'Unauthorized' }));
+        const getActor = async () => ({ setWorldStateBatch });
+        nodeSettings.nodeType = 2;
+        interactionEmitRuntime.stateFor('lamp-1').luminosityOn = true;
+        await worldStateRuntime.notePersistentChange({
+            khetIds: ['lamp-1'],
+            persistState: true,
+            nodeType: 2,
+            getActor,
+            emitRuntime: interactionEmitRuntime,
+        });
+        const result = await worldStateRuntime.flush({ nodeType: 2, getActor });
+        expect(result.ok).toBe(false);
+        expect(result.retrying).toBe(false);
+        expect(setWorldStateBatch).toHaveBeenCalledTimes(1);
+        expect(worldStateRuntime.dirty.size).toBe(1);
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(setWorldStateBatch).toHaveBeenCalledTimes(1);
     });
 });

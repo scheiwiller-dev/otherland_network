@@ -114,7 +114,7 @@ vi.mock('../../runtime/interactions.js', () => ({
     },
 }));
 
-vi.mock('../../nodeManager.js', () => ({
+vi.mock('../../nodes/nodeManager.js', () => ({
     getUserNodeActor: vi.fn(async () => null),
 }));
 
@@ -138,7 +138,7 @@ vi.mock('../../runtime/sceneContext.js', () => ({
     viewerState: { world: null, scene: null },
 }));
 
-vi.mock('../../peermesh.js', () => ({
+vi.mock('../../network/peermesh.js', () => ({
     online: { send: vi.fn() },
 }));
 

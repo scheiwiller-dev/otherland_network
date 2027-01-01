@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { avatarState } from '../avatar.js';
+import { avatarState } from './avatar.js';
 import { viewerState } from '../runtime/sceneContext.js';
 import {
     AVATAR_PRESETS,
@@ -35,14 +35,14 @@ export function applyAppearance(look = current) {
         preview.dataset.preset = current.preset;
         preview.textContent = AVATAR_PRESETS.find((item) => item.id === current.preset)?.name || 'Avatar';
     }
-    import('../peermesh.js').then(({ online }) => {
+    import('../network/peermesh.js').then(({ online }) => {
         online?.send?.('avatar-look', appearancePayload(current));
     }).catch(() => {});
     return current;
 }
 
 export function applyRemoteLook(peerId, look) {
-    import('../peermesh.js').then(({ online }) => {
+    import('../network/peermesh.js').then(({ online }) => {
         const remote = online.remoteAvatars?.get(peerId);
         if (remote) remote.look = look;
         tintMesh(remote?.mesh, look);

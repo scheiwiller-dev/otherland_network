@@ -21,9 +21,13 @@ import {
     applyDoorOpenToObject,
     applyEmissiveToObject,
     applyVisibilityToObject,
+    applyWorldLightEnabled,
     associatedLightIds,
     defaultObjectState,
+    modifiedLightIds,
     nextToggleState,
+    rememberLightOriginal,
+    restoreModifiedLights,
 } from './targetActions.js';
 
 const log = createLogger('interactions/emitRuntime');
@@ -42,6 +46,7 @@ class InteractionEmitRuntime {
         this.states = new Map();
         this.bus = interactionEventBus;
         this.broadcast = true;
+        this.modifiedLightIds = new Set();
     }
 
     stateFor(khetId) {
@@ -55,7 +60,92 @@ class InteractionEmitRuntime {
 
     reset() {
         this.states.clear();
+        this.modifiedLightIds.clear();
         this.bus.reset({ keepListeners: true });
+    }
+
+    affectedKhetIds() {
+        const ids = new Set(this.states.keys());
+        for (const obj of sceneObjects) {
+            const khetId = obj?.userData?.khetId;
+            if (!khetId) continue;
+            if (
+                obj.userData.interactionEmissiveOriginal
+                || obj.userData.interactionVisibleOriginal != null
+                || obj.userData.interactionDoorClosed
+                || obj.userData.behaviorClosed
+                || obj.userData.interactionHidden === true
+            ) {
+                ids.add(khetId);
+            }
+        }
+        return [...ids];
+    }
+
+    async restoreAuthoredDefaults() {
+        const context = await this.worldContext();
+        const ids = this.affectedKhetIds();
+        for (const khetId of ids) {
+            await this.applyAuthoredDefault(khetId, context);
+        }
+        await this.restoreModifiedWorldLights();
+        restoreModifiedLights();
+        this.reset();
+        return ids;
+    }
+
+    recordedLightIds() {
+        const ids = new Set(this.modifiedLightIds);
+        for (const state of this.states.values()) {
+            for (const id of state?.lightIds || []) {
+                if (id) ids.add(id);
+            }
+        }
+        for (const id of modifiedLightIds()) ids.add(id);
+        return [...ids];
+    }
+
+    async restoreModifiedWorldLights() {
+        const ids = this.recordedLightIds();
+        if (!ids.length) return ids;
+        try {
+            const { worldLightRuntime } = await import('../runtime/worldLights.js');
+            worldLightRuntime.ensure();
+            for (const lightId of ids) {
+                worldLightRuntime.manager?.updateLight(lightId, { enabled: true });
+                const entry = worldLightRuntime.manager?.getLight?.(lightId);
+                if (entry?.light) applyWorldLightEnabled(entry.light, true);
+            }
+        } catch (error) {
+            log.debug('Light restore skipped', error);
+        }
+        return ids;
+    }
+
+    async applyAuthoredDefault(khetId, context = {}) {
+        const defaults = defaultObjectState();
+        const mesh = findKhetMesh(khetId);
+        const khet = context.khets?.[khetId] || {};
+        if (mesh) {
+            applyEmissiveToObject(mesh, {
+                on: false,
+                intensity: 0,
+                color: defaults.color,
+                sceneRoots: sceneObjects,
+            });
+            applyVisibilityToObject(mesh, defaults.visible !== false, { world: viewerState.world });
+            await this.applyDoor(khetId, mesh, false);
+        }
+        const recorded = this.states.get(khetId)?.lightIds || [];
+        await this.toggleAssociatedLights(
+            mesh,
+            khet,
+            context.lights || [],
+            defaults.lightOn !== false,
+            recorded.length ? { lightIds: recorded } : {},
+            khetId,
+        );
+        return defaults;
     }
 
     async worldContext() {
@@ -102,8 +192,9 @@ class InteractionEmitRuntime {
             state.intensity = intensity;
             state.color = color;
             if (payload.linkLight !== false) {
-                await this.toggleAssociatedLights(mesh, khet, lights, on, payload);
+                const touched = await this.toggleAssociatedLights(mesh, khet, lights, on, payload);
                 state.lightOn = on;
+                state.lightIds = touched;
             }
             this.states.set(khetId, state);
             return state;
@@ -128,8 +219,9 @@ class InteractionEmitRuntime {
         }
         if (eventName === 'toggle_light') {
             const on = nextToggleState(state, 'lightOn', payload.on);
-            await this.toggleAssociatedLights(mesh, khet, lights, on, payload, khetId);
+            const touched = await this.toggleAssociatedLights(mesh, khet, lights, on, payload, khetId);
             state.lightOn = on;
+            state.lightIds = touched;
             this.states.set(khetId, state);
             return state;
         }
@@ -170,14 +262,31 @@ class InteractionEmitRuntime {
                 ids.add(fallbackLightId);
             }
             const group = payload.lightGroup || '';
+            const touched = [];
             for (const light of worldLightRuntime.definitions()) {
                 const matchGroup = group && light.group === group;
                 if (!ids.has(light.lightId) && !matchGroup) continue;
-                worldLightRuntime.manager?.updateLight(light.lightId, { enabled: Boolean(on) });
+                this.applyWorldLightToggle(worldLightRuntime, light.lightId, on);
+                touched.push(light.lightId);
             }
+            return touched;
         } catch (error) {
             log.debug('Light toggle skipped', error);
+            return [];
         }
+    }
+
+    applyWorldLightToggle(worldLightRuntime, lightId, on) {
+        if (!lightId) return;
+        const entry = worldLightRuntime.manager?.getLight?.(lightId);
+        if (entry?.light) {
+            rememberLightOriginal(entry.light);
+            if (!entry.light.userData) entry.light.userData = {};
+            if (!entry.light.userData.lightId) entry.light.userData.lightId = lightId;
+        }
+        worldLightRuntime.manager?.updateLight(lightId, { enabled: Boolean(on) });
+        if (entry?.light) applyWorldLightEnabled(entry.light, on);
+        this.modifiedLightIds.add(lightId);
     }
 
     async applyLightIds(lightIds, on) {
@@ -185,7 +294,7 @@ class InteractionEmitRuntime {
             const { worldLightRuntime } = await import('../runtime/worldLights.js');
             worldLightRuntime.ensure();
             for (const lightId of lightIds) {
-                worldLightRuntime.manager?.updateLight(lightId, { enabled: Boolean(on) });
+                this.applyWorldLightToggle(worldLightRuntime, lightId, on);
             }
         } catch { /* ignore */ }
     }
@@ -230,6 +339,7 @@ class InteractionEmitRuntime {
                     for (const lightId of lightTargets) {
                         const state = this.stateFor(lightId);
                         state.lightOn = on;
+                        state.lightIds = [lightId];
                         this.states.set(lightId, state);
                     }
                 } else if (!targets.length && action?.targetGroup) {
@@ -301,7 +411,7 @@ class InteractionEmitRuntime {
 
     async broadcastEmit(event) {
         try {
-            const { online } = await import('../peermesh.js');
+            const { online } = await import('../network/peermesh.js');
             online?.send?.('interactionemit', event);
         } catch { /* peer sync is best-effort */ }
     }
@@ -345,9 +455,7 @@ class InteractionEmitRuntime {
                     sceneRoots: sceneObjects,
                 });
                 applyVisibilityToObject(mesh, state.visible, { world: viewerState.world });
-                if (state.doorOpen) {
-                    applyDoorOpenToObject(mesh, true, { world: viewerState.world });
-                }
+                applyDoorOpenToObject(mesh, Boolean(state.doorOpen), { world: viewerState.world });
             }
             this.toggleAssociatedLights(mesh, {}, [], state.lightOn, {}, item.khetId);
         }
@@ -362,6 +470,9 @@ export async function applyRemoteInteractionEmit(event) {
 }
 
 export function applyRemoteInteractionStates(list) {
+    if (!Array.isArray(list) || !list.length) {
+        return interactionEmitRuntime.restoreAuthoredDefaults();
+    }
     return interactionEmitRuntime.applyStates(list);
 }
 

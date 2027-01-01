@@ -6,7 +6,7 @@ const userId = '2vxsx-fae';
 const friendPrincipal = Principal.selfAuthenticating(new Uint8Array(32).fill(7));
 const friendId = friendPrincipal.toText();
 
-vi.mock('../khet.js', () => {
+vi.mock('../world/khet.js', () => {
     const editor = {
         currentEditingKhetId: null,
         editFormSnapshot: null,
@@ -27,7 +27,7 @@ vi.mock('../khet.js', () => {
     };
 });
 
-vi.mock('../nodeManager.js', () => ({
+vi.mock('../nodes/nodeManager.js', () => ({
     nodeSettings: { nodeId: 'aaaaa-aa', nodeType: 2, localKhets: {}, saveLocalKhets: vi.fn() },
     getAdministratorActor: vi.fn(),
     getUserNodeActor: vi.fn(),
@@ -35,7 +35,7 @@ vi.mock('../nodeManager.js', () => ({
     invalidateAccessibleCanistersCache: vi.fn(),
 }));
 
-vi.mock('../user.js', () => ({
+vi.mock('../identity/user.js', () => ({
     user: { getUserPrincipal: () => '2vxsx-fae' },
 }));
 
@@ -48,8 +48,8 @@ vi.mock('./dialogs.js', () => ({
 
 import { initNodeAssets } from './nodeAssets.js';
 import { initNodeSettings } from './nodeSettings.js';
-import { getAdministratorActor, getUserNodeActor, nodeSettings, refreshNodeList } from '../nodeManager.js';
-import * as khetApi from '../khet.js';
+import { getAdministratorActor, getUserNodeActor, nodeSettings, refreshNodeList } from '../nodes/nodeManager.js';
+import * as khetApi from '../world/khet.js';
 import { showNoticeDialog } from './dialogs.js';
 
 function createElement(tag) {

@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { viewerState, sceneObjects } from './sceneContext.js';
-import { avatarState } from '../avatar.js';
+import { avatarState } from '../avatars/avatar.js';
 import { nodeSettings } from './nodeState.js';
 import { createLogger } from '../utils/logger.js';
 import {
@@ -15,11 +15,7 @@ import {
     normalizeInteractionPoint,
     serializeInteractionPointList,
 } from '../interactions/definition.js';
-import {
-    behaviorsFromInteractionPoints,
-    mergeInteractionPointsWithBehaviors,
-    upsertBehaviorInteractionPoint,
-} from '../interactions/migrate.js';
+import { behaviorsFromInteractionPoints } from '../interactions/behaviorBridge.js';
 import {
     distance3,
     glowBand,
@@ -29,6 +25,7 @@ import {
 } from '../interactions/proximity.js';
 
 const log = createLogger('runtime/interactions');
+const worldPositionScratch = new THREE.Vector3();
 
 function showToast(message) {
     import('../ui/actionHints.js').then(({ showActionToast }) => {
@@ -40,10 +37,26 @@ function findKhetMesh(khetId) {
     return sceneObjects.find((obj) => obj?.userData?.khetId === khetId) || null;
 }
 
+function worldPositionOf(object) {
+    if (!object) return null;
+    if (typeof object.getWorldPosition === 'function') {
+        object.updateMatrixWorld?.(true);
+        object.getWorldPosition(worldPositionScratch);
+        return {
+            x: worldPositionScratch.x,
+            y: worldPositionScratch.y,
+            z: worldPositionScratch.z,
+        };
+    }
+    const position = object.position;
+    if (!position) return null;
+    return { x: position.x, y: position.y, z: position.z };
+}
+
 function playerPosition() {
-    return avatarState.avatarMesh?.position
-        || viewerState.playerRig?.position
-        || viewerState.camera?.position
+    return worldPositionOf(avatarState.avatarMesh)
+        || worldPositionOf(viewerState.playerRig)
+        || worldPositionOf(viewerState.camera)
         || null;
 }
 
@@ -124,12 +137,6 @@ class InteractionRuntime {
             khetId,
             ...extras,
         });
-    }
-
-    applyBehaviorBridge(behavior) {
-        const next = upsertBehaviorInteractionPoint(this.definitions(), behavior);
-        this.replaceAll(next);
-        return next;
     }
 
     syncBehaviorBridge() {
@@ -445,24 +452,16 @@ export const interactionRuntime = new InteractionRuntime();
 
 export async function syncInteractionsForWorld() {
     const { loadInteractionPointsForNode } = await import('../interactions/persist.js');
-    const { loadBehaviorsForNode } = await import('../behaviors/persist.js');
-    const { online } = await import('../peermesh.js');
+    const { online } = await import('../network/peermesh.js');
     const getActor = async () => {
-        const { getUserNodeActor } = await import('../nodeManager.js');
+        const { getUserNodeActor } = await import('../nodes/nodeManager.js');
         return getUserNodeActor();
     };
-    const behaviors = await loadBehaviorsForNode({
-        nodeType: nodeSettings.nodeType,
-        peerBehaviors: online.behaviors || [],
-        getActor,
-    });
-    const loaded = await loadInteractionPointsForNode({
+    const list = await loadInteractionPointsForNode({
         nodeType: nodeSettings.nodeType,
         peerInteractions: online.interactions || [],
-        peerBehaviors: online.behaviors || behaviors,
         getActor,
     });
-    const list = mergeInteractionPointsWithBehaviors(loaded, behaviors);
     interactionRuntime.replaceAll(list);
     interactionRuntime.bindInput();
     const { interactionEmitRuntime } = await import('../interactions/emitRuntime.js');
@@ -485,7 +484,7 @@ export async function persistInteractions() {
         nodeType: nodeSettings.nodeType,
         canBuild: nodeSettings.canBuild,
         getActor: async () => {
-            const { getUserNodeActor } = await import('../nodeManager.js');
+            const { getUserNodeActor } = await import('../nodes/nodeManager.js');
             return getUserNodeActor();
         },
     });

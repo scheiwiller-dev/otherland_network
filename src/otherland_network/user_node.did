@@ -86,10 +86,25 @@ type Rotation =
    float64;
    float64;
  };
-type Result_1 = 
+type Result_4 = 
  variant {
    err: text;
    ok: WorldLifecycle;
+ };
+type Result_3 = 
+ variant {
+   err: NodeError;
+   ok: KhetUpload;
+ };
+type Result_2 = 
+ variant {
+   err: NodeError;
+   ok: principal;
+ };
+type Result_1 = 
+ variant {
+   err: NodeError;
+   ok;
  };
 type Result = 
  variant {
@@ -143,11 +158,25 @@ type ObjectBehavior =
    title: text;
    trigger: text;
  };
+type NodeError = 
+ variant {
+   conflict;
+   internal: text;
+   invalidInput;
+   limitReached;
+   notFound;
+   unauthorized;
+ };
 type Message = 
  record {
    sender: text;
    "text": text;
    timestamp: int;
+ };
+type KhetUpload = 
+ variant {
+   existing: text;
+   new: text;
  };
 type KhetSceneMeta = 
  record {
@@ -177,6 +206,7 @@ type KhetMetadata =
                        blob;
                      };
  };
+type KhetBackup = record {khets: vec KhetMetadata;};
 type InteractionPoint = 
  record {
    actionKind: text;
@@ -233,25 +263,25 @@ type AtmosphereConfig =
    zenith: text;
  };
 service : {
-  abortKhetUpload: (khetId: text) -> ();
+  abortKhetUpload: (khetId: text) -> (Result_1);
   acceptCycles: () -> ();
-  addReader: (reader: principal) -> ();
-  addReaders: (readers: vec principal) -> ();
-  backupKhets: () -> (text) query;
+  addReader: (reader: principal) -> (Result_1);
+  addReaders: (readers: vec principal) -> (Result_1);
+  backupKhets: () -> (KhetBackup) query;
   banUser: (user: principal) -> (Result);
-  beginWorldEject: (graceNs: int) -> (Result_1);
-  clearAllKhets: () -> ();
-  clearBlobs: () -> ();
-  completeWorldEject: () -> (Result_1);
-  deleteBlob: (blobId: text) -> ();
+  beginWorldEject: (graceNs: int) -> (Result_4);
+  clearAllKhets: () -> (Result_1);
+  clearBlobs: () -> (Result_1);
+  completeWorldEject: () -> (Result_4);
+  deleteBlob: (blobId: text) -> (Result_1);
   deleteKhet: (khetId: text) -> ();
   deleteWorldState: (khetId: text) -> (Result);
   finalizeBlob: (blobId: text, totalSize: nat, totalChunks: nat) ->
    (opt text);
   finalizeKhetUpload: (khetId: text, blobId: text, totalChunks: nat) ->
    (opt text);
-  flagWorldEditing: () -> (Result_1);
-  flagWorldLive: () -> (Result_1);
+  flagWorldEditing: () -> (Result_4);
+  flagWorldLive: () -> (Result_4);
   getAllKhets: () -> (vec KhetMetadata) query;
   getAllPlayerPositions: () -> (vec record {
                                       principal;
@@ -268,11 +298,12 @@ service : {
   getInteractionPoints: () -> (vec InteractionPoint) query;
   getKhet: (khetId: text) -> (opt KhetMetadata) query;
   getKhetSceneMeta: () -> (vec KhetSceneMeta) query;
-  getKhetsByType: (khetType: text, _includePrivate: bool) ->
+  getKhetsByType: (khetType: text, includePrivate: bool) ->
    (vec KhetMetadata) query;
   getLivePlayerCount: () -> (nat) query;
   getMutedUsers: () -> (vec principal) query;
   getNearbyPlayers: (count: nat) -> (vec principal) query;
+  getNodePublic: () -> (bool) query;
   getObjectBehaviors: () -> (vec ObjectBehavior) query;
   getOutlinerFolders: () -> (vec OutlinerFolder) query;
   getPortals: () -> (vec PortalMetadata) query;
@@ -291,21 +322,17 @@ service : {
   grantReadAccess: (user: principal) -> ();
   grantWriteAccess: (user: principal) -> ();
   init: (ownerPrincipal: principal) -> ();
-  initKhetUpload: (khetMetadata: KhetMetadata) ->
-   (variant {
-      existing: text;
-      new: text;
-    });
-  joinSession: () -> (principal);
+  initKhetUpload: (khetMetadata: KhetMetadata) -> (Result_3);
+  joinSession: () -> (Result_2);
   kickUser: (user: principal) -> (Result);
   leaveSession: () -> ();
   muteUser: (user: principal) -> (Result);
-  removeKhet: (khetId: text) -> ();
-  removeReader: (reader: principal) -> ();
+  removeKhet: (khetId: text) -> (Result_1);
+  removeReader: (reader: principal) -> (Result_1);
   resetWorldState: () -> (Result);
   revokeReadAccess: (user: principal) -> ();
   revokeWriteAccess: (user: principal) -> ();
-  sendChatMessage: (message: Message) -> ();
+  sendChatMessage: (message: Message) -> (Result_1);
   sendSignalingMessage: (to: principal, message: text) -> ();
   setAdministratorId: (newAdministrator: principal) -> (Result);
   setAtmosphere: (config: AtmosphereConfig) -> (Result);
@@ -314,6 +341,7 @@ service : {
   setInteractionPoints: (points: vec InteractionPoint) -> (Result);
   setKhetSceneMeta: (entries: vec KhetSceneMeta) -> (Result);
   setModerator: (user: principal, enabled: bool) -> ();
+  setNodePublic: (isPublic: bool) -> (Result_1);
   setObjectBehaviors: (behaviors: vec ObjectBehavior) -> (Result);
   setOutlinerFolders: (folders: vec OutlinerFolder) -> (Result);
   setPortals: (portals: vec PortalMetadata) -> (Result);
@@ -322,7 +350,8 @@ service : {
   setUsername: (newName: text) -> (Result);
   setWorldLights: (lights: vec WorldLight) -> (Result);
   setWorldStateBatch: (entries: vec WorldStateEntry) -> (Result);
-  storeBlobChunk: (blobId: text, chunkIndex: nat, chunkData: blob) -> ();
+  storeBlobChunk: (blobId: text, chunkIndex: nat, chunkData: blob) ->
+   (Result_1);
   unbanUser: (user: principal) -> (Result);
   unmuteUser: (user: principal) -> (Result);
   updateKhetMetadata: (khetId: text, newMetadata: KhetMetadata) -> (Result);

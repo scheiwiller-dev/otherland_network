@@ -2,8 +2,8 @@
  * Read-only lookup of a destination world's portals for the Exit Portal picker.
  * Results are cached so opening the inspector does not spam queries.
  */
-import { CANISTER_CACHE_TTL_MS, createTtlCache } from '../cycleGuards.js';
-import { isCanisterId } from '../canisterId.js';
+import { CANISTER_CACHE_TTL_MS, createTtlCache } from '../nodes/cycleGuards.js';
+import { isCanisterId } from '../nodes/canisterId.js';
 import { portalFromCanister } from './persist.js';
 import { portalDefinitions } from './linking.js';
 

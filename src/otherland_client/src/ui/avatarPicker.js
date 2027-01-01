@@ -20,12 +20,12 @@ function currentWorldKey() {
 }
 
 async function currentPickerModel() {
-    const { online } = await import('../peermesh.js');
+    const { online } = await import('../network/peermesh.js');
     const config = await loadWorldAvatarConfig({
         nodeType: nodeSettings.nodeType,
         peerConfig: online.nodeConfig || null,
         getActor: async () => {
-            const { getUserNodeActor } = await import('../nodeManager.js');
+            const { getUserNodeActor } = await import('../nodes/nodeManager.js');
             return getUserNodeActor();
         },
     });

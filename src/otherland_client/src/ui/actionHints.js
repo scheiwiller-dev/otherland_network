@@ -2,7 +2,8 @@
  * Contextual live-world action hints for pointer-lock play.
  * Pure resolver is exported for unit tests; the HUD updater reads runtime state.
  */
-import { avatarState } from '../avatar.js';
+import * as THREE from 'three';
+import { avatarState } from '../avatars/avatar.js';
 import { sceneObjects, viewerState } from '../runtime/sceneContext.js';
 
 export const LIVE_KEY_LEGEND = '[Tab] Chat · [P] Portal · [,/.] Map Zoom';
@@ -72,10 +73,24 @@ function distanceXZ(a, b) {
     return Math.hypot(left.x - right.x, left.z - right.z);
 }
 
-function playerPosition() {
-    return avatarState.avatarMesh?.position
-        || viewerState.playerRig?.position
-        || viewerState.camera?.position
+const worldPositionScratch = new THREE.Vector3();
+
+function worldPositionOf(object) {
+    if (!object) return null;
+    if (typeof object.getWorldPosition === 'function') {
+        object.updateMatrixWorld?.(true);
+        object.getWorldPosition(worldPositionScratch);
+        return { x: worldPositionScratch.x, y: worldPositionScratch.y, z: worldPositionScratch.z };
+    }
+    const position = object.position;
+    if (!position) return null;
+    return { x: position.x || 0, y: position.y || 0, z: position.z || 0 };
+}
+
+export function playerWorldPosition() {
+    return worldPositionOf(avatarState.avatarMesh)
+        || worldPositionOf(viewerState.playerRig)
+        || worldPositionOf(viewerState.camera)
         || null;
 }
 
@@ -181,7 +196,7 @@ export async function updateActionHints() {
         return { text: toastText, kind: 'toast' };
     }
 
-    const position = playerPosition();
+    const position = playerWorldPosition();
     let behaviorRuntime = null;
     let portalRuntime = null;
     try {

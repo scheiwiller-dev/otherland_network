@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { getUserNodeActor } from '../nodeManager.js';
+import { getUserNodeActor } from '../nodes/nodeManager.js';
 import { viewerState } from '../runtime/sceneContext.js';
 import { createKhetCodeExecutor } from './codeExecutor.js';
 import { khetController } from './controller.js';
@@ -10,6 +10,12 @@ import { syncKhetCollider } from './collider.js';
 import { createLogger } from '../utils/logger.js';
 import { applyKhetMaterials } from '../materials/applyMaterial.js';
 import { attachInteractionPoints } from './interactionPoints.js';
+import { khetBytes, lodSkipsPhysics } from './lodBytes.js';
+import {
+    clearTopBarProgress,
+    showTopBarError,
+    showTopBarProgress,
+} from '../ui/topBarStatus.js';
 
 const log = createLogger('khet/load');
 
@@ -50,43 +56,45 @@ export async function loadKhetMeshOnly(khetId, scene) {
     });
 }
 
+export { khetBytes, lodSkipsPhysics };
+
 // **Load and Render Khet**
 // Load a Khet by ID and add it to the scene
-export async function loadKhet(khetId, { sceneObjects, animationMixers, khetState }) {
+export async function loadKhet(khetId, { sceneObjects, animationMixers, khetState }, { lod = false, signal = null } = {}) {
 
     let result = { mesh: null, body: null, isAvatar: false };
 
     // Load Khet
     try {
+        if (signal?.aborted) return result;
         const khet = khetController.getKhet(khetId);
         if (!khet) {
             log.error(`Khet ${khetId} not found in khetController`);
             return result;
         }
         applyKhetPoseDefaults(khet);
-        if (!khet.gltfData) {
+        if (!khetBytes(khet, lod)) {
 
-            // Show downloading message
-            const downloadContainer = document.getElementById('download-container');
-            const downloadBar = document.getElementById('download-bar');
-            downloadContainer.style.display = 'block';
-            log.debug(`Fetching gltfData for Khet ${khetId}`);
-            const success = await khetController.fetchGltfDataForKhet(khetId);
-            if (!success || !khet.gltfData) {
+            if (!lod) showTopBarProgress({ id: 'khet-download', label: 'Downloading asset…' });
+            log.debug(`Fetching ${lod ? 'lodGltfData' : 'gltfData'} for Khet ${khetId}`);
+            const success = lod
+                ? await khetController.fetchLodGltfDataForKhet(khetId)
+                : await khetController.fetchGltfDataForKhet(khetId);
+            if (signal?.aborted) return result;
+            if (!success || !khetBytes(khet, lod)) {
                 log.error(`Failed to fetch gltfData for Khet ${khetId}`);
-                downloadBar.innerHTML = "Error Downloading Asset";
-                setTimeout(() => {
-                    downloadContainer.style.display = 'none';
-                }, 5000);
+                if (!lod) {
+                    clearTopBarProgress('khet-download');
+                    showTopBarError('Error downloading asset.');
+                }
                 return result;
-            } else {
-                downloadContainer.style.display = 'none';
             }
+            if (!lod) clearTopBarProgress('khet-download');
         }
 
         const loader = new GLTFLoader();
         await new Promise((resolve) => {
-            loader.parse(gltfArrayBuffer(khet.gltfData), '', async (gltf) => {
+            loader.parse(gltfArrayBuffer(khetBytes(khet, lod)), '', async (gltf) => {
                 
                 try {
                     log.debug(`Parsing GLTF for Khet ${khetId}`);
@@ -142,7 +150,12 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                     const debugPhysics = false;
                     let debugMesh, rigidBody; 
 
-                    if (isAvatar) { // Avatar Physics
+                    if (lodSkipsPhysics(lod)) {
+                        object.userData.khetType = khet.khetType;
+                        object.userData.colliderMode = 'box';
+                        object.userData.skipCollider = true;
+                        rigidBody = null;
+                    } else if (isAvatar) { // Avatar Physics
                         
                         // Sphere for Avatar
                         const radius = size.y / 2;
@@ -221,6 +234,7 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                     object.userData.isAvatar = isAvatar;
                     object.userData.khetType = khet.khetType;
                     object.userData.khetId = khetId;
+                    object.userData.lodLevel = lod ? 'lod' : 'full';
                     object.userData.loadMeshPosition = object.position.clone();
                     object.userData.loadKhetPosition = [khet.position[0], khet.position[1], khet.position[2]];
                     log.debug(`Khet ${khetId} initial position:`, object.position, 'Body position:', rigidBody?.translation?.());
@@ -237,7 +251,7 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                     }
 
                     // Materials / textures (procedural descriptors, custom maps, or legacy blobs)
-                    if (khet.textures && khet.textures.length > 0) {
+                    if (!lod && khet.textures && khet.textures.length > 0) {
                         try {
                             await applyKhetMaterials(object, khet);
                         } catch (error) {
@@ -246,7 +260,7 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                     }
 
                     // Custom Code
-                    if (khet.code && khet.code.length > 0) {
+                    if (!lod && khet.code && khet.code.length > 0) {
                         const executor = createKhetCodeExecutor(khet.code[0], object);
                         const wrappedExecutor = () => {
                             if (!object.userData.isPickedUp) {
@@ -257,7 +271,7 @@ export async function loadKhet(khetId, { sceneObjects, animationMixers, khetStat
                     }
 
                     // Newly placed objects start with zero interaction points.
-                    attachInteractionPoints(object, khet, { isAvatar });
+                    if (!lod) attachInteractionPoints(object, khet, { isAvatar });
 
                     // Return Variables
                     result.mesh = object;
@@ -287,7 +301,8 @@ export async function clearAllKhets() {
     const backendActor = await getUserNodeActor();
 
     try {
-        await backendActor.clearAllKhets();
+        const { unwrapNodeResult } = await import('../utils/nodeResult.js');
+        unwrapNodeResult(await backendActor.clearAllKhets());
         log.debug('All Khets cleared successfully');
     } catch (error) {
         log.error('Error clearing Khets:', error);

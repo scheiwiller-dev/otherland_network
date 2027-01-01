@@ -13,7 +13,7 @@ The name `cardinal` is reserved for a future autonomous world-stewardship system
 
 ## Protocol version
 
-`protocolVersion` is the text `"1.0.0"` for this revision.
+`protocolVersion` is the text `"1.1.0"` for this revision.
 
 ## Required query methods
 
@@ -32,9 +32,9 @@ Returns directory metadata:
 
 A minimal community directory can return all capability flags as `false`.
 
-### `listNodes() : async vec DirectoryNode`
+### `listNodes(offset : nat, limit : nat) : async DirectoryPage`
 
-Returns the nodes or worlds the caller is allowed to see. Each entry includes:
+Returns a page of nodes or worlds the caller is allowed to see. `limit` defaults to 20 and is clamped to 50. The page record is `{ items; total; offset; limit; hasMore }`. Each item includes:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -50,12 +50,20 @@ Returns one registered node when it exists and the caller may inspect it. Otherw
 
 ## Candid
 
-The canonical interface is in [`open-directory-standard.did`](./open-directory-standard.did). Motoko types live in `src/otherland_network/openDirectory.mo`.
+The canonical interface is in [`open-directory-standard.did`](./open-directory-standard.did). Motoko types live in `src/otherland_network/common/openDirectory.mo`.
 
 ```candid
+type DirectoryPage = record {
+  items : vec DirectoryNode;
+  total : nat;
+  offset : nat;
+  limit : nat;
+  hasMore : bool;
+};
+
 service : {
   getDirectoryInfo : () -> (DirectoryInfo) query;
-  listNodes : () -> (vec DirectoryNode) query;
+  listNodes : (offset : nat, limit : nat) -> (DirectoryPage) query;
   getNode : (canisterId : principal) -> (opt DirectoryNode) query;
 };
 ```

@@ -1,16 +1,18 @@
 /** Render the TreeHouse and Network Nodes tables, owner highlights, and pagination. */
 import { nodeSettings } from '../runtime/nodeState.js';
 import { user } from '../runtime/userState.js';
-import { nodeHeading, nodePrincipalSubtext, ownerLine } from '../nodeListLabel.js';
-import { nodeDirectoryRow } from '../nodeDirectory.js';
-import { paginateList } from '../listPagination.js';
-import { isOwnedNode, isOwnedTreehouse, ownerBadgeHtml, ownerRowClass } from '../ownerHighlight.js';
-import { buildTreehouseEntries, treehouseEntryConnected } from '../treehouseDirectory.js';
-import { applyTreehouseFriendMeta } from '../treehouseHosts.js';
-import { loadVisitedTreehouses, forgetVisitedTreehouse } from '../visitedTreehouses.js';
-import { connectButtonLabel } from '../worldConnection.js';
-import { currentWorldConnection } from '../worldConnectionRuntime.js';
-import { applyListFilter, getListFilter } from '../listFilters.js';
+import { nodeHeading, nodePrincipalSubtext, ownerLine } from '../nodes/nodeListLabel.js';
+import { nodeDirectoryRow } from '../nodes/directory/nodeDirectory.js';
+import { paginateList } from './lists/listPagination.js';
+import { DIRECTORY_PAGE_SIZE, directoryFilterActive } from '../nodes/directory/directoryPage.js';
+import { isBuiltinDirectoryActive } from '../nodes/directory/directoryRegistry.js';
+import { isOwnedNode, isOwnedTreehouse, ownerBadgeHtml, ownerRowClass } from '../nodes/ownerHighlight.js';
+import { buildTreehouseEntries, treehouseEntryConnected } from '../treehouse/treehouseDirectory.js';
+import { applyTreehouseFriendMeta } from '../treehouse/treehouseHosts.js';
+import { loadVisitedTreehouses, forgetVisitedTreehouse } from '../treehouse/visitedTreehouses.js';
+import { connectButtonLabel } from '../world/worldConnection.js';
+import { currentWorldConnection } from '../world/worldConnectionRuntime.js';
+import { applyListFilter, getListFilter } from './lists/listFilters.js';
 import { showConfirmDialog } from './dialogs.js';
 import { refreshFilterButtons, showListFilterDialog } from './listFilterDialog.js';
 
@@ -130,7 +132,7 @@ export function refreshWorldActionButtons() {
 }
 
 async function treehouseStatusFor(entry, connection) {
-    const { deriveWorldStatus, worldStatusLabel } = await import('../worldStatus.js');
+    const { deriveWorldStatus, worldStatusLabel } = await import('../world/worldStatus.js');
     const { loadTreehouseLifecycle } = await import('../storage/treehouseStore.js');
     if (entry.kind === 'own') {
         const phase = loadTreehouseLifecycle().phase;
@@ -155,14 +157,14 @@ async function friendLookup() {
     const principals = new Set();
     const usernames = new Map();
     try {
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         for (const principal of online.friendPrincipals || []) principals.add(principal);
     } catch {
         // Friends may not be loaded yet.
     }
     try {
-        const { getAdministratorActor } = await import('../nodeManager.js');
-        const { lookupPersonLabel } = await import('../principalLabel.js');
+        const { getAdministratorActor } = await import('../nodes/nodeManager.js');
+        const { lookupPersonLabel } = await import('../identity/principalLabel.js');
         const actor = await getAdministratorActor();
         const { Principal } = await import('@icp-sdk/core/principal');
         for (const principal of principals) {
@@ -184,7 +186,7 @@ export async function renderTreehouseList() {
     const friends = await friendLookup();
     let friendTreehouses = [];
     try {
-        const { fetchFriendTreehouses } = await import('../treehouseHostAd.js');
+        const { fetchFriendTreehouses } = await import('../treehouse/treehouseHostAd.js');
         friendTreehouses = await fetchFriendTreehouses();
     } catch {
         friendTreehouses = [];
@@ -262,7 +264,7 @@ export async function renderTreehouseList() {
         button.className = 'connect-btn';
         button.textContent = connectButtonLabel(connected);
         button.addEventListener('click', async () => {
-            const { toggleTreehouseConnection } = await import('../worldConnectionRuntime.js');
+            const { toggleTreehouseConnection } = await import('../world/worldConnectionRuntime.js');
             await toggleTreehouseConnection(entry);
         });
         tdConnect.appendChild(button);
@@ -280,7 +282,7 @@ export async function renderTreehouseList() {
                 });
                 if (!confirmed) return;
                 if (treehouseEntryConnected(entry, currentWorldConnection())) {
-                    const { disconnectActiveWorld } = await import('../worldConnectionRuntime.js');
+                    const { disconnectActiveWorld } = await import('../world/worldConnectionRuntime.js');
                     await disconnectActiveWorld();
                 }
                 forgetVisitedTreehouse(entry.peerId);
@@ -305,10 +307,24 @@ export async function renderNodeList() {
     if (!table) return;
     const renderId = ++nodeRenderId;
 
-    const nodes = Array.isArray(nodeSettings.availableNodes) ? nodeSettings.availableNodes : [];
+    const filter = getListFilter('nodes');
+    const useServerPage = isBuiltinDirectoryActive() && !directoryFilterActive(filter);
+    let nodes = Array.isArray(nodeSettings.availableNodes) ? nodeSettings.availableNodes : [];
+    let serverPage = null;
+    if (useServerPage) {
+        try {
+            const { fetchAccessibleCanistersPage } = await import('../nodes/nodeManager.js');
+            serverPage = await fetchAccessibleCanistersPage((nodePage - 1) * DIRECTORY_PAGE_SIZE, DIRECTORY_PAGE_SIZE);
+            if (renderId !== nodeRenderId) return;
+            nodes = serverPage.items;
+        } catch {
+            nodes = Array.isArray(nodeSettings.availableNodes) ? nodeSettings.availableNodes : [];
+            serverPage = null;
+        }
+    }
     const connection = currentWorldConnection();
     const userPrincipal = user.getUserPrincipal();
-    const { knownNodeLifecycle, currentLifecycle } = await import('../worldRuntime.js');
+    const { knownNodeLifecycle, currentLifecycle } = await import('../world/worldRuntime.js');
     if (renderId !== nodeRenderId) return;
 
     const decorated = nodes.map((node) => {
@@ -334,7 +350,7 @@ export async function renderNodeList() {
             name: nodeHeading(node),
         };
     });
-    const filtered = applyListFilter(decorated, getListFilter('nodes'), {
+    const filtered = applyListFilter(decorated, filter, {
         nameOf: (entry) => entry.name,
         statusOf: (entry) => entry.statusKey,
         ownedOf: (entry) => entry.owned,
@@ -344,7 +360,19 @@ export async function renderNodeList() {
     const focusKey = focusIndex >= 0 ? filtered[focusIndex].canisterId : '';
     const shouldFocus = Boolean(focusKey) && focusKey !== lastNodeFocus;
     lastNodeFocus = focusKey;
-    const page = paginateList(filtered, nodePage, { focusIndex: shouldFocus ? focusIndex : -1 });
+    const page = serverPage
+        ? {
+            items: filtered,
+            page: Math.floor((serverPage.offset || 0) / DIRECTORY_PAGE_SIZE) + 1,
+            pageCount: Math.max(1, Math.ceil((serverPage.total || filtered.length) / DIRECTORY_PAGE_SIZE) || 1),
+            total: serverPage.total || filtered.length,
+            pageSize: DIRECTORY_PAGE_SIZE,
+            paginated: Boolean(serverPage.hasMore) || (serverPage.offset || 0) > 0 || (serverPage.total || 0) > DIRECTORY_PAGE_SIZE,
+            hasPrevious: (serverPage.offset || 0) > 0,
+            hasNext: Boolean(serverPage.hasMore),
+            label: `Page ${Math.floor((serverPage.offset || 0) / DIRECTORY_PAGE_SIZE) + 1} of ${Math.max(1, Math.ceil((serverPage.total || filtered.length) / DIRECTORY_PAGE_SIZE) || 1)}`,
+        }
+        : paginateList(filtered, nodePage, { pageSize: DIRECTORY_PAGE_SIZE, focusIndex: shouldFocus ? focusIndex : -1 });
     nodePage = page.page;
 
     ensureTable(table, NODE_COLUMNS);
@@ -391,7 +419,7 @@ export async function renderNodeList() {
         connectNodeBtn.className = 'connect-btn';
         connectNodeBtn.textContent = connectButtonLabel(node.connected);
         connectNodeBtn.addEventListener('click', async () => {
-            const { toggleNodeConnection } = await import('../worldConnectionRuntime.js');
+            const { toggleNodeConnection } = await import('../world/worldConnectionRuntime.js');
             await toggleNodeConnection({ ...node, owned: node.owned });
         });
         tdConnect.appendChild(connectNodeBtn);

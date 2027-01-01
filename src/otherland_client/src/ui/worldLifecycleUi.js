@@ -1,13 +1,13 @@
 import { nodeSettings } from '../runtime/nodeState.js';
-import { roleCanBuild, roleCanManageWorld } from '../nodeRoles.js';
+import { roleCanBuild, roleCanManageWorld } from '../nodes/nodeRoles.js';
 import { showNoticeDialog, showSelectDialog } from './dialogs.js';
 import { openLockedFeature } from './lockedFeature.js';
 import {
     GRACE_MINUTES,
     WORLD_PHASE,
     formatGraceDuration,
-} from '../worldLifecycle.js';
-import { localE2eGraceSeconds } from '../localDevOverrides.js';
+} from '../world/worldLifecycle.js';
+import { localE2eGraceSeconds } from '../network/localDevOverrides.js';
 import {
     assertLiveJoinAllowed,
     beginWorldEject,
@@ -19,8 +19,8 @@ import {
     onLifecycleChange,
     refreshLifecycle,
     startLifecycleBroadcastListener,
-} from '../worldRuntime.js';
-import { refreshNodeRole } from '../networkSession.js';
+} from '../world/worldRuntime.js';
+import { refreshNodeRole } from '../network/networkSession.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/worldLifecycleUi');
@@ -76,7 +76,7 @@ export async function requestEditWorld() {
     if (liveCount <= 0) {
         try {
             await flagWorldEditing();
-            import('../nodeManager.js').then(({ refreshNodeDirectoryStatuses }) => refreshNodeDirectoryStatuses()).catch(() => {});
+            import('../nodes/nodeManager.js').then(({ refreshNodeDirectoryStatuses }) => refreshNodeDirectoryStatuses()).catch(() => {});
         } catch (error) {
             if (!canManageWorld()) {
                 log.warn('Builder entering edit on an empty world without flag permission', error);
@@ -106,7 +106,7 @@ export async function requestEditWorld() {
     if (!grace) return false;
     try {
         await beginWorldEject(Number(grace));
-        import('../nodeManager.js').then(({ refreshNodeDirectoryStatuses }) => refreshNodeDirectoryStatuses()).catch(() => {});
+        import('../nodes/nodeManager.js').then(({ refreshNodeDirectoryStatuses }) => refreshNodeDirectoryStatuses()).catch(() => {});
         if (currentLifecycle().phase === WORLD_PHASE.EDITING) {
             return enterEditModeNow();
         }
@@ -137,7 +137,7 @@ export async function requestFlagLive() {
             message: 'Live visitors can join this world again.',
         });
         refreshWorldLifecycleButtons();
-        import('../nodeManager.js').then(({ refreshNodeDirectoryStatuses }) => refreshNodeDirectoryStatuses()).catch(() => {});
+        import('../nodes/nodeManager.js').then(({ refreshNodeDirectoryStatuses }) => refreshNodeDirectoryStatuses()).catch(() => {});
     } catch (error) {
         await showNoticeDialog({
             title: 'Bring Online',
@@ -195,11 +195,11 @@ export async function returnFromEditMode() {
     if (guiLayer) guiLayer.style.display = 'none';
     if (mainMenu) mainMenu.style.display = 'flex';
     try {
-        const { animator } = await import('../animation.js');
+        const { animator } = await import('../world/animation.js');
         animator.stop();
     } catch { /* ignore */ }
     try {
-        const { leaveNetworkSession } = await import('../networkSession.js');
+        const { leaveNetworkSession } = await import('../network/networkSession.js');
         await leaveNetworkSession();
     } catch { /* ignore */ }
     const { setUserIsInWorld } = await import('./menuEvents.js');

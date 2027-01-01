@@ -7,7 +7,7 @@ import {
     persistOutlinerFolders,
 } from './outlinerPersist.js';
 
-vi.mock('../peermesh.js', () => ({
+vi.mock('../network/peermesh.js', () => ({
     online: { send: vi.fn() },
 }));
 

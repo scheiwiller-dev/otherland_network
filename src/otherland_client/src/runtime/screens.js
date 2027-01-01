@@ -465,8 +465,8 @@ async function runtimeModules() {
     const [{ viewerState }, { nodeSettings }, { getUserNodeActor }, { online }] = await Promise.all([
         import('./sceneContext.js'),
         import('./nodeState.js'),
-        import('../nodeManager.js'),
-        import('../peermesh.js'),
+        import('../nodes/nodeManager.js'),
+        import('../network/peermesh.js'),
     ]);
     return { viewerState, nodeSettings, getUserNodeActor, online };
 }

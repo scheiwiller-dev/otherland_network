@@ -206,7 +206,7 @@ export const worldLightRuntime = {
             nodeType: nodeSettings.nodeType,
             canBuild: nodeSettings.canBuild,
             getActor: async () => {
-                const { getUserNodeActor } = await import('../nodeManager.js');
+                const { getUserNodeActor } = await import('../nodes/nodeManager.js');
                 return getUserNodeActor();
             },
         });
@@ -215,12 +215,12 @@ export const worldLightRuntime = {
         this.ensure();
         const { loadLightsForNode } = await import('../lights/persist.js');
         const { nodeSettings } = await import('./nodeState.js');
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         const lights = await loadLightsForNode({
             nodeType: nodeSettings.nodeType,
             peerLights: online.lights || [],
             getActor: async () => {
-                const { getUserNodeActor } = await import('../nodeManager.js');
+                const { getUserNodeActor } = await import('../nodes/nodeManager.js');
                 return getUserNodeActor();
             },
         });

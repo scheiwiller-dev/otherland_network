@@ -2,7 +2,7 @@
  * Voice-only PeerJS media bridge. Existing data connections and position sync
  * stay in peermesh.js and are not rewritten here.
  */
-import { online } from '../peermesh.js';
+import { online } from '../network/peermesh.js';
 import { spatialAudio } from './spatialAudio.js';
 import { nodeSettings } from './nodeState.js';
 import { createLogger } from '../utils/logger.js';

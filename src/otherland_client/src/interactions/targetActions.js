@@ -147,6 +147,7 @@ export function applyVisibilityToObject(root, visible, { world = null } = {}) {
         root.userData.interactionColliderOriginal = true;
     }
     root.visible = Boolean(visible);
+    root.userData.interactionHidden = !Boolean(visible);
     setColliderEnabled(root, Boolean(visible), world);
     return root.visible;
 }
@@ -184,6 +185,45 @@ export function applyDoorOpenToObject(mesh, open, {
         if (body.setRotation && q) body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
     }
     return isOpen;
+}
+
+const modifiedLights = new Set();
+
+export function rememberLightOriginal(light) {
+    if (!light || light.isLight !== true) return light;
+    if (!light.userData) light.userData = {};
+    if (!light.userData.interactionLightOriginal) {
+        light.userData.interactionLightOriginal = {
+            visible: light.visible !== false,
+            intensity: Number.isFinite(light.intensity) ? light.intensity : 1,
+        };
+    }
+    modifiedLights.add(light);
+    return light;
+}
+
+export function applyWorldLightEnabled(light, on) {
+    if (!light) return false;
+    rememberLightOriginal(light);
+    light.visible = Boolean(on);
+    return light.visible;
+}
+
+export function restoreModifiedLights() {
+    for (const light of modifiedLights) {
+        const original = light?.userData?.interactionLightOriginal;
+        if (!original) continue;
+        light.visible = original.visible !== false;
+        if (original.intensity != null) light.intensity = original.intensity;
+        delete light.userData.interactionLightOriginal;
+    }
+    modifiedLights.clear();
+}
+
+export function modifiedLightIds() {
+    return [...modifiedLights]
+        .map((light) => light?.userData?.lightId)
+        .filter(Boolean);
 }
 
 export function associatedLightIds(mesh, khet = {}, lights = []) {

@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../nodeManager.js', () => ({
+vi.mock('../nodes/nodeManager.js', () => ({
     getAdministratorActor: vi.fn(),
 }));
 
-vi.mock('../user.js', () => ({
+vi.mock('../identity/user.js', () => ({
     getIdentity: vi.fn(),
 }));
 
-vi.mock('../networkStatus.js', () => ({
+vi.mock('../network/networkStatus.js', () => ({
     reportAdministratorUnavailable: vi.fn(),
 }));
 
@@ -22,9 +22,9 @@ vi.mock('./adminPanel.js', () => ({
     refreshAdminAccess: vi.fn(async () => {}),
 }));
 
-import { getAdministratorActor } from '../nodeManager.js';
-import { getIdentity } from '../user.js';
-import { reportAdministratorUnavailable } from '../networkStatus.js';
+import { getAdministratorActor } from '../nodes/nodeManager.js';
+import { getIdentity } from '../identity/user.js';
+import { reportAdministratorUnavailable } from '../network/networkStatus.js';
 import { promptAdminClaim } from './adminClaimDialog.js';
 import { claimAdminIfNeeded, describeUpgradeError } from './adminWasm.js';
 

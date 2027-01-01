@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
 
 vi.mock('./sceneContext.js', () => ({
     sceneObjects: [],
-    viewerState: { sceneEditorActive: false, camera: null, canvas: null, scene: { add() {} } },
+    viewerState: { sceneEditorActive: false, camera: null, canvas: null, scene: { add() {} }, playerRig: null },
 }));
-vi.mock('../avatar.js', () => ({
+vi.mock('../avatars/avatar.js', () => ({
     avatarState: { avatarMesh: { position: { x: 0, y: 0, z: 0 } } },
 }));
 vi.mock('./nodeState.js', () => ({
@@ -26,7 +27,7 @@ vi.mock('../interactions/emitRuntime.js', () => ({
     },
 }));
 
-import { avatarState } from '../avatar.js';
+import { avatarState } from '../avatars/avatar.js';
 import { nodeSettings } from './nodeState.js';
 import { sceneObjects, viewerState } from './sceneContext.js';
 import { behaviorRuntime } from './behaviors.js';
@@ -50,7 +51,8 @@ describe('interaction runtime triggering and HUD gating', () => {
         sceneObjects.length = 0;
         nodeSettings.canInteract = true;
         viewerState.sceneEditorActive = false;
-        avatarState.avatarMesh.position = { x: 0, y: 0, z: 0 };
+        avatarState.avatarMesh = { position: { x: 0, y: 0, z: 0 } };
+        viewerState.playerRig = null;
         interactionRuntime.replaceAll([]);
         interactionRuntime.inside.clear();
         behaviorRuntime.trigger.mockClear();
@@ -156,5 +158,37 @@ describe('interaction runtime triggering and HUD gating', () => {
         await Promise.resolve();
         interactionRuntime.updateFromViewer();
         expect(behaviorRuntime.trigger).toHaveBeenCalledTimes(1);
+    });
+
+    it('follows a moved playerRig when the avatar mesh is a child with a local offset', () => {
+        sceneObjects.push(meshAt('switch-1', 10, 0, 0));
+        interactionRuntime.replaceAll([{
+            id: 'ip-switch',
+            khetId: 'switch-1',
+            label: 'Toggle lamp',
+            localOffset: [0, 0, 0],
+            range: 2,
+            trigger: 'use',
+            action: { kind: 'emit', event: 'toggle_emissive', targetKhetId: 'lamp-1' },
+        }]);
+
+        const playerRig = new THREE.Group();
+        playerRig.position.set(0, 0, 0);
+        const avatarMesh = new THREE.Object3D();
+        avatarMesh.position.set(0, -0.85, 0);
+        playerRig.add(avatarMesh);
+        viewerState.playerRig = playerRig;
+        avatarState.avatarMesh = avatarMesh;
+
+        expect(interactionRuntime.nearestUsePoint()).toBeNull();
+        expect(hintForActiveInteraction()).toBeNull();
+
+        playerRig.position.set(10, 0.85, 0);
+        playerRig.updateMatrixWorld(true);
+        const nearby = interactionRuntime.nearestUsePoint();
+        expect(nearby?.point?.id).toBe('ip-switch');
+        expect(hintForActiveInteraction()?.text).toBe('[E] Toggle lamp');
+        expect(avatarMesh.position.x).toBe(0);
+        expect(avatarMesh.position.y).toBe(-0.85);
     });
 });

@@ -1,5 +1,6 @@
 /**
  * Properties-inspector UI for unified interaction points.
+ * Interaction points are the live model; behavior actions execute through behaviorRuntime.
  */
 import { showConfirmDialog } from '../ui/dialogs.js';
 import {
@@ -49,7 +50,7 @@ function currentEmitEvent() {
 
 async function populateTargetPicker(selectedId = '') {
     const select = el('scene-editor-interaction-emit-target');
-    if (!select) return;
+    if (!select || typeof document === 'undefined') return;
     let khets = {};
     let lights = [];
     try {
@@ -194,7 +195,20 @@ export function refreshInteractionFieldVisibility() {
     });
 }
 
-function readInteractionForm(khetId) {
+export function luminosityPayloadFromForm({
+    intensity,
+    color,
+    existingPayload = null,
+} = {}) {
+    const next = existingPayload && typeof existingPayload === 'object'
+        ? { ...existingPayload }
+        : {};
+    next.intensity = intensity;
+    next.color = color;
+    return next;
+}
+
+function readInteractionForm(khetId, existingPayload = null) {
     const kind = currentActionKind();
     const yawDeg = Number(readValue('scene-editor-interaction-tp-yaw', 0));
     const emitKind = currentEmitEvent();
@@ -213,10 +227,11 @@ function readInteractionForm(khetId) {
             targetKhetId: readValue('scene-editor-interaction-emit-target', ''),
             targetGroup: readValue('scene-editor-interaction-emit-group', ''),
             payload: (emitKind === 'toggle_emissive' || emitKind === 'set_luminosity')
-                ? {
+                ? luminosityPayloadFromForm({
                     intensity,
                     color: readValue('scene-editor-interaction-emit-color', DEFAULT_EMISSIVE_COLOR),
-                }
+                    existingPayload,
+                })
                 : undefined,
         }
         : kind === 'script'
@@ -261,7 +276,8 @@ function readInteractionForm(khetId) {
 export async function applyInteractionInspector(khetId) {
     if (!khetId || !readValue('scene-editor-interaction-id', '')) return null;
     const { interactionRuntime, persistInteractions } = await import('../runtime/interactions.js');
-    const next = interactionRuntime.setPoint(readInteractionForm(khetId));
+    const existing = interactionRuntime.get(readValue('scene-editor-interaction-id', ''));
+    const next = interactionRuntime.setPoint(readInteractionForm(khetId, existing?.action?.payload || null));
     writeInteractionInspector(khetId, next?.id);
     await persistInteractions();
     return next;

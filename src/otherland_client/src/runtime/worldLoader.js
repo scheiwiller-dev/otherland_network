@@ -1,7 +1,14 @@
 import { khetController } from '../khet/controller.js';
 import { loadKhet } from '../khet/load.js';
-import { avatarState } from '../avatar.js';
-import { online } from '../peermesh.js';
+import { createKhetProxyMesh, removeAndDisposeMesh } from './khetProxy.js';
+import {
+    LOAD_FULL,
+    LOAD_LOD,
+    WorldLodStreamer,
+    playerLoadPosition,
+} from './worldLod.js';
+import { avatarState } from '../avatars/avatar.js';
+import { online } from '../network/peermesh.js';
 import { nodeSettings } from './nodeState.js';
 import { createLogger } from '../utils/logger.js';
 import { avatarSession } from '../avatars/session.js';
@@ -25,25 +32,104 @@ import { applyEnvironmentSettings, hideEditGrid } from './environment.js';
 import { peerSync } from './peerSync.js';
 import { spatialAudio } from './spatialAudio.js';
 import { replicantRuntime } from '../entities/replicantApi.js';
+import {
+    clearTopBarProgress,
+    showTopBarError,
+    showTopBarProgress,
+} from '../ui/topBarStatus.js';
 
 const log = createLogger('runtime/worldLoader');
+
+function reportLodProgress({ phase, current, total }) {
+    if (phase === 'nearby') {
+        showTopBarProgress({
+            id: 'world-sync',
+            label: 'Loading nearby world…',
+            current,
+            total,
+        });
+        return;
+    }
+    if (phase === 'distant') {
+        showTopBarProgress({
+            id: 'world-lod',
+            label: 'Showing distant landmarks…',
+            current,
+            total,
+        });
+        return;
+    }
+    if (phase === 'promote') {
+        showTopBarProgress({
+            id: 'world-promote',
+            label: 'Streaming nearby assets…',
+            current,
+            total,
+        });
+    }
+}
 
 export const worldController = {
     loadedKhets: new Map(),
     fallbackGround: null,
+    loadGeneration: 0,
+    lodStreamer: null,
+    lodUpdating: false,
 
-    async syncWithNode(params) {
+    stale(generation) {
+        if (generation === this.loadGeneration) return false;
+        if (this.lodStreamer && !this.lodStreamer.aborted && generation === this.lodStreamer.generation) {
+            return false;
+        }
+        return true;
+    },
+
+    nextSyncGeneration(generation) {
+        const streamer = this.lodStreamer;
+        const reused = generation == null
+            || (generation === this.loadGeneration && streamer && streamer.generation === generation);
+        if (reused) {
+            this.loadGeneration += 1;
+            if (this.lodStreamer) this.lodStreamer.generation = this.loadGeneration;
+            return this.loadGeneration;
+        }
+        if (generation != null) return generation;
+        return this.loadGeneration;
+    },
+
+    ensureLodStreamer() {
+        if (this.lodStreamer) return this.lodStreamer;
+        this.lodStreamer = new WorldLodStreamer({
+            loadFull: (khetId, meta) => this.loadKhet(khetId, this.worldParams(), { ...meta, lod: false }),
+            showDistant: (khetId, meta) => this.showDistantKhet(khetId, this.worldParams(), meta),
+            unload: (khetId, meta) => this.unloadKhet(khetId, viewerState.scene, viewerState.world, meta),
+            onProgress: reportLodProgress,
+        });
+        return this.lodStreamer;
+    },
+
+    worldParams() {
+        return { sceneObjects, animationMixers, khetState, scene: viewerState.scene, world: viewerState.world };
+    },
+
+    async syncWithNode(params, generation = null) {
+        generation = this.nextSyncGeneration(generation);
         try {
             log.debug(`Node Type is ${nodeSettings.nodeType}`);
 
-            await khetController.loadAllKhets();
+            showTopBarProgress({ id: 'world-sync', label: 'Syncing world state…' });
+            await khetController.loadAllKhets({ downloadBlobs: false });
+            if (this.stale(generation)) {
+                clearTopBarProgress('world-sync');
+                return;
+            }
             try {
                 const { loadOutlinerStateForNode, applyLoadedSceneState } = await import('../editor/outlinerPersist.js');
                 const loaded = await loadOutlinerStateForNode({
                     peerFolders: online.outlinerFolders || [],
                     peerSceneMeta: online.khetSceneMeta || [],
                     getActor: async () => {
-                        const { getUserNodeActor } = await import('../nodeManager.js');
+                        const { getUserNodeActor } = await import('../nodes/nodeManager.js');
                         return getUserNodeActor();
                     },
                 });
@@ -57,36 +143,81 @@ export const worldController = {
             const loadedKhetIds = new Set(this.loadedKhets.keys());
             log.debug(`Current node has ${loadedKhetIds.size} Khets`);
 
-            const toLoad = [...nodeKhetIds].filter(id => !loadedKhetIds.has(id));
-            log.debug('Khets to load:', toLoad);
-
             const toUnload = [...loadedKhetIds].filter(id => !nodeKhetIds.has(id));
             log.debug('Khets to unload:', toUnload);
-
-            for (const khetId of toLoad) {
-                const khet = khetController.khets[khetId];
-                if (khet && khet.khetType !== 'Avatar') {
-                    await this.loadKhet(khetId, params);
-                }
-            }
-
             for (const khetId of toUnload) {
                 this.unloadKhet(khetId, params.scene, params.world);
             }
 
-            log.debug(`Synced with node: loaded ${toLoad.length}, unloaded ${toUnload.length} Khets`);
+            const streamer = this.ensureLodStreamer();
+            const playerPosition = playerLoadPosition(viewerState.camera || viewerState.playerRig);
+            const snap = await streamer.begin({
+                khets: khetController.khets,
+                playerPosition,
+                generation,
+                forceFull: Boolean(viewerState.sceneEditorActive),
+            });
+            if (snap?.generation) {
+                generation = snap.generation;
+                this.loadGeneration = Math.max(this.loadGeneration, generation);
+            }
+            if (this.stale(generation)) {
+                clearTopBarProgress('world-sync');
+                clearTopBarProgress('world-lod');
+                return;
+            }
+
+            log.debug(`Synced with node: unloaded ${toUnload.length} Khets`);
+            clearTopBarProgress('world-sync');
+            clearTopBarProgress('world-lod');
         } catch (error) {
             log.error('Error syncing with node:', error);
+            clearTopBarProgress('world-sync');
+            clearTopBarProgress('world-lod');
+            showTopBarError('Could not sync this world.');
         }
     },
 
-    async loadKhet(khetId, params) {
-        if (this.loadedKhets.has(khetId)) {
-            log.debug(`Khet ${khetId} already loaded`);
-            return this.loadedKhets.get(khetId);
+    async showDistantKhet(khetId, params, { level, generation = this.loadGeneration } = {}) {
+        if (this.stale(generation)) return { mesh: null, body: null, isAvatar: false };
+        if (this.loadedKhets.has(khetId)) return this.loadedKhets.get(khetId);
+        if (level === LOAD_LOD) {
+            const loaded = await this.loadKhet(khetId, params, { lod: true, generation });
+            if (this.stale(generation)) return { mesh: null, body: null, isAvatar: false };
+            if (loaded?.mesh) return loaded;
         }
-        const { mesh, body, isAvatar } = await loadKhet(khetId, params);
-        this.loadedKhets.set(khetId, { mesh, body, isAvatar });
+        if (this.stale(generation)) return { mesh: null, body: null, isAvatar: false };
+        const khet = khetController.getKhet(khetId);
+        if (!khet) return { mesh: null, body: null, isAvatar: false };
+        const mesh = createKhetProxyMesh(khet);
+        params.scene?.add(mesh);
+        params.sceneObjects?.push(mesh);
+        this.loadedKhets.set(khetId, { mesh, body: null, isAvatar: false, level: 'proxy' });
+        worldStreaming.register(mesh, { radius: boundingRadiusOf(mesh) });
+        return { mesh, body: null, isAvatar: false };
+    },
+
+    async loadKhet(khetId, params, { lod = false, generation = this.loadGeneration } = {}) {
+        const targetLevel = lod ? LOAD_LOD : LOAD_FULL;
+        const existing = this.loadedKhets.get(khetId);
+        if (existing && existing.level === targetLevel && existing.mesh) {
+            log.debug(`Khet ${khetId} already loaded`);
+            return existing;
+        }
+        const { mesh, body, isAvatar } = await loadKhet(khetId, params, {
+            lod,
+            signal: khetController.downloadSignal(),
+        });
+        if (this.stale(generation)) {
+            if (mesh) removeAndDisposeMesh(mesh, params.scene);
+            if (body && params.world) params.world.removeRigidBody(body);
+            return { mesh: null, body: null, isAvatar };
+        }
+        if (!mesh) {
+            return existing || { mesh: null, body: null, isAvatar };
+        }
+        if (existing) this.unloadKhet(khetId, params.scene, params.world, { keepCatalogue: true });
+        this.loadedKhets.set(khetId, { mesh, body, isAvatar, level: targetLevel });
         if (mesh && !isAvatar) {
             worldStreaming.register(mesh, { radius: boundingRadiusOf(mesh) });
         }
@@ -98,12 +229,9 @@ export const worldController = {
         if (khet) {
             if (khet.mesh) {
                 worldStreaming.unregister(khet.mesh);
-                const parent = khet.mesh.parent;
-                if (parent) {
-                    parent.remove(khet.mesh);
-                } else {
-                    scene.remove(khet.mesh);
-                }
+                const index = sceneObjects.indexOf(khet.mesh);
+                if (index !== -1) sceneObjects.splice(index, 1);
+                removeAndDisposeMesh(khet.mesh, scene);
                 khet.mesh.userData.body = null;
             }
             if (khet.body) world.removeRigidBody(khet.body);
@@ -120,14 +248,17 @@ export const worldController = {
     },
 
     clearAllKhets(scene, world) {
+        this.loadGeneration += 1;
+        this.lodStreamer?.abort();
+        khetController.abortDownloads();
+        clearTopBarProgress('world-sync');
+        clearTopBarProgress('world-lod');
+        clearTopBarProgress('world-promote');
         for (const khet of this.loadedKhets.values()) {
             if (khet.mesh) {
-                const parent = khet.mesh.parent;
-                if (parent) {
-                    parent.remove(khet.mesh);
-                } else {
-                    scene.remove(khet.mesh);
-                }
+                const index = sceneObjects.indexOf(khet.mesh);
+                if (index !== -1) sceneObjects.splice(index, 1);
+                removeAndDisposeMesh(khet.mesh, scene);
                 khet.mesh.userData.body = null;
             }
             if (khet.body) world.removeRigidBody(khet.body);
@@ -168,6 +299,7 @@ export const worldController = {
     },
 
     async loadScene(params, nodeSettings) {
+        const generation = ++this.loadGeneration;
         params.sceneObjects.length = 0;
         params.animationMixers.length = 0;
         params.khetState.executors.length = 0;
@@ -175,7 +307,8 @@ export const worldController = {
         this.unloadFallbackGround(params.scene, params.world);
         applySkyDome(params.scene);
 
-            await worldController.syncWithNode(params);
+            await worldController.syncWithNode(params, generation);
+            if (this.stale(this.loadGeneration)) return;
             for (const loaded of this.loadedKhets.values()) {
                 if (loaded?.mesh && !loaded.isAvatar && !params.sceneObjects.includes(loaded.mesh)) {
                     params.sceneObjects.push(loaded.mesh);
@@ -190,7 +323,7 @@ export const worldController = {
             nodeType: nodeSettings.nodeType,
             peerConfig: online.nodeConfig || online.avatarConfig || null,
             getActor: async () => {
-                const { getUserNodeActor } = await import('../nodeManager.js');
+                const { getUserNodeActor } = await import('../nodes/nodeManager.js');
                 return getUserNodeActor();
             },
         });
@@ -208,7 +341,7 @@ export const worldController = {
             nodeType: nodeSettings.nodeType,
             peerAtmosphere: online.atmosphere || null,
             getActor: async () => {
-                const { getUserNodeActor } = await import('../nodeManager.js');
+                const { getUserNodeActor } = await import('../nodes/nodeManager.js');
                 return getUserNodeActor();
             },
         });
@@ -227,7 +360,7 @@ export const worldController = {
         if (currentAvatarId && currentAvatarId !== newAvatarId) {
             await this.unloadKhet(currentAvatarId, viewerState.scene, viewerState.world);
         }
-        const { mesh, body, isAvatar } = await this.loadKhet(newAvatarId, params);
+        const { mesh, body, isAvatar } = await this.loadKhet(newAvatarId, params, { lod: false });
         if (isAvatar && mesh) {
             clearViewerOnlyState(avatarState);
             avatarState.setSelectedAvatarId(newAvatarId);
@@ -293,7 +426,21 @@ export const worldController = {
         sceneObjects.push(mesh);
         this.fallbackGround = { mesh, body };
         log.debug('Loaded open fallback ground plane');
-    }
+    },
+
+    updateLodFromViewer(cameraPosition) {
+        if (!this.lodStreamer || this.lodStreamer.aborted || !this.lodStreamer.largeWorld) return;
+        if (this.lodUpdating) return;
+        const generation = this.lodStreamer.generation;
+        const forceFull = Boolean(viewerState.sceneEditorActive);
+        this.lodUpdating = true;
+        this.lodStreamer.update(playerLoadPosition(cameraPosition), { generation, forceFull })
+            .catch((error) => log.debug('LOD promotion skipped:', error))
+            .finally(() => {
+                this.lodUpdating = false;
+                clearTopBarProgress('world-promote');
+            });
+    },
 };
 
 export { animationMixers, khetState, sceneObjects };

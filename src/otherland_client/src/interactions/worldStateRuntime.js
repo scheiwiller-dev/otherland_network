@@ -5,6 +5,12 @@
  */
 import { nodeSettings } from '../runtime/nodeState.js';
 import { createLogger } from '../utils/logger.js';
+import { isPermanentError, withCanisterRetry, withRetry } from '../utils/retry.js';
+import {
+    clearTopBarProgress,
+    showTopBarError,
+    showTopBarProgress,
+} from '../ui/topBarStatus.js';
 import {
     loadTreehouseWorldState,
     saveTreehouseWorldState,
@@ -22,6 +28,7 @@ import {
 const log = createLogger('interactions/worldStateRuntime');
 
 export const WORLD_STATE_FLUSH_MS = 1800;
+export const WORLD_STATE_FLUSH_RETRY_LIMIT = 4;
 
 function isTreehouseHost(nodeType = nodeSettings.nodeType) {
     return nodeType === 0;
@@ -45,6 +52,8 @@ class WorldStateRuntime {
         this.storageWrites = 0;
         this.lastFlush = null;
         this.hydrated = false;
+        this.flushRetryCount = 0;
+        this.flushRetryLimit = WORLD_STATE_FLUSH_RETRY_LIMIT;
     }
 
     snapshot() {
@@ -61,6 +70,7 @@ class WorldStateRuntime {
         this.dirty.clear();
         this.clearTimer();
         this.hydrated = false;
+        this.flushRetryCount = 0;
     }
 
     clearTimer() {
@@ -87,15 +97,19 @@ class WorldStateRuntime {
             this.replaceAll(peerWorldState);
         } else if (isUserNode(nodeType) && typeof getActor === 'function') {
             try {
+                showTopBarProgress({ id: 'worldstate', label: 'Syncing world state…' });
                 const actor = await getActor();
                 if (actor?.getWorldState) {
-                    const remote = await actor.getWorldState();
+                    const remote = await withRetry(() => actor.getWorldState());
                     this.replaceAll((remote || []).map(worldStateFromCanister));
                 } else {
                     this.replaceAll([]);
                 }
+                clearTopBarProgress('worldstate');
             } catch (error) {
                 log.debug('Could not load user_node worldState', error);
+                clearTopBarProgress('worldstate');
+                showTopBarError('Could not load world state.');
                 this.replaceAll([]);
             }
         } else {
@@ -103,6 +117,19 @@ class WorldStateRuntime {
         }
         this.hydrated = true;
         return this.snapshot();
+    }
+
+    async restoreLiveSceneDefaults() {
+        try {
+            const { interactionEmitRuntime } = await import('./emitRuntime.js');
+            await interactionEmitRuntime.restoreAuthoredDefaults();
+        } catch (error) {
+            log.debug('Could not restore emit runtime visuals', error);
+        }
+        try {
+            const { behaviorRuntime } = await import('../runtime/behaviors.js');
+            behaviorRuntime.resetToAuthoredDefaults?.();
+        } catch { /* behaviors may not be ready */ }
     }
 
     async applyToScene(list = this.entries) {
@@ -211,8 +238,13 @@ class WorldStateRuntime {
         this.clearTimer();
         this.flushTimer = setTimeout(() => {
             this.flushTimer = null;
-            this.flush({ getActor: this.pendingGetActor }).catch((error) => {
+            this.flush({ getActor: this.pendingGetActor }).then((result) => {
+                if (result && result.ok === false) {
+                    log.debug('worldState flush failed', result.error);
+                }
+            }).catch((error) => {
                 log.debug('worldState flush failed', error);
+                showTopBarError('Could not save world state.');
             });
         }, this.flushMs);
         return true;
@@ -236,24 +268,38 @@ class WorldStateRuntime {
             return { ok: true, skipped: true, writes: 0 };
         }
         const actorFactory = getActor || this.pendingGetActor || (async () => {
-            const { getUserNodeActor } = await import('../nodeManager.js');
+            const { getUserNodeActor } = await import('../nodes/nodeManager.js');
             return getUserNodeActor();
         });
         try {
-            const actor = await actorFactory();
-            if (!actor?.setWorldStateBatch) return { ok: false, error: 'This node cannot store world state yet.' };
+            showTopBarProgress({ id: 'worldstate', label: 'Syncing world state…' });
             const payload = batch.map(worldStateToCanister).filter(Boolean);
-            const result = await actor.setWorldStateBatch(payload);
+            await withCanisterRetry(async () => {
+                const actor = await actorFactory();
+                if (!actor?.setWorldStateBatch) {
+                    const missing = new Error('This node cannot store world state yet.');
+                    missing.permanent = true;
+                    throw missing;
+                }
+                return actor.setWorldStateBatch(payload);
+            });
             this.nodeWrites += 1;
+            this.flushRetryCount = 0;
             this.lastFlush = { backend: 'user_node', count: payload.length };
-            if (result && typeof result === 'object' && 'err' in result) {
-                for (const entry of batch) this.dirty.set(entry.khetId, entry);
-                return { ok: false, error: result.err, writes: 1 };
-            }
+            clearTopBarProgress('worldstate');
             return { ok: true, backend: 'user_node', writes: 1, entries: batch };
         } catch (error) {
+            // Keep dirty entries so a later flush can persist them; never drop silently.
             for (const entry of batch) this.dirty.set(entry.khetId, entry);
-            return { ok: false, error: error?.message || 'Failed to save world state', writes: 0 };
+            const message = error?.message || 'Failed to save world state';
+            clearTopBarProgress('worldstate');
+            showTopBarError(`Could not save world state: ${message}`);
+            const permanent = isPermanentError(error);
+            if (!permanent && this.flushRetryCount < this.flushRetryLimit) {
+                this.flushRetryCount += 1;
+                this.scheduleFlush({ getActor: actorFactory });
+            }
+            return { ok: false, error: message, writes: 0, retrying: !permanent };
         }
     }
 
@@ -271,7 +317,7 @@ class WorldStateRuntime {
             this.storageWrites += 1;
         } else if (isUserNode(nodeType) && (nodeType === 2 || canBuild)) {
             const actorFactory = getActor || (async () => {
-                const { getUserNodeActor } = await import('../nodeManager.js');
+                const { getUserNodeActor } = await import('../nodes/nodeManager.js');
                 return getUserNodeActor();
             });
             const actor = await actorFactory();
@@ -284,12 +330,9 @@ class WorldStateRuntime {
         } else if (isUserNode(nodeType)) {
             return { ok: false, error: 'Only builders can reset world state.' };
         }
+        await this.restoreLiveSceneDefaults();
         try {
-            const { interactionEmitRuntime } = await import('./emitRuntime.js');
-            interactionEmitRuntime.reset();
-        } catch { /* ignore */ }
-        try {
-            const { online } = await import('../peermesh.js');
+            const { online } = await import('../network/peermesh.js');
             online?.send?.('worldstate', []);
             online?.send?.('interactionstate', []);
         } catch { /* peer sync is best-effort */ }

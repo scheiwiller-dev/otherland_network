@@ -8,13 +8,13 @@ import {
     restoreActiveDirectory,
     setActiveDirectory,
     updateCustomDirectory,
-} from '../directoryRegistry.js';
+} from '../nodes/directory/directoryRegistry.js';
 import {
     administratorOnlyFeatureMessage,
     createOpenDirectoryActor,
     fetchDirectoryInfo,
-} from '../openDirectory.js';
-import { isCanisterId } from '../canisterId.js';
+} from '../nodes/directory/openDirectory.js';
+import { isCanisterId } from '../nodes/canisterId.js';
 import { showConfirmDialog, showNoticeDialog } from './dialogs.js';
 import { createLogger } from '../utils/logger.js';
 
@@ -35,7 +35,7 @@ async function probeDirectory(canisterId, fallbackName) {
 }
 
 async function refreshNodeListing() {
-    const { refreshNodeList } = await import('../nodeManager.js');
+    const { refreshNodeList } = await import('../nodes/nodeManager.js');
     await refreshNodeList();
 }
 

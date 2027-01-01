@@ -1,8 +1,8 @@
 import { viewerState } from '../runtime/sceneContext.js';
 import { consumeKeepHudOnUnlock, markKeepHudOnUnlock, setUserIsInWorld } from './menuEvents.js';
-import { animator } from '../animation.js';
-import { avatarState, populateAvatarButtons } from '../avatar.js';
-import { isTouchDevice } from '../movement.js';
+import { animator } from '../world/animation.js';
+import { avatarState, populateAvatarButtons } from '../avatars/avatar.js';
+import { isTouchDevice } from '../world/movement.js';
 import { keys } from '../input/keys.js';
 import { hideWalkPrompt } from './guestEntry.js';
 import { exitSceneEditor, isSceneEditorActive, refreshWorldEditButton } from '../editor/sceneEditor.js';
@@ -149,7 +149,7 @@ export function initGameMenu() {
 
             syncWorldPresence(false);
             animator.stop();
-            import('../networkSession.js').then(({ leaveNetworkSession }) => leaveNetworkSession()).catch(() => {});
+            import('../network/networkSession.js').then(({ leaveNetworkSession }) => leaveNetworkSession()).catch(() => {});
 
             if (!isTouchDevice) {
                 viewerState.controls.unlock();
@@ -206,7 +206,7 @@ export function initGameMenu() {
 
     if (toggleChat && chatArea) {
         toggleChat.addEventListener('change', async () => {
-            const { setChatPanelVisible } = await import('../chat.js');
+            const { setChatPanelVisible } = await import('../social/chat.js');
             setChatPanelVisible(toggleChat.checked);
         });
     }

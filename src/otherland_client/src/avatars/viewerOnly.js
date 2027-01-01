@@ -1,6 +1,6 @@
 /** Viewer-only join: no avatar mesh, first-person fly camera, no missing-avatar warnings. */
 
-import { avatarState } from '../avatar.js';
+import { avatarState } from './avatar.js';
 import { VIEWER_AVATAR_ID } from './policy.js';
 
 export const NO_AVATARS_WARNING = 'No avatars available to select automatically.';

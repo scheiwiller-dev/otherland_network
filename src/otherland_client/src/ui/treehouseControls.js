@@ -1,17 +1,18 @@
 import { viewerState, sceneObjects, animationMixers, khetState } from '../runtime/sceneContext.js';
 import { worldController } from '../runtime/worldLoader.js';
-import { nodeSettings, requestNewCanister, refreshNodeList, getAccessibleCanisters } from '../nodeManager.js';
-import { online } from '../peermesh.js';
-import { animator } from '../animation.js';
-import { isTouchDevice } from '../movement.js';
-import { CANISTER_IDS } from '../canisterIds.js';
+import { nodeSettings, requestNewCanister, refreshNodeList, getAccessibleCanisters } from '../nodes/nodeManager.js';
+import { online } from '../network/peermesh.js';
+import { animator } from '../world/animation.js';
+import { isTouchDevice } from '../world/movement.js';
+import { CANISTER_IDS } from '../nodes/canisterIds.js';
 import { enterViewer } from './gameMenu.js';
 import { refreshWorldEditButton } from '../editor/sceneEditor.js';
-import { getIdentity } from '../user.js';
+import { getIdentity } from '../identity/user.js';
 import { showNoticeDialog } from './dialogs.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('ui/treehouseControls');
+let enteringWorld = false;
 
 /**
  * Load the current node scene and enter the 3D viewer.
@@ -19,6 +20,16 @@ const log = createLogger('ui/treehouseControls');
  * Returns false when the viewer failed to start.
  */
 export async function enterWorld({ lockPointer = true, editMode = false } = {}) {
+    if (enteringWorld) return false;
+    enteringWorld = true;
+    try {
+        return await enterWorldUnlocked({ lockPointer, editMode });
+    } finally {
+        enteringWorld = false;
+    }
+}
+
+async function enterWorldUnlocked({ lockPointer = true, editMode = false } = {}) {
     animator.stop();
 
     if (viewerState.ready) {
@@ -30,7 +41,7 @@ export async function enterWorld({ lockPointer = true, editMode = false } = {}) 
     }
 
     if (!editMode) {
-        const { assertLiveJoinAllowed } = await import('../worldRuntime.js');
+        const { assertLiveJoinAllowed } = await import('../world/worldRuntime.js');
         const allowed = await assertLiveJoinAllowed();
         if (!allowed) return false;
     }
@@ -46,7 +57,7 @@ export async function enterWorld({ lockPointer = true, editMode = false } = {}) 
         }
     }
 
-    const { ensureNetworkSession, isNetworkNodeType, refreshNodeRole } = await import('../networkSession.js');
+    const { ensureNetworkSession, isNetworkNodeType, refreshNodeRole } = await import('../network/networkSession.js');
     if (isNetworkNodeType()) {
         if (editMode) {
             await refreshNodeRole();
@@ -167,7 +178,7 @@ export function initTreehouseControls() {
     const joinQuickConnectBtn = document.getElementById('join-quick-connect');
     if (joinQuickConnectBtn) {
         joinQuickConnectBtn.addEventListener('click', async () => {
-            const { connectRemoteTreehouseWorld } = await import('../worldConnectionRuntime.js');
+            const { connectRemoteTreehouseWorld } = await import('../world/worldConnectionRuntime.js');
             await connectRemoteTreehouseWorld(online.remoteID);
         });
     }

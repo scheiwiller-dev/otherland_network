@@ -1,0 +1,17 @@
+/** Public Khet facade. Implementation lives in ../khet/, ../utils/, and ../storage/. */
+
+export { computeSHA256 } from '../utils/sha256.js';
+export { getFromCache, saveToCache } from '../storage/idbCache.js';
+export { mapKhetType } from '../khet/types.js';
+export { createKhetCodeExecutor } from '../khet/codeExecutor.js';
+export { createKhet } from '../khet/create.js';
+export { khetController } from '../khet/controller.js';
+export { uploadKhet } from '../khet/upload.js';
+export { loadKhet, loadKhetMeshOnly, clearAllKhets } from '../khet/load.js';
+export { updateKhetTable, changekhetEditorDrawer } from '../khet/uiTable.js';
+export {
+    currentEditingKhetId,
+    editFormSnapshot,
+    setCurrentEditingKhetId,
+    clearCurrentEditingKhetId,
+} from '../khet/editingState.js';

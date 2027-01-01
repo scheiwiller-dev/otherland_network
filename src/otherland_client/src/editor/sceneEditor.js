@@ -1,6 +1,8 @@
 /**
- * Live in-world 3D scene editor: raycast selection, TransformControls gizmo,
- * and collider sync. Persistence stays in TreeHouse local state or the owned node.
+ * Live in-world 3D scene editor coordinator: selection, TransformControls, history,
+ * and persist. Outliner actions, undo/redo application, TransformControls drag,
+ * inspector panels, portal linking, and room spawn live in sibling modules.
+ * Persistence stays in TreeHouse local state or the owned node.
  */
 import * as THREE from 'three';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
@@ -23,44 +25,88 @@ import {
     ROTATE_SNAP_DEG,
     SCALE_SNAP,
 } from '../khet/pose.js';
-import { getUserNodeActor } from '../nodeManager.js';
-import { animator } from '../animation.js';
+import { getUserNodeActor } from '../nodes/nodeManager.js';
+import { animator } from '../world/animation.js';
 import { editorHistory } from './history.js';
 import {
     bindOutlinerChrome,
     bindQuickLibraryChrome,
     friendlyKhetLabel,
-    getSelectedOutlinerFolderId,
     renderOutliner,
     renderQuickLibrary,
     setOutlinerVisible,
 } from './outliner.js';
 import {
     assignItemFolder,
-    createFolder,
-    deleteFolderSafely,
     nestFolder,
     normalizeFolderList,
-    renameFolder,
     setFolderCollapsed,
-    uniqueFolderName,
 } from './outlinerFolders.js';
 import {
     applyLoadedSceneState,
     currentOutlinerFolders,
     loadOutlinerStateForNode,
-    persistOutlinerWorld,
     setCachedOutlinerFolders,
 } from './outlinerPersist.js';
 import { displayKhetLabel, normalizeKhetLabel } from '../khet/label.js';
 import { applySkyDome, hideEditGrid, setEditGridVisible } from '../runtime/environment.js';
 import { bindEnvironmentForm, EDITOR_ENV_IDS, writeEnvironmentForm } from '../ui/environmentControls.js';
 import { normalizeColliderMode } from '../khet/pose.js';
-import { showConfirmDialog, showPromptDialog } from '../ui/dialogs.js';
+import { showConfirmDialog } from '../ui/dialogs.js';
 import {
     bindInteractionInspector,
     writeInteractionInspector,
 } from './interactionInspector.js';
+import {
+    applyKhetFolder,
+    applyKhetLabel,
+    configureOutlinerActions,
+    createOutlinerFolder,
+    deleteSelectedOutlinerFolder,
+    persistSceneOrganization,
+    renameOutlinerFolder,
+    renameSelectedKhetFromOutliner,
+    renameSelectedOutlinerFolder,
+} from './outlinerActions.js';
+import {
+    configureHistoryApply,
+    redoEdit,
+    undoEdit,
+    updateHistoryButtons,
+} from './historyApply.js';
+import {
+    commitSelectedPortalPose,
+    configureTransformDrag,
+    onDraggingChanged,
+    onObjectChange,
+    onTransformMouseDown,
+} from './transformDrag.js';
+import {
+    applyPortalDefinitionsToManager,
+    bindPortalInspector,
+    configurePortalInspector,
+    writePortalInspector,
+} from './portalInspector.js';
+import {
+    addScreenFromDialog,
+    applyScreenInspector,
+    bindLightInspector,
+    bindLightPlacement,
+    configureScreenLightInspector,
+    persistEditorAtmosphere,
+    persistSelectedLightPose,
+    persistSelectedScreenPose,
+    writeLightInspector,
+    writeScreenInspector,
+} from './screenLightInspector.js';
+import {
+    addDemoPortals,
+    addDemoReplicant,
+    configureRoomActions,
+    placeLibraryInFront,
+    placeStarterInFront,
+    spawnTemplateInEditor,
+} from './roomActions.js';
 import { portalRuntime } from '../runtime/portals.js';
 import {
     hasEditorSelection,
@@ -69,21 +115,12 @@ import {
     syncEditorDeleteButtons,
 } from './deleteSelection.js';
 import {
-    EXIT_PORTAL_DEFAULT,
-    EXIT_PORTAL_MANUAL,
-    applyCrossNodeLink,
-    applySameWorldLink,
     findHostedPortal,
-    otherWorldPortals,
-    portalOptionLabel,
     removeHostedPortals,
     removePortalDefinitions,
 } from '../portals/linking.js';
-import { queryDestinationPortals } from '../portals/destinationQuery.js';
 import { screenRuntime } from '../runtime/screens.js';
 import { replicantRuntime } from '../entities/replicantApi.js';
-import { showAddScreenDialog } from '../ui/screenDialog.js';
-import { validateScreenUrl } from '../screens/url.js';
 import { createLogger } from '../utils/logger.js';
 import {
     applyMaterialConfig,
@@ -122,7 +159,7 @@ import {
 import { worldLightRuntime } from '../runtime/worldLights.js';
 import { localLock } from './cobuildRuntime.js';
 import { formatBatchStats, rebuildWorldBatches, staticBatcher } from '../runtime/instancing.js';
-import { persistAtmosphereForNode, loadAtmosphereForNode } from '../runtime/atmospherePersist.js';
+import { loadAtmosphereForNode } from '../runtime/atmospherePersist.js';
 import { applyEnvironmentSettings } from '../runtime/environment.js';
 
 export {
@@ -343,194 +380,6 @@ function writeObjectInspector(khet) {
     }
 }
 
-async function persistSceneOrganization() {
-    if (nodeSettings.nodeType === 0) {
-        for (const khet of Object.values(khetController.khets || {})) {
-            if (!khet?.khetId || !nodeSettings.localKhets[khet.khetId]) continue;
-            nodeSettings.localKhets[khet.khetId] = {
-                ...nodeSettings.localKhets[khet.khetId],
-                label: khet.label || '',
-                folderId: khet.folderId || '',
-                name: khet.name || khet.label || '',
-                starterId: khet.starterId || nodeSettings.localKhets[khet.khetId].starterId || '',
-            };
-        }
-        nodeSettings.saveLocalKhets?.();
-        for (const khet of Object.values(khetController.khets || {})) {
-            if (khet?.khetId && khet.gltfData) await saveToCache(khet.khetId, khet);
-        }
-    } else {
-        for (const khet of Object.values(khetController.khets || {})) {
-            if (khet?.khetId && khet.gltfData) await saveToCache(khet.khetId, khet);
-        }
-    }
-    return persistOutlinerWorld(khetController.khets, currentOutlinerFolders(), {
-        getActor: async () => getUserNodeActor(),
-    });
-}
-
-async function applyKhetLabel(khetId, nextLabel) {
-    const khet = khetController.getKhet(khetId);
-    if (!khet) return;
-    const label = normalizeKhetLabel(nextLabel) || displayKhetLabel(khet);
-    khet.label = label;
-    khet.name = label;
-    await persistSceneOrganization();
-    refreshHud();
-    refreshEditorChrome();
-}
-
-async function applyKhetFolder(khetId, folderId) {
-    const khet = khetController.getKhet(khetId);
-    if (!khet) return;
-    assignItemFolder(khet, folderId, currentOutlinerFolders());
-    await persistSceneOrganization();
-    refreshHud();
-    refreshEditorChrome();
-}
-
-async function createOutlinerFolder() {
-    const parentId = getSelectedOutlinerFolderId();
-    const name = await showPromptDialog({
-        title: parentId ? 'New subfolder' : 'New folder',
-        message: parentId ? 'Name this subfolder.' : 'Name this folder.',
-        defaultValue: uniqueFolderName(currentOutlinerFolders(), 'Folder', parentId),
-        confirmLabel: 'Create',
-    });
-    if (name == null) return;
-    const created = createFolder(currentOutlinerFolders(), { name, parentId });
-    if (!created.ok) return;
-    setCachedOutlinerFolders(created.folders);
-    await persistSceneOrganization();
-    refreshEditorChrome();
-}
-
-async function renameSelectedOutlinerFolder() {
-    const folderId = getSelectedOutlinerFolderId();
-    const folder = currentOutlinerFolders().find((entry) => entry.folderId === folderId);
-    if (!folder) return;
-    const name = await showPromptDialog({
-        title: 'Rename folder',
-        message: 'Choose a new folder name.',
-        defaultValue: folder.name,
-        confirmLabel: 'Rename',
-    });
-    if (name == null) return;
-    await renameOutlinerFolder(folderId, name);
-}
-
-async function renameOutlinerFolder(folderId, name) {
-    const renamed = renameFolder(currentOutlinerFolders(), folderId, name);
-    if (!renamed.ok) return;
-    setCachedOutlinerFolders(renamed.folders);
-    await persistSceneOrganization();
-    refreshEditorChrome();
-}
-
-async function deleteSelectedOutlinerFolder() {
-    const folderId = getSelectedOutlinerFolderId();
-    const folder = currentOutlinerFolders().find((entry) => entry.folderId === folderId);
-    if (!folder) return;
-    const confirmed = await showConfirmDialog({
-        title: 'Delete folder',
-        message: `Delete “${folder.name}”? Objects and subfolders inside it will move up. Scene objects stay in the world.`,
-        confirmLabel: 'Delete folder',
-        danger: true,
-    });
-    if (!confirmed) return;
-    const result = deleteFolderSafely(currentOutlinerFolders(), folderId, khetController.khets);
-    if (!result.ok) return;
-    setCachedOutlinerFolders(result.folders);
-    for (const khet of result.khets) {
-        if (khet?.khetId && khetController.khets[khet.khetId]) {
-            khetController.khets[khet.khetId].folderId = khet.folderId || '';
-        }
-    }
-    await persistSceneOrganization();
-    refreshHud();
-    refreshEditorChrome();
-}
-
-async function renameSelectedKhetFromOutliner() {
-    if (!editor.selectedKhetId) return;
-    const khet = khetController.getKhet(editor.selectedKhetId);
-    if (!khet) return;
-    const name = await showPromptDialog({
-        title: 'Rename object',
-        message: 'Choose a custom label for this object.',
-        defaultValue: displayKhetLabel(khet),
-        confirmLabel: 'Rename',
-    });
-    if (name == null) return;
-    await applyKhetLabel(khet.khetId, name);
-}
-
-function setScreenInspectorVisible(visible) {
-    const panel = document.getElementById('scene-editor-screen');
-    if (!panel) return;
-    panel.dataset.available = visible ? '1' : '0';
-    const propertiesTab = document.querySelector('#scene-editor-right-tabs [data-right-tab="properties"]');
-    const tabActive = !propertiesTab || propertiesTab.classList.contains('is-active');
-    const show = Boolean(visible) && tabActive;
-    panel.classList.toggle('hidden', !show);
-    panel.style.display = show ? 'grid' : 'none';
-    if (visible) {
-        import('./chrome.js').then(({ setEditorRightTab }) => setEditorRightTab('properties')).catch(() => {});
-    }
-}
-
-function writeScreenInspector(screen) {
-    if (!screen) {
-        setScreenInspectorVisible(false);
-        return;
-    }
-    setScreenInspectorVisible(true);
-    const set = (id, value) => {
-        const el = document.getElementById(id);
-        if (el) el.value = value;
-    };
-    const check = (id, value) => {
-        const el = document.getElementById(id);
-        if (el) el.checked = Boolean(value);
-    };
-    set('scene-editor-screen-url', screen.definition.url || '');
-    set('scene-editor-screen-title', screen.definition.title || '');
-    set('scene-editor-screen-mode', screen.definition.mode || 'auto');
-    set('scene-editor-screen-aspect', screen.definition.aspect || '16:9');
-    check('scene-editor-screen-muted', screen.definition.muted);
-    check('scene-editor-screen-loop', screen.definition.loop);
-    check('scene-editor-screen-interactive', screen.definition.interactive);
-}
-
-async function applyScreenInspector() {
-    if (!editor.selectedScreenId) return;
-    const urlValue = document.getElementById('scene-editor-screen-url')?.value || '';
-    const checked = validateScreenUrl(urlValue);
-    const status = document.getElementById('scene-editor-status');
-    if (!checked.ok) {
-        if (status) status.textContent = checked.error;
-        return;
-    }
-    const before = screenRuntime.snapshot(editor.selectedScreenId);
-    screenRuntime.manager?.updateScreen(editor.selectedScreenId, {
-        url: checked.url,
-        title: document.getElementById('scene-editor-screen-title')?.value || '',
-        mode: document.getElementById('scene-editor-screen-mode')?.value || 'auto',
-        aspect: document.getElementById('scene-editor-screen-aspect')?.value || '16:9',
-        muted: Boolean(document.getElementById('scene-editor-screen-muted')?.checked),
-        loop: Boolean(document.getElementById('scene-editor-screen-loop')?.checked),
-        interactive: Boolean(document.getElementById('scene-editor-screen-interactive')?.checked),
-    });
-    const after = screenRuntime.snapshot(editor.selectedScreenId);
-    if (before && after) {
-        editorHistory.push({ type: 'screen-props', screenId: editor.selectedScreenId, before, after });
-        updateHistoryButtons();
-    }
-    await screenRuntime.persist();
-    editor.dirty = true;
-    refreshHud();
-}
-
 function currentEditorSelection() {
     return {
         selectedKhetId: editor.selectedKhetId,
@@ -609,7 +458,6 @@ function refreshHud() {
         writeScreenInspector(null);
         writeObjectInspector(null);
         hideMaterialInspector();
-        writeBehaviorInspector(null);
         writeInteractionInspector(null);
         writePortalInspector(null);
         refreshEditorChrome();
@@ -625,7 +473,6 @@ function refreshHud() {
         label.textContent = `${friendly} · ${shortId}`;
     }
     writeHudPose(meshToKhetPose(editor.selectedMesh));
-    writeBehaviorInspector(editor.selectedKhetId);
     writeInteractionInspector(editor.selectedKhetId);
     refreshEditorChrome();
     const hosted = findHostedPortal(portalRuntime.manager?.definitions?.() || [], editor.selectedKhetId);
@@ -859,176 +706,6 @@ function recordTransform(khetId, before, after) {
     updateHistoryButtons();
 }
 
-function updateHistoryButtons() {
-    const undoBtn = document.getElementById('scene-editor-undo');
-    const redoBtn = document.getElementById('scene-editor-redo');
-    if (undoBtn) undoBtn.disabled = !editorHistory.canUndo();
-    if (redoBtn) redoBtn.disabled = !editorHistory.canRedo();
-}
-
-async function applyMaterialCommand(khetId, snapshot) {
-    const mesh = findMeshByKhetId(khetId);
-    const khet = khetController.getKhet(khetId);
-    if (!mesh || !khet || !snapshot) return;
-    assignMaterialToKhet(khet, snapshot.config, snapshot.albedo);
-    await applyMaterialConfig(mesh, snapshot.config || defaultMaterialConfig(), {
-        albedoBytes: snapshot.albedo,
-        originalSize: khet.originalSize,
-        scale: [mesh.scale.x, mesh.scale.y, mesh.scale.z],
-    });
-    if (editor.selectedKhetId === khetId) writeMaterialHud(snapshot.config, snapshot.albedo);
-    await persistMaterialEdit(khet);
-}
-
-async function applyHistoryCommand(command, direction) {
-    if (!command) return;
-    if (command.type === 'group') {
-        const steps = direction === 'undo' ? [...command.commands].reverse() : command.commands;
-        for (const step of steps) await applyHistoryCommand(step, direction);
-        return;
-    }
-    if (command.type === 'transform') {
-        applyPoseToKhet(command.khetId, direction === 'undo' ? command.before : command.after);
-        return;
-    }
-    if (command.type === 'material') {
-        await applyMaterialCommand(command.khetId, direction === 'undo' ? command.before : command.after);
-        return;
-    }
-    if (command.type === 'spawn') {
-        const { removeSpawnedKhets, restoreSpawnedKhets } = await import('../library/starter/spawnRoom.js');
-        if (direction === 'undo') {
-            await removeSpawnedKhets(command.khetIds || []);
-            for (const khetId of command.khetIds || []) {
-                worldController.unloadKhet(khetId, viewerState.scene, viewerState.world);
-            }
-            for (const light of command.lights || []) {
-                worldLightRuntime.manager?.removeLight(light.lightId);
-            }
-            if (command.lights?.length) await worldLightRuntime.persist();
-        } else {
-            await restoreSpawnedKhets(command.snapshots || []);
-            for (const light of command.lights || []) {
-                worldLightRuntime.manager?.addLight(light);
-            }
-            if (command.lights?.length) await worldLightRuntime.persist();
-        }
-        await refreshLoadedWorld();
-        return;
-    }
-    const side = direction === 'undo' ? 'before' : 'after';
-    if (command.type === 'screen-transform' || command.type === 'screen-props') {
-        const pose = command[side];
-        screenRuntime.manager?.updateScreen(command.screenId, pose);
-        const screen = screenRuntime.manager?.getScreen(command.screenId);
-        if (screen) selectScreen(screen.group);
-        await screenRuntime.persist();
-        return;
-    }
-    if (command.type === 'screen-add') {
-        if (direction === 'undo') {
-            screenRuntime.manager?.removeScreen(command.screen.id);
-            clearSelection();
-        } else {
-            const screen = screenRuntime.manager?.addScreen(command.screen);
-            if (screen) selectScreen(screen.group);
-        }
-        await screenRuntime.persist();
-        refreshEditorChrome();
-        return;
-    }
-    if (command.type === 'portal') {
-        const next = direction === 'undo' ? command.before : command.after;
-        const portal = portalRuntime.manager?.getPortal(command.portalId);
-        portal?.setDefinition(next);
-        writePortalInspector(portal);
-        await portalRuntime.commitPortals();
-        return;
-    }
-    if (command.type === 'behavior') {
-        const next = direction === 'undo' ? command.before : command.after;
-        const { behaviorRuntime, persistBehaviors } = await import('../runtime/behaviors.js');
-        behaviorRuntime.setBehavior(next);
-        writeBehaviorInspector(command.khetId);
-        writeInteractionInspector(command.khetId);
-        await persistBehaviors();
-        const { persistInteractions } = await import('../runtime/interactions.js');
-        await persistInteractions();
-        return;
-    }
-    if (command.type === 'atmosphere') {
-        const env = direction === 'undo' ? command.before : command.after;
-        await persistEditorAtmosphere(env);
-        writeEnvironmentForm(EDITOR_ENV_IDS, env);
-        return;
-    }
-    if (command.type === 'light-add') {
-        if (direction === 'undo') {
-            worldLightRuntime.manager?.removeLight(command.light.lightId);
-            clearSelection();
-        } else {
-            const light = worldLightRuntime.manager?.addLight(command.light);
-            if (light?.group) selectLight(light.group);
-        }
-        await worldLightRuntime.persist();
-        refreshEditorChrome();
-        return;
-    }
-    if (command.type === 'light-update' || command.type === 'light-transform') {
-        const light = worldLightRuntime.manager?.updateLight(command.lightId, direction === 'undo' ? command.before : command.after);
-        if (light?.group) selectLight(light.group);
-        await worldLightRuntime.persist();
-        return;
-    }
-    if (command.type === 'light-delete') {
-        if (direction === 'undo') {
-            const light = worldLightRuntime.manager?.addLight(command.light);
-            if (light?.group) selectLight(light.group);
-        } else {
-            worldLightRuntime.manager?.removeLight(command.light.lightId);
-            clearSelection();
-        }
-        await worldLightRuntime.persist();
-        refreshEditorChrome();
-        return;
-    }
-    if (command.type === 'screen-delete') {
-        if (direction === 'undo') {
-            const screen = screenRuntime.manager?.addScreen(command.screen);
-            if (screen) selectScreen(screen.group);
-        } else {
-            screenRuntime.manager?.removeScreen(command.screen.id);
-            clearSelection();
-        }
-        await screenRuntime.persist();
-        refreshEditorChrome();
-    }
-}
-
-async function undoEdit() {
-    const command = editorHistory.undo();
-    if (!command) {
-        updateHistoryButtons();
-        return;
-    }
-    editor.applyingHistory = true;
-    await applyHistoryCommand(command, 'undo');
-    editor.applyingHistory = false;
-    updateHistoryButtons();
-}
-
-async function redoEdit() {
-    const command = editorHistory.redo();
-    if (!command) {
-        updateHistoryButtons();
-        return;
-    }
-    editor.applyingHistory = true;
-    await applyHistoryCommand(command, 'redo');
-    editor.applyingHistory = false;
-    updateHistoryButtons();
-}
-
 function refreshEditorChrome() {
     renderOutliner({
         selectedKhetId: editor.selectedKhetId,
@@ -1085,143 +762,6 @@ function syncSelectedCollider() {
     if (loaded) loaded.body = editor.selectedMesh.userData.body;
 }
 
-function persistSelectedScreenPose() {
-    if (!editor.selectedScreenId || !editor.selectedMesh) return;
-    screenRuntime.manager?.updateScreenPose(editor.selectedScreenId, {
-        position: [
-            editor.selectedMesh.position.x,
-            editor.selectedMesh.position.y,
-            editor.selectedMesh.position.z,
-        ],
-        rotation: [
-            editor.selectedMesh.rotation.x,
-            editor.selectedMesh.rotation.y,
-            editor.selectedMesh.rotation.z,
-        ],
-        scale: [
-            editor.selectedMesh.scale.x,
-            editor.selectedMesh.scale.y,
-            editor.selectedMesh.scale.z,
-        ],
-    });
-}
-
-function onTransformMouseDown() {
-    if (editor.selectedScreenId && editor.selectedMesh) {
-        editor.dragBefore = screenRuntime.snapshot(editor.selectedScreenId);
-        return;
-    }
-    if (editor.selectedPortalId && editor.selectedMesh) {
-        editor.dragBefore = {
-            position: [
-                editor.selectedMesh.position.x,
-                editor.selectedMesh.position.y,
-                editor.selectedMesh.position.z,
-            ],
-            rotation: [
-                editor.selectedMesh.rotation.x,
-                editor.selectedMesh.rotation.y,
-                editor.selectedMesh.rotation.z,
-            ],
-            scale: [1, 1, 1],
-        };
-        return;
-    }
-    if (editor.selectedLightId) {
-        editor.dragBefore = worldLightRuntime.snapshot(editor.selectedLightId);
-        return;
-    }
-    if (editor.selectedMesh) editor.dragBefore = clonePose(meshToKhetPose(editor.selectedMesh));
-}
-
-function persistSelectedPortalPose() {
-    if (!editor.selectedPortalId || !editor.selectedMesh) return;
-    portalRuntime.manager?.updatePortalPose(editor.selectedPortalId, {
-        position: [
-            editor.selectedMesh.position.x,
-            editor.selectedMesh.position.y,
-            editor.selectedMesh.position.z,
-        ],
-        rotation: [
-            editor.selectedMesh.rotation.x,
-            editor.selectedMesh.rotation.y,
-            editor.selectedMesh.rotation.z,
-        ],
-    });
-}
-
-function onDraggingChanged(event) {
-    if (editor.orbit) editor.orbit.enabled = !event.value;
-    if (!event.value) {
-        if (editor.selectedPortalId) {
-            persistSelectedPortalPose();
-            editor.dirty = true;
-            editor.dragBefore = null;
-            refreshHud();
-            return;
-        }
-        if (editor.selectedLightId) {
-            persistSelectedLightPose();
-            editor.dirty = true;
-            editor.dragBefore = null;
-            refreshHud();
-            return;
-        }
-        if (editor.selectedScreenId) {
-            persistSelectedScreenPose();
-            const after = screenRuntime.snapshot(editor.selectedScreenId);
-            if (editor.dragBefore && after) {
-                editorHistory.push({
-                    type: 'screen-transform',
-                    screenId: editor.selectedScreenId,
-                    before: editor.dragBefore,
-                    after,
-                });
-            }
-            screenRuntime.persist();
-            editor.dirty = true;
-            editor.dragBefore = null;
-            refreshHud();
-            return;
-        }
-        syncSelectedCollider();
-        refreshMaterialUv(editor.selectedMesh, khetController.getKhet(editor.selectedKhetId));
-        editor.dirty = true;
-        if (editor.selectedMesh && editor.dragBefore) {
-            recordTransform(editor.selectedKhetId, editor.dragBefore, meshToKhetPose(editor.selectedMesh));
-        }
-        editor.dragBefore = null;
-        refreshHud();
-    }
-}
-
-function onObjectChange() {
-    if (editor.boxHelper) editor.boxHelper.update();
-    if (editor.selectedPortalId && editor.selectedMesh) {
-        writeHudPose({
-            position: [
-                editor.selectedMesh.position.x,
-                editor.selectedMesh.position.y,
-                editor.selectedMesh.position.z,
-            ],
-            rotation: [
-                editor.selectedMesh.rotation.x,
-                editor.selectedMesh.rotation.y,
-                editor.selectedMesh.rotation.z,
-            ],
-            scale: [1, 1, 1],
-        });
-        return;
-    }
-    if (editor.selectedScreenId && editor.selectedMesh) {
-        writeHudPose(screenPose({ group: editor.selectedMesh }));
-        return;
-    }
-    if (editor.selectedMesh) {
-        writeHudPose(meshToKhetPose(editor.selectedMesh));
-        refreshMaterialUv(editor.selectedMesh, khetController.getKhet(editor.selectedKhetId));
-    }
-}
 
 function ensureControls() {
     if (!viewerState.camera || !viewerState.renderer) return;
@@ -1412,7 +952,7 @@ async function persistMaterialEdit(khet) {
         }
     }
     try {
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         if (online.isHosting) online.send('khet-material', peerMaterialPayload(khet));
     } catch (error) {
         log.debug('Peer material broadcast skipped:', error);
@@ -1469,7 +1009,16 @@ function onHudInput() {
         const pose = readHudPose();
         editor.selectedMesh.position.set(...pose.position);
         editor.selectedMesh.rotation.set(...pose.rotation);
-        persistSelectedPortalPose();
+        commitSelectedPortalPose();
+        editor.dirty = true;
+        if (editor.boxHelper) editor.boxHelper.update();
+        return;
+    }
+    if (editor.selectedLightId && editor.selectedMesh) {
+        const pose = readHudPose();
+        editor.selectedMesh.position.set(...pose.position);
+        editor.selectedMesh.rotation.set(...pose.rotation);
+        persistSelectedLightPose();
         editor.dirty = true;
         if (editor.boxHelper) editor.boxHelper.update();
         return;
@@ -1553,6 +1102,20 @@ async function resetSelectedRotation() {
     return commitAlignedPose(pose, 'Reset rotation');
 }
 
+async function applyMaterialCommand(khetId, snapshot) {
+    const mesh = findMeshByKhetId(khetId);
+    const khet = khetController.getKhet(khetId);
+    if (!mesh || !khet || !snapshot) return;
+    assignMaterialToKhet(khet, snapshot.config, snapshot.albedo);
+    await applyMaterialConfig(mesh, snapshot.config || defaultMaterialConfig(), {
+        albedoBytes: snapshot.albedo,
+        originalSize: khet.originalSize,
+        scale: [mesh.scale.x, mesh.scale.y, mesh.scale.z],
+    });
+    if (editor.selectedKhetId === khetId) writeMaterialHud(snapshot.config, snapshot.albedo);
+    await persistMaterialEdit(khet);
+}
+
 async function applyCopiedMaterialToSimilar() {
     const copied = peekMaterialClipboard();
     const source = editor.selectedKhetId ? khetController.getKhet(editor.selectedKhetId) : null;
@@ -1593,8 +1156,14 @@ async function persistSelected() {
         return true;
     }
     if (editor.selectedPortalId) {
-        persistSelectedPortalPose();
-        portalRuntime.manager?.persist();
+        await commitSelectedPortalPose();
+        const status = document.getElementById('scene-editor-status');
+        if (status) status.textContent = 'Saved';
+        editor.dirty = false;
+        return true;
+    }
+    if (editor.selectedLightId) {
+        persistSelectedLightPose();
         const status = document.getElementById('scene-editor-status');
         if (status) status.textContent = 'Saved';
         editor.dirty = false;
@@ -1677,7 +1246,7 @@ async function ensureWorldLoaded() {
     const atmosphere = await loadAtmosphereForNode({
         nodeType: nodeSettings.nodeType,
         getActor: async () => {
-            const { getUserNodeActor } = await import('../nodeManager.js');
+            const { getUserNodeActor } = await import('../nodes/nodeManager.js');
             return getUserNodeActor();
         },
     });
@@ -1736,17 +1305,6 @@ async function refreshLoadedWorld() {
     refreshEditorChrome();
 }
 
-function cameraFrontPose() {
-    const camera = viewerState.camera;
-    const direction = new THREE.Vector3();
-    camera.getWorldDirection(direction);
-    const point = camera.position.clone().add(direction.multiplyScalar(4));
-    return {
-        position: [point.x, Math.max(0, point.y - 1.2), point.z],
-        rotation: [0, 0, 0],
-        scale: [1, 1, 1],
-    };
-}
 
 function toggleGrid() {
     editor.gridVisible = !editor.gridVisible;
@@ -1792,601 +1350,12 @@ async function duplicateSelected() {
     if (mesh) selectMesh(mesh);
 }
 
-async function addDemoReplicant() {
-    const spawned = replicantRuntime.spawnDemo();
-    const status = document.getElementById('scene-editor-status');
-    if (status) status.textContent = `Spawned ${spawned.name}`;
-    refreshEditorChrome();
-}
 
-function writeBehaviorInspector(khetId) {
-    const empty = document.getElementById('scene-editor-behavior-empty');
-    const form = document.getElementById('scene-editor-behavior-form');
-    if (!form) return;
-    const show = Boolean(khetId);
-    if (empty) empty.classList.toggle('hidden', show);
-    form.classList.toggle('hidden', !show);
-    form.style.display = show ? 'grid' : 'none';
-    if (!show) return;
-    import('../runtime/behaviors.js').then(({ behaviorRuntime }) => {
-        const behavior = behaviorRuntime.get(khetId);
-        const set = (id, value) => {
-            const el = document.getElementById(id);
-            if (el) el.value = value;
-        };
-        set('scene-editor-behavior-type', behavior.type);
-        set('scene-editor-behavior-door-motion', behavior.doorMotion);
-        set('scene-editor-behavior-autoclose', behavior.autoCloseMs);
-        set('scene-editor-behavior-light-ids', behavior.lightIds.join(', '));
-        set('scene-editor-behavior-light-group', behavior.lightGroup);
-        set('scene-editor-behavior-seat-height', behavior.seatHeight);
-        set('scene-editor-behavior-seat-facing', behavior.seatFacing);
-        set('scene-editor-behavior-tp-x', behavior.targetPosition[0]);
-        set('scene-editor-behavior-tp-y', behavior.targetPosition[1]);
-        set('scene-editor-behavior-tp-z', behavior.targetPosition[2]);
-        set('scene-editor-behavior-tp-yaw', behavior.targetRotation[1] * 180 / Math.PI);
-        set('scene-editor-behavior-trigger', behavior.trigger);
-        set('scene-editor-behavior-title', behavior.title);
-        set('scene-editor-behavior-text', behavior.text);
-        document.querySelectorAll('[data-behavior-fields]').forEach((section) => {
-            section.style.display = section.dataset.behaviorFields === behavior.type ? 'grid' : 'none';
-        });
-    }).catch(() => {});
-}
 
-async function applyBehaviorInspector() {
-    if (!editor.selectedKhetId) return;
-    const { behaviorRuntime, persistBehaviors } = await import('../runtime/behaviors.js');
-    const before = behaviorRuntime.get(editor.selectedKhetId);
-    const read = (id, fallback = '') => document.getElementById(id)?.value ?? fallback;
-    const yawDeg = Number(read('scene-editor-behavior-tp-yaw', 0));
-    const after = behaviorRuntime.setBehavior({
-        khetId: editor.selectedKhetId,
-        type: read('scene-editor-behavior-type', 'none'),
-        doorMotion: read('scene-editor-behavior-door-motion', 'swing'),
-        autoCloseMs: read('scene-editor-behavior-autoclose', 0),
-        lightIds: read('scene-editor-behavior-light-ids', ''),
-        lightGroup: read('scene-editor-behavior-light-group', ''),
-        seatHeight: read('scene-editor-behavior-seat-height', 0.45),
-        seatFacing: read('scene-editor-behavior-seat-facing', 0),
-        targetPosition: [
-            read('scene-editor-behavior-tp-x', 0),
-            read('scene-editor-behavior-tp-y', 0),
-            read('scene-editor-behavior-tp-z', 2),
-        ],
-        targetRotation: [0, (Number.isFinite(yawDeg) ? yawDeg : 0) * Math.PI / 180, 0],
-        trigger: read('scene-editor-behavior-trigger', 'click'),
-        title: read('scene-editor-behavior-title', ''),
-        text: read('scene-editor-behavior-text', ''),
-    });
-    writeBehaviorInspector(editor.selectedKhetId);
-    if (!editor.applyingHistory && after) {
-        editorHistory.push({ type: 'behavior', khetId: editor.selectedKhetId, before, after });
-        updateHistoryButtons();
-    }
-    await persistBehaviors();
-    const { interactionRuntime, persistInteractions } = await import('../runtime/interactions.js');
-    if (after) interactionRuntime.applyBehaviorBridge(after);
-    await persistInteractions();
-}
 
-function setPortalInspectorRowVisible(id, visible) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.style.display = visible ? '' : 'none';
-}
 
-function fillSelectOptions(select, options, selectedValue) {
-    if (!select) return;
-    const current = selectedValue ?? select.value;
-    select.replaceChildren();
-    for (const option of options) {
-        const el = document.createElement('option');
-        el.value = option.value;
-        el.textContent = option.label;
-        select.appendChild(el);
-    }
-    const hasCurrent = options.some((option) => option.value === current);
-    select.value = hasCurrent ? current : (options[0]?.value ?? '');
-}
 
-function applyPortalDefinitionsToManager(manager, definitions) {
-    if (!manager) return;
-    const next = new Map((definitions || []).map((item) => [item.id, item]));
-    for (const id of [...manager.portals.keys()]) {
-        if (!next.has(id)) manager.removePortal(id, { persist: false });
-    }
-    for (const def of next.values()) {
-        const existing = manager.getPortal(def.id);
-        if (existing) existing.setDefinition(def);
-        else manager.addPortal(def, { persist: false });
-    }
-}
 
-function snapshotPortalDefinitions(manager) {
-    return (manager?.definitions?.() || []).map((item) => ({ ...item }));
-}
-
-function inspectorPortal() {
-    if (editor.selectedPortalId) return portalRuntime.manager?.getPortal(editor.selectedPortalId) || null;
-    const hosted = findHostedPortal(portalRuntime.manager?.definitions?.() || [], editor.selectedKhetId);
-    return hosted ? portalRuntime.manager?.getPortal(hosted.id) || null : null;
-}
-
-async function fillLinkedPortalSelect(portal) {
-    const select = document.getElementById('scene-editor-portal-linked');
-    const def = portal?.definition || portal;
-    const options = [
-        { value: '', label: '(None)' },
-        ...otherWorldPortals(portalRuntime.manager?.definitions?.() || [], def?.id).map((item) => ({
-            value: item.id,
-            label: portalOptionLabel(item),
-        })),
-    ];
-    fillSelectOptions(select, options, def?.linkedPortalId || '');
-}
-
-async function fillExitPortalSelect(portal) {
-    const select = document.getElementById('scene-editor-portal-exit');
-    const manualRow = document.getElementById('scene-editor-portal-exit-manual-row');
-    const status = document.getElementById('scene-editor-portal-exit-status');
-    const def = portal?.definition || portal;
-    const targetNodeId = document.getElementById('scene-editor-portal-node')?.value || def?.targetNodeId || '';
-    const selected = def?.targetPortalId || EXIT_PORTAL_DEFAULT;
-    const baseOptions = [
-        { value: EXIT_PORTAL_DEFAULT, label: 'Default spawn' },
-        { value: EXIT_PORTAL_MANUAL, label: 'Enter portal id…' },
-    ];
-    if (!targetNodeId) {
-        fillSelectOptions(select, baseOptions, selected && selected !== EXIT_PORTAL_MANUAL ? EXIT_PORTAL_MANUAL : selected);
-        if (manualRow) manualRow.style.display = selected ? '' : 'none';
-        const manual = document.getElementById('scene-editor-portal-exit-manual');
-        if (manual && selected) manual.value = selected;
-        if (status) {
-            status.hidden = false;
-            status.textContent = 'Set a destination node to list its portals.';
-        }
-        return;
-    }
-
-    const { nodeSettings } = await import('../runtime/nodeState.js');
-    const { online } = await import('../peermesh.js');
-    const { loadTreehousePortals } = await import('../storage/treehouseStore.js');
-    const { queryUserNodePortals } = await import('../nodeManager.js');
-    const result = await queryDestinationPortals(targetNodeId, {
-        currentNodeId: nodeSettings.nodeId,
-        currentPortals: portalRuntime.manager?.definitions?.() || [],
-        peerPortals: online.portals || [],
-        loadLocalTreehouse: () => loadTreehousePortals(),
-        getActorForNode: async (canisterId) => ({
-            getPortals: async () => queryUserNodePortals(canisterId),
-        }),
-    });
-
-    const remoteOptions = (result.portals || []).map((item) => ({
-        value: item.id,
-        label: portalOptionLabel(item),
-    }));
-    const known = new Set(remoteOptions.map((item) => item.value));
-    const options = [...baseOptions.slice(0, 1), ...remoteOptions, baseOptions[1]];
-    let nextValue = selected || EXIT_PORTAL_DEFAULT;
-    if (selected && !known.has(selected)) nextValue = EXIT_PORTAL_MANUAL;
-    fillSelectOptions(select, options, nextValue);
-    const manual = document.getElementById('scene-editor-portal-exit-manual');
-    if (manual) manual.value = selected && !known.has(selected) ? selected : (manual.value || '');
-    if (manualRow) manualRow.style.display = nextValue === EXIT_PORTAL_MANUAL || !result.ok ? '' : 'none';
-    if (status) {
-        status.hidden = Boolean(result.ok);
-        status.textContent = result.ok
-            ? ''
-            : (result.error || 'Destination portals could not be listed. Enter a portal id if you know it.');
-    }
-}
-
-function writePortalInspector(portal, { khetId = null } = {}) {
-    const panel = document.getElementById('scene-editor-portal-inspector');
-    if (!panel) return;
-    const hosted = khetId ? findHostedPortal(portalRuntime.manager?.definitions?.() || [], khetId) : null;
-    const activePortal = portal || (hosted ? portalRuntime.manager?.getPortal(hosted.id) : null);
-    const propertiesTab = document.querySelector('#scene-editor-right-tabs [data-right-tab="properties"]');
-    const transformTab = document.querySelector('#scene-editor-right-tabs [data-right-tab="transform"]');
-    const tabOk = !propertiesTab
-        || propertiesTab.classList.contains('is-active')
-        || transformTab?.classList.contains('is-active');
-    const show = Boolean(activePortal || khetId) && tabOk;
-    panel.classList.toggle('hidden', !show);
-    panel.style.display = show ? 'grid' : 'none';
-    const fromObject = document.getElementById('scene-editor-portal-from-object');
-    const removeBtn = document.getElementById('scene-editor-portal-remove');
-    if (fromObject) {
-        fromObject.style.display = khetId ? 'inline-flex' : 'none';
-        fromObject.textContent = activePortal && khetId ? 'Edit Portal Door' : 'Use as Portal Door';
-    }
-    if (removeBtn) {
-        removeBtn.style.display = activePortal ? 'inline-flex' : 'none';
-        removeBtn.textContent = khetId || activePortal?.definition?.hostKhetId ? 'Remove Portal Door' : 'Remove Portal';
-    }
-    panel.querySelectorAll('label, #scene-editor-portal-directory, .scene-panel-title').forEach((el) => {
-        if (el.id === 'scene-editor-portal-from-object') return;
-        el.style.display = activePortal ? '' : 'none';
-    });
-    if (!show || !activePortal) return;
-    const def = activePortal.definition || activePortal;
-    const set = (id, value) => {
-        const el = document.getElementById(id);
-        if (el) el.value = value;
-    };
-    const uiLink = document.getElementById('scene-editor-portal-link')?.value;
-    const mode = def.linkedPortalId
-        ? 'same-world'
-        : (uiLink === 'same-world' && !def.targetNodeId ? 'same-world' : 'cross-node');
-    set('scene-editor-portal-link', mode);
-    set('scene-editor-portal-mode', def.destinationMode || 'fixed');
-    set('scene-editor-portal-node', def.targetNodeId || '');
-    set('scene-editor-portal-label', def.destinationLabel || '');
-    set('scene-editor-portal-open', def.openRange);
-    set('scene-editor-portal-close', def.closeRange);
-    set('scene-editor-portal-window-width', def.windowWidth ?? def.width ?? 1.2);
-    set('scene-editor-portal-window-height', def.windowHeight ?? def.height ?? 2.2);
-    set('scene-editor-portal-window-x', def.windowOffset?.[0] ?? 0);
-    set('scene-editor-portal-window-y', def.windowOffset?.[1] ?? 0);
-    set('scene-editor-portal-window-z', def.windowOffset?.[2] ?? 0);
-    setPortalInspectorRowVisible('scene-editor-portal-linked-row', mode === 'same-world');
-    setPortalInspectorRowVisible('scene-editor-portal-exit-row', mode === 'cross-node');
-    setPortalInspectorRowVisible('scene-editor-portal-exit-manual-row', false);
-    const nodeLabel = document.getElementById('scene-editor-portal-node')?.closest('label');
-    if (nodeLabel) nodeLabel.style.display = mode === 'cross-node' ? '' : 'none';
-    if (mode === 'same-world') fillLinkedPortalSelect(activePortal);
-    else fillExitPortalSelect(activePortal);
-}
-
-async function applyPortalInspector({ preview = false } = {}) {
-    const manager = portalRuntime.manager;
-    const portal = inspectorPortal();
-    if (!portal) return;
-    const beforeList = snapshotPortalDefinitions(manager);
-    const before = { ...portal.definition };
-    const read = (id) => document.getElementById(id)?.value;
-    const link = read('scene-editor-portal-link');
-    portal.setDefinition({
-        destinationMode: read('scene-editor-portal-mode') || 'fixed',
-        destinationLabel: read('scene-editor-portal-label') || 'Destination',
-        openRange: Number(read('scene-editor-portal-open')) || 8,
-        closeRange: Number(read('scene-editor-portal-close')) || 10,
-        windowWidth: Number(read('scene-editor-portal-window-width')) || 1.2,
-        windowHeight: Number(read('scene-editor-portal-window-height')) || 2.2,
-        width: Number(read('scene-editor-portal-window-width')) || 1.2,
-        height: Number(read('scene-editor-portal-window-height')) || 2.2,
-        windowOffset: [
-            Number(read('scene-editor-portal-window-x')) || 0,
-            Number(read('scene-editor-portal-window-y')) || 0,
-            Number(read('scene-editor-portal-window-z')) || 0,
-        ],
-    });
-    if (link === 'same-world') {
-        const partnerId = read('scene-editor-portal-linked') || null;
-        applyPortalDefinitionsToManager(manager, applySameWorldLink(manager.definitions(), portal.id, partnerId));
-    } else {
-        const exitSelect = read('scene-editor-portal-exit');
-        const manualId = (read('scene-editor-portal-exit-manual') || '').trim();
-        const targetPortalId = exitSelect === EXIT_PORTAL_MANUAL ? (manualId || null) : (exitSelect || null);
-        applyPortalDefinitionsToManager(manager, applyCrossNodeLink(manager.definitions(), portal.id, {
-            targetNodeId: read('scene-editor-portal-node') || null,
-            targetPortalId,
-        }));
-    }
-    const afterPortal = manager.getPortal(portal.id);
-    const after = { ...(afterPortal?.definition || portal.definition) };
-    if (preview) return;
-    if (!editor.applyingHistory) {
-        const afterList = snapshotPortalDefinitions(manager);
-        const commands = [];
-        const beforeById = new Map(beforeList.map((item) => [item.id, item]));
-        for (const item of afterList) {
-            const prev = beforeById.get(item.id);
-            if (!prev) continue;
-            if (JSON.stringify(prev) !== JSON.stringify(item)) {
-                commands.push({ type: 'portal', portalId: item.id, before: prev, after: item });
-            }
-        }
-        if (commands.length === 1) editorHistory.push(commands[0]);
-        else if (commands.length > 1) editorHistory.push({ type: 'group', label: 'Update portals', commands });
-        else editorHistory.push({ type: 'portal', portalId: portal.id, before, after });
-        updateHistoryButtons();
-    }
-    writePortalInspector(afterPortal || portal, { khetId: editor.selectedKhetId });
-    await portalRuntime.commitPortals();
-}
-
-async function configureSelectedAsPortal() {
-    if (!editor.selectedKhetId || !editor.selectedMesh) return;
-    await portalRuntime.ensureModules();
-    const manager = portalRuntime.ensure();
-    const existing = findHostedPortal(manager.definitions(), editor.selectedKhetId);
-    if (existing) {
-        const hosted = manager.getPortal(existing.id);
-        if (hosted?.group) selectPortal(hosted.group);
-        setEditorRightTab('properties');
-        writePortalInspector(hosted, { khetId: editor.selectedKhetId });
-        return;
-    }
-    const mesh = editor.selectedMesh;
-    const portal = manager.addPortal({
-        mode: 'door',
-        destinationMode: 'fixed',
-        hostKhetId: editor.selectedKhetId,
-        position: [mesh.position.x, mesh.position.y, mesh.position.z],
-        rotation: [mesh.rotation.x, mesh.rotation.y, mesh.rotation.z],
-        windowWidth: 1.2,
-        windowHeight: 2.2,
-        width: 1.2,
-        height: 2.2,
-        destinationLabel: 'Portal Door',
-    });
-    manager.setEditorPreview(true);
-    await portalRuntime.commitPortals();
-    selectPortal(portal.group);
-}
-
-async function removeSelectedPortal() {
-    const portalId = editor.selectedPortalId
-        || findHostedPortal(portalRuntime.manager?.definitions?.() || [], editor.selectedKhetId)?.id;
-    if (!portalId) return;
-    const confirmed = await showConfirmDialog({
-        title: 'Remove portal',
-        message: 'Remove this portal door from the world?',
-        confirmLabel: 'Remove',
-        danger: true,
-    });
-    if (!confirmed) return;
-    const manager = portalRuntime.manager;
-    applyPortalDefinitionsToManager(manager, removePortalDefinitions(manager?.definitions?.() || [], portalId));
-    if (editor.selectedPortalId === portalId && !editor.selectedKhetId) clearSelection();
-    else {
-        editor.selectedPortalId = null;
-        refreshHud();
-        refreshEditorChrome();
-    }
-    await portalRuntime.commitPortals();
-}
-
-function bindPortalInspector() {
-    for (const id of [
-        'scene-editor-portal-link',
-        'scene-editor-portal-mode',
-        'scene-editor-portal-node',
-        'scene-editor-portal-linked',
-        'scene-editor-portal-exit',
-        'scene-editor-portal-exit-manual',
-        'scene-editor-portal-label',
-        'scene-editor-portal-open',
-        'scene-editor-portal-close',
-        'scene-editor-portal-window-width',
-        'scene-editor-portal-window-height',
-        'scene-editor-portal-window-x',
-        'scene-editor-portal-window-y',
-        'scene-editor-portal-window-z',
-    ]) {
-        const el = document.getElementById(id);
-        if (!el || el.dataset.bound === '1') continue;
-        el.dataset.bound = '1';
-        el.addEventListener('change', () => { applyPortalInspector(); });
-        if (id.includes('window')) el.addEventListener('input', () => { applyPortalInspector({ preview: true }); });
-    }
-    const fromObject = document.getElementById('scene-editor-portal-from-object');
-    if (fromObject && fromObject.dataset.bound !== '1') {
-        fromObject.dataset.bound = '1';
-        fromObject.addEventListener('click', () => { configureSelectedAsPortal(); });
-    }
-    const removeBtn = document.getElementById('scene-editor-portal-remove');
-    if (removeBtn && removeBtn.dataset.bound !== '1') {
-        removeBtn.dataset.bound = '1';
-        removeBtn.addEventListener('click', () => { removeSelectedPortal(); });
-    }
-    const directory = document.getElementById('scene-editor-portal-directory');
-    if (directory && directory.dataset.bound !== '1') {
-        directory.dataset.bound = '1';
-        directory.addEventListener('click', async () => {
-            if (!inspectorPortal()) return;
-            const { openPortalDialer } = await import('../portals/dialer.js');
-            const entry = await openPortalDialer({ title: 'World Directory' });
-            if (!entry) return;
-            const node = document.getElementById('scene-editor-portal-node');
-            const label = document.getElementById('scene-editor-portal-label');
-            const link = document.getElementById('scene-editor-portal-link');
-            if (node) node.value = entry.id;
-            if (label) label.value = entry.name || entry.id;
-            if (link) link.value = 'cross-node';
-            applyPortalInspector();
-        });
-    }
-}
-
-function bindBehaviorInspector() {
-    const ids = [
-        'scene-editor-behavior-type',
-        'scene-editor-behavior-door-motion',
-        'scene-editor-behavior-autoclose',
-        'scene-editor-behavior-light-ids',
-        'scene-editor-behavior-light-group',
-        'scene-editor-behavior-seat-height',
-        'scene-editor-behavior-seat-facing',
-        'scene-editor-behavior-tp-x',
-        'scene-editor-behavior-tp-y',
-        'scene-editor-behavior-tp-z',
-        'scene-editor-behavior-tp-yaw',
-        'scene-editor-behavior-trigger',
-        'scene-editor-behavior-title',
-        'scene-editor-behavior-text',
-    ];
-    for (const id of ids) {
-        const el = document.getElementById(id);
-        if (!el || el.dataset.bound === '1') continue;
-        el.dataset.bound = '1';
-        el.addEventListener('change', () => { applyBehaviorInspector(); });
-    }
-}
-
-async function persistEditorAtmosphere(env) {
-    return persistAtmosphereForNode(env, {
-        nodeType: nodeSettings.nodeType,
-        canBuild: nodeSettings.canBuild,
-        getActor: async () => {
-            const { getUserNodeActor } = await import('../nodeManager.js');
-            return getUserNodeActor();
-        },
-    });
-}
-
-function writeLightInspector(light) {
-    const panel = document.getElementById('scene-editor-light-inspector');
-    if (!panel) return;
-    const propertiesTab = document.querySelector('#scene-editor-right-tabs [data-right-tab="properties"]');
-    const show = Boolean(light) && (!propertiesTab || propertiesTab.classList.contains('is-active'));
-    panel.classList.toggle('hidden', !show);
-    panel.style.display = show ? 'grid' : 'none';
-    if (!light) return;
-    const set = (id, value, prop = 'value') => {
-        const el = document.getElementById(id);
-        if (el) el[prop] = value;
-    };
-    set('scene-editor-light-color', light.color);
-    set('scene-editor-light-intensity', light.intensity);
-    set('scene-editor-light-distance', light.distance);
-    set('scene-editor-light-angle', light.angle);
-    set('scene-editor-light-penumbra', light.penumbra);
-    set('scene-editor-light-shadow', Boolean(light.castShadow), 'checked');
-    set('scene-editor-light-emissive', light.emissive);
-    set('scene-editor-light-group', light.group || '');
-    const spotOnly = light.kind === 'spot';
-    for (const id of ['scene-editor-light-angle', 'scene-editor-light-penumbra']) {
-        const el = document.getElementById(id);
-        if (!el) continue;
-        el.disabled = !spotOnly;
-        const label = el.closest('label');
-        if (label) label.style.display = spotOnly ? '' : 'none';
-    }
-}
-
-async function applyLightInspector() {
-    if (!editor.selectedLightId) return;
-    const before = worldLightRuntime.snapshot(editor.selectedLightId);
-    const read = (id, fallback) => document.getElementById(id)?.value ?? fallback;
-    worldLightRuntime.manager?.updateLight(editor.selectedLightId, {
-        color: read('scene-editor-light-color', before?.color),
-        intensity: read('scene-editor-light-intensity', before?.intensity),
-        distance: read('scene-editor-light-distance', before?.distance),
-        angle: read('scene-editor-light-angle', before?.angle),
-        penumbra: read('scene-editor-light-penumbra', before?.penumbra),
-        castShadow: Boolean(document.getElementById('scene-editor-light-shadow')?.checked),
-        emissive: read('scene-editor-light-emissive', before?.emissive),
-        group: read('scene-editor-light-group', before?.group || ''),
-    });
-    const after = worldLightRuntime.snapshot(editor.selectedLightId);
-    if (!editor.applyingHistory && before && after) {
-        editorHistory.push({ type: 'light-update', lightId: editor.selectedLightId, before, after });
-        updateHistoryButtons();
-    }
-    await worldLightRuntime.persist();
-}
-
-function persistSelectedLightPose() {
-    if (!editor.selectedLightId || !editor.selectedMesh) return;
-    const before = editor.dragBefore || worldLightRuntime.snapshot(editor.selectedLightId);
-    worldLightRuntime.manager?.updateLight(editor.selectedLightId, {
-        position: [
-            editor.selectedMesh.position.x,
-            editor.selectedMesh.position.y,
-            editor.selectedMesh.position.z,
-        ],
-        rotation: [
-            editor.selectedMesh.rotation.x,
-            editor.selectedMesh.rotation.y,
-            editor.selectedMesh.rotation.z,
-        ],
-    });
-    const after = worldLightRuntime.snapshot(editor.selectedLightId);
-    if (!editor.applyingHistory && before && after) {
-        editorHistory.push({ type: 'light-transform', lightId: editor.selectedLightId, before, after });
-        updateHistoryButtons();
-    }
-    worldLightRuntime.persist();
-}
-
-function bindLightInspector() {
-    for (const id of [
-        'scene-editor-light-color',
-        'scene-editor-light-intensity',
-        'scene-editor-light-distance',
-        'scene-editor-light-angle',
-        'scene-editor-light-penumbra',
-        'scene-editor-light-shadow',
-        'scene-editor-light-emissive',
-        'scene-editor-light-group',
-    ]) {
-        const el = document.getElementById(id);
-        if (!el || el.dataset.bound === '1') continue;
-        el.dataset.bound = '1';
-        el.addEventListener('change', () => { applyLightInspector(); });
-        el.addEventListener('input', () => { applyLightInspector(); });
-    }
-}
-
-function bindLightPlacement() {
-    document.querySelectorAll('[data-place-light]').forEach((button) => {
-        if (button.dataset.bound === '1') return;
-        button.dataset.bound = '1';
-        button.addEventListener('click', () => { placeLightFixture(button.dataset.placeLight); });
-    });
-}
-
-async function placeLightFixture(fixture) {
-    worldLightRuntime.ensure();
-    const camera = viewerState.camera;
-    const forward = new THREE.Vector3(0, 0, -1);
-    if (camera) camera.getWorldDirection(forward);
-    const placed = worldLightRuntime.definitions().length;
-    const pose = {
-        fixture,
-        position: camera
-            ? [
-                camera.position.x + forward.x * 3 + placed * 0.7,
-                Math.max(1.2, camera.position.y + forward.y * 3 - 0.4),
-                camera.position.z + forward.z * 3,
-            ]
-            : [placed * 0.7, 1.6, 0],
-    };
-    const light = worldLightRuntime.placeFixture(fixture, pose);
-    editorHistory.push({ type: 'light-add', light: worldLightRuntime.snapshot(light.lightId) });
-    await worldLightRuntime.persist();
-    if (light?.group) selectLight(light.group);
-    const status = document.getElementById('scene-editor-status');
-    if (status) status.textContent = `Placed ${fixture}`;
-    refreshEditorChrome();
-}
-
-async function addScreenFromDialog() {
-    await screenRuntime.ensureModules();
-    screenRuntime.ensure();
-    const values = await showAddScreenDialog();
-    if (!values) return;
-    const screen = screenRuntime.placeInFrontOfCamera(values);
-    editorHistory.push({ type: 'screen-add', screen: screenRuntime.snapshot(screen.id) });
-    await screenRuntime.persist();
-    const status = document.getElementById('scene-editor-status');
-    if (status) status.textContent = 'Placed screen';
-    refreshEditorChrome();
-    selectScreen(screen.group);
-}
-
-async function addDemoPortals() {
-    await portalRuntime.ensureModules();
-    const placed = await portalRuntime.addDemoPortals();
-    const status = document.getElementById('scene-editor-status');
-    if (status) status.textContent = 'Added demo portal door, linked pair, and barrier pair';
-    refreshEditorChrome();
-    if (placed?.doors?.[0]) selectPortal(placed.doors[0].group);
-}
 
 async function deleteSelected() {
     if (!hasEditorSelection(currentEditorSelection())) return;
@@ -2465,84 +1434,6 @@ async function deleteSelected() {
     }
 }
 
-async function afterQuickPlace(placed) {
-    if (!placed) return;
-    await khetController.loadAllKhets();
-    await refreshLoadedWorld();
-    await renderQuickLibrary({
-        onPlace: placeLibraryInFront,
-        onPlaceStarter: placeStarterInFront,
-        onSpawnTemplate: spawnTemplateInEditor,
-    });
-}
-
-async function spawnTemplateInEditor(templateId) {
-    const status = document.getElementById('scene-quick-library-status')
-        || document.getElementById('scene-editor-status');
-    const originPose = cameraFrontPose();
-    const origin = [originPose.position[0], 0, originPose.position[2]];
-    const { spawnRoomTemplate, snapshotSpawnedKhets } = await import('../library/starter/spawnRoom.js');
-    const { getRoomTemplate, roomTemplateViewPose: viewPose } = await import('../library/starter/roomTemplates.js');
-    const result = await spawnRoomTemplate(templateId, {
-        origin,
-        onProgress: ({ text }) => {
-            if (status) status.textContent = text || '';
-        },
-    });
-    if (!result.ok) return;
-    if (editor.active && result.khets.length) {
-        editorHistory.push({
-            type: 'spawn',
-            label: result.template?.name || templateId,
-            khetIds: result.khets.map((khet) => khet.khetId),
-            snapshots: snapshotSpawnedKhets(result.khets),
-            lights: (result.lights || []).map((entry) => {
-                const { group, ...meta } = entry;
-                return meta;
-            }),
-        });
-        updateHistoryButtons();
-    }
-    await afterQuickPlace(true);
-    const template = result.template || getRoomTemplate(templateId);
-    if (template) {
-        const pose = viewPose(template, origin);
-        if (viewerState.camera) {
-            viewerState.camera.position.set(...pose.position);
-            viewerState.camera.lookAt(...pose.target);
-        }
-        if (editor.orbit) {
-            editor.orbit.target.set(...pose.target);
-            editor.orbit.update();
-        }
-    }
-    const editorStatus = document.getElementById('scene-editor-status');
-    if (editorStatus) editorStatus.textContent = result.message;
-}
-
-async function placeLibraryInFront(entryId) {
-    const { placeLibraryResource } = await import('../ui/libraryPlace.js');
-    const status = document.getElementById('scene-quick-library-status');
-    const placed = await placeLibraryResource(entryId, {
-        pose: cameraFrontPose(),
-        onMessage: (text) => {
-            if (status) status.textContent = text || '';
-        },
-    });
-    await afterQuickPlace(placed);
-}
-
-async function placeStarterInFront(itemId) {
-    const { placeStarterResource } = await import('../ui/libraryPlace.js');
-    const status = document.getElementById('scene-quick-library-status');
-    const placed = await placeStarterResource(itemId, {
-        pose: cameraFrontPose(),
-        onMessage: (text) => {
-            if (status) status.textContent = text || '';
-        },
-    });
-    await afterQuickPlace(placed);
-}
 
 function toggleLibraryDrawer() {
     editor.libraryOpen = !editor.libraryOpen;
@@ -2566,8 +1457,8 @@ export async function enterSceneEditor() {
         if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
         await ensureWorldLoaded();
         const loaded = await loadOutlinerStateForNode({
-            peerFolders: (await import('../peermesh.js')).online.outlinerFolders || [],
-            peerSceneMeta: (await import('../peermesh.js')).online.khetSceneMeta || [],
+            peerFolders: (await import('../network/peermesh.js')).online.outlinerFolders || [],
+            peerSceneMeta: (await import('../network/peermesh.js')).online.khetSceneMeta || [],
             getActor: async () => getUserNodeActor(),
         });
         applyLoadedSceneState(khetController.khets, loaded);
@@ -2773,7 +1664,6 @@ function bindHud() {
     });
     bindLightInspector();
     bindLightPlacement();
-    bindBehaviorInspector();
     bindInteractionInspector(() => editor.selectedKhetId);
     bindPortalInspector();
     bindMaterialInspector({
@@ -2848,7 +1738,69 @@ function bindHud() {
     }
 }
 
+function configureEditorInspectors() {
+    // Inspectors read live selection through getters so they never import this coordinator.
+    const host = {
+        get selectedKhetId() { return editor.selectedKhetId; },
+        get selectedPortalId() { return editor.selectedPortalId; },
+        set selectedPortalId(value) { editor.selectedPortalId = value; },
+        get selectedScreenId() { return editor.selectedScreenId; },
+        get selectedLightId() { return editor.selectedLightId; },
+        get selectedMesh() { return editor.selectedMesh; },
+        get applyingHistory() { return editor.applyingHistory; },
+        get dragBefore() { return editor.dragBefore; },
+        get active() { return editor.active; },
+        get orbit() { return editor.orbit; },
+        markDirty() { editor.dirty = true; },
+        pushHistory(command) { editorHistory.push(command); },
+        updateHistoryButtons,
+        selectPortal,
+        selectScreen,
+        selectLight,
+        clearSelection,
+        refreshHud,
+        refreshEditorChrome,
+        refreshLoadedWorld,
+    };
+    configurePortalInspector(host);
+    configureScreenLightInspector(host);
+    configureRoomActions(host);
+    configureOutlinerActions(host);
+    configureHistoryApply({
+        get selectedKhetId() { return editor.selectedKhetId; },
+        setApplyingHistory(value) { editor.applyingHistory = Boolean(value); },
+        applyPoseToKhet,
+        persistMaterialEdit,
+        findMeshByKhetId,
+        selectScreen,
+        selectLight,
+        clearSelection,
+        refreshEditorChrome,
+        refreshLoadedWorld,
+    });
+    configureTransformDrag({
+        get selectedMesh() { return editor.selectedMesh; },
+        get selectedKhetId() { return editor.selectedKhetId; },
+        get selectedPortalId() { return editor.selectedPortalId; },
+        get selectedScreenId() { return editor.selectedScreenId; },
+        get selectedLightId() { return editor.selectedLightId; },
+        get orbit() { return editor.orbit; },
+        get boxHelper() { return editor.boxHelper; },
+        get dragBefore() { return editor.dragBefore; },
+        setDragBefore(value) { editor.dragBefore = value; },
+        markDirty() { editor.dirty = true; },
+        meshToKhetPose,
+        clonePose,
+        writeHudPose,
+        screenPose,
+        syncSelectedCollider,
+        recordTransform,
+        refreshHud,
+    });
+}
+
 export function initSceneEditor() {
+    configureEditorInspectors();
     bindEditorChrome();
     document.addEventListener('editor-right-tab', () => {
         if (editor.active) refreshHud();

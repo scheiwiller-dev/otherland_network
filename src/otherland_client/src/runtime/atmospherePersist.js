@@ -34,7 +34,7 @@ export async function persistAtmosphereForNode(settings, {
     const env = normalizeAtmosphere(settings);
     applyEnvironmentSettings(env);
     try {
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         online?.send?.('atmosphere', env);
     } catch { /* peer sync is best-effort */ }
     if (nodeType === 0) {

@@ -1,8 +1,8 @@
-import { initAuth, getIdentity, login, user, updateAccountSwitcher, setupUsername } from '../user.js';
-import { updateFriendsList, handleInvitation } from '../friends.js';
-import { getOwnUserNodeActor, refreshNodeList } from '../nodeManager.js';
-import { applyUsername } from '../usernameSync.js';
-import { online } from '../peermesh.js';
+import { initAuth, getIdentity, login, user, updateAccountSwitcher, setupUsername } from '../identity/user.js';
+import { updateFriendsList, handleInvitation } from '../social/friends.js';
+import { getOwnUserNodeActor, refreshNodeList } from '../nodes/nodeManager.js';
+import { applyUsername } from '../identity/usernameSync.js';
+import { online } from '../network/peermesh.js';
 import { viewerState } from '../runtime/sceneContext.js';
 import { showTab } from './tabs.js';
 import { refreshAdminAccess } from './adminPanel.js';
@@ -38,7 +38,7 @@ export function showLoggedInUI() {
         nodeSettings.displayNodeConfig();
     }).catch(() => {});
     import('./worldLists.js').then(({ renderWorldLists }) => renderWorldLists()).catch(() => {});
-    import('../friendsPresence.js').then(({ startPresenceHeartbeat }) => startPresenceHeartbeat()).catch(() => {});
+    import('../social/friendsPresence.js').then(({ startPresenceHeartbeat }) => startPresenceHeartbeat()).catch(() => {});
 }
 
 function initUsernameSetup() {
@@ -60,7 +60,7 @@ function initUsernameSetup() {
 
             try {
                 const actor = await getOwnUserNodeActor();
-                const { getAdministratorActor } = await import('../nodeManager.js');
+                const { getAdministratorActor } = await import('../nodes/nodeManager.js');
                 const { Principal } = await import('@icp-sdk/core/principal');
                 let administrator = null;
                 try {
@@ -99,7 +99,7 @@ function initUsernameSetup() {
 
     if (cancelBtn) {
         cancelBtn.addEventListener('click', async () => {
-            const { abortUsernameSetup } = await import('../user.js');
+            const { abortUsernameSetup } = await import('../identity/user.js');
             await abortUsernameSetup();
         });
     }

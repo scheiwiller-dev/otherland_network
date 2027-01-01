@@ -5,7 +5,7 @@
  */
 import { lookState } from '../runtime/cameraController.js';
 import { viewerState } from '../runtime/sceneContext.js';
-import { avatarState } from '../avatar.js';
+import { avatarState } from '../avatars/avatar.js';
 
 export const DEFAULT_RADAR_RANGE = 25;
 export const DEFAULT_RADAR_RADIUS_PX = 72;
@@ -158,10 +158,32 @@ export function setRadarRange(range) {
     return radarRange;
 }
 
+function worldPositionOf(object) {
+    if (!object) return null;
+    if (typeof object.getWorldPosition === 'function') {
+        object.updateMatrixWorld?.(true);
+        const scratch = {
+            x: 0,
+            y: 0,
+            z: 0,
+            setFromMatrixPosition(matrix) {
+                const e = matrix?.elements || [];
+                this.x = e[12] || 0;
+                this.y = e[13] || 0;
+                this.z = e[14] || 0;
+                return this;
+            },
+        };
+        object.getWorldPosition(scratch);
+        return scratch;
+    }
+    return object.position || null;
+}
+
 function localPlayerPose() {
-    const position = viewerState.playerRig
-        ? viewerState.playerRig.position
-        : (avatarState.avatarMesh ? avatarState.avatarMesh.position : viewerState.camera?.position);
+    const position = worldPositionOf(viewerState.playerRig)
+        || worldPositionOf(avatarState.avatarMesh)
+        || viewerState.camera?.position;
     return {
         position: asVec3(position),
         yaw: lookState.yaw || 0,
@@ -171,7 +193,7 @@ function localPlayerPose() {
 export async function collectRadarEntities() {
     const entities = [];
     try {
-        const { online } = await import('../peermesh.js');
+        const { online } = await import('../network/peermesh.js');
         const friendKind = (peerId) => {
             const principal = online.peerPrincipals?.get(peerId) || peerId;
             return online.friendPrincipals?.has(principal) ? 'friend' : 'user';

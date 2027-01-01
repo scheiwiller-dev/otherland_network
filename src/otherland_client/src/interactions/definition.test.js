@@ -10,9 +10,7 @@ import {
 import {
     behaviorFromInteractionPoint,
     behaviorsFromInteractionPoints,
-    mergeInteractionPointsWithBehaviors,
-    migrateBehaviorsToInteractionPoints,
-} from './migrate.js';
+} from './behaviorBridge.js';
 
 describe('interaction point schema', () => {
     it('normalizes defaults, clamps range, and keeps structured actions', () => {
@@ -92,24 +90,14 @@ describe('interaction point schema', () => {
     });
 });
 
-describe('legacy behavior compatibility', () => {
-    it('migrates saved behaviors into interaction points and back', () => {
-        const behaviors = [
-            { khetId: 'door-1', type: 'door', doorMotion: 'swing' },
-            { khetId: 'pad-1', type: 'teleport_pad', trigger: 'step', targetPosition: [1, 0, 2] },
+describe('interaction behavior bridge', () => {
+    it('derives executable behaviors from authored interaction points', () => {
+        const points = [
+            { id: 'ip-door', khetId: 'door-1', action: { kind: 'behavior', behaviorType: 'door', doorMotion: 'swing' } },
+            { id: 'ip-pad', khetId: 'pad-1', trigger: 'proximity_enter', action: { kind: 'behavior', behaviorType: 'teleport_pad', targetPosition: [1, 0, 2] } },
         ];
-        const points = migrateBehaviorsToInteractionPoints(behaviors);
-        expect(points).toHaveLength(2);
-        expect(points[0].action.behaviorType).toBe('door');
-        expect(points[0].trigger).toBe('use');
-        expect(points[1].trigger).toBe('proximity_enter');
         expect(behaviorFromInteractionPoint(points[0]).type).toBe('door');
+        expect(behaviorFromInteractionPoint(points[1]).trigger).toBe('step');
         expect(behaviorsFromInteractionPoints(points).map((item) => item.khetId)).toEqual(['door-1', 'pad-1']);
-    });
-
-    it('keeps explicit interaction points and only migrates when none exist', () => {
-        const existing = [{ id: 'custom', khetId: 'lamp-1', label: 'Toggle light', action: { kind: 'behavior', behaviorType: 'light_switch' } }];
-        expect(mergeInteractionPointsWithBehaviors(existing, [{ khetId: 'door-1', type: 'door' }])).toHaveLength(1);
-        expect(mergeInteractionPointsWithBehaviors([], [{ khetId: 'door-1', type: 'door' }])[0].khetId).toBe('door-1');
     });
 });

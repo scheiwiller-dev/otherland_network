@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../nodeManager.js', () => ({
+vi.mock('../nodes/nodeManager.js', () => ({
     getAdministratorActor: vi.fn(),
 }));
 
-vi.mock('../user.js', () => ({
+vi.mock('../identity/user.js', () => ({
     getIdentity: vi.fn(),
 }));
 
@@ -12,8 +12,8 @@ vi.mock('./adminPanel.js', () => ({
     refreshAdminAccess: vi.fn(async () => {}),
 }));
 
-import { getAdministratorActor } from '../nodeManager.js';
-import { getIdentity } from '../user.js';
+import { getAdministratorActor } from '../nodes/nodeManager.js';
+import { getIdentity } from '../identity/user.js';
 import { refreshAdminAccess } from './adminPanel.js';
 import { ADMIN_CLAIM_TEXT } from './adminClaim.js';
 import {

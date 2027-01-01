@@ -1,13 +1,14 @@
 import { Principal } from '@icp-sdk/core/principal';
-import { nodeSettings, getAdministratorActor, getUserNodeActor, refreshNodeList, invalidateAccessibleCanistersCache } from '../nodeManager.js';
-import { user } from '../user.js';
+import { nodeSettings, getAdministratorActor, getUserNodeActor, refreshNodeList, invalidateAccessibleCanistersCache } from '../nodes/nodeManager.js';
+import { user } from '../identity/user.js';
 import { showTab } from './tabs.js';
-import { lookupPersonLabel, renderPerson } from '../principalLabel.js';
+import { lookupPersonLabel, renderPerson } from '../identity/principalLabel.js';
 import { showConfirmDialog, showNoticeDialog } from './dialogs.js';
-import { friendHasAccess, friendsMissingAccess, principalKey } from '../friendNodes.js';
-import { accessModeKey, accessModeLabel, accessModeVariant } from '../nodeAccess.js';
-import { assignableRolesFor, roleCanAssignAdmin, roleKey, roleLabel, roleVariant } from '../nodeRoles.js';
+import { friendHasAccess, friendsMissingAccess, principalKey } from '../social/friendNodes.js';
+import { accessModeKey, accessModeLabel, accessModeVariant } from '../nodes/nodeAccess.js';
+import { assignableRolesFor, roleCanAssignAdmin, roleKey, roleLabel, roleVariant } from '../nodes/nodeRoles.js';
 import { refreshAvatarPolicyForm } from './avatarPolicyForm.js';
+import { showTopBarError, showTopBarNotice, showTopBarProgress, clearTopBarProgress } from './topBarStatus.js';
 
 async function updateNodeSettings() {
     const nodeSettingsBtn = document.getElementById('node-settings-btn');
@@ -255,6 +256,89 @@ async function renderBannedUsers() {
     }
 }
 
+async function renderNodeUpgradeControls(administrator) {
+    const panel = document.getElementById('node-upgrade-panel');
+    const toggle = document.getElementById('node-auto-upgrade-toggle');
+    const status = document.getElementById('node-upgrade-status');
+    const ownerView = nodeSettings.nodeType === 2;
+    if (panel) panel.style.display = ownerView ? '' : 'none';
+    if (!ownerView || !toggle) return;
+    if (status) status.textContent = '';
+    try {
+        if (typeof administrator.getNodeAutoUpgrade === 'function') {
+            const current = await administrator.getNodeAutoUpgrade();
+            const enabled = Array.isArray(current) ? Boolean(current[0]) : Boolean(current);
+            toggle.checked = enabled;
+        } else {
+            toggle.checked = false;
+        }
+    } catch (error) {
+        if (status) status.textContent = error && error.message ? error.message : 'Could not read auto-upgrade.';
+    }
+}
+
+async function upgradeCurrentNode() {
+    const status = document.getElementById('node-upgrade-status');
+    if (nodeSettings.nodeType !== 2) {
+        await showNoticeDialog({ title: 'Upgrade Node', message: 'Only the node owner can upgrade this canister.' });
+        return;
+    }
+    showTopBarProgress({ id: 'node-upgrade', label: 'Upgrading node…' });
+    if (status) status.textContent = 'Upgrading node…';
+    try {
+        const actor = await getAdministratorActor();
+        const result = typeof actor.upgradeNode === 'function' && nodeSettings.nodeId
+            ? await actor.upgradeNode(Principal.fromText(nodeSettings.nodeId))
+            : await actor.upgradeCanister();
+        const message = canisterErrorText(result);
+        clearTopBarProgress('node-upgrade');
+        if (message) {
+            if (status) status.textContent = message;
+            showTopBarError(message);
+            await showNoticeDialog({ title: 'Upgrade Node', message: 'Error: ' + message });
+            return;
+        }
+        if (status) status.textContent = 'Node upgraded.';
+        showTopBarNotice('Node upgraded.');
+    } catch (error) {
+        const message = error && error.message ? error.message : String(error);
+        clearTopBarProgress('node-upgrade');
+        if (status) status.textContent = message;
+        showTopBarError(message);
+        await showNoticeDialog({ title: 'Upgrade Node', message: 'Error: ' + message });
+    }
+}
+
+async function setCurrentNodeAutoUpgrade(enabled) {
+    const status = document.getElementById('node-upgrade-status');
+    const toggle = document.getElementById('node-auto-upgrade-toggle');
+    if (nodeSettings.nodeType !== 2) {
+        if (toggle) toggle.checked = !enabled;
+        await showNoticeDialog({ title: 'Auto-upgrade', message: 'Only the node owner can change auto-upgrade.' });
+        return;
+    }
+    try {
+        const actor = await getAdministratorActor();
+        const message = canisterErrorText(await actor.setNodeAutoUpgrade(enabled));
+        if (message) {
+            if (toggle) toggle.checked = !enabled;
+            if (status) status.textContent = message;
+            showTopBarError(message);
+            await showNoticeDialog({ title: 'Auto-upgrade', message: 'Error: ' + message });
+            return;
+        }
+        const text = enabled ? 'Auto-upgrade is on.' : 'Auto-upgrade is off.';
+        if (status) status.textContent = text;
+        showTopBarNotice(text);
+    } catch (error) {
+        const message = error && error.message ? error.message : String(error);
+        if (toggle) toggle.checked = !enabled;
+        if (status) status.textContent = message;
+        showTopBarError(message);
+        await showNoticeDialog({ title: 'Auto-upgrade', message: 'Error: ' + message });
+    }
+}
+
 /** Node title, access mode, allow-list, and private access requests for an owned node. */
 export function initNodeSettings() {
     const nodeSettingsBtn = document.getElementById('node-settings-btn');
@@ -325,6 +409,7 @@ export function initNodeSettings() {
                 await renderNodeRoles(actor, allowedUsers);
                 await renderSessionPlayers();
                 await renderBannedUsers();
+                await renderNodeUpgradeControls(actor);
                 const requestsHost = document.getElementById('node-access-requests');
                 if (requestsHost && actor.getNodeAccessRequests) {
                     requestsHost.innerHTML = '';
@@ -380,7 +465,7 @@ export function initNodeSettings() {
                     if (error) error.textContent = message;
                     return;
                 }
-                const { applySavedNodeTitle } = await import('../nodeTitleState.js');
+                const { applySavedNodeTitle } = await import('../nodes/nodeTitleState.js');
                 applySavedNodeTitle(nodeSettings, title);
                 const { refreshAppTopbar } = await import('./appTopbar.js');
                 refreshAppTopbar();
@@ -528,6 +613,20 @@ export function initNodeSettings() {
                         : `${added} friends can now visit this node.`,
                 });
             }
+        });
+    }
+
+    const upgradeBtn = document.getElementById('node-upgrade-btn');
+    if (upgradeBtn) {
+        upgradeBtn.addEventListener('click', () => {
+            upgradeCurrentNode().catch(() => {});
+        });
+    }
+
+    const autoUpgradeToggle = document.getElementById('node-auto-upgrade-toggle');
+    if (autoUpgradeToggle) {
+        autoUpgradeToggle.addEventListener('change', (event) => {
+            setCurrentNodeAutoUpgrade(Boolean(event.target.checked)).catch(() => {});
         });
     }
 
