@@ -36,9 +36,17 @@ npm run build
 npm run check:cycles
 npm run e2e            # deploys or reuses a local replica
 npm run e2e:headed
+npm run e2e:affected   # smoke plus tags for files changed vs origin/dev
 E2E_REUSE=1 npm run e2e
+E2E_REUSE=1 npm run e2e:affected
 npm run e2e:deploy
 ```
+
+## Selective E2E
+
+Playwright specs carry area tags such as `@smoke`, `@join`, `@portals`, and `@editor`. `e2e/affected-map.json` maps source globs to those tags. `scripts/e2e-affected.mjs` diffs against `origin/dev` (or a CI base) and prints `@smoke`, a `--grep` pattern, or `FULL`.
+
+PRs into `dev` run the affected selection. The full suite runs on PRs into `main`, pushes to `dev`, the nightly schedule, and `workflow_dispatch`. Docs-only changes run `@smoke`. Unmapped files under `src/` or `e2e/`, canister or Candid changes, lockfiles, Playwright fixtures/config, CI workflows, shared cache (`storage/idbCache*`), and shared core (`network/`, `worldLoader*`, `worldLod*`, `khet/`, `identity/`, app bootstrap) run `FULL`.
 
 Local replica: `npm run network:start` then `npm run deploy`. Frontend: `http://otherland_client.local.localhost:8000`. E2E sign-in uses `?e2e=1&e2eUser=alice` or `bob` on localhost only.
 
@@ -59,5 +67,6 @@ Feature branches open pull requests into `dev`. Only `main` and `dev` are long-l
 - Candid changes must update `.did` files and client bindings together.
 - Concise, human-readable comments: a top-of-file comment per module and comments on non-obvious logic.
 - Every change needs unit tests. User-facing flows need an E2E spec.
+- Every new E2E spec must carry area tags. Update `e2e/affected-map.json` whenever new source folders are added or features move.
 - README: leave the top 3 links and the `Participate` and `Disclaimer` sections untouched.
 - Top bar center (`#app-topbar-center`) is where sync progress and errors are shown.

@@ -10,7 +10,9 @@ import {
     USERS,
 } from '../helpers.js';
 
-test('two users sign in, create a node, join, and chat both ways', async ({ alicePage, bobPage }) => {
+test('two users sign in, create a node, join, and chat both ways', {
+    tag: ['@smoke', '@join', '@directory'],
+}, async ({ alicePage, bobPage }) => {
     const nodeId = await ensureOwnNode(alicePage);
     await connectNode(alicePage, nodeId);
     await setNodePublic(alicePage);

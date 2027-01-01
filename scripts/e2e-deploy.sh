@@ -33,7 +33,19 @@ frontend_up() {
 
 if ! replica_up; then
   echo "Starting local ICP network..."
-  npm run network:start
+  started=0
+  for attempt in 1 2 3 4; do
+    if npm run network:start; then
+      started=1
+      break
+    fi
+    echo "Local ICP network start failed (attempt ${attempt}/4); retrying..."
+    sleep $((attempt * 8))
+  done
+  if [[ "$started" != "1" ]]; then
+    echo "Local ICP network failed to start" >&2
+    exit 1
+  fi
   for _ in $(seq 1 40); do
     replica_up && break
     sleep 1

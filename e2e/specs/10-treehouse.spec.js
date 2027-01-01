@@ -3,7 +3,9 @@
 import { test, expect } from '../fixtures.js';
 import { continueAsGuest, enterTreehouse, spawnCozyRoomFromLibrary } from '../helpers.js';
 
-test('treehouse persists across reload and settings stay unlocked', async ({ page }) => {
+test('treehouse persists across reload and settings stay unlocked', {
+    tag: ['@treehouse'],
+}, async ({ page }) => {
     await continueAsGuest(page);
     const settings = page.locator('#node-config-btn');
     await expect(settings).toBeVisible();

@@ -15,7 +15,9 @@ import {
     USERS,
 } from '../helpers.js';
 
-test('upgrade keeps objects and auto-upgrade survives reload', async ({ alicePage }) => {
+test('upgrade keeps objects and auto-upgrade survives reload', {
+    tag: ['@node-settings', '@editor', '@portals'],
+}, async ({ alicePage }) => {
     const nodeId = await ensureOwnNode(alicePage);
     await connectNode(alicePage, nodeId);
     await spawnCozyRoomFromLibrary(alicePage);

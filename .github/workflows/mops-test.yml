@@ -7,6 +7,9 @@ on:
       - master
       - dev
   pull_request:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
 
 jobs:
   test:
@@ -57,6 +60,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}
 
       - uses: actions/setup-node@v4
         with:
@@ -79,8 +85,25 @@ jobs:
       - name: install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: select E2E scope
+        id: e2e
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.base_ref }}" = "dev" ]; then
+            git fetch origin "${{ github.base_ref }}"
+            SELECTION=$(node scripts/e2e-affected.mjs --base "origin/${{ github.base_ref }}")
+          else
+            SELECTION=FULL
+          fi
+          echo "selection=$SELECTION" >> "$GITHUB_OUTPUT"
+          echo "E2E selection: $SELECTION"
+
       - name: run Playwright E2E
-        run: npm run e2e
+        run: |
+          if [ "${{ steps.e2e.outputs.selection }}" = "FULL" ]; then
+            npm run e2e
+          else
+            npx playwright test -c e2e/playwright.config.js --grep "${{ steps.e2e.outputs.selection }}"
+          fi
 
       - name: upload Playwright report
         if: failure()

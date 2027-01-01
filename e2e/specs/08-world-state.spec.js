@@ -16,7 +16,9 @@ import {
     USERS,
 } from '../helpers.js';
 
-test('world state toggles, survives reload, and reset restores lights', async ({ alicePage }) => {
+test('world state toggles, survives reload, and reset restores lights', {
+    tag: ['@worldstate', '@editor', '@node-settings'],
+}, async ({ alicePage }) => {
     const nodeId = await ensureOwnNode(alicePage);
     await connectNode(alicePage, nodeId);
     await spawnCozyRoomFromLibrary(alicePage);
