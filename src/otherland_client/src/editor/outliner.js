@@ -160,6 +160,7 @@ export function startInlineRename(target, current, onCommit) {
             finish(true);
         } else if (event.key === 'Escape') {
             event.preventDefault();
+            event.stopPropagation();
             finish(false);
         }
     });

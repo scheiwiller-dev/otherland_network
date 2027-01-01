@@ -1,0 +1,12 @@
+---
+description: Cycle, mainnet, and Candid rules for Otherland ICP work
+alwaysApply: true
+---
+
+Follow `AGENTS.md`.
+
+- Keep cycle-costing canister calls to a minimum. Prefer query calls.
+- Never let one user's actions spend another user's node cycles.
+- Do not deploy to mainnet or start real-money flows without explicit owner approval.
+- Candid changes must update `.did` files and client bindings together.
+- Use latest stable ICP tooling.

@@ -1,0 +1,11 @@
+---
+description: Otherland Network project map, checks, and branch workflow
+alwaysApply: true
+---
+
+Read and follow `AGENTS.md` before changing this repo.
+
+- Motoko lives in `src/otherland_network/`. The Three.js client lives in `src/otherland_client/src/`.
+- Run `mops test --mode interpreter`, `npm test`, `npm run build`, and `npm run check:cycles` before considering work done.
+- User-facing flows also need `npm run e2e`.
+- Feature branches PR into `dev`. Only `main` and `dev` are long-lived. Update `main` only from `dev`.

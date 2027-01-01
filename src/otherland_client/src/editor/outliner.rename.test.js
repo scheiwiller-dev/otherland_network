@@ -67,7 +67,7 @@ function createElement(tag) {
         },
         addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
         dispatch(type, event = {}) {
-            const payload = { type, preventDefault() {}, ...event };
+            const payload = { type, preventDefault() {}, stopPropagation() {}, ...event };
             for (const fn of listeners[type] || []) fn(payload);
         },
         focus() {},
@@ -121,5 +121,18 @@ describe('outliner inline rename', () => {
         expect(root.children[0]).toBe(button);
         input.parentNode = null;
         expect(() => input.dispatch('blur')).not.toThrow();
+    });
+
+    it('commits a rename on blur before a later click handler runs', () => {
+        const button = createElement('button');
+        button.textContent = 'Lamp';
+        root.appendChild(button);
+        const onCommit = vi.fn();
+        startInlineRename(button, 'Lamp', onCommit);
+        const input = root.children[0];
+        input.value = 'Desk Lamp';
+        input.dispatch('blur');
+        expect(onCommit).toHaveBeenCalledWith('Desk Lamp');
+        expect(root.children[0]).toBe(button);
     });
 });

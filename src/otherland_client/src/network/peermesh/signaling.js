@@ -17,6 +17,7 @@ import { localPeerOptions } from '../localDevOverrides.js';
 import { showTopBarError } from '../../ui/topBarStatus.js';
 import { loadTreehouseScreens } from '../../storage/treehouseStore.js';
 import { clearPeerDownloadProgress } from './progress.js';
+import { connectPeer } from './peerConnect.js';
 
 const log = createLogger('peermesh');
 
@@ -69,6 +70,7 @@ export const signalingMethods = {
         if (!actor || !this.peer) return;
 
         const messages = await actor.getSignalingMessages();
+        if (!this.peer || this.peer.destroyed) return;
         for (const [from, msg] of messages) {
             let parsed;
             try {
@@ -83,7 +85,8 @@ export const signalingMethods = {
                     this.rememberPeerPrincipal(peerId, parsed.principal);
                 }
                 if (peerId === this.ownID || this.connectedPeers.has(peerId)) continue;
-                const conn = this.peer.connect(peerId);
+                const conn = connectPeer(this.peer, peerId);
+                if (!conn) continue;
                 conn.on('open', () => this.addConnection(conn));
             }
         }
@@ -223,7 +226,7 @@ export const signalingMethods = {
             import('../../treehouse/treehouseHostAd.js').then(({ advertiseTreehouseHost }) => advertiseTreehouseHost()).catch(() => {});
         });
         this.peer.on('error', (err) => {
-            log.error('PeerJS error:', err);
+            log.warn('PeerJS error:', err);
             if (!this.ownID) this.markPeerUnavailable(err);
         });
         this.peer.on('disconnected', () => {

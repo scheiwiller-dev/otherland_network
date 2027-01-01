@@ -1,0 +1,13 @@
+---
+description: Code quality, tests, comments, and README constraints
+alwaysApply: true
+---
+
+Follow `AGENTS.md`.
+
+- Keep files cohesive. Do not split just to split. Keep 0 circular imports.
+- Add a short top-of-file comment per module and comments on non-obvious logic.
+- Every change needs unit tests. User-facing flows need an E2E spec.
+- Use latest stable Three.js, Rapier, and PeerJS.
+- Leave the README top 3 links and the `Participate` and `Disclaimer` sections untouched.
+- Avoid large reckless refactors.

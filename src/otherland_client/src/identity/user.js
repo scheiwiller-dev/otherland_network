@@ -12,6 +12,7 @@ import { showSignInScreen } from '../ui/guestEntry.js';
 import { showNoticeDialog } from '../ui/dialogs.js';
 import { createLogger } from '../utils/logger.js';
 import { user, setIdentity, setAuthReady, getIdentity as readIdentity } from '../runtime/userState.js';
+import { localE2eIdentity } from './e2eIdentity.js';
 
 const log = createLogger('user');
 
@@ -46,6 +47,12 @@ function syncIdentityFromAuthStatus() {
 // Initialize the authentication client
 export async function initAuth() {
     try {
+        const e2eIdentity = localE2eIdentity();
+        if (e2eIdentity) {
+            applySignedInIdentity(e2eIdentity);
+            log.info("Signed in with local e2e identity:", user.getUserPrincipal());
+            return readIdentity();
+        }
         authClient = new AuthClient(authClientOptions());
         authClient.subscribe(syncIdentityFromAuthStatus);
         if (authClient.isAuthenticated()) {
@@ -76,7 +83,12 @@ export function getIdentity() {
 // Trigger Internet Identity login
 export async function login() {
     try {
-        applySignedInIdentity(await authClient.signIn());
+        const e2eIdentity = localE2eIdentity();
+        if (e2eIdentity) {
+            applySignedInIdentity(e2eIdentity);
+        } else {
+            applySignedInIdentity(await authClient.signIn());
+        }
         invalidateActors();
         log.info("Logged in with principal:", user.getUserPrincipal());
 
@@ -114,7 +126,9 @@ export async function login() {
 // Logout and revert to anonymous identity
 export async function logout() {
     try {
-        await authClient.signOut();
+        if (authClient) {
+            await authClient.signOut();
+        }
         applyAnonymousIdentity();
         invalidateActors();
         const { stopPresenceHeartbeat } = await import('../social/friendsPresence.js');
