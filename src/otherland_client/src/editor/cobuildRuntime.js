@@ -6,6 +6,10 @@ const builders = new Map();
 let locks = {};
 let selfId = 'local';
 
+/**
+ * Co build state.
+ * @returns {object}
+ */
 export function coBuildState() {
     return {
         builders: [...builders.values()],
@@ -13,6 +17,11 @@ export function coBuildState() {
     };
 }
 
+/**
+ * Set co build self.
+ * @param {string} id
+ * @returns {void}
+ */
 export function setCoBuildSelf(id) {
     selfId = id || 'local';
 }
@@ -26,18 +35,33 @@ function renderList() {
         : 'Co-builders: just you';
 }
 
+/**
+ * Note builder.
+ * @param {string} peer
+ * @returns {*}
+ */
 export function noteBuilder(peer) {
     if (!peer?.id || peer.id === selfId) return;
     builders.set(peer.id, { id: peer.id, name: peer.name || peer.id });
     renderList();
 }
 
+/**
+ * Forget builder.
+ * @param {string} peerId
+ * @returns {void}
+ */
 export function forgetBuilder(peerId) {
     builders.delete(peerId);
     locks = releasePeerLocks(locks, peerId);
     renderList();
 }
 
+/**
+ * Local lock.
+ * @param {string} objectId
+ * @returns {*|null}
+ */
 export function localLock(objectId) {
     const owner = lockOwner(locks, objectId);
     if (owner && owner.peerId !== selfId) return owner;
@@ -48,6 +72,11 @@ export function localLock(objectId) {
     return null;
 }
 
+/**
+ * Local unlock.
+ * @param {string} objectId
+ * @returns {void}
+ */
 export function localUnlock(objectId) {
     if (objectId) delete locks[objectId];
     import('../network/peermesh.js').then(({ online }) => {
@@ -55,14 +84,29 @@ export function localUnlock(objectId) {
     }).catch(() => {});
 }
 
+/**
+ * Remote lock.
+ * @param {string} message
+ * @returns {void}
+ */
 export function remoteLock(message = {}) {
     locks = claimObjectLock(locks, message.objectId, { id: message.peerId, name: message.name });
 }
 
+/**
+ * Remote unlock.
+ * @param {string} message
+ * @returns {void}
+ */
 export function remoteUnlock(message = {}) {
     if (locks[message.objectId]?.peerId === message.peerId) delete locks[message.objectId];
 }
 
+/**
+ * Broadcast edit delta.
+ * @param {*} delta
+ * @returns {*}
+ */
 export function broadcastEditDelta(delta) {
     if (!viewerState.sceneEditorActive) return;
     if (!canApplyEditDelta(nodeSettings.nodeRole || (nodeSettings.nodeType === 0 ? 'owner' : 'user'))) return;
@@ -71,6 +115,11 @@ export function broadcastEditDelta(delta) {
     }).catch(() => {});
 }
 
+/**
+ * Apply remote delta.
+ * @param {*} delta
+ * @returns {void}
+ */
 export function applyRemoteDelta(delta = {}) {
     if (!canApplyEditDelta(nodeSettings.nodeRole || 'owner')) return false;
     if (delta.kind === 'atmosphere') {
@@ -82,6 +131,10 @@ export function applyRemoteDelta(delta = {}) {
     return Boolean(delta.kind);
 }
 
+/**
+ * Pulse presence.
+ * @returns {*}
+ */
 export function pulsePresence() {
     if (!viewerState.sceneEditorActive) return;
     const camera = viewerState.camera;

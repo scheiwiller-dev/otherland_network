@@ -9,6 +9,11 @@ import {
     serializeInteractionPointList,
 } from './definition.js';
 
+/**
+ * Behavior from interaction point.
+ * @param {*} point
+ * @returns {*|null}
+ */
 export function behaviorFromInteractionPoint(point) {
     const item = normalizeInteractionPoint(point);
     if (item.action.kind !== 'behavior') return null;
@@ -29,6 +34,11 @@ export function behaviorFromInteractionPoint(point) {
     });
 }
 
+/**
+ * Behaviors from interaction points.
+ * @param {Array} points
+ * @returns {*}
+ */
 export function behaviorsFromInteractionPoints(points = []) {
     const byKhet = new Map();
     for (const point of serializeInteractionPointList(points)) {

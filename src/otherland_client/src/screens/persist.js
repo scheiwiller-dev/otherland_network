@@ -4,14 +4,29 @@
 import { loadTreehouseScreens, saveTreehouseScreens } from '../storage/treehouseStore.js';
 import { serializeScreenList, screenFromCanister, screenToCanister } from './definition.js';
 
+/**
+ * Screens for peer sync.
+ * @param {Array} screens
+ * @returns {*}
+ */
 export function screensForPeerSync(screens) {
     return serializeScreenList(screens);
 }
 
+/**
+ * Apply peer screen list.
+ * @param {*} value
+ * @returns {*}
+ */
 export function applyPeerScreenList(value) {
     return serializeScreenList(Array.isArray(value) ? value : []);
 }
 
+/**
+ * Load screens for node.
+ * @param {object} options Fields: nodeType, storage, peerScreens, getActor.
+ * @returns {Promise<void>}
+ */
 export async function loadScreensForNode({
     nodeType,
     storage = globalThis.localStorage,
@@ -34,6 +49,12 @@ export async function loadScreensForNode({
     return [];
 }
 
+/**
+ * Persist screens for node.
+ * @param {Array} screens
+ * @param {object} options Fields: nodeType, canBuild, storage, getActor.
+ * @returns {Promise<void>}
+ */
 export async function persistScreensForNode(screens, {
     nodeType,
     canBuild = false,

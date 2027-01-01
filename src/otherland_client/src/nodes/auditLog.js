@@ -4,6 +4,11 @@ import { messageTimeMs } from '../social/chatDisplay.js';
 
 export const AUDIT_PAGE_SIZE = 20;
 
+/**
+ * Audit log rows.
+ * @param {Array} entries
+ * @returns {Array}
+ */
 export function auditLogRows(entries) {
     if (!Array.isArray(entries)) return [];
     return entries.map((entry) => {
@@ -19,6 +24,13 @@ export function auditLogRows(entries) {
     });
 }
 
+/**
+ * Next audit offset.
+ * @param {number} currentOffset
+ * @param {number} pageSize
+ * @param {*} received
+ * @returns {*}
+ */
 export function nextAuditOffset(currentOffset, pageSize, received) {
     const offset = Math.max(0, Number(currentOffset) || 0);
     const size = Math.max(1, Number(pageSize) || AUDIT_PAGE_SIZE);

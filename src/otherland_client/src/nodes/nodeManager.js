@@ -38,6 +38,10 @@ import { unwrapNodeResult } from '../utils/nodeResult.js';
 const log = createLogger('nodeManager');
 const accessibleCanistersCache = createTtlCache(CANISTER_CACHE_TTL_MS);
 
+/**
+ * Invalidate accessible canisters cache.
+ * @returns {void}
+ */
 export function invalidateAccessibleCanistersCache() {
     accessibleCanistersCache.invalidate();
 }
@@ -99,6 +103,11 @@ function currentPrincipalText() {
 }
 
 // Initialize administrator agent actor with user identity
+/**
+ * Return a cached Administrator actor for the current identity.
+ * @returns {Promise<object>}
+ * Side effect: Creates an HttpAgent and fetches the local root key when needed.
+ */
 export async function getAdministratorActor() {
     await authState.ready;
 
@@ -139,6 +148,12 @@ export async function getAdministratorActor() {
     return administratorActor;
 }
 
+/**
+ * Query portal exits from a user node without joining.
+ * @param {string} canisterId Destination node id.
+ * @returns {Promise<Array>} Portal records, or an empty list when unreadable.
+ * Side effect: Query call to user_node.getPortals.
+ */
 export async function queryUserNodePortals(canisterId) {
     if (!isCanisterId(canisterId)) return null;
     try {
@@ -151,6 +166,12 @@ export async function queryUserNodePortals(canisterId) {
     }
 }
 
+/**
+ * Query user node lifecycle.
+ * @param {boolean} canisterId
+ * @returns {Promise<*|null>}
+ * Side effect: Calls a canister actor.
+ */
 export async function queryUserNodeLifecycle(canisterId) {
     if (!isCanisterId(canisterId)) return null;
     try {
@@ -175,6 +196,11 @@ async function createUserNodeActor(canisterId) {
 }
 
 // Get user node actor for the currently connected node.
+/**
+ * Return a cached user_node actor for the current node and identity.
+ * @returns {Promise<object|null>}
+ * Side effect: Creates an HttpAgent when the node or identity changed.
+ */
 export async function getUserNodeActor() {
     // TreeHouse is a local label, not a canister id. New users also have no node yet.
     if (!isCanisterId(nodeSettings.nodeId)) {
@@ -290,6 +316,13 @@ async function overlayOwnNodeCycles(nodes) {
     }
 }
 
+/**
+ * Fetch one directory page of accessible nodes.
+ * @param {number} offset Page offset.
+ * @param {number} limit Page size, default 20.
+ * @returns {Promise<object>} Normalized directory page.
+ * Side effect: Query calls to the active directory.
+ */
 export async function fetchAccessibleCanistersPage(offset = 0, limit = DIRECTORY_PAGE_SIZE) {
     const actor = await getAdministratorActor();
     const raw = await withTimeout(
@@ -369,6 +402,11 @@ export async function refreshNodeList() {
     return;
 }
 
+/**
+ * Refresh node directory statuses.
+ * @returns {Promise<*>}
+ * Side effect: Touches the DOM.
+ */
 export async function refreshNodeDirectoryStatuses() {
     const table = document.querySelector('#node-table');
     if (!table) return;
@@ -415,6 +453,11 @@ function showNodeRequestError(message) {
     if (el) el.textContent = message || '';
 }
 
+/**
+ * Ask Administrator to create or return the caller's user node.
+ * @returns {Promise<string|null>} Canister id text, or null on failure.
+ * Side effect: Calls administrator.requestCanister and refreshes the node list.
+ */
 export async function requestNewCanister() {
     try {
         const active = getActiveDirectory();
@@ -462,6 +505,11 @@ export async function getUserCanisterId() {
 }
 
 // Join Node
+/**
+ * Call user_node.joinSession and unwrap the typed Result.
+ * @returns {Promise<*>} Joined principal.
+ * Side effect: Calls the current user node. Throws a typed error on failure.
+ */
 export async function joinNetworkSession() {
     const actor = await getUserNodeActor();
     if (!actor) {
@@ -473,6 +521,11 @@ export async function joinNetworkSession() {
 }
 
 // Leave Node
+/**
+ * Call user_node.leaveSession when a node actor is available.
+ * @returns {Promise<void>}
+ * Side effect: Calls the current user node.
+ */
 export async function leaveNetworkSession() {
     const actor = await getUserNodeActor();
     if (!actor) return;

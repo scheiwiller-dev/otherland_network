@@ -50,6 +50,11 @@ export async function recoverRegisteredUsername({ administrator, principal } = {
     }
 }
 
+/**
+ * Ensure administrator username.
+ * @param {object} options Fields: administrator, principal, storage, username.
+ * @returns {Promise<void>}
+ */
 export async function ensureAdministratorUsername({
     administrator,
     principal,
@@ -70,6 +75,12 @@ export async function ensureAdministratorUsername({
     return registerUsernameOnAdministrator(name, { administrator, principal });
 }
 
+/**
+ * Apply username.
+ * @param {string} newName
+ * @param {object} options Fields: actor, storage, user, administrator, principal.
+ * @returns {Promise<void>}
+ */
 export async function applyUsername(newName, { actor, storage, user, administrator, principal }) {
     if (!actor) {
         storage.setItem('username', newName);

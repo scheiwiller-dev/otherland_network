@@ -45,6 +45,12 @@ export function collectLocalTrimesh(object) {
     };
 }
 
+/**
+ * Remove khet body.
+ * @param {*} mesh
+ * @param {*} world
+ * @returns {*}
+ */
 export function removeKhetBody(mesh, world) {
     if (!mesh?.userData?.body || !world) return;
     world.removeRigidBody(mesh.userData.body);

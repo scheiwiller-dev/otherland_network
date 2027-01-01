@@ -8,10 +8,18 @@ export const IDENTITY_PROVIDER_URL = 'https://id.ai/authorize';
 /** Internet Identity backend that mints delegations. The frontend canister is separate. */
 export const INTERNET_IDENTITY_CANISTER_ID = 'rdmx6-jaaaa-aaaaa-aaadq-cai';
 
+/**
+ * Return whether local network.
+ * @returns {boolean}
+ */
 export function isLocalNetwork() {
   return process.env.ICP_CLI_NETWORK !== 'ic';
 }
 
+/**
+ * Agent host.
+ * @returns {*}
+ */
 export function agentHost() {
   return isLocalNetwork() ? LOCAL_REPLICA : window.location.origin;
 }
@@ -34,6 +42,13 @@ export const ADMINISTRATOR_UNREACHABLE = 'Administrator is unreachable';
 export const DIRECTORY_CALL_TIMEOUT_MS = ADMINISTRATOR_CALL_TIMEOUT_MS;
 export const DIRECTORY_UNREACHABLE = 'Directory is unreachable';
 
+/**
+ * With timeout.
+ * @param {*} promise
+ * @param {Array} ms
+ * @param {string} message
+ * @returns {*}
+ */
 export function withTimeout(promise, ms, message) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(message)), ms);

@@ -240,6 +240,11 @@ export async function placeLibraryResource(id, { onMessage, pose } = {}) {
     return placed;
 }
 
+/**
+ * Refresh library place.
+ * @returns {Promise<*>}
+ * Side effect: Touches the DOM.
+ */
 export async function refreshLibraryPlace() {
     const select = document.getElementById('library-place-select');
     const empty = document.getElementById('library-place-empty');
@@ -342,6 +347,11 @@ async function onAddAndPlace() {
     }
 }
 
+/**
+ * Initialize library place.
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function initLibraryPlace() {
     const placeBtn = document.getElementById('library-place-btn');
     const addBtn = document.getElementById('library-place-add-btn');

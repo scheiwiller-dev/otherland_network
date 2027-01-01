@@ -13,6 +13,11 @@ function searchParams(search = typeof location !== 'undefined' ? location.search
     }
 }
 
+/**
+ * Return whether install e2e bridge.
+ * @param {object} options Fields: hostname, search.
+ * @returns {boolean}
+ */
 export function shouldInstallE2eBridge({
     hostname,
     search,

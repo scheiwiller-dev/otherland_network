@@ -16,6 +16,10 @@ export const CUSTOM_PRESET = 'custom';
 const TEXTURE_ENCODER = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
 const TEXTURE_DECODER = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
 
+/**
+ * Default material config.
+ * @returns {object}
+ */
 export function defaultMaterialConfig() {
     return {
         version: MATERIAL_CONFIG_VERSION,
@@ -44,6 +48,11 @@ function normalizeHex(value, fallback) {
     return fallback;
 }
 
+/**
+ * Normalize material config.
+ * @param {object} input
+ * @returns {void}
+ */
 export function normalizeMaterialConfig(input = {}) {
     const base = defaultMaterialConfig();
     const presetRaw = String(input.preset || ORIGINAL_PRESET);
@@ -70,6 +79,12 @@ export function normalizeMaterialConfig(input = {}) {
     };
 }
 
+/**
+ * Config from preset.
+ * @param {string} presetId
+ * @param {Array} overrides
+ * @returns {void}
+ */
 export function configFromPreset(presetId, overrides = {}) {
     const preset = getProceduralPreset(presetId);
     if (!preset) return normalizeMaterialConfig({ ...overrides, preset: ORIGINAL_PRESET });
@@ -88,6 +103,11 @@ export function configFromPreset(presetId, overrides = {}) {
     });
 }
 
+/**
+ * Bytes from unknown.
+ * @param {*} value
+ * @returns {*|null}
+ */
 export function bytesFromUnknown(value) {
     if (value == null) return null;
     if (value instanceof Uint8Array) return value;
@@ -112,6 +132,11 @@ export function bytesFromUnknown(value) {
     return null;
 }
 
+/**
+ * Text from bytes.
+ * @param {*} value
+ * @returns {string}
+ */
 export function textFromBytes(value) {
     if (typeof value === 'string') return value;
     const bytes = bytesFromUnknown(value);
@@ -120,6 +145,11 @@ export function textFromBytes(value) {
     return String.fromCharCode(...bytes);
 }
 
+/**
+ * Json bytes.
+ * @param {object} config
+ * @returns {*}
+ */
 export function jsonBytes(config) {
     const text = JSON.stringify(config);
     if (TEXTURE_ENCODER) return TEXTURE_ENCODER.encode(text);
@@ -140,10 +170,20 @@ function isTexturePair(entry) {
     return Array.isArray(entry) && entry.length >= 2 && (typeof entry[0] === 'string' || typeof entry[0] === 'number');
 }
 
+/**
+ * Return whether material texture name.
+ * @param {string} name
+ * @returns {boolean}
+ */
 export function isMaterialTextureName(name) {
     return name === MATERIAL_JSON_NAME || name === MATERIAL_ALBEDO_NAME;
 }
 
+/**
+ * Parse material from textures.
+ * @param {Array} textures
+ * @returns {object}
+ */
 export function parseMaterialFromTextures(textures) {
     const list = normalizeTextureList(textures);
     let config = null;
@@ -173,6 +213,13 @@ export function parseMaterialFromTextures(textures) {
     return { config, albedo, legacy, textures: list };
 }
 
+/**
+ * Serialize material to textures.
+ * @param {object} config
+ * @param {Array} albedoBytes
+ * @param {Array} existingTextures
+ * @returns {*}
+ */
 export function serializeMaterialToTextures(config, albedoBytes = null, existingTextures = []) {
     const parsed = parseMaterialFromTextures(existingTextures);
     const next = [];
@@ -205,6 +252,11 @@ function hasStyledOverrides(config) {
         || config.uv.autoTile !== base.uv.autoTile;
 }
 
+/**
+ * Textures have albedo bytes.
+ * @param {Array} textures
+ * @returns {boolean}
+ */
 export function texturesHaveAlbedoBytes(textures) {
     return Boolean(parseMaterialFromTextures(textures).albedo);
 }
@@ -230,6 +282,12 @@ export function lightweightTextures(textures) {
     return next;
 }
 
+/**
+ * Restore textures from cache.
+ * @param {Array} metadataTextures
+ * @param {Array} cachedTextures
+ * @returns {*}
+ */
 export function restoreTexturesFromCache(metadataTextures, cachedTextures) {
     const meta = parseMaterialFromTextures(metadataTextures);
     const cached = parseMaterialFromTextures(cachedTextures);
@@ -253,6 +311,11 @@ export function restoreTexturesFromCache(metadataTextures, cachedTextures) {
     return serializeMaterialToTextures(config, albedo, legacy);
 }
 
+/**
+ * Treehouse metadata from khet.
+ * @param {string} khet
+ * @returns {*}
+ */
 export function treehouseMetadataFromKhet(khet) {
     const metadata = { ...(khet || {}) };
     delete metadata.gltfData;
@@ -260,6 +323,12 @@ export function treehouseMetadataFromKhet(khet) {
     return metadata;
 }
 
+/**
+ * Clone material snapshot.
+ * @param {object} config
+ * @param {*} albedo
+ * @returns {object}
+ */
 export function cloneMaterialSnapshot(config, albedo) {
     return {
         config: config ? normalizeMaterialConfig(config) : defaultMaterialConfig(),
@@ -267,6 +336,12 @@ export function cloneMaterialSnapshot(config, albedo) {
     };
 }
 
+/**
+ * Material snapshots equal.
+ * @param {*} a
+ * @param {*} b
+ * @returns {boolean}
+ */
 export function materialSnapshotsEqual(a, b) {
     if (!a || !b) return false;
     return JSON.stringify(a.config) === JSON.stringify(b.config)
@@ -294,6 +369,11 @@ export function normalizeTexturesForCanister(textures) {
         .filter(Boolean);
 }
 
+/**
+ * Serialize textures for peer.
+ * @param {Array} textures
+ * @returns {Array}
+ */
 export function serializeTexturesForPeer(textures) {
     return normalizeTextureList(textures).map(([name, blob]) => {
         if (blob == null) return [name, null];
@@ -303,6 +383,11 @@ export function serializeTexturesForPeer(textures) {
     });
 }
 
+/**
+ * Restore textures from peer.
+ * @param {Array} textures
+ * @returns {Array}
+ */
 export function restoreTexturesFromPeer(textures) {
     return normalizeTextureList(textures).map(([name, blob]) => {
         if (blob == null) return [name, null];

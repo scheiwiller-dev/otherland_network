@@ -31,6 +31,9 @@ const _portalPos = new THREE.Vector3();
 const _virtualCam = new THREE.PerspectiveCamera();
 const _clip = new THREE.Vector4();
 
+/**
+ * Portal Manager helper.
+ */
 export class PortalManager {
     constructor({
         renderer = null,

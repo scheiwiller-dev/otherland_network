@@ -40,6 +40,12 @@ async function placeStandardAvatarKhet(bytes, name) {
     return khet;
 }
 
+/**
+ * Add world standard avatar from library.
+ * @param {string} libraryId
+ * @param {string} name
+ * @returns {Promise<object>}
+ */
 export async function addWorldStandardAvatarFromLibrary(libraryId, name = '') {
     if (!libraryId) return { ok: false, error: 'Add a model to your Library first.' };
     const entry = await getLibraryEntry(libraryId);
@@ -67,11 +73,22 @@ export async function addWorldStandardAvatarFromLibrary(libraryId, name = '') {
     }
 }
 
+/**
+ * Remove world standard avatar.
+ * @param {string} avatarId
+ * @returns {Promise<*>}
+ */
 export async function removeWorldStandardAvatar(avatarId) {
     const removed = removeStandardAvatar(avatarSession.standardAvatars, avatarId);
     return persistList(removed.list);
 }
 
+/**
+ * Rename world standard avatar.
+ * @param {string} avatarId
+ * @param {string} name
+ * @returns {Promise<*>}
+ */
 export async function renameWorldStandardAvatar(avatarId, name) {
     const { renameStandardAvatar } = await import('./standardList.js');
     const renamed = renameStandardAvatar(avatarSession.standardAvatars, avatarId, name);

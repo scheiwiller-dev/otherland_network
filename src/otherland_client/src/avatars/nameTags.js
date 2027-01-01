@@ -32,6 +32,13 @@ function worldPositionOf(object) {
     return { x: position.x || 0, y: position.y || 0, z: position.z || 0 };
 }
 
+/**
+ * Nearby name tags.
+ * @param {Array} players
+ * @param {Array} localPos
+ * @param {*} range
+ * @returns {boolean}
+ */
 export function nearbyNameTags(players, localPos, range = NAME_TAG_RANGE) {
     const origin = localPos || { x: 0, y: 0, z: 0 };
     return (players || []).filter((player) => {
@@ -42,6 +49,11 @@ export function nearbyNameTags(players, localPos, range = NAME_TAG_RANGE) {
     });
 }
 
+/**
+ * Whos here summary.
+ * @param {Array} players
+ * @returns {string}
+ */
 export function whosHereSummary(players) {
     const list = players || [];
     if (!list.length) return 'Nobody else is here';
@@ -119,6 +131,11 @@ function projectToScreen(position, camera, width, height) {
     };
 }
 
+/**
+ * Update name tags.
+ * @returns {Promise<*>}
+ * Side effect: Touches the DOM.
+ */
 export async function updateNameTags() {
     if (typeof document === 'undefined') return;
     const layer = document.getElementById('nameTags');

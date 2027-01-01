@@ -13,6 +13,12 @@ export function treehouseHostLabel(entry, { friendUsernames = new Map() } = {}) 
     return host || String(entry.peerId || '');
 }
 
+/**
+ * Treehouse is friend.
+ * @param {number} entry
+ * @param {Array} friendPrincipals
+ * @returns {boolean}
+ */
 export function treehouseIsFriend(entry, friendPrincipals) {
     const principal = String(entry?.ownerPrincipal || '').trim();
     if (!principal || !friendPrincipals) return false;
@@ -20,6 +26,12 @@ export function treehouseIsFriend(entry, friendPrincipals) {
     return Array.isArray(friendPrincipals) && friendPrincipals.includes(principal);
 }
 
+/**
+ * Apply treehouse friend meta.
+ * @param {Array} entries
+ * @param {object} options Fields: friendPrincipals, friendUsernames.
+ * @returns {void}
+ */
 export function applyTreehouseFriendMeta(entries, {
     friendPrincipals = new Set(),
     friendUsernames = new Map(),

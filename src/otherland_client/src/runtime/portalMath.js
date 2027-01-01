@@ -220,6 +220,11 @@ export function createCrossingTracker({ cooldownMs = DEFAULT_CROSSING_COOLDOWN_M
     };
 }
 
+/**
+ * Next portal open state.
+ * @param {object} options Fields: currentlyOpen, distance, openRange, closeRange.
+ * @returns {void}
+ */
 export function nextPortalOpenState({
     currentlyOpen = false,
     distance = Infinity,
@@ -234,6 +239,12 @@ export function nextPortalOpenState({
     return dist <= openAt;
 }
 
+/**
+ * Portal matrix from pose.
+ * @param {object} options Fields: position, rotation.
+ * @param {*} target
+ * @returns {void}
+ */
 export function portalMatrixFromPose({ position = [0, 0, 0], rotation = [0, 0, 0] } = {}, target = new THREE.Matrix4()) {
     const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(
         rotation[0] || 0,

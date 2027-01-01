@@ -6,6 +6,11 @@ import { USERNAME_CACHE_TTL_MS } from '../nodes/cycleGuards.js';
 const log = createLogger('principalLabel');
 const usernameCache = new Map();
 
+/**
+ * Invalidate username cache.
+ * @param {string} principalText
+ * @returns {void}
+ */
 export function invalidateUsernameCache(principalText) {
     if (principalText) usernameCache.delete(String(principalText));
     else usernameCache.clear();
@@ -20,6 +25,13 @@ export function personLabel(principalText, nameOpt) {
     return { primary: name, secondary: principalText };
 }
 
+/**
+ * Lookup person label.
+ * @param {*} actor
+ * @param {string} principal
+ * @returns {Promise<*>}
+ * Side effect: Calls a canister actor.
+ */
 export async function lookupPersonLabel(actor, principal) {
     const principalText = principal.toText();
     const cached = usernameCache.get(principalText);

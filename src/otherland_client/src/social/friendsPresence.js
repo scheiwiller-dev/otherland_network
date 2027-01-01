@@ -13,6 +13,12 @@ let heartbeatTimer = null;
 let visibilityBound = false;
 let lastPresence = [];
 
+/**
+ * Presence status from last seen.
+ * @param {Array} lastSeenMs
+ * @param {Array} nowMs
+ * @returns {string}
+ */
 export function presenceStatusFromLastSeen(lastSeenMs, nowMs = Date.now()) {
     const seen = Number(lastSeenMs) || 0;
     if (seen <= 0) return 'offline';
@@ -22,6 +28,11 @@ export function presenceStatusFromLastSeen(lastSeenMs, nowMs = Date.now()) {
     return 'offline';
 }
 
+/**
+ * Candid status key.
+ * @param {*} status
+ * @returns {string}
+ */
 export function candidStatusKey(status) {
     if (!status) return 'offline';
     if (typeof status === 'string') return status;
@@ -33,6 +44,11 @@ export function candidStatusKey(status) {
     return 'offline';
 }
 
+/**
+ * Last seen to ms.
+ * @param {*} value
+ * @returns {number}
+ */
 export function lastSeenToMs(value) {
     if (typeof value === 'bigint') {
         return value > 100_000_000_000_000n ? Number(value / 1_000_000n) : Number(value);
@@ -42,6 +58,11 @@ export function lastSeenToMs(value) {
     return numeric > 1e14 ? Math.floor(numeric / 1e6) : numeric;
 }
 
+/**
+ * Presence badge label.
+ * @param {*} status
+ * @returns {string}
+ */
 export function presenceBadgeLabel(status) {
     const key = candidStatusKey(status);
     if (key === 'online') return 'Online';
@@ -58,6 +79,11 @@ function tabIsVisible() {
     return document.visibilityState === 'visible';
 }
 
+/**
+ * Send heartbeat.
+ * @returns {Promise<boolean>}
+ * Side effect: Calls a canister actor.
+ */
 export async function sendHeartbeat() {
     if (!isAuthenticated() || !tabIsVisible()) return false;
     try {
@@ -104,6 +130,11 @@ export async function sendHeartbeat() {
     return false;
 }
 
+/**
+ * Fetch friend presence.
+ * @returns {Promise<*>}
+ * Side effect: Calls a canister actor.
+ */
 export async function fetchFriendPresence() {
     if (!isAuthenticated() || !tabIsVisible()) {
         if (!isAuthenticated()) lastPresence = [];
@@ -130,10 +161,19 @@ export async function fetchFriendPresence() {
     }
 }
 
+/**
+ * Current friend presence.
+ * @returns {*}
+ */
 export function currentFriendPresence() {
     return lastPresence;
 }
 
+/**
+ * Presence for.
+ * @param {string} principalText
+ * @returns {*}
+ */
 export function presenceFor(principalText) {
     return lastPresence.find((entry) => entry.principal === principalText) || {
         principal: principalText,
@@ -167,6 +207,11 @@ function onVisibilityChange() {
     else stopHeartbeatTimer();
 }
 
+/**
+ * Start presence heartbeat.
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function startPresenceHeartbeat() {
     if (typeof document !== 'undefined' && !visibilityBound) {
         visibilityBound = true;
@@ -175,6 +220,10 @@ export function startPresenceHeartbeat() {
     startHeartbeatTimer();
 }
 
+/**
+ * Stop presence heartbeat.
+ * @returns {void}
+ */
 export function stopPresenceHeartbeat() {
     stopHeartbeatTimer();
 }

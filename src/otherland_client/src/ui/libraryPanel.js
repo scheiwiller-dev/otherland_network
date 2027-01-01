@@ -543,6 +543,10 @@ async function removeSelected() {
     await renderList();
 }
 
+/**
+ * Refresh library.
+ * @returns {*}
+ */
 export function refreshLibrary() {
     return ready.then(() => renderList()).catch((error) => {
         log.error('Library refresh failed:', error);
@@ -579,6 +583,11 @@ function applyLibrarySection(section) {
     }
 }
 
+/**
+ * Set library active.
+ * @param {boolean} isActive
+ * @returns {*}
+ */
 export function setLibraryActive(isActive) {
     active = isActive;
     setStarterLibraryTabActive(isActive);
@@ -597,6 +606,12 @@ export function setLibraryActive(isActive) {
     refreshLibrary();
 }
 
+/**
+ * Initialize library panel.
+ * @returns {*}
+ * Side effect: Reads or writes browser storage.
+ * Side effect: Touches the DOM.
+ */
 export function initLibraryPanel() {
     if (wired) return;
     wired = true;

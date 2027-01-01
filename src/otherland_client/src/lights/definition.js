@@ -26,10 +26,20 @@ function vec3(value, fallback = [0, 0, 0]) {
     return [...fallback];
 }
 
+/**
+ * Fixture defaults.
+ * @param {string} fixture
+ * @returns {*}
+ */
 export function fixtureDefaults(fixture = 'warm-lamp') {
     return LIGHT_FIXTURES[fixture] || LIGHT_FIXTURES['warm-lamp'];
 }
 
+/**
+ * Normalize world light.
+ * @param {object} input
+ * @returns {void}
+ */
 export function normalizeWorldLight(input = {}) {
     const fixture = LIGHT_FIXTURES[input.fixture] ? input.fixture : (input.kind === 'spot' ? 'spotlight' : 'warm-lamp');
     const defaults = fixtureDefaults(fixture);
@@ -51,6 +61,11 @@ export function normalizeWorldLight(input = {}) {
     };
 }
 
+/**
+ * Serialize light list.
+ * @param {*} list
+ * @returns {*}
+ */
 export function serializeLightList(list = []) {
     return (Array.isArray(list) ? list : [])
         .map(normalizeWorldLight)
@@ -58,6 +73,11 @@ export function serializeLightList(list = []) {
         .slice(0, MAX_WORLD_LIGHTS);
 }
 
+/**
+ * Light to canister.
+ * @param {*} light
+ * @returns {object}
+ */
 export function lightToCanister(light) {
     const item = normalizeWorldLight(light);
     return {
@@ -77,6 +97,11 @@ export function lightToCanister(light) {
     };
 }
 
+/**
+ * Light from canister.
+ * @param {object} raw
+ * @returns {*|null}
+ */
 export function lightFromCanister(raw) {
     if (!raw) return null;
     return normalizeWorldLight({
@@ -96,6 +121,12 @@ export function lightFromCanister(raw) {
     });
 }
 
+/**
+ * Shadow light ids.
+ * @param {Array} lights
+ * @param {number} cameraPosition
+ * @returns {object}
+ */
 export function shadowLightIds(lights = [], cameraPosition = null) {
     const ranked = serializeLightList(lights)
         .filter((light) => light.castShadow)

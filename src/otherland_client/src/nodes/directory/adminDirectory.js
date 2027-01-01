@@ -2,6 +2,11 @@
 
 import { Principal } from '@icp-sdk/core/principal';
 
+/**
+ * Parse principal input.
+ * @param {*} value
+ * @returns {object}
+ */
 export function parsePrincipalInput(value) {
     const text = String(value || '').trim();
     if (!text) return { ok: false, error: 'Enter a principal.' };
@@ -12,6 +17,11 @@ export function parsePrincipalInput(value) {
     }
 }
 
+/**
+ * Parse cycle amount.
+ * @param {*} value
+ * @returns {object}
+ */
 export function parseCycleAmount(value) {
     const text = String(value || '').trim().replace(/_/g, '');
     if (!text) return { ok: false, error: 'Enter a cycle amount.' };
@@ -21,6 +31,11 @@ export function parseCycleAmount(value) {
     return { ok: true, amount };
 }
 
+/**
+ * Registered user rows.
+ * @param {Array} entries
+ * @returns {Array}
+ */
 export function registeredUserRows(entries) {
     if (!Array.isArray(entries)) return [];
     return entries.map((entry) => {
@@ -33,6 +48,11 @@ export function registeredUserRows(entries) {
     }).filter((row) => row.user);
 }
 
+/**
+ * Format node status.
+ * @param {*} status
+ * @returns {string}
+ */
 export function formatNodeStatus(status) {
     if (!status) return 'No node is registered for that principal.';
     const canisterId = status.canisterId && typeof status.canisterId.toText === 'function'
@@ -43,16 +63,33 @@ export function formatNodeStatus(status) {
     return `Canister ${canisterId} · ${visibility} · ${cycles} cycles`;
 }
 
+/**
+ * Top up confirm message.
+ * @param {string} principalText
+ * @param {*} amount
+ * @returns {*}
+ */
 export function topUpConfirmMessage(principalText, amount) {
     return `Send ${amount.toString()} cycles from Administrator to the node owned by ${principalText}? This spends Administrator cycles.`;
 }
 
+/**
+ * Block confirm message.
+ * @param {string} principalText
+ * @param {*} block
+ * @returns {*}
+ */
 export function blockConfirmMessage(principalText, block) {
     return block
         ? `Block ${principalText}? They will not be able to request a node.`
         : `Unblock ${principalText}? They will be able to request a node again.`;
 }
 
+/**
+ * Set admin confirm message.
+ * @param {string} principalText
+ * @returns {*}
+ */
 export function setAdminConfirmMessage(principalText) {
     return `Transfer Administrator admin rights to ${principalText}? The current admin account will lose admin access unless it is the same principal.`;
 }

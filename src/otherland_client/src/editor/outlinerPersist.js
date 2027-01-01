@@ -20,15 +20,28 @@ import { applyKhetLabelDefaults } from '../khet/label.js';
 let cachedFolders = [];
 let cachedSceneMeta = [];
 
+/**
+ * Current outliner folders.
+ * @returns {*}
+ */
 export function currentOutlinerFolders() {
     return cachedFolders;
 }
 
+/**
+ * Set cached outliner folders.
+ * @param {Array} folders
+ * @returns {*}
+ */
 export function setCachedOutlinerFolders(folders) {
     cachedFolders = normalizeFolderList(folders);
     return cachedFolders;
 }
 
+/**
+ * Current khet scene meta.
+ * @returns {*}
+ */
 export function currentKhetSceneMeta() {
     return cachedSceneMeta;
 }
@@ -40,6 +53,12 @@ function sceneMetaListFromKhets(khets) {
         .filter((entry) => entry.khetId && (entry.customLabel || entry.folderId));
 }
 
+/**
+ * Apply loaded scene state.
+ * @param {Array} khets
+ * @param {object} options Fields: folders, sceneMeta.
+ * @returns {void}
+ */
 export function applyLoadedSceneState(khets, { folders = cachedFolders, sceneMeta = cachedSceneMeta } = {}) {
     cachedFolders = normalizeFolderList(folders);
     cachedSceneMeta = Array.isArray(sceneMeta) ? sceneMeta : [];
@@ -53,6 +72,11 @@ export function applyLoadedSceneState(khets, { folders = cachedFolders, sceneMet
     return { folders: cachedFolders, sceneMeta: cachedSceneMeta };
 }
 
+/**
+ * Load outliner state for node.
+ * @param {object} options Fields: nodeType, storage, peerFolders, peerSceneMeta, getActor.
+ * @returns {Promise<void>}
+ */
 export async function loadOutlinerStateForNode({
     nodeType = nodeSettings.nodeType,
     storage = globalThis.localStorage,
@@ -101,6 +125,12 @@ async function broadcastOutliner(folders, sceneMeta) {
     } catch { /* peer sync is best-effort */ }
 }
 
+/**
+ * Persist outliner folders.
+ * @param {Array} folders
+ * @param {object} options Fields: nodeType, canBuild, storage, getActor.
+ * @returns {Promise<void>}
+ */
 export async function persistOutlinerFolders(folders, {
     nodeType = nodeSettings.nodeType,
     canBuild = nodeSettings.canBuild,
@@ -130,6 +160,12 @@ export async function persistOutlinerFolders(folders, {
     }
 }
 
+/**
+ * Persist khet scene meta.
+ * @param {Array} khets
+ * @param {object} options Fields: nodeType, canBuild, getActor.
+ * @returns {Promise<void>}
+ */
 export async function persistKhetSceneMeta(khets, {
     nodeType = nodeSettings.nodeType,
     canBuild = nodeSettings.canBuild,
@@ -157,6 +193,13 @@ export async function persistKhetSceneMeta(khets, {
     }
 }
 
+/**
+ * Persist outliner world.
+ * @param {Array} khets
+ * @param {Array} folders
+ * @param {object} options
+ * @returns {Promise<void>}
+ */
 export async function persistOutlinerWorld(khets, folders = cachedFolders, options = {}) {
     const folderResult = await persistOutlinerFolders(folders, options);
     const metaResult = await persistKhetSceneMeta(khets, options);
@@ -168,6 +211,13 @@ export async function persistOutlinerWorld(khets, folders = cachedFolders, optio
     };
 }
 
+/**
+ * Persist placed khet.
+ * @param {string} khet
+ * @param {Array} khets
+ * @param {object} options
+ * @returns {Promise<void>}
+ */
 export async function persistPlacedKhet(khet, khets, options = {}) {
     if (khet) applyKhetLabelDefaults(khet);
     return persistKhetSceneMeta(khets, options);

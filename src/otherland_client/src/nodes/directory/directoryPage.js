@@ -3,12 +3,22 @@
 export const DIRECTORY_PAGE_SIZE = 20;
 export const DIRECTORY_PAGE_MAX = 50;
 
+/**
+ * Clamp a directory page size to 1..50, defaulting to 20.
+ * @param {number} limit Requested page size.
+ * @returns {number}
+ */
 export function clampDirectoryLimit(limit = DIRECTORY_PAGE_SIZE) {
     const value = Number(limit);
     if (!Number.isFinite(value) || value <= 0) return DIRECTORY_PAGE_SIZE;
     return Math.min(DIRECTORY_PAGE_MAX, Math.floor(value));
 }
 
+/**
+ * Return whether the value looks like a DirectoryPage record.
+ * @param {*} value Actor reply.
+ * @returns {boolean}
+ */
 export function isDirectoryPage(value) {
     return Boolean(
         value
@@ -18,6 +28,12 @@ export function isDirectoryPage(value) {
     );
 }
 
+/**
+ * Normalize directory page.
+ * @param {object} raw
+ * @param {object} options Fields: offset, limit.
+ * @returns {void}
+ */
 export function normalizeDirectoryPage(raw, { offset = 0, limit = DIRECTORY_PAGE_SIZE } = {}) {
     if (isDirectoryPage(raw)) {
         const items = raw.items || [];
@@ -45,6 +61,12 @@ export function normalizeDirectoryPage(raw, { offset = 0, limit = DIRECTORY_PAGE
     };
 }
 
+/**
+ * Fetch all directory pages.
+ * @param {number} fetchPage
+ * @param {object} options Fields: pageSize, maxPages.
+ * @returns {Promise<void>}
+ */
 export async function fetchAllDirectoryPages(fetchPage, {
     pageSize = DIRECTORY_PAGE_SIZE,
     maxPages = 500,
@@ -64,6 +86,11 @@ export async function fetchAllDirectoryPages(fetchPage, {
     return items;
 }
 
+/**
+ * Directory filter active.
+ * @param {*} filter
+ * @returns {void}
+ */
 export function directoryFilterActive(filter = {}) {
     const query = String(filter.query || '').trim();
     return Boolean(query)

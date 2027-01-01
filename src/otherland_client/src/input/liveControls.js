@@ -8,6 +8,12 @@ import { markKeepHudOnUnlock } from '../ui/menuEvents.js';
 
 const MODAL_IDS = ['app-dialog-modal', 'locked-feature-modal', 'admin-claim-modal', 'portal-dialer'];
 
+/**
+ * Return whether modal open.
+ * @param {*} doc
+ * @returns {boolean}
+ * Side effect: Touches the DOM.
+ */
 export function isModalOpen(doc = typeof document === 'undefined' ? null : document) {
     if (!doc) return false;
     if (MODAL_IDS.some((id) => {
@@ -25,6 +31,12 @@ export function isModalOpen(doc = typeof document === 'undefined' ? null : docum
     return false;
 }
 
+/**
+ * Return whether live hud active.
+ * @param {*} doc
+ * @returns {boolean}
+ * Side effect: Touches the DOM.
+ */
 export function isLiveHudActive(doc = typeof document === 'undefined' ? null : document) {
     if (!doc) return false;
     if (doc.body?.classList?.contains('editor-mode-active')) return false;
@@ -39,6 +51,12 @@ export function isLiveHudActive(doc = typeof document === 'undefined' ? null : d
     return true;
 }
 
+/**
+ * Return whether handle live tab.
+ * @param {*} event
+ * @param {*} doc
+ * @returns {boolean}
+ */
 export function shouldHandleLiveTab(event, doc = typeof document === 'undefined' ? null : document) {
     if (eventKey(event) !== 'tab') return false;
     if (!isLiveHudActive(doc)) return false;
@@ -46,6 +64,12 @@ export function shouldHandleLiveTab(event, doc = typeof document === 'undefined'
     return true;
 }
 
+/**
+ * Return whether handle minimap zoom.
+ * @param {*} event
+ * @param {*} doc
+ * @returns {boolean}
+ */
 export function shouldHandleMinimapZoom(event, doc = typeof document === 'undefined' ? null : document) {
     const key = eventKey(event);
     if (key !== ',' && key !== '.') return false;
@@ -54,6 +78,11 @@ export function shouldHandleMinimapZoom(event, doc = typeof document === 'undefi
     return true;
 }
 
+/**
+ * Open chat from keyboard.
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function openChatFromKeyboard() {
     markKeepHudOnUnlock();
     if (typeof document !== 'undefined' && document.pointerLockElement && typeof document.exitPointerLock === 'function') {
@@ -78,6 +107,11 @@ export function openChatFromKeyboard() {
     }).catch(() => {});
 }
 
+/**
+ * Focus chat input.
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function focusChatInput() {
     const input = typeof document === 'undefined' ? null : document.getElementById('chat-input');
     if (!input || typeof input.focus !== 'function') return;
@@ -86,6 +120,11 @@ export function focusChatInput() {
     setTimeout(() => input.focus(), 40);
 }
 
+/**
+ * Blur chat input.
+ * @returns {boolean}
+ * Side effect: Touches the DOM.
+ */
 export function blurChatInput() {
     const input = typeof document === 'undefined' ? null : document.getElementById('chat-input');
     if (input && typeof input.blur === 'function' && document.activeElement === input) {
@@ -96,11 +135,22 @@ export function blurChatInput() {
     return false;
 }
 
+/**
+ * Return whether chat input focused.
+ * @param {*} doc
+ * @returns {boolean}
+ * Side effect: Touches the DOM.
+ */
 export function isChatInputFocused(doc = typeof document === 'undefined' ? null : document) {
     const input = doc?.getElementById?.('chat-input');
     return Boolean(input && doc.activeElement === input);
 }
 
+/**
+ * Initialize live controls.
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function initLiveControls() {
     if (typeof document === 'undefined' || document.documentElement.dataset.liveControlsBound === '1') return;
     document.documentElement.dataset.liveControlsBound = '1';

@@ -9,26 +9,58 @@ import { clearSourceApiKey, readSourceApiKey, writeSourceApiKey } from './keys.j
 
 const PROVIDERS = [khronosSource, polyhavenSource, polypizzaSource];
 
+/**
+ * List source providers.
+ * @returns {*}
+ */
 export function listSourceProviders() {
     return PROVIDERS.slice();
 }
 
+/**
+ * Return source provider.
+ * @param {string} id
+ * @returns {*}
+ */
 export function getSourceProvider(id) {
     return PROVIDERS.find((provider) => provider.id === id) || null;
 }
 
+/**
+ * Return source api key.
+ * @param {string} id
+ * @param {*} storage
+ * @returns {*}
+ */
 export function getSourceApiKey(id, storage) {
     return readSourceApiKey(id, storage);
 }
 
+/**
+ * Set source api key.
+ * @param {string} id
+ * @param {*} value
+ * @param {*} storage
+ * @returns {void}
+ */
 export function setSourceApiKey(id, value, storage) {
     writeSourceApiKey(id, value, storage);
 }
 
+/**
+ * Remove source api key.
+ * @param {string} id
+ * @param {*} storage
+ * @returns {void}
+ */
 export function removeSourceApiKey(id, storage) {
     clearSourceApiKey(id, storage);
 }
 
+/**
+ * Reset source caches.
+ * @returns {void}
+ */
 export function resetSourceCaches() {
     resetKhronosCache();
     resetPolyhavenCache();

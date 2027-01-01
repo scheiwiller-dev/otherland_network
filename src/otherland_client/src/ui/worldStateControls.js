@@ -10,6 +10,11 @@ async function confirmReset() {
     });
 }
 
+/**
+ * Reset world state from ui.
+ * @param {object} options Fields: statusId.
+ * @returns {Promise<void>}
+ */
 export async function resetWorldStateFromUi({ statusId } = {}) {
     const confirmed = await confirmReset();
     if (!confirmed) return false;
@@ -49,6 +54,10 @@ function bindResetButton(id, statusId) {
     });
 }
 
+/**
+ * Initialize world state controls.
+ * @returns {void}
+ */
 export function initWorldStateControls() {
     bindResetButton('treehouse-reset-world-state', 'treehouse-world-state-status');
     bindResetButton('node-reset-world-state', 'node-world-state-status');

@@ -11,6 +11,12 @@ import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('avatars/customLoad');
 
+/**
+ * Resolve custom avatar bytes.
+ * @param {*} custom
+ * @param {object} options Fields: getEntry, getBytes, fetchGlb.
+ * @returns {Promise<void>}
+ */
 export async function resolveCustomAvatarBytes(custom, {
     getEntry = getLibraryEntry,
     getBytes = getLibraryBytes,
@@ -23,6 +29,12 @@ export async function resolveCustomAvatarBytes(custom, {
     return { ok: true, bytes: resolved.bytes, entry };
 }
 
+/**
+ * Ensure custom avatar khet.
+ * @param {*} custom
+ * @param {Array} deps
+ * @returns {Promise<void>}
+ */
 export async function ensureCustomAvatarKhet(custom, deps = {}) {
     const syncId = customAvatarSyncId(custom?.id);
     if (!syncId) return { ok: false, error: 'Custom avatar id is missing.' };
@@ -45,6 +57,13 @@ export async function ensureCustomAvatarKhet(custom, deps = {}) {
     }
 }
 
+/**
+ * Register remote custom avatar.
+ * @param {string} avatarId
+ * @param {Array} bytes
+ * @param {string} name
+ * @returns {*|null}
+ */
 export function registerRemoteCustomAvatar(avatarId, bytes, name = 'Custom avatar') {
     if (!avatarId || !bytes) return null;
     const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);

@@ -11,11 +11,20 @@ import { disposeStarterObject } from './mesh.js';
 const glbCache = new Map();
 const pending = new Map();
 
+/**
+ * Clear starter glb cache.
+ * @returns {void}
+ */
 export function clearStarterGlbCache() {
     glbCache.clear();
     pending.clear();
 }
 
+/**
+ * Peek starter glb bytes.
+ * @param {string} id
+ * @returns {*}
+ */
 export function peekStarterGlbBytes(id) {
     const cached = glbCache.get(id);
     return cached ? cached.bytes : null;
@@ -46,6 +55,11 @@ async function exportStarterItem(id) {
     }
 }
 
+/**
+ * Return starter glb.
+ * @param {string} id
+ * @returns {Promise<*>}
+ */
 export async function getStarterGlb(id) {
     if (!id) throw new Error('Choose a Starter Kit item.');
     const cached = glbCache.get(id);
@@ -58,6 +72,11 @@ export async function getStarterGlb(id) {
     return task;
 }
 
+/**
+ * Return starter glb bytes.
+ * @param {string} id
+ * @returns {Promise<*>}
+ */
 export async function getStarterGlbBytes(id) {
     const record = await getStarterGlb(id);
     return record.bytes;

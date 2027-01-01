@@ -10,6 +10,11 @@ export const QUICK_LIBRARY_MINE = 'mine';
 export const QUICK_LIBRARY_STARTER = 'starter';
 export const QUICK_LIBRARY_TEMPLATES = 'templates';
 
+/**
+ * List quick library rows.
+ * @param {object} options Fields: source, libraryEntries, query, category.
+ * @returns {void}
+ */
 export function listQuickLibraryRows({
     source = QUICK_LIBRARY_MINE,
     libraryEntries = [],

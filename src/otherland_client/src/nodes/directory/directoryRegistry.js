@@ -53,6 +53,11 @@ function normalizeCustomEntry(entry) {
     };
 }
 
+/**
+ * Read directory state.
+ * @param {*} storage
+ * @returns {object}
+ */
 export function readDirectoryState(storage) {
     const store = storageOrDefault(storage);
     if (!store || typeof store.getItem !== 'function') return emptyState();
@@ -70,6 +75,12 @@ export function readDirectoryState(storage) {
     }
 }
 
+/**
+ * Write directory state.
+ * @param {object} state
+ * @param {*} storage
+ * @returns {*}
+ */
 export function writeDirectoryState(state, storage) {
     const store = storageOrDefault(storage);
     const next = {
@@ -84,6 +95,10 @@ export function writeDirectoryState(state, storage) {
     return next;
 }
 
+/**
+ * Builtin directory.
+ * @returns {object}
+ */
 export function builtinDirectory() {
     return {
         id: BUILTIN_DIRECTORY_ID,
@@ -97,6 +112,11 @@ export function builtinDirectory() {
     };
 }
 
+/**
+ * List directories.
+ * @param {*} storage
+ * @returns {Array}
+ */
 export function listDirectories(storage) {
     const state = readDirectoryState(storage);
     return [builtinDirectory(), ...state.custom.map((entry) => ({
@@ -106,6 +126,11 @@ export function listDirectories(storage) {
     }))];
 }
 
+/**
+ * Return active directory.
+ * @param {*} storage
+ * @returns {*}
+ */
 export function getActiveDirectory(storage) {
     const directories = listDirectories(storage);
     const state = readDirectoryState(storage);
@@ -117,14 +142,29 @@ export function getActiveDirectory(storage) {
     return directories[0];
 }
 
+/**
+ * Return whether builtin directory active.
+ * @param {*} storage
+ * @returns {boolean}
+ */
 export function isBuiltinDirectoryActive(storage) {
     return Boolean(getActiveDirectory(storage)?.builtIn);
 }
 
+/**
+ * Active directory canister id.
+ * @param {*} storage
+ * @returns {*}
+ */
 export function activeDirectoryCanisterId(storage) {
     return getActiveDirectory(storage)?.canisterId || builtinCanisterId();
 }
 
+/**
+ * Active directory capabilities.
+ * @param {*} storage
+ * @returns {*}
+ */
 export function activeDirectoryCapabilities(storage) {
     return getActiveDirectory(storage)?.capabilities || { ...MINIMAL_DIRECTORY_CAPABILITIES };
 }
@@ -137,16 +177,32 @@ function emitChange(storage) {
     }
 }
 
+/**
+ * On active directory change.
+ * @param {*} listener
+ * @returns {*}
+ */
 export function onActiveDirectoryChange(listener) {
     if (typeof listener === 'function') listeners.add(listener);
     return () => listeners.delete(listener);
 }
 
+/**
+ * Restore active directory.
+ * @param {*} storage
+ * @returns {*}
+ */
 export function restoreActiveDirectory(storage) {
     emitChange(storage);
     return getActiveDirectory(storage);
 }
 
+/**
+ * Set active directory.
+ * @param {boolean} canisterId
+ * @param {*} storage
+ * @returns {*}
+ */
 export function setActiveDirectory(canisterId, storage) {
     const directories = listDirectories(storage);
     const builtin = directories[0];
@@ -163,6 +219,12 @@ export function setActiveDirectory(canisterId, storage) {
     return getActiveDirectory(storage);
 }
 
+/**
+ * Add custom directory.
+ * @param {object} options Fields: canisterId, label, name, description, capabilities, standard.
+ * @param {*} storage
+ * @returns {void}
+ */
 export function addCustomDirectory({ canisterId, label = '', name = '', description = '', capabilities, standard = true } = {}, storage) {
     const id = String(canisterId || '').trim();
     if (!isCanisterId(id)) {
@@ -192,6 +254,13 @@ export function addCustomDirectory({ canisterId, label = '', name = '', descript
     return { ok: true, directory: entry };
 }
 
+/**
+ * Update custom directory.
+ * @param {boolean} canisterId
+ * @param {*} patch
+ * @param {*} storage
+ * @returns {void}
+ */
 export function updateCustomDirectory(canisterId, patch = {}, storage) {
     const id = String(canisterId || '').trim();
     const state = readDirectoryState(storage);
@@ -203,6 +272,12 @@ export function updateCustomDirectory(canisterId, patch = {}, storage) {
     return getActiveDirectory(storage);
 }
 
+/**
+ * Remove custom directory.
+ * @param {boolean} canisterId
+ * @param {*} storage
+ * @returns {object}
+ */
 export function removeCustomDirectory(canisterId, storage) {
     const id = String(canisterId || '').trim();
     const builtinId = builtinCanisterId();

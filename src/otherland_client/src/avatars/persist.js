@@ -17,6 +17,11 @@ function canWriteWorld({ nodeType, canBuild }) {
     return nodeType === 0 || nodeType === 2 || (nodeType === 3 && canBuild);
 }
 
+/**
+ * Load world avatar config.
+ * @param {object} options Fields: nodeType, storage, peerConfig, getActor.
+ * @returns {Promise<void>}
+ */
 export async function loadWorldAvatarConfig({
     nodeType,
     storage = globalThis.localStorage,
@@ -54,6 +59,12 @@ export async function loadWorldAvatarConfig({
     return { policy: normalizeAvatarPolicy(), standardAvatars: [] };
 }
 
+/**
+ * Persist world avatar policy.
+ * @param {number} policy
+ * @param {object} options Fields: nodeType, canBuild, storage, getActor.
+ * @returns {Promise<void>}
+ */
 export async function persistWorldAvatarPolicy(policy, {
     nodeType,
     canBuild = false,
@@ -82,6 +93,12 @@ export async function persistWorldAvatarPolicy(policy, {
     }
 }
 
+/**
+ * Persist world standard avatars.
+ * @param {Array} avatars
+ * @param {object} options Fields: nodeType, canBuild, storage, getActor.
+ * @returns {Promise<void>}
+ */
 export async function persistWorldStandardAvatars(avatars, {
     nodeType,
     canBuild = false,

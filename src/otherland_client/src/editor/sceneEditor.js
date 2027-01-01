@@ -195,15 +195,28 @@ const editor = {
     applyingHistory: false,
 };
 
+/**
+ * Return whether scene editor active.
+ * @returns {boolean}
+ */
 export function isSceneEditorActive() {
     return Boolean(editor.active || viewerState.sceneEditorActive);
 }
 
+/**
+ * Return whether use scene editor is allowed.
+ * @param {string} nodeType
+ * @returns {boolean}
+ */
 export function canUseSceneEditor(nodeType = nodeSettings.nodeType) {
     if (nodeType === 0 || nodeType === 2) return true;
     return nodeType === 3 && Boolean(nodeSettings.canBuild);
 }
 
+/**
+ * Refresh world edit button.
+ * @returns {void}
+ */
 export function refreshWorldEditButton() {
     setWorldEditButtonVisible(false);
 }
@@ -1442,6 +1455,12 @@ function toggleLibraryDrawer() {
     if (toggle) toggle.textContent = editor.libraryOpen ? 'Hide' : 'Show';
 }
 
+/**
+ * Enter scene editor.
+ * @returns {Promise<boolean>}
+ * Side effect: Calls a canister actor.
+ * Side effect: Touches the DOM.
+ */
 export async function enterSceneEditor() {
     if (!canUseSceneEditor()) {
         log.warn('3D edit is only available in your TreeHouse or owned node');
@@ -1498,26 +1517,51 @@ export async function enterSceneEditor() {
     }
 }
 
+/**
+ * Undo scene edit.
+ * @returns {void}
+ */
 export function undoSceneEdit() {
     undoEdit();
 }
 
+/**
+ * Redo scene edit.
+ * @returns {void}
+ */
 export function redoSceneEdit() {
     redoEdit();
 }
 
+/**
+ * Return whether undo scene edit is allowed.
+ * @returns {boolean}
+ */
 export function canUndoSceneEdit() {
     return editorHistory.canUndo();
 }
 
+/**
+ * Return whether redo scene edit is allowed.
+ * @returns {boolean}
+ */
 export function canRedoSceneEdit() {
     return editorHistory.canRedo();
 }
 
+/**
+ * Return selected khet id.
+ * @returns {*}
+ */
 export function getSelectedKhetId() {
     return editor.selectedKhetId;
 }
 
+/**
+ * Select khet by id.
+ * @param {string} khetId
+ * @returns {boolean}
+ */
 export function selectKhetById(khetId) {
     const mesh = findMeshByKhetId(khetId);
     if (!mesh) return false;
@@ -1525,12 +1569,21 @@ export function selectKhetById(khetId) {
     return true;
 }
 
+/**
+ * Focus selected khet.
+ * @returns {boolean}
+ */
 export function focusSelectedKhet() {
     if (!editor.selectedMesh) return false;
     selectMesh(editor.selectedMesh);
     return true;
 }
 
+/**
+ * Delete selected khet.
+ * @param {object} options Fields: confirm.
+ * @returns {Promise<void>}
+ */
 export async function deleteSelectedKhet({ confirm = true } = {}) {
     if (!editor.selectedKhetId) return false;
     if (confirm) {
@@ -1550,15 +1603,30 @@ export async function deleteSelectedKhet({ confirm = true } = {}) {
     return true;
 }
 
+/**
+ * Return editable khet meshes.
+ * @returns {*}
+ */
 export function getEditableKhetMeshes() {
     return sceneObjects.filter((obj) => obj?.userData?.khetId && !obj.userData?.isAvatar);
 }
 
+/**
+ * Read khet pose.
+ * @param {string} khetId
+ * @returns {*}
+ */
 export function readKhetPose(khetId) {
     const mesh = findMeshByKhetId(khetId);
     return mesh ? meshToKhetPose(mesh) : null;
 }
 
+/**
+ * Apply live khet world pose.
+ * @param {string} khetId
+ * @param {object} options Fields: position, quaternion, scale.
+ * @returns {void}
+ */
 export function applyLiveKhetWorldPose(khetId, { position, quaternion, scale } = {}) {
     const mesh = findMeshByKhetId(khetId);
     if (!mesh) return false;
@@ -1570,6 +1638,12 @@ export function applyLiveKhetWorldPose(khetId, { position, quaternion, scale } =
     return true;
 }
 
+/**
+ * Commit khet transform.
+ * @param {string} khetId
+ * @param {*} beforePose
+ * @returns {Promise<boolean>}
+ */
 export async function commitKhetTransform(khetId, beforePose) {
     const mesh = findMeshByKhetId(khetId);
     if (!mesh || !beforePose) return false;
@@ -1582,22 +1656,40 @@ export async function commitKhetTransform(khetId, beforePose) {
     return true;
 }
 
+/**
+ * Return whether scene editor grid visible.
+ * @returns {boolean}
+ */
 export function isSceneEditorGridVisible() {
     return Boolean(editor.gridVisible);
 }
 
+/**
+ * Set scene editor grid visible.
+ * @param {boolean} visible
+ * @returns {void}
+ */
 export function setSceneEditorGridVisible(visible) {
     editor.gridVisible = Boolean(visible);
     setEditGridVisible(editor.active && editor.gridVisible);
     refreshHud();
 }
 
+/**
+ * Leave edit mode.
+ * @returns {Promise<void>}
+ */
 export async function leaveEditMode() {
     exitSceneEditor({ restoreWorld: false });
     const { returnFromEditMode } = await import('../ui/worldLifecycleUi.js');
     await returnFromEditMode();
 }
 
+/**
+ * Exit scene editor.
+ * @param {object} options Fields: restoreWorld.
+ * @returns {void}
+ */
 export function exitSceneEditor({ restoreWorld = true } = {}) {
     if (!editor.active && !viewerState.sceneEditorActive) return;
     teardownControls();
@@ -1799,6 +1891,11 @@ function configureEditorInspectors() {
     });
 }
 
+/**
+ * Initialize scene editor.
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function initSceneEditor() {
     configureEditorInspectors();
     bindEditorChrome();

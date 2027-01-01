@@ -53,6 +53,11 @@ function snapshotMesh(mesh) {
     mesh.userData.otherlandOriginalMaterial = mesh.material;
 }
 
+/**
+ * Snapshot original materials.
+ * @param {*} root
+ * @returns {*}
+ */
 export function snapshotOriginalMaterials(root) {
     if (!root) return;
     root.traverse((child) => snapshotMesh(child));
@@ -74,6 +79,11 @@ function disposeOwnedMaterial(material) {
     }
 }
 
+/**
+ * Dispose applied materials.
+ * @param {*} root
+ * @returns {*}
+ */
 export function disposeAppliedMaterials(root) {
     if (!root) return;
     root.traverse((child) => {
@@ -108,6 +118,11 @@ function firstMaterial(material) {
 
 const ACCENT_NAME_RE = /(glass|canvas|glow|orb|bulb|book|leaf|trim|frame|art-|picture|spine|accent|emissive|holo|screen|door-panel|handle)/i;
 
+/**
+ * Return whether accent submesh.
+ * @param {*} mesh
+ * @returns {boolean}
+ */
 export function isAccentSubmesh(mesh) {
     if (!mesh?.isMesh) return false;
     if (mesh.userData?.imageCanvas || mesh.userData?.preserveMaterial) return true;
@@ -175,6 +190,12 @@ async function resolveMaps(config, albedoBytes) {
     return { albedo: null, bump: null };
 }
 
+/**
+ * Read material state.
+ * @param {*} root
+ * @param {string} khet
+ * @returns {object}
+ */
 export function readMaterialState(root, khet) {
     const parsed = parseMaterialFromTextures(khet?.textures);
     return {
@@ -184,6 +205,13 @@ export function readMaterialState(root, khet) {
     };
 }
 
+/**
+ * Apply material config.
+ * @param {*} root
+ * @param {object} config
+ * @param {object} options Fields: albedoBytes, originalSize, scale.
+ * @returns {Promise<void>}
+ */
 export async function applyMaterialConfig(root, config, {
     albedoBytes = null,
     originalSize = [1, 1, 1],
@@ -252,6 +280,11 @@ function hasOverrides(config) {
         !== JSON.stringify({ ...base, preset: ORIGINAL_PRESET, customImage: null });
 }
 
+/**
+ * Reset object material.
+ * @param {*} root
+ * @returns {*}
+ */
 export function resetObjectMaterial(root) {
     if (!root) return;
     disposeAppliedMaterials(root);
@@ -266,6 +299,12 @@ export function resetObjectMaterial(root) {
     root.userData.otherlandMaterialConfig = defaultMaterialConfig();
 }
 
+/**
+ * Refresh material uv.
+ * @param {*} root
+ * @param {string} khet
+ * @returns {*}
+ */
 export function refreshMaterialUv(root, khet) {
     if (!root?.userData?.otherlandMaterialApplied) return;
     const config = normalizeMaterialConfig(root.userData.otherlandMaterialConfig || parseMaterialFromTextures(khet?.textures).config);
@@ -289,6 +328,12 @@ export function refreshMaterialUv(root, khet) {
     });
 }
 
+/**
+ * Apply khet materials.
+ * @param {*} root
+ * @param {string} khet
+ * @returns {Promise<*|null>}
+ */
 export async function applyKhetMaterials(root, khet) {
     if (!root || !khet) return null;
     const parsed = parseMaterialFromTextures(khet.textures);

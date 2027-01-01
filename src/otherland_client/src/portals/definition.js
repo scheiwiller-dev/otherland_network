@@ -29,6 +29,11 @@ function vec3(value, fallback = [0, 0, 0]) {
     return [...fallback];
 }
 
+/**
+ * Normalize portal definition.
+ * @param {object} raw
+ * @returns {void}
+ */
 export function normalizePortalDefinition(raw = {}) {
     const mode = raw.mode === 'barrier' ? 'barrier' : 'door';
     const openRange = Number.isFinite(Number(raw.openRange)) ? Number(raw.openRange) : DEFAULT_OPEN_RANGE;
@@ -64,6 +69,11 @@ export function normalizePortalDefinition(raw = {}) {
     };
 }
 
+/**
+ * Serialize portal.
+ * @param {*} portal
+ * @returns {*}
+ */
 export function serializePortal(portal) {
     const def = portal?.definition || portal;
     return normalizePortalDefinition(def);

@@ -4,6 +4,12 @@
 
 export const SCREEN_UNLOAD_HYSTERESIS = 6;
 
+/**
+ * Screen distance.
+ * @param {number} cameraPosition
+ * @param {number} screenPosition
+ * @returns {*}
+ */
 export function screenDistance(cameraPosition, screenPosition) {
     const cx = Number(cameraPosition?.x ?? cameraPosition?.[0]) || 0;
     const cy = Number(cameraPosition?.y ?? cameraPosition?.[1]) || 0;
@@ -35,6 +41,11 @@ export function nextScreenActive({
     return dist <= radius;
 }
 
+/**
+ * Lifecycle action.
+ * @param {object} options Fields: active, playback, xrPresenting.
+ * @returns {void}
+ */
 export function lifecycleAction({
     active,
     playback,

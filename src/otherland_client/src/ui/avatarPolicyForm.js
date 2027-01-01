@@ -5,6 +5,12 @@ import { persistWorldAvatarPolicy, loadWorldAvatarConfig } from '../avatars/pers
 import { nodeSettings } from '../runtime/nodeState.js';
 import { avatarSession } from '../avatars/session.js';
 
+/**
+ * Read avatar policy form.
+ * @param {Array} ids
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function readAvatarPolicyForm(ids) {
     const mode = document.getElementById(ids.mode);
     const viewer = document.getElementById(ids.viewer);
@@ -14,6 +20,13 @@ export function readAvatarPolicyForm(ids) {
     });
 }
 
+/**
+ * Write avatar policy form.
+ * @param {Array} ids
+ * @param {number} policy
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function writeAvatarPolicyForm(ids, policy) {
     const next = normalizeAvatarPolicy(policy);
     const mode = document.getElementById(ids.mode);
@@ -22,6 +35,12 @@ export function writeAvatarPolicyForm(ids, policy) {
     if (viewer) viewer.checked = next.allowViewerOnly;
 }
 
+/**
+ * Refresh avatar policy form.
+ * @param {Array} ids
+ * @returns {Promise<*>}
+ * Side effect: Calls a canister actor.
+ */
 export async function refreshAvatarPolicyForm(ids) {
     const config = await loadWorldAvatarConfig({
         nodeType: nodeSettings.nodeType,
@@ -35,6 +54,12 @@ export async function refreshAvatarPolicyForm(ids) {
     return config;
 }
 
+/**
+ * Bind avatar policy form.
+ * @param {Array} ids
+ * @param {object} options Fields: statusId.
+ * @returns {Promise<void>}
+ */
 export async function bindAvatarPolicyForm(ids, { statusId } = {}) {
     const saveBtn = document.getElementById(ids.save);
     if (!saveBtn) return;

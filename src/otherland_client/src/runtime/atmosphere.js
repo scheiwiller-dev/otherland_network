@@ -89,12 +89,23 @@ export const DEFAULT_ATMOSPHERE = {
 
 export const HORIZON_SHELLS = ['none', 'mountains', 'ocean', 'city', 'isles'];
 
+/**
+ * Normalize sky preset.
+ * @param {*} value
+ * @returns {string}
+ */
 export function normalizeSkyPreset(value) {
     const key = String(value || '').toLowerCase();
     if (key === 'nebula') return 'neon';
     return SKY_PRESET_IDS.includes(key) ? key : 'day';
 }
 
+/**
+ * Normalize hex color.
+ * @param {*} value
+ * @param {string} fallback
+ * @returns {*}
+ */
 export function normalizeHexColor(value, fallback = '#ffffff') {
     const text = String(value || '').trim();
     if (/^#[0-9a-fA-F]{6}$/.test(text)) return text.toLowerCase();
@@ -105,6 +116,12 @@ export function normalizeHexColor(value, fallback = '#ffffff') {
     return fallback;
 }
 
+/**
+ * Hex to int.
+ * @param {*} value
+ * @param {*} fallback
+ * @returns {*}
+ */
 export function hexToInt(value, fallback = 0xffffff) {
     const hex = normalizeHexColor(value, null);
     if (!hex) return fallback;
@@ -116,6 +133,11 @@ function numberOr(value, fallback) {
     return Number.isFinite(n) ? n : fallback;
 }
 
+/**
+ * Preset atmosphere.
+ * @param {string} preset
+ * @returns {object}
+ */
 export function presetAtmosphere(preset = 'day') {
     const key = normalizeSkyPreset(preset);
     const colors = ATMOSPHERE_PRESETS[key] || ATMOSPHERE_PRESETS.day;
@@ -133,6 +155,11 @@ export function presetAtmosphere(preset = 'day') {
     };
 }
 
+/**
+ * Normalize atmosphere.
+ * @param {object} input
+ * @returns {void}
+ */
 export function normalizeAtmosphere(input = {}) {
     const skyPreset = normalizeSkyPreset(input.skyPreset);
     const preset = presetAtmosphere(skyPreset);
@@ -160,6 +187,12 @@ export function normalizeAtmosphere(input = {}) {
     };
 }
 
+/**
+ * Sun direction.
+ * @param {*} azimuthDeg
+ * @param {*} elevationDeg
+ * @returns {object}
+ */
 export function sunDirection(azimuthDeg, elevationDeg) {
     const azimuth = (Number(azimuthDeg) || 0) * Math.PI / 180;
     const elevation = (Number(elevationDeg) || 0) * Math.PI / 180;
@@ -171,6 +204,11 @@ export function sunDirection(azimuthDeg, elevationDeg) {
     };
 }
 
+/**
+ * Atmosphere from canister.
+ * @param {object} raw
+ * @returns {*}
+ */
 export function atmosphereFromCanister(raw) {
     if (!raw) return normalizeAtmosphere();
     return normalizeAtmosphere({

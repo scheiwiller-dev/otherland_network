@@ -14,6 +14,11 @@ import {
 } from './definition.js';
 import { behaviorsFromInteractionPoints } from './behaviorBridge.js';
 
+/**
+ * Load interaction points for node.
+ * @param {object} options Fields: nodeType, storage, peerInteractions, getActor.
+ * @returns {Promise<void>}
+ */
 export async function loadInteractionPointsForNode({
     nodeType,
     storage = globalThis.localStorage,
@@ -36,6 +41,12 @@ export async function loadInteractionPointsForNode({
     return [];
 }
 
+/**
+ * Persist interaction points for node.
+ * @param {Array} points
+ * @param {object} options Fields: nodeType, canBuild, storage, getActor.
+ * @returns {Promise<void>}
+ */
 export async function persistInteractionPointsForNode(points, {
     nodeType,
     canBuild = false,

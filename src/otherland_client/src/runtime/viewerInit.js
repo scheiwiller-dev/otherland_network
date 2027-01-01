@@ -15,6 +15,11 @@ import {
 
 const log = createLogger('runtime/viewerInit');
 
+/**
+ * Initialize viewer.
+ * @returns {Promise<*>}
+ * Side effect: Mutates the Three.js or Rapier scene.
+ */
 export async function initViewer() {
     await RAPIER.init({});
     const gravity = new RAPIER.Vector3(0.0, -9.82, 0.0);

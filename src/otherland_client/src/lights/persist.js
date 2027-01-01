@@ -1,6 +1,11 @@
 import { loadTreehouseLights, saveTreehouseLights } from '../storage/treehouseStore.js';
 import { lightFromCanister, lightToCanister, serializeLightList } from './definition.js';
 
+/**
+ * Load lights for node.
+ * @param {object} options Fields: nodeType, storage, peerLights, getActor.
+ * @returns {Promise<void>}
+ */
 export async function loadLightsForNode({
     nodeType,
     storage = globalThis.localStorage,
@@ -23,6 +28,12 @@ export async function loadLightsForNode({
     return [];
 }
 
+/**
+ * Persist lights for node.
+ * @param {Array} lights
+ * @param {object} options Fields: nodeType, canBuild, storage, getActor.
+ * @returns {Promise<void>}
+ */
 export async function persistLightsForNode(lights, {
     nodeType,
     canBuild = false,

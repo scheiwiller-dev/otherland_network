@@ -11,6 +11,9 @@ export const lookState = {
     minPitch,
 };
 
+/**
+ * Camera Controller helper.
+ */
 export class CameraController {
     constructor(camera, targetMesh) {
         this.camera = camera;

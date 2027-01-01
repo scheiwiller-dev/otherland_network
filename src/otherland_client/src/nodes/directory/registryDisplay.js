@@ -4,11 +4,20 @@ export const DEFAULT_REGISTRY_NAME = 'Otherland';
 
 let activeRegistryName = DEFAULT_REGISTRY_NAME;
 
+/**
+ * Registry display name.
+ * @param {string} name
+ * @returns {*}
+ */
 export function registryDisplayName(name = activeRegistryName) {
     const text = String(name ?? '').trim();
     return text || DEFAULT_REGISTRY_NAME;
 }
 
+/**
+ * Return active registry name.
+ * @returns {*}
+ */
 export function getActiveRegistryName() {
     return registryDisplayName(activeRegistryName);
 }
@@ -19,6 +28,11 @@ export function setActiveRegistryName(name) {
     return activeRegistryName;
 }
 
+/**
+ * Format registry status.
+ * @param {object} options Fields: reachable, registryName.
+ * @returns {void}
+ */
 export function formatRegistryStatus({ reachable = true, registryName } = {}) {
     if (!reachable) {
         return {
@@ -34,6 +48,11 @@ export function formatRegistryStatus({ reachable = true, registryName } = {}) {
     };
 }
 
+/**
+ * Format topbar identity.
+ * @param {object} options Fields: worldConnected, worldTitle, registryReachable, registryName.
+ * @returns {void}
+ */
 export function formatTopbarIdentity({
     worldConnected = false,
     worldTitle = '',

@@ -275,6 +275,11 @@ export async function refreshAuditLog({ reset = true } = {}) {
     }
 }
 
+/**
+ * Initialize admin panel.
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function initAdminPanel() {
     const refreshBtn = document.getElementById('refresh-administrator-cycles-btn');
     if (refreshBtn) {

@@ -450,6 +450,11 @@ class InteractionRuntime {
 
 export const interactionRuntime = new InteractionRuntime();
 
+/**
+ * Sync interactions for world.
+ * @returns {Promise<*>}
+ * Side effect: Calls a canister actor.
+ */
 export async function syncInteractionsForWorld() {
     const { loadInteractionPointsForNode } = await import('../interactions/persist.js');
     const { online } = await import('../network/peermesh.js');
@@ -478,6 +483,11 @@ export async function syncInteractionsForWorld() {
     return list;
 }
 
+/**
+ * Persist interactions.
+ * @returns {Promise<*>}
+ * Side effect: Calls a canister actor.
+ */
 export async function persistInteractions() {
     const { persistInteractionPointsForNode } = await import('../interactions/persist.js');
     return persistInteractionPointsForNode(interactionRuntime.definitions(), {
@@ -490,6 +500,11 @@ export async function persistInteractions() {
     });
 }
 
+/**
+ * Hint for active interaction.
+ * @param {object} options Fields: canInteract.
+ * @returns {void}
+ */
 export function hintForActiveInteraction({ canInteract = nodeSettings.canInteract } = {}) {
     const active = interactionRuntime.activeUsePoint();
     if (!active?.point) return null;

@@ -16,6 +16,11 @@ export function messageTimeMs(timestamp) {
     return value > 1e14 ? Math.floor(value / 1e6) : value;
 }
 
+/**
+ * Looks like principal.
+ * @param {*} value
+ * @returns {*}
+ */
 export function looksLikePrincipal(value) {
     return isCanisterId(String(value || '').trim());
 }
@@ -62,6 +67,12 @@ export function chronologicalHistory(history) {
     return [...history].reverse();
 }
 
+/**
+ * Validate chat text.
+ * @param {object} raw
+ * @param {number} maxLength
+ * @returns {object}
+ */
 export function validateChatText(raw, maxLength = CHAT_MAX_LENGTH) {
     const text = String(raw || '').trim();
     if (!text) {
@@ -77,6 +88,12 @@ export function validateChatText(raw, maxLength = CHAT_MAX_LENGTH) {
     return { ok: true, text, error: '' };
 }
 
+/**
+ * Return whether collapse chat by default.
+ * @param {*} matchMedia
+ * @param {number} viewportWidth
+ * @returns {boolean}
+ */
 export function shouldCollapseChatByDefault(matchMedia, viewportWidth) {
     if (typeof matchMedia === 'function') {
         try {
@@ -88,6 +105,12 @@ export function shouldCollapseChatByDefault(matchMedia, viewportWidth) {
     return Number(viewportWidth) > 0 && Number(viewportWidth) <= 1000;
 }
 
+/**
+ * Next unread count.
+ * @param {*} current
+ * @param {object} options Fields: chatVisible, incoming.
+ * @returns {void}
+ */
 export function nextUnreadCount(current, { chatVisible, incoming }) {
     if (chatVisible || !incoming) return 0;
     return Math.max(0, Number(current) || 0) + 1;
@@ -101,6 +124,12 @@ export function shouldHideChatSender(sender, blockedUsers) {
     return Array.isArray(blockedUsers) && blockedUsers.includes(key);
 }
 
+/**
+ * Presence diff.
+ * @param {Array} previousIds
+ * @param {Array} nextIds
+ * @returns {object}
+ */
 export function presenceDiff(previousIds, nextIds) {
     const previous = new Set(previousIds || []);
     const next = new Set(nextIds || []);

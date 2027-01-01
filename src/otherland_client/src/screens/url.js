@@ -80,16 +80,32 @@ export function validateScreenUrl(raw) {
     return { ok: false, error: `Blocked URL scheme (${protocol.replace(':', '')}). Use https:// links only.` };
 }
 
+/**
+ * Normalize screen mode.
+ * @param {string} mode
+ * @returns {*}
+ */
 export function normalizeScreenMode(mode) {
     return SCREEN_MODES.includes(mode) ? mode : 'auto';
 }
 
+/**
+ * Return whether direct video url.
+ * @param {object} raw
+ * @returns {boolean}
+ */
 export function isDirectVideoUrl(raw) {
     const checked = validateScreenUrl(raw);
     if (!checked.ok) return false;
     return pathLooksLikeVideo(checked.parsed.pathname);
 }
 
+/**
+ * Youtube embed url.
+ * @param {object} raw
+ * @param {object} options Fields: autoplay, muted, loop.
+ * @returns {void}
+ */
 export function youtubeEmbedUrl(raw, { autoplay = true, muted = true, loop = false } = {}) {
     const checked = validateScreenUrl(raw);
     if (!checked.ok) return null;
@@ -107,6 +123,12 @@ export function youtubeEmbedUrl(raw, { autoplay = true, muted = true, loop = fal
     return embed.href;
 }
 
+/**
+ * Vimeo embed url.
+ * @param {object} raw
+ * @param {object} options Fields: autoplay, muted, loop.
+ * @returns {void}
+ */
 export function vimeoEmbedUrl(raw, { autoplay = true, muted = true, loop = false } = {}) {
     const checked = validateScreenUrl(raw);
     if (!checked.ok) return null;
@@ -119,6 +141,12 @@ export function vimeoEmbedUrl(raw, { autoplay = true, muted = true, loop = false
     return embed.href;
 }
 
+/**
+ * Detect screen kind.
+ * @param {object} raw
+ * @param {string} mode
+ * @returns {object}
+ */
 export function detectScreenKind(raw, mode = 'auto') {
     const resolvedMode = normalizeScreenMode(mode);
     const checked = validateScreenUrl(raw);
@@ -159,6 +187,13 @@ export function detectScreenKind(raw, mode = 'auto') {
     };
 }
 
+/**
+ * Resolve playback url.
+ * @param {object} raw
+ * @param {string} mode
+ * @param {object} options
+ * @returns {void}
+ */
 export function resolvePlaybackUrl(raw, mode = 'auto', options = {}) {
     const detected = detectScreenKind(raw, mode);
     if (detected.kind === 'invalid') return detected;

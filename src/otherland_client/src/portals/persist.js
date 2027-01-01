@@ -12,6 +12,11 @@ function stored(list = []) {
         .filter((item) => item.id && !item.mobile);
 }
 
+/**
+ * Portal to canister.
+ * @param {*} portal
+ * @returns {object}
+ */
 export function portalToCanister(portal) {
     const item = normalizePortalDefinition(portal.definition || portal);
     return {
@@ -33,6 +38,11 @@ export function portalToCanister(portal) {
     };
 }
 
+/**
+ * Portal from canister.
+ * @param {object} raw
+ * @returns {*|null}
+ */
 export function portalFromCanister(raw) {
     if (!raw) return null;
     return normalizePortalDefinition({
@@ -54,6 +64,11 @@ export function portalFromCanister(raw) {
     });
 }
 
+/**
+ * Load portals for node.
+ * @param {object} options Fields: nodeType, storage, peerPortals, getActor.
+ * @returns {Promise<void>}
+ */
 export async function loadPortalsForNode({
     nodeType,
     storage = globalThis.localStorage,
@@ -76,6 +91,12 @@ export async function loadPortalsForNode({
     return [];
 }
 
+/**
+ * Persist portals for node.
+ * @param {Array} portals
+ * @param {object} options Fields: nodeType, canBuild, storage, getActor.
+ * @returns {Promise<void>}
+ */
 export async function persistPortalsForNode(portals, {
     nodeType,
     canBuild = false,

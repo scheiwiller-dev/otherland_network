@@ -19,6 +19,11 @@ function text(value, max = 240) {
     return String(value || '').slice(0, max);
 }
 
+/**
+ * Normalize behavior.
+ * @param {object} input
+ * @returns {void}
+ */
 export function normalizeBehavior(input = {}) {
     const type = BEHAVIOR_TYPES.includes(input.type) ? input.type : 'none';
     const lightIds = Array.isArray(input.lightIds)
@@ -45,6 +50,11 @@ export function normalizeBehavior(input = {}) {
     };
 }
 
+/**
+ * Serialize behavior list.
+ * @param {*} list
+ * @returns {*}
+ */
 export function serializeBehaviorList(list = []) {
     const seen = new Set();
     const out = [];
@@ -58,10 +68,20 @@ export function serializeBehaviorList(list = []) {
     return out;
 }
 
+/**
+ * Behavior changes world.
+ * @param {string} type
+ * @returns {*}
+ */
 export function behaviorChangesWorld(type) {
     return type === 'door' || type === 'light_switch' || type === 'seat' || type === 'teleport_pad';
 }
 
+/**
+ * Behavior to canister.
+ * @param {*} behavior
+ * @returns {object}
+ */
 export function behaviorToCanister(behavior) {
     const item = normalizeBehavior(behavior);
     return {
@@ -81,6 +101,11 @@ export function behaviorToCanister(behavior) {
     };
 }
 
+/**
+ * Behavior from canister.
+ * @param {object} raw
+ * @returns {*|null}
+ */
 export function behaviorFromCanister(raw) {
     if (!raw) return null;
     return normalizeBehavior({

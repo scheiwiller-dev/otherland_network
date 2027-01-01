@@ -386,6 +386,10 @@ function cloneLight(item) {
     };
 }
 
+/**
+ * List room templates.
+ * @returns {*}
+ */
 export function listRoomTemplates() {
     return TEMPLATES.map((entry) => ({
         id: entry.id,
@@ -396,6 +400,11 @@ export function listRoomTemplates() {
     }));
 }
 
+/**
+ * Return room template.
+ * @param {string} id
+ * @returns {object}
+ */
 export function getRoomTemplate(id) {
     const entry = TEMPLATES_BY_ID.get(id);
     if (!entry) return null;
@@ -406,6 +415,11 @@ export function getRoomTemplate(id) {
     };
 }
 
+/**
+ * Parse starter dimensions.
+ * @param {string} text
+ * @returns {object}
+ */
 export function parseStarterDimensions(text) {
     const nums = String(text || '').match(/[\d.]+/g);
     if (!nums || nums.length < 3) return { width: 1, height: 1, depth: 1 };
@@ -416,6 +430,11 @@ export function parseStarterDimensions(text) {
     };
 }
 
+/**
+ * Catalog size.
+ * @param {string} text
+ * @returns {object}
+ */
 export function catalogSize(text) {
     const size = parseStarterDimensions(text);
     if (Math.abs(size.width - size.height) < 0.001 && size.depth < Math.min(size.width, size.height) * 0.5) {
@@ -424,6 +443,11 @@ export function catalogSize(text) {
     return size;
 }
 
+/**
+ * Piece aabb.
+ * @param {*} item
+ * @returns {object}
+ */
 export function pieceAabb(item) {
     const catalog = getStarterItem(item.starterId);
     const size = catalogSize(catalog?.dimensions);
@@ -440,6 +464,13 @@ export function pieceAabb(item) {
     };
 }
 
+/**
+ * Aabb overlap volume.
+ * @param {*} a
+ * @param {*} b
+ * @param {number} epsilon
+ * @returns {number}
+ */
 export function aabbOverlapVolume(a, b, epsilon = 0.02) {
     const dx = Math.min(a.max[0], b.max[0]) - Math.max(a.min[0], b.min[0]);
     const dy = Math.min(a.max[1], b.max[1]) - Math.max(a.min[1], b.min[1]);
@@ -448,6 +479,12 @@ export function aabbOverlapVolume(a, b, epsilon = 0.02) {
     return dx * dy * dz;
 }
 
+/**
+ * Offset template pieces.
+ * @param {Array} pieces
+ * @param {number} origin
+ * @returns {*}
+ */
 export function offsetTemplatePieces(pieces, origin = [0, 0, 0]) {
     const ox = Number(origin[0]) || 0;
     const oy = Number(origin[1]) || 0;
@@ -460,6 +497,12 @@ export function offsetTemplatePieces(pieces, origin = [0, 0, 0]) {
     }));
 }
 
+/**
+ * Offset template lights.
+ * @param {Array} lights
+ * @param {number} origin
+ * @returns {*}
+ */
 export function offsetTemplateLights(lights, origin = [0, 0, 0]) {
     const ox = Number(origin[0]) || 0;
     const oy = Number(origin[1]) || 0;
@@ -471,6 +514,11 @@ export function offsetTemplateLights(lights, origin = [0, 0, 0]) {
     }));
 }
 
+/**
+ * Material config for piece.
+ * @param {*} item
+ * @returns {*|null}
+ */
 export function materialConfigForPiece(item) {
     if (!item?.material) return null;
     if (!isProceduralPreset(item.material)) return null;
@@ -492,6 +540,12 @@ function pieceHeight(item) {
     return size.height * (item.scale?.[1] || 1);
 }
 
+/**
+ * Room template bounds.
+ * @param {*} template
+ * @param {number} origin
+ * @returns {object}
+ */
 export function roomTemplateBounds(template, origin = [0, 0, 0]) {
     const pieces = offsetTemplatePieces(template?.pieces || [], origin);
     if (!pieces.length) {
@@ -511,6 +565,12 @@ export function roomTemplateBounds(template, origin = [0, 0, 0]) {
     return { min, max, center, size };
 }
 
+/**
+ * Room template view pose.
+ * @param {*} template
+ * @param {number} origin
+ * @returns {object}
+ */
 export function roomTemplateViewPose(template, origin = [0, 0, 0]) {
     const bounds = roomTemplateBounds(template, origin);
     const span = Math.max(bounds.size[0], bounds.size[2], 6);
@@ -524,6 +584,11 @@ export function roomTemplateViewPose(template, origin = [0, 0, 0]) {
     };
 }
 
+/**
+ * Validate room template.
+ * @param {*} template
+ * @returns {object}
+ */
 export function validateRoomTemplate(template) {
     const errors = [];
     if (!template?.id || !template?.pieces?.length) {
@@ -661,6 +726,11 @@ export function validateRoomTemplate(template) {
     return { ok: errors.length === 0, errors };
 }
 
+/**
+ * Required trimesh ids.
+ * @param {*} template
+ * @returns {Array}
+ */
 export function requiredTrimeshIds(template) {
     return [...new Set((template?.pieces || [])
         .map((item) => item.starterId)
@@ -767,6 +837,12 @@ export function templateInteractionBindings(template) {
     return bindings;
 }
 
+/**
+ * Find template piece index.
+ * @param {*} template
+ * @param {object} options Fields: pieceKey, pieceIndex.
+ * @returns {void}
+ */
 export function findTemplatePieceIndex(template, { pieceKey = '', pieceIndex = -1 } = {}) {
     const pieces = template?.pieces || [];
     if (Number.isInteger(pieceIndex) && pieceIndex >= 0 && pieceIndex < pieces.length) return pieceIndex;

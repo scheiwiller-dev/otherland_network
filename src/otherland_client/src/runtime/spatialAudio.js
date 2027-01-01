@@ -41,6 +41,12 @@ function setStreamMuted(stream, muted) {
     }
 }
 
+/**
+ * Apply spatial audio config.
+ * @param {*} sound
+ * @param {object} config
+ * @returns {*}
+ */
 export function applySpatialAudioConfig(sound, config = SPATIAL_AUDIO_DEFAULTS) {
     if (!sound) return sound;
     sound.setRefDistance?.(config.refDistance);
@@ -50,6 +56,9 @@ export function applySpatialAudioConfig(sound, config = SPATIAL_AUDIO_DEFAULTS) 
     return sound;
 }
 
+/**
+ * Spatial Audio Manager helper.
+ */
 export class SpatialAudioManager {
     constructor({
         getCamera = () => viewerState.camera,

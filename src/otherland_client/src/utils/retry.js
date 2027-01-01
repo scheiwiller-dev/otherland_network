@@ -64,13 +64,19 @@ export function errorMessage(error) {
     return String(error);
 }
 
+/**
+ * Return whether a canister reply is a Candid err Result.
+ * @param {*} result Actor return value.
+ * @returns {boolean}
+ */
 export function isCanisterErr(result) {
     return Boolean(result && typeof result === 'object' && 'err' in result);
 }
 
 /**
- * True when retrying cannot succeed: auth, permission, validation, bans.
- * Rate-limit and transport failures stay retryable.
+ * Return whether a failure should not be retried.
+ * @param {*} error Error, Result, or string.
+ * @returns {boolean}
  */
 export function isPermanentError(error) {
     if (error && typeof error === 'object' && error.permanent === true) return true;
@@ -81,6 +87,12 @@ export function isPermanentError(error) {
     return PERMANENT_HINTS.some((pattern) => pattern.test(message));
 }
 
+/**
+ * Backoff ms.
+ * @param {number} attemptIndex
+ * @param {object} options Fields: baseMs, maxMs, factor.
+ * @returns {void}
+ */
 export function backoffMs(attemptIndex, {
     baseMs = DEFAULT_RETRY_BASE_MS,
     maxMs = DEFAULT_RETRY_MAX_MS,
@@ -96,8 +108,11 @@ function defaultSleep(ms) {
 }
 
 /**
- * Run `fn` until it succeeds, a permanent error is thrown, or attempts are exhausted.
- * `fn` receives `{ attempt, attempts }` (1-based attempt).
+ * Retry a transient async operation with bounded exponential backoff.
+ * @param {Function} fn Operation to run.
+ * @param {object} options Retry limits and delay settings.
+ * @returns {Promise<*>} Result of fn.
+ * Side effect: Waits between attempts. Permanent errors throw immediately.
  */
 export async function withRetry(fn, {
     attempts = DEFAULT_RETRY_ATTEMPTS,
@@ -128,8 +143,11 @@ export async function withRetry(fn, {
 }
 
 /**
- * Retry a canister call that returns `{ ok }` / `{ err }`.
- * Transient `err` values are retried; permanent ones throw immediately.
+ * Retry a canister call, unwrapping Candid Results when present.
+ * @param {Function} fn Actor call.
+ * @param {object} options Retry settings.
+ * @returns {Promise<*>}
+ * Side effect: Repeats the canister call on transient failures.
  */
 export async function withCanisterRetry(fn, options = {}) {
     return withRetry(async (meta) => {

@@ -114,6 +114,11 @@ export function currentTopBarStatus() {
     return { mode: 'idle', label: '', percent: 0, dismissible: false };
 }
 
+/**
+ * Paint the current progress, notice, or error into #app-topbar-center.
+ * @returns {object} Current top-bar snapshot.
+ * Side effect: Updates top-bar DOM nodes.
+ */
 export function renderTopBarStatus() {
     const center = byId('app-topbar-center');
     if (!center) return currentTopBarStatus();
@@ -168,12 +173,25 @@ export function showTopBarProgress({
     return renderTopBarStatus();
 }
 
+/**
+ * Clear one named progress operation, or all progress when id is null.
+ * @param {string|null} id Progress operation id.
+ * @returns {object} Current top-bar snapshot.
+ * Side effect: Updates #app-topbar-center.
+ */
 export function clearTopBarProgress(id = null) {
     if (id == null) progressById.clear();
     else progressById.delete(String(id));
     return renderTopBarStatus();
 }
 
+/**
+ * Show a short notice in #app-topbar-center.
+ * @param {string} message Notice text.
+ * @param {object} options Fields: autoClearMs, dismissible, kind.
+ * @returns {object} Current top-bar snapshot.
+ * Side effect: Updates #app-topbar-center.
+ */
 export function showTopBarNotice(message, {
     autoClearMs = TOPBAR_NOTICE_MS,
     dismissible = true,
@@ -192,8 +210,11 @@ export function showTopBarNotice(message, {
 }
 
 /**
- * Persistent by default. Pass `autoClearMs` for transient connection blips.
- * Real sync/upload/load failures should stay until the user dismisses them.
+ * Show a dismissible error in #app-topbar-center.
+ * @param {string} message Error text.
+ * @param {object} options Fields: autoClearMs, dismissible.
+ * @returns {object} Current top-bar snapshot.
+ * Side effect: Updates #app-topbar-center.
  */
 export function showTopBarError(message, {
     autoClearMs = 0,
@@ -210,6 +231,10 @@ export function showTopBarError(message, {
     return renderTopBarStatus();
 }
 
+/**
+ * Dismiss top bar status.
+ * @returns {*}
+ */
 export function dismissTopBarStatus() {
     errorState = null;
     notice = null;
@@ -217,6 +242,10 @@ export function dismissTopBarStatus() {
     return renderTopBarStatus();
 }
 
+/**
+ * Reset top bar status.
+ * @returns {*}
+ */
 export function resetTopBarStatus() {
     progressById.clear();
     errorState = null;
@@ -226,6 +255,10 @@ export function resetTopBarStatus() {
     return renderTopBarStatus();
 }
 
+/**
+ * Initialize top bar status.
+ * @returns {*}
+ */
 export function initTopBarStatus() {
     if (typeof document === 'undefined') return;
     const dismiss = byId('app-topbar-status-dismiss');

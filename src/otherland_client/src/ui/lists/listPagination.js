@@ -2,6 +2,13 @@
 
 export const LIST_PAGE_SIZE = 10;
 
+/**
+ * Paginate list.
+ * @param {Array} items
+ * @param {number} page
+ * @param {object} options Fields: pageSize, focusIndex.
+ * @returns {void}
+ */
 export function paginateList(items, page = 1, {
     pageSize = LIST_PAGE_SIZE,
     focusIndex = -1,

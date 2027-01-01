@@ -80,6 +80,9 @@ function makeOccluder(width, height) {
     return mesh;
 }
 
+/**
+ * Screen Plane helper.
+ */
 export class ScreenPlane {
     constructor(definition) {
         this.definition = normalizeScreenDefinition(definition);
@@ -314,6 +317,9 @@ export class ScreenPlane {
     }
 }
 
+/**
+ * Screen Manager helper.
+ */
 export class ScreenManager {
     constructor({
         scene = null,

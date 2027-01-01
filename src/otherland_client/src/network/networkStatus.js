@@ -21,10 +21,19 @@ function emitReachability() {
     }
 }
 
+/**
+ * Return whether directory reachable.
+ * @returns {boolean}
+ */
 export function isDirectoryReachable() {
     return Boolean(directoryReachable);
 }
 
+/**
+ * Set directory reachable.
+ * @param {*} reachable
+ * @returns {*}
+ */
 export function setDirectoryReachable(reachable) {
     const next = Boolean(reachable);
     if (directoryReachable === next) return directoryReachable;
@@ -33,21 +42,41 @@ export function setDirectoryReachable(reachable) {
     return directoryReachable;
 }
 
+/**
+ * On directory reachability change.
+ * @param {*} listener
+ * @returns {*}
+ */
 export function onDirectoryReachabilityChange(listener) {
     if (typeof listener === 'function') reachabilityListeners.add(listener);
     return () => reachabilityListeners.delete(listener);
 }
 
+/**
+ * Set network status.
+ * @param {string} message
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function setNetworkStatus(message) {
     const el = typeof document !== 'undefined' ? document.getElementById('network-status') : null;
     if (el) el.textContent = message || '';
 }
 
+/**
+ * Clear network status.
+ * @returns {void}
+ */
 export function clearNetworkStatus() {
     setNetworkStatus('');
     setDirectoryReachable(true);
 }
 
+/**
+ * Report directory unavailable.
+ * @param {*} error
+ * @returns {void}
+ */
 export function reportDirectoryUnavailable(error) {
     log.warn(DIRECTORY_OFFLINE_STATUS, error);
     setNetworkStatus(DIRECTORY_OFFLINE_STATUS);

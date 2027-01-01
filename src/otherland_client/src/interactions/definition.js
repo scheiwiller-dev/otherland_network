@@ -51,14 +51,28 @@ export function candidOptionalBool(value) {
     return Boolean(value);
 }
 
+/**
+ * To candid optional bool.
+ * @param {*} value
+ * @returns {Array}
+ */
 export function toCandidOptionalBool(value) {
     return [Boolean(value)];
 }
 
+/**
+ * Clamp interaction range.
+ * @param {*} value
+ * @returns {*}
+ */
 export function clampInteractionRange(value) {
     return Math.max(MIN_INTERACTION_RANGE, Math.min(MAX_INTERACTION_RANGE, numberOr(value, DEFAULT_INTERACTION_RANGE)));
 }
 
+/**
+ * Create interaction point id.
+ * @returns {*}
+ */
 export function createInteractionPointId() {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
         return `ip-${crypto.randomUUID().slice(0, 8)}`;
@@ -95,6 +109,11 @@ function normalizeEmitPayload(input = {}, event = '') {
     return Object.keys(payload).length ? payload : null;
 }
 
+/**
+ * Normalize interaction action.
+ * @param {object} input
+ * @returns {void}
+ */
 export function normalizeInteractionAction(input = {}) {
     const kind = INTERACTION_ACTION_KINDS.includes(input.kind) ? input.kind : 'behavior';
     if (kind === 'emit') {
@@ -149,6 +168,11 @@ export function normalizeInteractionAction(input = {}) {
     };
 }
 
+/**
+ * Default label for action.
+ * @param {number} action
+ * @returns {string}
+ */
 export function defaultLabelForAction(action) {
     const normalized = normalizeInteractionAction(action);
     if (normalized.kind === 'emit') {
@@ -168,6 +192,11 @@ export function defaultLabelForAction(action) {
     return 'Interact';
 }
 
+/**
+ * Normalize interaction point.
+ * @param {object} input
+ * @returns {void}
+ */
 export function normalizeInteractionPoint(input = {}) {
     const khetId = text(input.khetId, 80);
     const action = normalizeInteractionAction({
@@ -190,6 +219,11 @@ export function normalizeInteractionPoint(input = {}) {
     };
 }
 
+/**
+ * Serialize interaction point list.
+ * @param {*} list
+ * @returns {*}
+ */
 export function serializeInteractionPointList(list = []) {
     const seen = new Set();
     const out = [];
@@ -205,6 +239,11 @@ export function serializeInteractionPointList(list = []) {
     return out;
 }
 
+/**
+ * Interaction action changes world.
+ * @param {number} action
+ * @returns {boolean}
+ */
 export function interactionActionChangesWorld(action) {
     const normalized = normalizeInteractionAction(action);
     if (normalized.kind === 'behavior') {
@@ -213,6 +252,11 @@ export function interactionActionChangesWorld(action) {
     return true;
 }
 
+/**
+ * Interaction point to canister.
+ * @param {*} point
+ * @returns {object}
+ */
 export function interactionPointToCanister(point) {
     const item = normalizeInteractionPoint(point);
     const action = item.action;
@@ -245,6 +289,11 @@ export function interactionPointToCanister(point) {
     };
 }
 
+/**
+ * Interaction point from canister.
+ * @param {object} raw
+ * @returns {*|null}
+ */
 export function interactionPointFromCanister(raw) {
     if (!raw) return null;
     const kind = INTERACTION_ACTION_KINDS.includes(raw.actionKind) ? raw.actionKind : 'behavior';
@@ -283,6 +332,11 @@ export function interactionPointFromCanister(raw) {
     });
 }
 
+/**
+ * Clone interaction point.
+ * @param {*} point
+ * @returns {*}
+ */
 export function cloneInteractionPoint(point) {
     return normalizeInteractionPoint(JSON.parse(JSON.stringify(point || {})));
 }

@@ -11,18 +11,34 @@ function storageOrNull(storage) {
     }
 }
 
+/**
+ * Normalize hosting state.
+ * @param {*} value
+ * @returns {string}
+ */
 export function normalizeHostingState(value) {
     const raw = String(value || '').trim().toLowerCase();
     if (raw === 'open' || raw === 'true' || raw === '1') return 'open';
     return 'closed';
 }
 
+/**
+ * Load treehouse hosting.
+ * @param {*} storage
+ * @returns {string}
+ */
 export function loadTreehouseHosting(storage) {
     const store = storageOrNull(storage);
     if (!store || typeof store.getItem !== 'function') return 'closed';
     return normalizeHostingState(store.getItem(TREEHOUSE_HOSTING_KEY));
 }
 
+/**
+ * Save treehouse hosting.
+ * @param {boolean} open
+ * @param {*} storage
+ * @returns {*}
+ */
 export function saveTreehouseHosting(open, storage) {
     const store = storageOrNull(storage);
     const state = open ? 'open' : 'closed';
@@ -32,6 +48,11 @@ export function saveTreehouseHosting(open, storage) {
     return state;
 }
 
+/**
+ * Treehouse hosting open.
+ * @param {*} storage
+ * @returns {*}
+ */
 export function treehouseHostingOpen(storage) {
     return loadTreehouseHosting(storage) === 'open';
 }

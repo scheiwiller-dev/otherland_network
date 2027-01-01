@@ -27,14 +27,30 @@ const listStates = {
     friends: { ...DEFAULT_FRIEND_FILTER },
 };
 
+/**
+ * Default filter for.
+ * @param {string} kind
+ * @returns {*}
+ */
 export function defaultFilterFor(kind) {
     return kind === 'friends' ? { ...DEFAULT_FRIEND_FILTER } : { ...DEFAULT_LIST_FILTER };
 }
 
+/**
+ * Return list filter.
+ * @param {string} kind
+ * @returns {object}
+ */
 export function getListFilter(kind) {
     return { ...(listStates[kind] || defaultFilterFor(kind)) };
 }
 
+/**
+ * Set list filter.
+ * @param {string} kind
+ * @param {*} next
+ * @returns {void}
+ */
 export function setListFilter(kind, next = {}) {
     const base = defaultFilterFor(kind);
     listStates[kind] = {
@@ -48,11 +64,22 @@ export function setListFilter(kind, next = {}) {
     return getListFilter(kind);
 }
 
+/**
+ * Reset list filter.
+ * @param {string} kind
+ * @returns {*}
+ */
 export function resetListFilter(kind) {
     listStates[kind] = defaultFilterFor(kind);
     return getListFilter(kind);
 }
 
+/**
+ * Return whether default list filter.
+ * @param {string} kind
+ * @param {*} filter
+ * @returns {boolean}
+ */
 export function isDefaultListFilter(kind, filter = getListFilter(kind)) {
     const defaults = defaultFilterFor(kind);
     return filter.status === defaults.status
@@ -61,6 +88,11 @@ export function isDefaultListFilter(kind, filter = getListFilter(kind)) {
         && filter.sort === defaults.sort;
 }
 
+/**
+ * Status rank.
+ * @param {*} status
+ * @returns {*}
+ */
 export function statusRank(status) {
     const key = String(status || 'offline');
     return Object.prototype.hasOwnProperty.call(STATUS_RANK, key) ? STATUS_RANK[key] : 3;
@@ -70,6 +102,12 @@ function textOf(value) {
     return String(value || '').toLowerCase();
 }
 
+/**
+ * Matches query.
+ * @param {Array} haystacks
+ * @param {number} query
+ * @returns {boolean}
+ */
 export function matchesQuery(haystacks, query) {
     const needle = textOf(query).trim();
     if (!needle) return true;
@@ -80,6 +118,13 @@ function compareText(a, b) {
     return textOf(a).localeCompare(textOf(b));
 }
 
+/**
+ * Sort list entries.
+ * @param {Array} entries
+ * @param {*} sort
+ * @param {object} options Fields: nameOf, statusOf, ownedOf.
+ * @returns {void}
+ */
 export function sortListEntries(entries, sort, {
     nameOf = (entry) => entry.name || entry.label || entry.title || '',
     statusOf = (entry) => entry.statusKey || entry.status || 'offline',
@@ -102,6 +147,13 @@ export function sortListEntries(entries, sort, {
     return list;
 }
 
+/**
+ * Apply list filter.
+ * @param {Array} entries
+ * @param {*} filter
+ * @param {Array} accessors
+ * @returns {void}
+ */
 export function applyListFilter(entries, filter, accessors = {}) {
     const {
         statusOf = (entry) => entry.statusKey || entry.status || 'offline',

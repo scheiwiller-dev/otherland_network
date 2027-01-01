@@ -17,29 +17,59 @@ function copySnapshot(config, albedo) {
     };
 }
 
+/**
+ * Copy material to clipboard.
+ * @param {object} config
+ * @param {*} albedo
+ * @returns {*}
+ */
 export function copyMaterialToClipboard(config, albedo = null) {
     clipboard = copySnapshot(config, albedo);
     return copySnapshot(clipboard.config, clipboard.albedo);
 }
 
+/**
+ * Peek material clipboard.
+ * @returns {*|null}
+ */
 export function peekMaterialClipboard() {
     if (!clipboard) return null;
     return copySnapshot(clipboard.config, clipboard.albedo);
 }
 
+/**
+ * Return whether the value has material clipboard.
+ * @returns {boolean}
+ */
 export function hasMaterialClipboard() {
     return Boolean(clipboard);
 }
 
+/**
+ * Clear material clipboard.
+ * @returns {void}
+ */
 export function clearMaterialClipboard() {
     clipboard = null;
 }
 
+/**
+ * Clipboard matches.
+ * @param {object} config
+ * @param {*} albedo
+ * @returns {boolean}
+ */
 export function clipboardMatches(config, albedo = null) {
     if (!clipboard) return false;
     return materialSnapshotsEqual(clipboard, cloneMaterialSnapshot(config, albedo));
 }
 
+/**
+ * Similar khet ids.
+ * @param {Array} khets
+ * @param {string} sourceKhet
+ * @returns {boolean}
+ */
 export function similarKhetIds(khets, sourceKhet) {
     if (!sourceKhet?.khetId) return [];
     const sourceHash = sourceKhet.hash || '';

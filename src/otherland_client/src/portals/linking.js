@@ -13,14 +13,29 @@ function asDefinition(portal) {
     return portal?.definition || portal || {};
 }
 
+/**
+ * Portal definitions.
+ * @param {*} list
+ * @returns {*}
+ */
 export function portalDefinitions(list = []) {
     return (Array.isArray(list) ? list : []).map((item) => ({ ...asDefinition(item) }));
 }
 
+/**
+ * Short portal id.
+ * @param {string} id
+ * @returns {*}
+ */
 export function shortPortalId(id) {
     return String(id || '').replace(/^door-|^barrier-|^portal-/, '').slice(0, 8);
 }
 
+/**
+ * Portal option label.
+ * @param {*} portal
+ * @returns {*}
+ */
 export function portalOptionLabel(portal) {
     const def = asDefinition(portal);
     const name = String(def.destinationLabel || '').trim() || (def.mode === 'barrier' ? 'Barrier' : 'Doorway');
@@ -28,15 +43,33 @@ export function portalOptionLabel(portal) {
     return shortId ? `${name} · ${shortId}` : name;
 }
 
+/**
+ * Other world portals.
+ * @param {Array} portals
+ * @param {string} currentId
+ * @returns {*}
+ */
 export function otherWorldPortals(portals = [], currentId = null) {
     return portalDefinitions(portals).filter((item) => item.id && item.id !== currentId && !item.mobile);
 }
 
+/**
+ * Portals hosted by.
+ * @param {Array} portals
+ * @param {string} khetId
+ * @returns {Array}
+ */
 export function portalsHostedBy(portals = [], khetId = null) {
     if (!khetId) return [];
     return portalDefinitions(portals).filter((item) => item.hostKhetId === khetId);
 }
 
+/**
+ * Find hosted portal.
+ * @param {Array} portals
+ * @param {string} khetId
+ * @returns {*}
+ */
 export function findHostedPortal(portals = [], khetId = null) {
     return portalsHostedBy(portals, khetId)[0] || null;
 }
@@ -88,6 +121,13 @@ export function applySameWorldLink(portals = [], portalId, partnerId = null) {
     return [...map.values()];
 }
 
+/**
+ * Apply cross node link.
+ * @param {Array} portals
+ * @param {string} portalId
+ * @param {object} options Fields: targetNodeId, targetPortalId.
+ * @returns {void}
+ */
 export function applyCrossNodeLink(portals = [], portalId, {
     targetNodeId = null,
     targetPortalId = null,
@@ -102,6 +142,12 @@ export function applyCrossNodeLink(portals = [], portalId, {
     return [...map.values()];
 }
 
+/**
+ * Remove portal definitions.
+ * @param {Array} portals
+ * @param {string} portalId
+ * @returns {Array}
+ */
 export function removePortalDefinitions(portals = [], portalId) {
     const map = cloneMap(portals);
     unlinkPartner(map, portalId);
@@ -109,6 +155,12 @@ export function removePortalDefinitions(portals = [], portalId) {
     return [...map.values()];
 }
 
+/**
+ * Remove hosted portals.
+ * @param {Array} portals
+ * @param {string} khetId
+ * @returns {*}
+ */
 export function removeHostedPortals(portals = [], khetId) {
     let next = portalDefinitions(portals);
     for (const hosted of portalsHostedBy(next, khetId)) {
@@ -117,6 +169,12 @@ export function removeHostedPortals(portals = [], khetId) {
     return next;
 }
 
+/**
+ * Resolve exit portal.
+ * @param {Array} portals
+ * @param {string} targetPortalId
+ * @returns {*|null}
+ */
 export function resolveExitPortal(portals = [], targetPortalId = null) {
     const id = String(targetPortalId || '').trim();
     if (!id) return null;
@@ -146,6 +204,11 @@ export function exitPortalSpawnPose(portal, {
     };
 }
 
+/**
+ * Candid optional text.
+ * @param {*} value
+ * @returns {*|null}
+ */
 export function candidOptionalText(value) {
     if (Array.isArray(value)) return value[0] ? String(value[0]) : null;
     if (value == null) return null;
@@ -153,6 +216,11 @@ export function candidOptionalText(value) {
     return text || null;
 }
 
+/**
+ * To candid optional text.
+ * @param {*} value
+ * @returns {*}
+ */
 export function toCandidOptionalText(value) {
     const text = candidOptionalText(value);
     return text ? [text] : [];

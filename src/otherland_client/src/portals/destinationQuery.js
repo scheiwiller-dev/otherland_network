@@ -17,6 +17,11 @@ function cacheFor(nodeId) {
     return destinationPortalCache.get(key);
 }
 
+/**
+ * Invalidate destination portal cache.
+ * @param {string} nodeId
+ * @returns {*}
+ */
 export function invalidateDestinationPortalCache(nodeId = null) {
     if (!nodeId) {
         destinationPortalCache.clear();
@@ -31,6 +36,12 @@ function normalizeRemotePortals(list = []) {
         .filter((item) => item?.id && !item.mobile);
 }
 
+/**
+ * Query destination portals.
+ * @param {string} targetNodeId
+ * @param {object} options Fields: currentNodeId, currentPortals, peerPortals, loadLocalTreehouse, getActorForNode, now.
+ * @returns {Promise<void>}
+ */
 export async function queryDestinationPortals(targetNodeId, {
     currentNodeId = null,
     currentPortals = [],

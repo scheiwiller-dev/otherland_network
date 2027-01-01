@@ -1,6 +1,11 @@
 import { loadTreehouseBehaviors, saveTreehouseBehaviors } from '../storage/treehouseStore.js';
 import { behaviorFromCanister, behaviorToCanister, serializeBehaviorList } from './definition.js';
 
+/**
+ * Load behaviors for node.
+ * @param {object} options Fields: nodeType, storage, peerBehaviors, getActor.
+ * @returns {Promise<void>}
+ */
 export async function loadBehaviorsForNode({
     nodeType,
     storage = globalThis.localStorage,
@@ -23,6 +28,12 @@ export async function loadBehaviorsForNode({
     return [];
 }
 
+/**
+ * Persist behaviors for node.
+ * @param {Array} behaviors
+ * @param {object} options Fields: nodeType, canBuild, storage, getActor.
+ * @returns {Promise<void>}
+ */
 export async function persistBehaviorsForNode(behaviors, {
     nodeType,
     canBuild = false,

@@ -75,6 +75,11 @@ export function openDirectoryIdlFactory({ IDL }) {
     });
 }
 
+/**
+ * Principal text.
+ * @param {*} value
+ * @returns {string}
+ */
 export function principalText(value) {
     if (!value) return '';
     if (typeof value === 'string') return value;
@@ -82,6 +87,11 @@ export function principalText(value) {
     return String(value);
 }
 
+/**
+ * Optional text.
+ * @param {*} value
+ * @returns {string}
+ */
 export function optionalText(value) {
     if (Array.isArray(value)) return value.length ? String(value[0] ?? '') : '';
     if (value == null) return '';
@@ -95,6 +105,11 @@ export function optionalNat(value) {
     return value;
 }
 
+/**
+ * Normalize capabilities.
+ * @param {object} raw
+ * @returns {object}
+ */
 export function normalizeCapabilities(raw) {
     const source = raw && typeof raw === 'object' ? raw : {};
     return {
@@ -104,6 +119,12 @@ export function normalizeCapabilities(raw) {
     };
 }
 
+/**
+ * Normalize directory info.
+ * @param {object} raw
+ * @param {string} fallbackName
+ * @returns {object}
+ */
 export function normalizeDirectoryInfo(raw, fallbackName = '') {
     const info = raw && typeof raw === 'object' ? raw : {};
     const name = String(info.name || fallbackName || '').trim();
@@ -116,6 +137,11 @@ export function normalizeDirectoryInfo(raw, fallbackName = '') {
     };
 }
 
+/**
+ * Normalize directory node.
+ * @param {number} entry
+ * @returns {object}
+ */
 export function normalizeDirectoryNode(entry) {
     if (!entry) return null;
     if (Array.isArray(entry)) {
@@ -146,6 +172,11 @@ export function normalizeDirectoryNode(entry) {
     };
 }
 
+/**
+ * Normalize directory nodes.
+ * @param {Array} rows
+ * @returns {Array}
+ */
 export function normalizeDirectoryNodes(rows) {
     if (!Array.isArray(rows)) return [];
     return rows.map(normalizeDirectoryNode).filter(Boolean);
@@ -161,6 +192,11 @@ async function createDirectoryAgent() {
     return agent;
 }
 
+/**
+ * Create open directory actor.
+ * @param {boolean} canisterId
+ * @returns {Promise<*>}
+ */
 export async function createOpenDirectoryActor(canisterId) {
     if (!isCanisterId(canisterId)) {
         throw new Error('Enter a valid ICP canister ID.');
@@ -183,6 +219,12 @@ async function callQuery(actor, method, args = []) {
     );
 }
 
+/**
+ * Fetch directory info.
+ * @param {*} actor
+ * @param {string} fallbackName
+ * @returns {Promise<object>}
+ */
 export async function fetchDirectoryInfo(actor, fallbackName = '') {
     try {
         const info = await callQuery(actor, 'getDirectoryInfo');
@@ -254,6 +296,13 @@ export async function listDirectoryNodes(actor) {
     throw new Error('This canister does not implement the Open Directory Standard.');
 }
 
+/**
+ * List directory nodes page.
+ * @param {*} actor
+ * @param {number} offset
+ * @param {number} limit
+ * @returns {Promise<object>}
+ */
 export async function listDirectoryNodesPage(actor, offset = 0, limit = DIRECTORY_PAGE_SIZE) {
     if (typeof actor?.listNodes === 'function') {
         const raw = await listNodesPage(actor, offset, limit);
@@ -265,6 +314,12 @@ export async function listDirectoryNodesPage(actor, offset = 0, limit = DIRECTOR
     return { ...page, items: page.items };
 }
 
+/**
+ * Inspect directory node.
+ * @param {*} actor
+ * @param {boolean} canisterId
+ * @returns {Promise<*|null>}
+ */
 export async function inspectDirectoryNode(actor, canisterId) {
     if (!isCanisterId(canisterId) || typeof actor?.getNode !== 'function') return null;
     const principal = Principal.fromText(canisterId);
@@ -273,10 +328,21 @@ export async function inspectDirectoryNode(actor, canisterId) {
     return value ? normalizeDirectoryNode(value) : null;
 }
 
+/**
+ * Directory supports.
+ * @param {Array} capabilities
+ * @param {*} feature
+ * @returns {boolean}
+ */
 export function directorySupports(capabilities, feature) {
     return Boolean(capabilities && capabilities[feature]);
 }
 
+/**
+ * Administrator only feature message.
+ * @param {string} featureLabel
+ * @returns {*}
+ */
 export function administratorOnlyFeatureMessage(featureLabel) {
     return `${featureLabel} is available on the built-in Otherland directory. This custom directory implements the Open Directory Standard for listing nodes, and does not offer Administrator provisioning or admin management.`;
 }

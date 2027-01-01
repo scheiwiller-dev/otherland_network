@@ -7,6 +7,11 @@ export function eventKey(event) {
     return event.key.toLowerCase();
 }
 
+/**
+ * Return whether typing target.
+ * @param {*} target
+ * @returns {boolean}
+ */
 export function isTypingTarget(target) {
     if (!target) return false;
     const tag = target.tagName;

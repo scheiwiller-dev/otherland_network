@@ -55,6 +55,11 @@ function chatDom() {
     };
 }
 
+/**
+ * Open direct message.
+ * @param {object} options Fields: targetId, label.
+ * @returns {void}
+ */
 export function openDirectMessage({ targetId, label }) {
     dmTarget = { targetId, label: label || targetId };
     chatChannel = 'dm';
@@ -63,6 +68,11 @@ export function openDirectMessage({ targetId, label }) {
     setChatCollapsed(false);
 }
 
+/**
+ * Set chat channel.
+ * @param {*} channel
+ * @returns {*}
+ */
 export function setChatChannel(channel) {
     if (channel === 'dm' && !dmTarget) {
         setChatError('Choose DM on a friend or nearby player first.');
@@ -188,6 +198,12 @@ async function renderSystemLine(text) {
     renderUnreadBadge();
 }
 
+/**
+ * Set chat collapsed.
+ * @param {*} collapsed
+ * @returns {void}
+ * Side effect: Touches the DOM.
+ */
 export function setChatCollapsed(collapsed) {
     const { panel, toggleBtn, settingsToggle } = chatDom();
     chatPanelVisible = !collapsed;
@@ -205,6 +221,11 @@ export function setChatCollapsed(collapsed) {
     renderUnreadBadge();
 }
 
+/**
+ * Set chat panel visible.
+ * @param {boolean} visible
+ * @returns {void}
+ */
 export function setChatPanelVisible(visible) {
     const { panel } = chatDom();
     if (panel) panel.style.display = visible ? 'block' : 'none';
@@ -349,6 +370,11 @@ async function sendFromInput() {
     if (sent) input.value = '';
 }
 
+/**
+ * Initialize chat.
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function initChat() {
     refreshBlockedUsers();
     const {
@@ -470,6 +496,11 @@ export function initChat() {
     }
 }
 
+/**
+ * Refresh chat moderation.
+ * @returns {Promise<*>}
+ * Side effect: Touches the DOM.
+ */
 export async function refreshChatModeration() {
     const { moderation } = chatDom();
     if (!moderation) return;

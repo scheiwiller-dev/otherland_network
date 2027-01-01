@@ -12,6 +12,11 @@ export function setPeerIdDisplay(text, doc = globalThis.document) {
     if (el) el.textContent = text;
 }
 
+/**
+ * Return whether copyable peer id.
+ * @param {*} value
+ * @returns {boolean}
+ */
 export function isCopyablePeerId(value) {
     const text = String(value || '').trim();
     if (!text) return false;

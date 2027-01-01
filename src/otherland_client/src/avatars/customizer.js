@@ -12,6 +12,10 @@ import {
 
 let current = loadAppearance();
 
+/**
+ * Current appearance.
+ * @returns {object}
+ */
 export function currentAppearance() {
     return { ...current };
 }
@@ -26,6 +30,12 @@ function tintMesh(root, look) {
     });
 }
 
+/**
+ * Apply appearance.
+ * @param {*} look
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function applyAppearance(look = current) {
     current = saveAppearance(look);
     tintMesh(avatarState.avatarMesh, current);
@@ -41,6 +51,12 @@ export function applyAppearance(look = current) {
     return current;
 }
 
+/**
+ * Apply remote look.
+ * @param {string} peerId
+ * @param {*} look
+ * @returns {void}
+ */
 export function applyRemoteLook(peerId, look) {
     import('../network/peermesh.js').then(({ online }) => {
         const remote = online.remoteAvatars?.get(peerId);
@@ -64,6 +80,12 @@ function buildPresetMesh(preset) {
     return group;
 }
 
+/**
+ * Use custom avatar file.
+ * @param {*} file
+ * @returns {Promise<object>}
+ * Side effect: Mutates the Three.js or Rapier scene.
+ */
 export async function useCustomAvatarFile(file) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const check = validateAvatarBytes(bytes, file.name);
@@ -100,6 +122,11 @@ export async function useCustomAvatarFile(file) {
     }
 }
 
+/**
+ * Initialize avatar customizer.
+ * @returns {*}
+ * Side effect: Touches the DOM.
+ */
 export function initAvatarCustomizer() {
     const preset = document.getElementById('avatar-preset');
     const primary = document.getElementById('avatar-color-primary');
