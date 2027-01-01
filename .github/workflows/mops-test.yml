@@ -1,20 +1,27 @@
-name: mops test
+name: test
 
 on:
   push:
     branches:
       - main
       - master
+      - dev
   pull_request:
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
 
       - uses: dfinity/setup-mops@3e94e453352269b34137b5ce49f09a8df81bed7d # v1.4.1
         with:
@@ -23,5 +30,64 @@ jobs:
       - name: install mops packages and pinned moc
         run: npm run mops:setup
 
-      - name: run tests
-        run: mops test
+      - name: install current mops CLI
+        run: npm install -g ic-mops@3.9.0
+
+      - name: install client dependencies
+        run: npm ci
+
+      - name: Motoko tests
+        run: mops test --mode interpreter
+
+      - name: unit tests
+        run: npm test
+
+      - name: production build
+        run: npm run build
+
+      - name: circular import check
+        run: npm run check:cycles
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      DO_NOT_TRACK: '1'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: dfinity/setup-mops@3e94e453352269b34137b5ce49f09a8df81bed7d # v1.4.1
+        with:
+          moc-version: '2.3.1'
+
+      - name: install ICP CLI, ic-wasm, and mops
+        run: npm install -g @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops@3.9.0
+
+      - name: install mops packages and pinned moc
+        run: npm run mops:setup
+
+      - name: install client dependencies
+        run: npm ci
+
+      - name: install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: run Playwright E2E
+        run: npm run e2e
+
+      - name: upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          if-no-files-found: ignore
