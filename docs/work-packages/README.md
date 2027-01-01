@@ -1,0 +1,64 @@
+# Work packages
+
+Each file is one agent-sized package. Start from [`ROADMAP.md`](../../ROADMAP.md).
+
+- [WP-001: Draco and KTX2 GLB decode pipeline](WP-001-draco-ktx2-decode.md) — ready, M
+- [WP-002: Automatic LOD GLB generation on upload](WP-002-automatic-lod-generation.md) — blocked, M
+- [WP-003: MeshBVH proximity streaming and picking](WP-003-meshbvh-proximity.md) — blocked, M
+- [WP-004: Large-world distance fog where missing](WP-004-large-world-distance-fog.md) — ready, S
+- [WP-005: GPU instancing coverage for remaining repeats](WP-005-gpu-instancing-coverage.md) — ready, S
+- [WP-006: Horizon shell coverage for large worlds](WP-006-horizon-shell-large-worlds.md) — blocked, S
+- [WP-010: Restrict user_node cycle-balance reads](WP-010-user-node-cycle-balance-reads.md) — ready, S
+- [WP-011: Query-only administrator node cycle status](WP-011-administrator-cycle-status-query.md) — blocked, S
+- [WP-012: Client own-node cycle queries](WP-012-client-own-node-cycle-queries.md) — blocked, S
+- [WP-020: Typed Result on ACL and role mutators](WP-020-typed-acl-mutators.md) — blocked, M
+- [WP-021: Typed Result on session, position, signaling, deleteKhet](WP-021-typed-session-mutators.md) — blocked, M
+- [WP-022: Typed Result on init and upload finalize](WP-022-typed-init-and-finalize.md) — blocked, S
+- [WP-030: Multi-STUN pool and optional TURN setting](WP-030-multi-stun-optional-turn.md) — blocked, M
+- [WP-031: Configurable multi-relay Nostr transport](WP-031-nostr-relay-transport.md) — blocked, M
+- [WP-032: Nostr WebRTC offer/answer handshake](WP-032-nostr-webrtc-handshake.md) — blocked, M
+- [WP-033: Per-user_node bundled-ICE signaling fallback](WP-033-bundled-ice-fallback.md) — blocked, M
+- [WP-034: Signaling fallback order, zero administrator load](WP-034-signaling-fallback-order.md) — blocked, S
+- [WP-040: originUrl on khet metadata](WP-040-khet-origin-url.md) — blocked, M
+- [WP-041: Scene manifest with content hashes](WP-041-scene-manifest.md) — blocked, M
+- [WP-042: Hybrid originUrl fetch with TreeHouse/node fallback](WP-042-hybrid-origin-url-fetch.md) — blocked, M
+- [WP-043: Single-file TreeHouse export and import](WP-043-treehouse-export-import.md) — blocked, M
+- [WP-044: Cross-device userConfig sync](WP-044-user-config-sync.md) — blocked, M
+- [WP-050: Spatial voice cap: 20 closest within 100 m](WP-050-spatial-voice-cap.md) — ready, M
+- [WP-051: User locomotion preferences including fly toggle](WP-051-locomotion-preferences-fly.md) — blocked, M
+- [WP-052: Node locomotion method restrictions](WP-052-node-locomotion-restrictions.md) — blocked, M
+- [WP-053: Multi-channel voice: Global, Channel, Direct](WP-053-multi-channel-voice.md) — blocked, M
+- [WP-060: Configurable node-creation cap on administrator](WP-060-node-creation-cap.md) — blocked, S
+- [WP-061: Wallet tab on the local replica](WP-061-wallet-tab-local-replica.md) — ready, M
+- [WP-062: Initial cycle deposit with administrator surplus](WP-062-initial-cycle-deposit.md) — blocked, M
+- [WP-063: Prepaid dissolution and remaining-cycle refund](WP-063-prepaid-dissolution-refund.md) — blocked, M
+- [WP-064: Recurring directory-listing fee](WP-064-directory-listing-fee.md) — blocked, M
+- [WP-065: Wallet donations](WP-065-wallet-donations.md) — blocked, S
+- [WP-070: Wait-for-Quiet genesis neuron bootstrap](WP-070-genesis-neuron-bootstrap.md) — blocked, M
+- [WP-071: Governance proposal submit and list](WP-071-governance-proposals.md) — blocked, M
+- [WP-072: Voting and Wait-for-Quiet execution](WP-072-wait-for-quiet-voting.md) — blocked, M
+- [WP-073: Zero-crypto reverse-gas UX](WP-073-reverse-gas-ux.md) — blocked, M
+- [WP-074: vetKeys envelope encryption for private-world blobs](WP-074-vetkeys-private-world-encrypt.md) — blocked, M
+- [WP-075: Authorized decrypt on private-world join](WP-075-vetkeys-private-world-decrypt.md) — blocked, M
+- [WP-076: Reference community Open Directory canister](WP-076-community-directory-canister.md) — blocked, M
+- [WP-079: Federated multi-directory browse](WP-079-federated-directory-browse.md) — blocked, M
+- [WP-077: Sovereign digital lifeform principals](WP-077-lifeform-principals.md) — blocked, M
+- [WP-078: Lifeform-owned node or TreeHouse](WP-078-lifeform-owned-worlds.md) — blocked, M
+- [WP-080: Friend calling](WP-080-friend-calling.md) — blocked, M
+- [WP-081: Richer online friend messaging](WP-081-richer-online-friend-messaging.md) — blocked, M
+- [WP-082: Shared asset invites](WP-082-shared-asset-invites.md) — blocked, M
+- [WP-083: Custom keybindings](WP-083-custom-keybindings.md) — blocked, S
+- [WP-084: Mobile layout and touch controls](WP-084-mobile-layout-touch.md) — blocked, M
+- [WP-085: Mobile upload pass](WP-085-mobile-upload-pass.md) — blocked, S
+- [WP-086: Richer skeletal avatar animation playback](WP-086-skeletal-avatar-animation.md) — blocked, M
+- [WP-087: Granular object visibility and permissions](WP-087-granular-object-permissions.md) — blocked, M
+- [WP-088: Sandboxed role-gated triggers and short scene hooks](WP-088-sandboxed-scene-hooks.md) — blocked, M
+- [WP-089: Item and inventory records](WP-089-inventory-item-records.md) — blocked, M
+- [WP-090: Scarcity counters for inventory items](WP-090-inventory-scarcity.md) — blocked, M
+- [WP-091: Persistent external agent bridge for Replicants](WP-091-replicant-agent-bridge.md) — blocked, M
+- [WP-092: Pre-recorded movement and gesture macros](WP-092-movement-gesture-macros.md) — blocked, M
+- [WP-101: User-made in-world UI panels](WP-101-user-made-ui-panels.md) — parked, L
+- [WP-102: Standalone headless TreeHouse server](WP-102-standalone-treehouse-server.md) — parked, L
+- [WP-103: Friend-only persistent offline DMs](WP-103-offline-friend-dms.md) — parked, L
+- [WP-104: cardinal world balancing and lifeform orchestration](WP-104-cardinal-orchestration.md) — parked, L
+- [WP-105: Additional Library management functions](WP-105-library-management-later.md) — parked, M

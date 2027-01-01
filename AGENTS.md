@@ -2,7 +2,7 @@
 
 Otherland Network is an Internet Computer virtual-world app. Motoko canisters (`administrator`, `user_node`) host the directory, node factory, and per-user worlds. The browser client is Three.js, Rapier, and PeerJS, with an offline TreeHouse plus live network nodes. Guests can walk a local TreeHouse; signed-in users create nodes, join worlds, chat, and edit scenes.
 
-Read [`ARCHITECTURE.md`](ARCHITECTURE.md) for module ownership, canister query/update surfaces, and key flows. Decision records live in [`docs/adr/`](docs/adr/README.md).
+Read [`ARCHITECTURE.md`](ARCHITECTURE.md) for module ownership, canister query/update surfaces, and key flows. Decision records live in [`docs/adr/`](docs/adr/README.md). Remaining work is split into agent-sized packages in [`ROADMAP.md`](ROADMAP.md) and [`docs/work-packages/`](docs/work-packages/README.md).
 
 ## Layout
 
@@ -28,7 +28,8 @@ Read [`ARCHITECTURE.md`](ARCHITECTURE.md) for module ownership, canister query/u
 - `test/` — Motoko canister tests
 - `scripts/` — cycle check and E2E deploy
 - `ARCHITECTURE.md` — module map, canister surfaces, and key flows
-- `docs/` — Open Directory Standard and architecture decision records
+- `ROADMAP.md` — remaining work packages, dependency graph, and parallel-start list
+- `docs/` — Open Directory Standard, architecture decision records, and work packages
 
 ## Checks
 
@@ -56,6 +57,8 @@ Local replica: `npm run network:start` then `npm run deploy`. Frontend: `http://
 ## Branch workflow
 
 Feature branches open pull requests into `dev`. Only `main` and `dev` are long-lived. `main` is updated only from `dev`.
+
+Pick roadmap work from [`ROADMAP.md`](ROADMAP.md). Start only a `ready` package, or a `blocked` package whose dependencies are already merged. Stay inside that package's file list. Do not start a `parked` package unless the owner asks.
 
 ## Standing rules
 
