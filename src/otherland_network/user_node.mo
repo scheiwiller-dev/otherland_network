@@ -169,6 +169,7 @@ actor UserNode {
         }
     };
 
+    /// Update: one-shot owner init. Callable only by a canister; traps if already initialized.
     public shared ({ caller }) func init(ownerPrincipal : Principal) : async () {
         assert (Option.isNull(owner));
         assert (caller.isCanister());
@@ -178,6 +179,7 @@ actor UserNode {
         rt.allowedWriters.add(Compare.principalCompare, ownerPrincipal, ());
     };
 
+    /// Update: retarget the administrator principal. Owner or current administrator.
     public shared ({ caller }) func setAdministratorId(newAdministrator : Principal) : async Result.Result<(), Text> {
         switch (owner) {
             case (?own) {
@@ -195,38 +197,47 @@ actor UserNode {
         #ok(())
     };
 
+    /// Update: accept cycles attached to this call.
     public shared func acceptCycles() : async () {
         ignore Cycles.accept<system>(Cycles.available());
     };
 
+    /// Update: owner grants read access. Silent no-op when unauthorized.
     public shared({ caller }) func grantReadAccess(user: Principal) : async () {
         Moderation.grantRead(owner, rt, caller, user);
     };
 
+    /// Update: owner revokes read access. Silent no-op when unauthorized.
     public shared({ caller }) func revokeReadAccess(user: Principal) : async () {
         Moderation.revokeRead(owner, rt, caller, user);
     };
 
+    /// Update: owner or administrator grants write access. Silent no-op when unauthorized.
     public shared({ caller }) func grantWriteAccess(user: Principal) : async () {
         Moderation.grantWrite(owner, administratorId, rt, caller, user);
     };
 
+    /// Update: owner or administrator revokes write access. Silent no-op when unauthorized.
     public shared({ caller }) func revokeWriteAccess(user: Principal) : async () {
         Moderation.revokeWrite(owner, administratorId, rt, caller, user);
     };
 
+    /// Update: owner or administrator sets the moderator mirror. Silent no-op when unauthorized.
     public shared({ caller }) func setModerator(user : Principal, enabled : Bool) : async () {
         Moderation.setModerator(owner, administratorId, rt, caller, user, enabled);
     };
 
+    /// Update: owner or administrator sets the guest mirror. Silent no-op when unauthorized.
     public shared({ caller }) func setGuest(user : Principal, enabled : Bool) : async () {
         Moderation.setGuest(owner, administratorId, rt, caller, user, enabled);
     };
 
+    /// Update: start a khet upload, or reuse an existing blob when the hash matches.
     public shared ({ caller }) func initKhetUpload(khetMetadata : KhetMetadata) : async Result.Result<Types.KhetUpload, Types.NodeError> {
         Assets.initUpload(owner, rt, caller, Principal.fromActor(UserNode), khetMetadata)
     };
 
+    /// Update: commit a pending khet after chunks land. Returns opt error text.
     public shared ({ caller }) func finalizeKhetUpload(khetId : Text, blobId : Text, totalChunks : Nat) : async ?Text {
         switch (owner) {
             case (?_own) {
@@ -236,6 +247,7 @@ actor UserNode {
         }
     };
 
+    /// Update: drop a pending khet upload.
     public shared ({ caller }) func abortKhetUpload(khetId : Text) : async Result.Result<(), Types.NodeError> {
         switch (owner) {
             case (?_own) {
@@ -247,6 +259,7 @@ actor UserNode {
         }
     };
 
+    /// Query (0 cycles): one khet metadata record when the caller can read the world.
     public query ({ caller }) func getKhet(khetId : Text) : async ?KhetMetadata {
         switch (owner) {
             case (?_own) {
@@ -259,6 +272,7 @@ actor UserNode {
         }
     };
 
+    /// Query (0 cycles): all readable khet metadata.
     public query ({ caller }) func getAllKhets() : async [KhetMetadata] {
         switch (owner) {
             case (?_own) {
@@ -271,6 +285,7 @@ actor UserNode {
         }
     };
 
+    /// Query (0 cycles): readable scene-object khets.
     public query ({ caller }) func getSceneObjectKhets() : async [KhetMetadata] {
         switch (owner) {
             case (?_own) {
@@ -287,18 +302,22 @@ actor UserNode {
         }
     };
 
+    /// Update: administrator or owner adds a reader.
     public shared({ caller }) func addReader(reader: Principal) : async Result.Result<(), Types.NodeError> {
         Moderation.addReader(owner, administratorId, rt, caller, reader)
     };
 
+    /// Update: administrator or owner adds readers.
     public shared({ caller }) func addReaders(readers: [Principal]) : async Result.Result<(), Types.NodeError> {
         Moderation.addReaders(owner, administratorId, rt, caller, readers)
     };
 
+    /// Update: administrator or owner removes a reader.
     public shared ({ caller }) func removeReader(reader : Principal) : async Result.Result<(), Types.NodeError> {
         Moderation.removeReader(owner, administratorId, rt, caller, reader)
     };
 
+    /// Update: builder deletes a khet and drops an unreferenced blob.
     public shared ({ caller }) func removeKhet(khetId : Text) : async Result.Result<(), Types.NodeError> {
         switch (owner) {
             case (?_own) {
@@ -322,6 +341,7 @@ actor UserNode {
         }
     };
 
+    /// Update: owner wipes khets, worldState, and related scene metadata.
     public shared ({ caller }) func clearAllKhets() : async Result.Result<(), Types.NodeError> {
         switch (owner) {
             case (?own) {
@@ -337,10 +357,12 @@ actor UserNode {
         }
     };
 
+    /// Update: store one blob chunk (idempotent write).
     public shared ({ caller }) func storeBlobChunk(blobId : Text, chunkIndex : Nat, chunkData : Blob) : async Result.Result<(), Types.NodeError> {
         Assets.storeChunkChecked(owner, rt, caller, blobId, chunkIndex, chunkData)
     };
 
+    /// Update: commit a standalone blob. Returns opt error text.
     public shared ({ caller }) func finalizeBlob(blobId : Text, totalSize : Nat, totalChunks : Nat) : async ?Text {
         if (not Access.isWriter(owner, rt.allowedWriters, caller)) {
             return ?"Unauthorized";
@@ -348,16 +370,19 @@ actor UserNode {
         Assets.commitBlob(rt, blobId, totalSize, totalChunks)
     };
 
+    /// Query (0 cycles): one blob chunk when the caller can read the world.
     public query ({ caller }) func getBlobChunk(blobId : Text, chunkIndex : Nat) : async ?Blob {
         if (not canReadWorld(caller)) { return null };
         Assets.getChunk(rt, blobId, chunkIndex)
     };
 
+    /// Query (0 cycles): blob byte size when the caller can read the world.
     public query ({ caller }) func getBlobSize(blobId : Text) : async ?Nat {
         if (not canReadWorld(caller)) { return null };
         rt.blobMetaStore.get(Text.compare, blobId)
     };
 
+    /// Update: delete a blob the caller may remove.
     public shared ({ caller }) func deleteBlob(blobId : Text) : async Result.Result<(), Types.NodeError> {
         if (not Access.isWriter(owner, rt.allowedWriters, caller)) { return #err(#unauthorized) };
         rt.blobStore.remove(Text.compare, blobId);
@@ -365,6 +390,7 @@ actor UserNode {
         #ok(())
     };
 
+    /// Update: owner clears blob storage.
     public shared ({ caller }) func clearBlobs() : async Result.Result<(), Types.NodeError> {
         if (not Access.isOwner(owner, caller)) { return #err(#unauthorized) };
         rt.blobStore := Map.empty<Text, [(Nat, Blob)]>();
@@ -372,6 +398,7 @@ actor UserNode {
         #ok(())
     };
 
+    /// Update: join the live session. Returns the caller principal or a typed NodeError.
     public shared ({ caller }) func joinSession() : async Result.Result<Principal, Types.NodeError> {
         if (Option.isNull(owner)) { return #err(#notFound) };
         Session.pruneStaleSessions(rt);
@@ -395,12 +422,14 @@ actor UserNode {
         #ok(caller)
     };
 
+    /// Update: leave the live session and settle world lifecycle.
     public shared ({ caller }) func leaveSession() : async () {
         rt.players.remove(Compare.principalCompare, caller);
         Session.pruneStaleSessions(rt);
         worldLifecycle := Session.settleWorldLifecycle(rt, worldLifecycle);
     };
 
+    /// Query (0 cycles): live session players. Moderator or in-session caller; otherwise empty.
     public query ({ caller }) func getSessionPlayers() : async [Types.SessionPlayer] {
         if (not canModerate(caller) and rt.players.get(Compare.principalCompare, caller) == null) {
             return [];
@@ -408,11 +437,13 @@ actor UserNode {
         Session.sessionPlayers(rt)
     };
 
+    /// Query (0 cycles): banned principals. Moderator only; otherwise empty.
     public query ({ caller }) func getBannedUsers() : async [Principal] {
         if (not canModerate(caller)) { return [] };
         rt.bannedUsers.keys().toArray()
     };
 
+    /// Query (0 cycles): muted principals. Moderator or in-session caller; otherwise empty.
     public query ({ caller }) func getMutedUsers() : async [Principal] {
         if (not canModerate(caller) and rt.players.get(Compare.principalCompare, caller) == null) {
             return [];
@@ -420,38 +451,47 @@ actor UserNode {
         rt.mutedUsers.keys().toArray()
     };
 
+    /// Update: moderator kicks a user from the session.
     public shared ({ caller }) func kickUser(user : Principal) : async Result.Result<(), Text> {
         Moderation.kickUser(owner, rt, caller, user)
     };
 
+    /// Update: moderator bans a user.
     public shared ({ caller }) func banUser(user : Principal) : async Result.Result<(), Text> {
         Moderation.banUser(owner, rt, caller, user)
     };
 
+    /// Update: moderator lifts a ban.
     public shared ({ caller }) func unbanUser(user : Principal) : async Result.Result<(), Text> {
         Moderation.unbanUser(owner, rt, caller, user)
     };
 
+    /// Update: moderator mutes a user.
     public shared ({ caller }) func muteUser(user : Principal) : async Result.Result<(), Text> {
         Moderation.muteUser(owner, rt, caller, user)
     };
 
+    /// Update: moderator lifts a mute.
     public shared ({ caller }) func unmuteUser(user : Principal) : async Result.Result<(), Text> {
         Moderation.unmuteUser(owner, rt, caller, user)
     };
 
+    /// Update: store the caller's session position keepalive.
     public shared ({ caller }) func updatePosition(pos: Position) : async () {
         Session.updatePosition(rt, caller, pos);
     };
 
+    /// Query (0 cycles): live player positions when the caller can read them.
     public query ({ caller }) func getAllPlayerPositions() : async [(Principal, Position)] {
         Session.playerPositions(owner, rt, caller)
     };
 
+    /// Update: enqueue a signaling payload for another in-session principal.
     public shared ({ caller }) func sendSignalingMessage(to: Principal, message: Text) : async () {
         Session.sendSignaling(rt, caller, to, message);
     };
 
+    /// Query (0 cycles): the caller's signaling inbox. Does not clear the inbox.
     public query ({ caller }) func getSignalingMessages() : async [(Principal, Text)] {
         switch (rt.players.get(Compare.principalCompare, caller)) {
             case (?player) { player.signalingMessages };
@@ -459,10 +499,12 @@ actor UserNode {
         };
     };
 
+    /// Update: builder updates khet transform metadata without replacing the blob.
     public shared ({ caller }) func updateKhetMetadata(khetId: Text, newMetadata: KhetMetadata) : async Result.Result<(), Text> {
         Assets.updateMetadata(owner, rt, caller, khetId, newMetadata)
     };
 
+    /// Update: builder sets per-khet reader and writer lists.
     public shared({ caller }) func updateKhetPermission(khetId: Text, allowedReadersList: [Principal], allowedWritersList: [Principal]) : async Result.Result<(), Text> {
         switch (owner) {
         case (?own) { if (caller != own) return #err("Only owner"); };
@@ -475,6 +517,7 @@ actor UserNode {
         #ok(())
     };
 
+    /// Query (0 cycles): readable khets of one type; private rows need includePrivate.
     public query({ caller }) func getKhetsByType(khetType: Text, includePrivate: Bool) : async [KhetMetadata] {
         if (not canReadWorld(caller)) { return [] };
         rt.khets.entries().map(func((_, v)) { v }).toArray().filter(
@@ -484,6 +527,7 @@ actor UserNode {
         )
     };
 
+    /// Update: builder deletes a khet. Silent no-op when unauthorized.
     public shared({ caller }) func deleteKhet(khetId: Text) : async () {
         switch (owner) {
             case (?_own) {
@@ -507,6 +551,7 @@ actor UserNode {
         };
     };
 
+    /// Query (0 cycles): owner-only khet metadata backup.
     public query({ caller }) func backupKhets() : async Types.KhetBackup {
         switch (owner) {
             case (?own) {
@@ -520,14 +565,17 @@ actor UserNode {
         }
     };
 
+    /// Query (0 cycles): this node's cycle balance. Any caller.
     public query func getCyclesBalance() : async Nat {
         Cycles.balance()
     };
 
+    /// Query (0 cycles): sum of stored blob bytes.
     public query func getStorageUsage() : async Nat {
         Assets.storageUsage(rt)
     };
 
+    /// Update: owner sets the node username and registers it with administrator.
     public shared({ caller }) func setUsername(newName: Text) : async Result.Result<(), Text> {
         let own = switch (owner) {
             case (?o) { o };
@@ -568,6 +616,7 @@ actor UserNode {
         };
     };
 
+    /// Query (0 cycles): owner-only node username.
     public query ({ caller }) func getUsername() : async ?Text {
         switch (owner) {
             case (?own) {
@@ -577,10 +626,12 @@ actor UserNode {
         }
     };
 
+    /// Query (0 cycles): closest live principals, capped at 20. No distance cutoff.
     public query ({ caller }) func getNearbyPlayers(count: Nat) : async [Principal] {
         Session.nearbyPlayers(rt, caller, count)
     };
 
+    /// Update: append a chat message when the caller may speak.
     public shared ({ caller }) func sendChatMessage(message: Message) : async Result.Result<(), Types.NodeError> {
         if (not Session.canSendChat(owner, rt, caller)) { return #err(#unauthorized) };
         if (not Presence.chatTextAllowed(message.text)) { return #err(#invalidInput) };
@@ -588,16 +639,19 @@ actor UserNode {
         #ok(())
     };
 
+    /// Query (0 cycles): chat history when the caller can read the world.
     public query ({ caller }) func getChatHistory() : async [Message] {
         if (not canReadWorld(caller)) { return [] };
         messages
     };
 
+    /// Query (0 cycles): screen metadata when the caller can read the world.
     public query ({ caller }) func getAllScreens() : async [ScreenMetadata] {
         if (not canReadWorld(caller)) { return [] };
         screenStore
     };
 
+    /// Update: builder replaces screen metadata.
     public shared ({ caller }) func setScreens(screens : [ScreenMetadata]) : async Result.Result<(), Text> {
         if (not Access.isWriter(owner, rt.allowedWriters, caller)) {
             return #err("Unauthorized");
@@ -611,11 +665,13 @@ actor UserNode {
         }
     };
 
+    /// Query (0 cycles): atmosphere config when the caller can read the world.
     public query ({ caller }) func getAtmosphere() : async ?AtmosphereConfig {
         if (not canReadWorld(caller)) { return null };
         atmosphereStore
     };
 
+    /// Update: builder replaces atmosphere config.
     public shared ({ caller }) func setAtmosphere(config : AtmosphereConfig) : async Result.Result<(), Text> {
         if (not canBuild(caller)) { return #err("Unauthorized") };
         if (not Scene.atmosphereAllowed(config)) { return #err("Invalid atmosphere") };
@@ -623,11 +679,13 @@ actor UserNode {
         #ok(())
     };
 
+    /// Query (0 cycles): world lights when the caller can read the world.
     public query ({ caller }) func getWorldLights() : async [WorldLight] {
         if (not canReadWorld(caller)) { return [] };
         lightStore
     };
 
+    /// Update: builder replaces world lights.
     public shared ({ caller }) func setWorldLights(lights : [WorldLight]) : async Result.Result<(), Text> {
         if (not canBuild(caller)) { return #err("Unauthorized") };
         switch (Scene.lightsAllowed(lights)) {
@@ -639,11 +697,13 @@ actor UserNode {
         }
     };
 
+    /// Query (0 cycles): outliner folders when the caller can read the world.
     public query ({ caller }) func getOutlinerFolders() : async [OutlinerFolder] {
         if (not canReadWorld(caller)) { return [] };
         outlinerFolderStore
     };
 
+    /// Update: builder replaces outliner folders.
     public shared ({ caller }) func setOutlinerFolders(folders : [OutlinerFolder]) : async Result.Result<(), Text> {
         if (not canBuild(caller)) { return #err("Unauthorized") };
         switch (Scene.foldersAllowed(folders)) {
@@ -655,11 +715,13 @@ actor UserNode {
         }
     };
 
+    /// Query (0 cycles): khet labels and folders when the caller can read the world.
     public query ({ caller }) func getKhetSceneMeta() : async [KhetSceneMeta] {
         if (not canReadWorld(caller)) { return [] };
         khetSceneMetaStore
     };
 
+    /// Update: builder replaces khet scene metadata.
     public shared ({ caller }) func setKhetSceneMeta(entries : [KhetSceneMeta]) : async Result.Result<(), Text> {
         if (not canBuild(caller)) { return #err("Unauthorized") };
         switch (Scene.sceneMetaAllowed(entries)) {
@@ -671,11 +733,13 @@ actor UserNode {
         }
     };
 
+    /// Query (0 cycles): object behaviors when the caller can read the world.
     public query ({ caller }) func getObjectBehaviors() : async [ObjectBehavior] {
         if (not canReadWorld(caller)) { return [] };
         behaviorStore
     };
 
+    /// Update: builder replaces object behaviors.
     public shared ({ caller }) func setObjectBehaviors(behaviors : [ObjectBehavior]) : async Result.Result<(), Text> {
         if (not canBuild(caller)) { return #err("Unauthorized") };
         switch (Scene.behaviorsAllowed(behaviors)) {
@@ -687,11 +751,13 @@ actor UserNode {
         }
     };
 
+    /// Query (0 cycles): interaction points when the caller can read the world.
     public query ({ caller }) func getInteractionPoints() : async [InteractionPoint] {
         if (not canReadWorld(caller)) { return [] };
         interactionStore
     };
 
+    /// Update: builder replaces interaction points.
     public shared ({ caller }) func setInteractionPoints(points : [InteractionPoint]) : async Result.Result<(), Text> {
         if (not canBuild(caller)) { return #err("Unauthorized") };
         switch (Scene.interactionsAllowed(points)) {
@@ -703,11 +769,13 @@ actor UserNode {
         }
     };
 
+    /// Query (0 cycles): persistent worldState entries when the caller can read the world.
     public query ({ caller }) func getWorldState() : async [WorldStateEntry] {
         if (not canReadWorld(caller)) { return [] };
         worldStateStore
     };
 
+    /// Update: merge a rate-limited persistent worldState batch.
     public shared ({ caller }) func setWorldStateBatch(entries : [WorldStateEntry]) : async Result.Result<(), Text> {
         switch (World.applyBatch(owner, rt, caller, worldStateStore, entries)) {
           case (#err(message)) { #err(message) };
@@ -718,6 +786,7 @@ actor UserNode {
         }
     };
 
+    /// Update: writer or admin clears all persistent worldState.
     public shared ({ caller }) func resetWorldState() : async Result.Result<(), Text> {
         if (not WorldState.canResetWorldState(owner, rt.allowedWriters, rt.moderators, caller)) {
             return #err("Unauthorized");
@@ -726,6 +795,7 @@ actor UserNode {
         #ok(())
     };
 
+    /// Update: writer or admin deletes one khet's worldState entry.
     public shared ({ caller }) func deleteWorldState(khetId : Text) : async Result.Result<(), Text> {
         if (not WorldState.canResetWorldState(owner, rt.allowedWriters, rt.moderators, caller)) {
             return #err("Unauthorized");
@@ -737,6 +807,7 @@ actor UserNode {
         #ok(())
     };
 
+    /// Query (0 cycles): avatar policy when the caller can read the world.
     public query ({ caller }) func getAvatarPolicy() : async AvatarPolicy {
         if (not canReadWorld(caller)) { return Types.defaultAvatarPolicy() };
         switch (avatarPolicyStore) {
@@ -745,6 +816,7 @@ actor UserNode {
         }
     };
 
+    /// Update: builder replaces avatar policy.
     public shared ({ caller }) func setAvatarPolicy(policy : AvatarPolicy) : async Result.Result<(), Text> {
         if (not canBuild(caller)) { return #err("Unauthorized") };
         if (not Types.avatarPolicyAllowed(policy)) { return #err("Invalid avatar policy") };
@@ -752,11 +824,13 @@ actor UserNode {
         #ok(())
     };
 
+    /// Query (0 cycles): standard avatar list when the caller can read the world.
     public query ({ caller }) func getStandardAvatars() : async [StandardAvatar] {
         if (not canReadWorld(caller)) { return [] };
         standardAvatarStore
     };
 
+    /// Update: builder replaces the standard avatar list.
     public shared ({ caller }) func setStandardAvatars(avatars : [StandardAvatar]) : async Result.Result<(), Text> {
         if (not canBuild(caller)) { return #err("Unauthorized") };
         switch (Scene.avatarsAllowed(avatars)) {
@@ -768,6 +842,7 @@ actor UserNode {
         }
     };
 
+    /// Query (0 cycles): portals. Public nodes allow pre-join reads; private nodes require authorized readers.
     public query ({ caller }) func getPortals() : async [PortalMetadata] {
         if (not Presence.canReadPortals(owner, rt.allowedReaders, rt.players, rt.bannedUsers, caller, nodeIsPublic)) {
             return [];
@@ -775,6 +850,7 @@ actor UserNode {
         portalStore
     };
 
+    /// Update: owner or administrator sets the public flag used by getPortals.
     public shared ({ caller }) func setNodePublic(isPublic : Bool) : async Result.Result<(), Types.NodeError> {
         switch (owner) {
             case (?own) {
@@ -786,10 +862,12 @@ actor UserNode {
         }
     };
 
+    /// Query (0 cycles): whether this node is public.
     public query func getNodePublic() : async Bool {
         nodeIsPublic
     };
 
+    /// Update: builder replaces portal metadata (capped).
     public shared ({ caller }) func setPortals(portals : [PortalMetadata]) : async Result.Result<(), Text> {
         if (not canBuild(caller)) { return #err("Unauthorized") };
         switch (Scene.portalsAllowed(portals)) {
@@ -801,15 +879,18 @@ actor UserNode {
         }
     };
 
+    /// Query (0 cycles): settled world lifecycle phase.
     public query func getWorldLifecycle() : async WorldLifecycle {
         Presence.settledWorldLifecycle(worldLifecycle, Time.now(), Session.queryLivePlayerCount(rt))
     };
 
+    /// Query (0 cycles): live player count. Moderator or builder only; otherwise 0.
     public query ({ caller }) func getLivePlayerCount() : async Nat {
         if (not canModerate(caller) and not canBuild(caller)) { return 0 };
         Session.queryLivePlayerCount(rt)
     };
 
+    /// Update: builder starts a live-to-editing eject with a grace period.
     public shared ({ caller }) func beginWorldEject(graceNs : Int) : async Result.Result<WorldLifecycle, Text> {
         if (not canModerate(caller)) { return #err("Unauthorized") };
         if (not Presence.ejectGraceAllowed(graceNs)) { return #err("Grace period must be 1 second to 60 minutes") };
@@ -822,6 +903,7 @@ actor UserNode {
         #ok(worldLifecycle)
     };
 
+    /// Update: builder marks the world as editing.
     public shared ({ caller }) func flagWorldEditing() : async Result.Result<WorldLifecycle, Text> {
         if (not canModerate(caller)) { return #err("Unauthorized") };
         worldLifecycle := Session.settleWorldLifecycle(rt, worldLifecycle);
@@ -833,12 +915,14 @@ actor UserNode {
         #ok(worldLifecycle)
     };
 
+    /// Update: builder marks the world as live.
     public shared ({ caller }) func flagWorldLive() : async Result.Result<WorldLifecycle, Text> {
         if (not canModerate(caller)) { return #err("Unauthorized") };
         worldLifecycle := Types.defaultWorldLifecycle();
         #ok(worldLifecycle)
     };
 
+    /// Update: builder finishes an eject and settles lifecycle.
     public shared ({ caller }) func completeWorldEject() : async Result.Result<WorldLifecycle, Text> {
         if (not canModerate(caller)) { return #err("Unauthorized") };
         worldLifecycle := Session.settleWorldLifecycle(rt, worldLifecycle);

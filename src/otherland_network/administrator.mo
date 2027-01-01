@@ -175,19 +175,23 @@ actor Administrator {
 
   ignore Timer.setTimer<system>(#seconds 0, publishSetupToken);
 
+  /// Query (0 cycles): true after the first admin claim.
   public query func isAdminConfigured() : async Bool {
     _adminIsSet
   };
 
+  /// Query (0 cycles): true when the caller is the current admin principal.
   public query({ caller }) func callerIsAdmin() : async Bool {
     isAdmin(caller)
   };
 
+  /// Query (0 cycles): Administrator cycle balance. Admin-only; otherwise null.
   public query({ caller }) func getCyclesBalance() : async ?Nat {
     if (not isAdmin(caller)) return null;
     ?Cycles.balance()
   };
 
+  /// Update: one-time setup-token claim of the admin principal.
   public shared({ caller }) func claimAdmin(token : Text) : async Result.Result<(), Text> {
     if (caller == Principal.fromText("2vxsx-fae")) {
       return #err("Log in with Internet Identity before claiming admin");
@@ -212,17 +216,20 @@ actor Administrator {
     };
   };
 
+  /// Update: transfer admin. Admin-only; silent no-op otherwise.
   public shared({ caller }) func setAdmin(newAdmin: Principal) : async () {
     if (not isAdmin(caller)) return;
     _adminPrincipal := newAdmin;
     _logAudit(caller, "setAdmin", "New admin set");
   };
 
+  /// Query (0 cycles): full owner-to-node registry. Admin-only; otherwise empty.
   public query({ caller }) func getAllRegisteredUsers() : async [(Principal, Principal)] {
     if (not isAdmin(caller)) return [];
     rt.registry.entries().toArray();
   };
 
+  /// Update: node id, public flag, and cycles. Admin or that user only.
   public shared({ caller }) func getNodeStatus(user: Principal) : async ?Types.NodeStatus {
     if (not isAdmin(caller) and caller != user) return null;
     switch (rt.registry.get(Compare.principalCompare, user)) {
@@ -235,6 +242,7 @@ actor Administrator {
     };
   };
 
+  /// Update: admin sends cycles to a registered node.
   public shared({ caller }) func topUpNodeCycles(user: Principal, amount: Nat) : async () {
     if (not isAdmin(caller)) return;
     switch (rt.registry.get(Principal.compare, user)) {
@@ -246,25 +254,30 @@ actor Administrator {
     };
   };
 
+  /// Update: set or clear a global block. Admin-only; silent no-op otherwise.
   public shared({ caller }) func blockUser(user: Principal, block: Bool) : async () {
     if (not isAdmin(caller)) return;
     Admin.setBlocked(rt, user, block);
     _logAudit(caller, "blockUser", user.toText() # " blocked=" # debug_show(block));
   };
 
+  /// Query (0 cycles): true when the principal is globally blocked.
   public query func isBlocked(user: Principal) : async Bool {
     Admin.isBlocked(rt, user)
   };
 
+  /// Query (0 cycles): paged admin audit log. Admin-only; otherwise empty.
   public query({ caller }) func getAuditLog(offset : Nat, limit : Nat) : async [AuditLogEntry] {
     if (not isAdmin(caller)) { return [] };
     Social.pageAuditLog(rt.auditLog, offset, limit)
   };
 
+  /// Query (0 cycles): true when the two principals are mutual friends.
   public query func isFriendWith(userA: Principal, userB: Principal) : async Bool {
     Friends.isFriend(rt, userA, userB)
   };
 
+  /// Update: accept a pending request by adding a mutual friendship. Silent guards.
   public shared({ caller }) func addFriend(friend : Principal) : async () {
     if (not signedIn(caller)) return;
     if (caller == friend) return;
@@ -276,12 +289,14 @@ actor Administrator {
     };
   };
 
+  /// Update: drop a mutual friendship for the caller.
   public shared({ caller }) func removeFriend(friend : Principal) : async () {
     if (not signedIn(caller)) return;
     Friends.removeMutualFriends(rt, caller, friend);
     Friends.removeRequestsBetween(rt, caller, friend);
   };
 
+  /// Query (0 cycles): the caller's friend list.
   public query({ caller }) func getFriends() : async [Principal] {
     switch (rt.friendLists.get(Principal.compare, caller)) {
       case (?friends) { friends };
@@ -289,6 +304,7 @@ actor Administrator {
     };
   };
 
+  /// Update: send a friend request by username or principal text.
   public shared({ caller }) func sendFriendRequest(identifier: Text) : async Result.Result<(), Text> {
     if (not signedIn(caller)) {
       return #err("Log in first");
@@ -329,14 +345,17 @@ actor Administrator {
     }
   };
 
+  /// Query (0 cycles): incoming friend requests for the caller.
   public query({ caller }) func getPendingFriendRequests() : async [FriendRequest] {
     Friends.pendingRequestsFor(rt, caller)
   };
 
+  /// Query (0 cycles): outgoing friend requests from the caller.
   public query({ caller }) func getOutgoingFriendRequests() : async [FriendRequest] {
     Friends.outgoingFriendRequests(rt, caller)
   };
 
+  /// Update: cancel an outgoing friend request.
   public shared({ caller }) func cancelFriendRequest(to : Principal) : async Result.Result<(), Text> {
     if (not signedIn(caller)) { return #err("Log in first") };
     if (not Friends.hasPendingRequest(rt, to, caller)) {
@@ -346,6 +365,7 @@ actor Administrator {
     #ok(())
   };
 
+  /// Update: accept an incoming friend request and add mutual friendship.
   public shared({ caller }) func acceptFriendRequest(from: Principal) : async Result.Result<(), Text> {
     if (not signedIn(caller)) { return #err("Log in first") };
     if (Friends.eitherBlocked(rt, caller, from)) {
@@ -366,6 +386,7 @@ actor Administrator {
     }
   };
 
+  /// Update: decline an incoming friend request.
   public shared({ caller }) func declineFriendRequest(from: Principal) : async Result.Result<(), Text> {
     if (not signedIn(caller)) { return #err("Log in first") };
     switch (rt.friendRequests.get(Principal.compare, caller)) {
@@ -378,6 +399,7 @@ actor Administrator {
     };
   };
 
+  /// Update: add a personal block for the caller.
   public shared({ caller }) func blockPersonalUser(user : Principal) : async Result.Result<(), Text> {
     if (not signedIn(caller)) { return #err("Log in first") };
     if (caller == user) {
@@ -402,6 +424,7 @@ actor Administrator {
     #ok(())
   };
 
+  /// Update: remove a personal block for the caller.
   public shared({ caller }) func unblockPersonalUser(user : Principal) : async Result.Result<(), Text> {
     if (not signedIn(caller)) { return #err("Log in first") };
     rt.userBlocks.add(
@@ -412,10 +435,12 @@ actor Administrator {
     #ok(())
   };
 
+  /// Query (0 cycles): the caller's personal block list.
   public query({ caller }) func getBlockedUsers() : async [Principal] {
     Friends.blockedList(rt, caller)
   };
 
+  /// Update: mint a friend-invite token. Empty text on failure.
   public shared({ caller }) func generateFriendInvitation() : async Text {
       if (not signedIn(caller)) { return "" };
       Friends.pruneExpiredInvitations(rt);
@@ -438,6 +463,7 @@ actor Administrator {
       return token;
   };
 
+  /// Update: accept a friend-invite token.
   public shared({ caller }) func acceptFriendInvitation(token: Text) : async Result.Result<(), Text> {
       if (not signedIn(caller)) { return #err("Log in first") };
       if (not Social.inviteTokenAllowed(token)) { return #err("Invalid token") };
@@ -466,6 +492,7 @@ actor Administrator {
       };
   };
 
+  /// Update: cancel an invite created by the caller.
   public shared({ caller }) func cancelInvitation(token: Text) : async Result.Result<(), Text> {
     if (not signedIn(caller)) { return #err("Log in first") };
     if (not Social.inviteTokenAllowed(token)) { return #err("Invalid token") };
@@ -480,6 +507,7 @@ actor Administrator {
     };
   };
 
+  /// Query (0 cycles): the caller's active invite tokens.
   public query({ caller }) func getPendingInvitations() : async [(Text, Invitation)] {
     let now = Time.now();
     Iter.toArray(rt.invitations.entries().filter(func((_, inv): (Text, Invitation)) : Bool {
@@ -487,6 +515,7 @@ actor Administrator {
     }));
   };
 
+  /// Query (0 cycles): public lookup of an invite token.
   public query func lookupInvitation(token : Text) : async ?Invitation {
     if (not Social.inviteTokenAllowed(token)) { return null };
     switch (rt.invitations.get(Text.compare, token)) {
@@ -497,6 +526,7 @@ actor Administrator {
     };
   };
 
+  /// Update: set the caller's node public or private and sync the node flag.
   public shared({ caller }) func setNodeVisibility(isPublic : Bool) : async () {
     switch (rt.registry.get(Principal.compare, caller)) {
       case (?canisterId) {
@@ -511,6 +541,7 @@ actor Administrator {
     };
   };
 
+  /// Query (0 cycles): the caller's node visibility, or null if none.
   public query({ caller }) func getNodeVisibility() : async ?Bool {
     switch (rt.registry.get(Principal.compare, caller)) {
       case (?_) { ?Social.isPublicMode(Registry.accessModeFor(rt, caller)) };
@@ -518,6 +549,7 @@ actor Administrator {
     }
   };
 
+  /// Update: set the caller's node access mode (public, friends, or allowlist).
   public shared({ caller }) func setNodeAccessMode(mode : NodeAccessMode) : async Result.Result<(), Text> {
     switch (rt.registry.get(Principal.compare, caller)) {
       case null { #err("No node for this account") };
@@ -533,6 +565,7 @@ actor Administrator {
     }
   };
 
+  /// Query (0 cycles): the caller's node access mode, or null if none.
   public query({ caller }) func getNodeAccessMode() : async ?NodeAccessMode {
     switch (rt.registry.get(Principal.compare, caller)) {
       case (?_) { ?Registry.accessModeFor(rt, caller) };
@@ -540,6 +573,7 @@ actor Administrator {
     }
   };
 
+  /// Update: ask a node owner for allow-list access.
   public shared({ caller }) func requestNodeAccess(identifier : Text) : async Result.Result<(), Text> {
     if (not signedIn(caller)) {
       return #err("Log in first");
@@ -577,10 +611,12 @@ actor Administrator {
     }
   };
 
+  /// Query (0 cycles): pending access requests for the caller's node.
   public query({ caller }) func getNodeAccessRequests() : async [NodeAccessRequest] {
     Registry.accessRequestsFor(rt, caller)
   };
 
+  /// Update: approve or deny an access request and sync the node reader.
   public shared({ caller }) func respondToNodeAccessRequest(from : Principal, approve : Bool) : async Result.Result<(), Text> {
     switch (rt.registry.get(Principal.compare, caller)) {
       case null { #err("No node for this account") };
@@ -610,6 +646,7 @@ actor Administrator {
     }
   };
 
+  /// Update: set the caller's node title (length-capped).
   public shared({ caller }) func setNodeTitle(title : Text) : async Result.Result<(), Text> {
     switch (rt.registry.get(Principal.compare, caller)) {
       case null { #err("No node for this account") };
@@ -627,35 +664,42 @@ actor Administrator {
     }
   };
 
+  /// Query (0 cycles): the caller's node title, or null.
   public query({ caller }) func getNodeTitle() : async ?Text {
     rt.nodeTitles.get(Principal.compare, caller);
   };
 
+  /// Query (0 cycles): the caller's node allow-list.
   public query({ caller }) func getAllowedUsers() : async [Principal] {
     Registry.allowedUsersFor(rt, caller)
   };
 
+  /// Query (0 cycles): Open Directory Standard metadata for this directory.
   public query func getDirectoryInfo() : async DirectoryInfo {
     OpenDirectory.otherlandDirectoryInfo()
   };
 
+  /// Query (0 cycles): page of nodes the caller may see. Default 20, clamp 50.
   public query({ caller }) func listNodes(offset : Nat, limit : Nat) : async Types.DirectoryPage<DirectoryNode> {
     Registry.listVisibleNodesPage(rt, caller, offset, limit)
   };
 
+  /// Query (0 cycles): one visible directory node, or null.
   public query({ caller }) func getNode(canisterId : Principal) : async ?DirectoryNode {
     Registry.findVisibleNode(rt, caller, canisterId)
   };
 
+  /// Query (0 cycles): legacy page of accessible (id, owner, isPublic) rows.
   public query({ caller }) func getAccessibleCanisters(offset : Nat, limit : Nat) : async Types.DirectoryPage<(Principal, Principal, Bool)> {
     Registry.accessibleCanistersPage(rt, caller, offset, limit)
   };
 
+  /// Query (0 cycles): details page. cycles is always null; look up own-node cycles separately.
   public query({ caller }) func getAccessibleCanistersWithDetails(offset : Nat, limit : Nat) : async Types.DirectoryPage<CanisterDetails> {
     Registry.accessibleCanisterDetailsPage(rt, caller, offset, limit)
   };
 
-  // Cycle balances are an update call and only inspect nodes owned by `caller`.
+  /// Update: cycle balance of the caller's own node only.
   public shared({ caller }) func getOwnNodeCycles() : async ?Nat {
     switch (rt.registry.get(Principal.compare, caller)) {
       case (?canisterId) { ?(await Lifecycle.nodeCycles(canisterId)) };
@@ -663,6 +707,7 @@ actor Administrator {
     }
   };
 
+  /// Update: cycle balance when canisterId is the caller's own node; otherwise null.
   public shared({ caller }) func getOwnedNodeCycles(canisterId : Principal) : async ?Nat {
     switch (rt.registry.get(Principal.compare, caller)) {
       case (?ownedId) {
@@ -673,6 +718,7 @@ actor Administrator {
     }
   };
 
+  /// Update: return the caller's existing node, or create one if WASM is ready.
   public shared({ caller }) func requestCanister() : async Result.Result<Principal, Text> {
     if (caller.isAnonymous()) {
       return #err("Anonymous principals cannot request a canister.");
@@ -729,6 +775,7 @@ actor Administrator {
     };
   };
 
+  /// Query (0 cycles): a user's node id when the caller may access that node.
   public query({ caller }) func getCanisterId(user : Principal) : async ?Principal {
     if (Registry.canAccessNode(rt, caller, user)) {
       rt.registry.get(Principal.compare, user)
@@ -737,6 +784,7 @@ actor Administrator {
     }
   };
 
+  /// Update: add one allow-list principal and sync the node reader.
   public shared({ caller }) func addAllowedUser(nodeId: Principal, user: Principal) : async Result.Result<(), Text> {
       if (not signedIn(caller)) {
           return #err("Log in first");
@@ -767,6 +815,7 @@ actor Administrator {
       };
   };
 
+  /// Update: add up to 50 allow-list principals and sync node readers.
   public shared({ caller }) func addAllowedUsers(nodeId: Principal, users: [Principal]) : async Result.Result<Nat, Text> {
       if (not signedIn(caller)) {
           return #err("Log in first");
@@ -818,6 +867,7 @@ actor Administrator {
       };
   };
 
+  /// Update: remove an allow-list principal and sync the node reader.
   public shared({ caller }) func removeAllowed(allowed : Principal) : async Result.Result<(), Text> {
     if (not signedIn(caller)) { return #err("Log in first") };
     switch (rt.registry.get(Principal.compare, caller)) {
@@ -849,6 +899,7 @@ actor Administrator {
     };
   };
 
+  /// Update: admin stores user_node WASM and upgrades up to 25 opted-in nodes.
   public shared({ caller }) func uploadWasmModule(wasmModuleBlob : Blob) : async Result.Result<(), Text> {
     if (not isAdmin(caller)) {
       return #err("Unauthorized");
@@ -912,6 +963,7 @@ actor Administrator {
     }
   };
 
+  /// Update: owner upgrades their own node to the stored WASM.
   public shared({ caller }) func upgradeCanister() : async Result.Result<(), Text> {
     if (not signedIn(caller)) { return #err("Log in first") };
     switch (rt.registry.get(Principal.compare, caller)) {
@@ -920,11 +972,13 @@ actor Administrator {
     }
   };
 
+  /// Update: owner or admin upgrades one node to the stored WASM.
   public shared({ caller }) func upgradeNode(canisterId : Principal) : async Result.Result<(), Text> {
     if (not signedIn(caller)) { return #err("Log in first") };
     await upgradeOwnedOrAdminNode(caller, canisterId)
   };
 
+  /// Update: owner opts the node into or out of auto-upgrade.
   public shared({ caller }) func setNodeAutoUpgrade(enabled : Bool) : async Result.Result<(), Text> {
     if (not signedIn(caller)) { return #err("Log in first") };
     switch (rt.registry.get(Principal.compare, caller)) {
@@ -936,6 +990,7 @@ actor Administrator {
     }
   };
 
+  /// Query (0 cycles): the caller's auto-upgrade flag, or null if no node.
   public query({ caller }) func getNodeAutoUpgrade() : async ?Bool {
     switch (rt.registry.get(Principal.compare, caller)) {
       case (?_) { ?Registry.autoUpgradeFor(rt, caller) };
@@ -943,6 +998,7 @@ actor Administrator {
     }
   };
 
+  /// Update: admin upgrades the next batch of up to 25 opted-in nodes.
   public shared({ caller }) func upgradeAutoUpgradeNodes() : async Result.Result<Nat, Text> {
     if (not isAdmin(caller)) { return #err("Unauthorized") };
     switch (wasmModule) {
@@ -951,14 +1007,17 @@ actor Administrator {
     }
   };
 
+  /// Query (0 cycles): true when the username is already registered.
   public query func isUsernameTaken(name: Text) : async Bool {
     Option.isSome(Friends.lookupUsername(rt, name))
   };
 
+  /// Query (0 cycles): principal for a username, or null.
   public query func resolveUsername(name : Text) : async ?Principal {
     Friends.lookupUsername(rt, name)
   };
 
+  /// Update: register a username for a user, admin, or that user's node.
   public shared({ caller }) func registerUsername(name: Text, user: Principal) : async Result.Result<(), Text> {
     let callerIsUserNode = switch (rt.registry.get(Principal.compare, user)) {
       case (?nodeId) { caller == nodeId };
@@ -983,46 +1042,56 @@ actor Administrator {
     #ok(())
   };
 
+  /// Query (0 cycles): username for a principal, or null.
   public query func getUsername(user: Principal) : async ?Text {
     Friends.usernameFor(rt, user)
   };
 
+  /// Query (0 cycles): true when the caller may access the owner's node.
   public query({ caller }) func callerCanAccessNode(owner : Principal) : async Bool {
     Registry.canAccessNode(rt, caller, owner)
   };
 
+  /// Query (0 cycles): true when visitor may access owner's node. Used by user_node join.
   public query func canPrincipalAccessNode(visitor : Principal, owner : Principal) : async Bool {
     Registry.canAccessNode(rt, visitor, owner)
   };
 
+  /// Query (0 cycles): roles on the caller's node.
   public query({ caller }) func getNodeRoles() : async [(Principal, NodeRole)] {
     Registry.nodeRolesForOwner(rt, caller)
   };
 
+  /// Query (0 cycles): roles on a node. Manager or owner only.
   public query({ caller }) func getNodeRolesFor(owner : Principal) : async [(Principal, NodeRole)] {
     if (not Registry.canManageNode(rt, owner, caller) and caller != owner) { return [] };
     Registry.nodeRolesForOwner(rt, owner)
   };
 
+  /// Query (0 cycles): the caller's role on the given owner's node.
   public query({ caller }) func getMyNodeRole(owner : Principal) : async NodeRole {
     Registry.roleFor(rt, owner, caller)
   };
 
+  /// Query (0 cycles): allow-list for a node. Manager only.
   public query({ caller }) func getAllowedUsersFor(owner : Principal) : async [Principal] {
     if (not Registry.canManageNode(rt, owner, caller)) { return [] };
     Registry.allowedUsersFor(rt, owner)
   };
 
+  /// Query (0 cycles): access mode for a node. Manager only.
   public query({ caller }) func getNodeAccessModeFor(owner : Principal) : async ?NodeAccessMode {
     if (not Registry.canManageNode(rt, owner, caller)) { return null };
     ?Registry.accessModeFor(rt, owner)
   };
 
+  /// Query (0 cycles): title for a node. Manager only.
   public query({ caller }) func getNodeTitleFor(owner : Principal) : async ?Text {
     if (not Registry.canManageNode(rt, owner, caller)) { return null };
     rt.nodeTitles.get(Principal.compare, owner)
   };
 
+  /// Update: manager sets access mode for an owner's node.
   public shared({ caller }) func setNodeAccessModeFor(owner : Principal, mode : NodeAccessMode) : async Result.Result<(), Text> {
     if (not signedIn(caller)) { return #err("Log in first") };
     if (not Registry.canManageNode(rt, owner, caller)) { return #err("Unauthorized") };
@@ -1040,6 +1109,7 @@ actor Administrator {
     }
   };
 
+  /// Update: manager sets title for an owner's node.
   public shared({ caller }) func setNodeTitleFor(owner : Principal, title : Text) : async Result.Result<(), Text> {
     if (not signedIn(caller)) { return #err("Log in first") };
     if (not Registry.canManageNode(rt, owner, caller)) { return #err("Unauthorized") };
@@ -1099,30 +1169,37 @@ actor Administrator {
     }
   };
 
+  /// Update: owner assigns a role on their own node.
   public shared({ caller }) func setNodeRole(user : Principal, role : NodeRole) : async Result.Result<(), Text> {
     await assignNodeRole(caller, caller, user, role)
   };
 
+  /// Update: assign a role on the given owner's node.
   public shared({ caller }) func setNodeRoleFor(owner : Principal, user : Principal, role : NodeRole) : async Result.Result<(), Text> {
     await assignNodeRole(owner, caller, user, role)
   };
 
+  /// Update: refresh the caller's last-seen presence timestamp.
   public shared({ caller }) func recordHeartbeat() : async () {
     Discovery.recordHeartbeat(rt, caller);
   };
 
+  /// Update: record the caller's current world for friend presence.
   public shared({ caller }) func recordPresence(world : Types.PresenceWorld) : async () {
     Discovery.recordPresence(rt, caller, world);
   };
 
+  /// Query (0 cycles): presence rows for the caller's friends.
   public query({ caller }) func getFriendPresence() : async [FriendPresence] {
     Discovery.friendPresence(rt, caller)
   };
 
+  /// Update: advertise or clear the caller's TreeHouse PeerJS host.
   public shared({ caller }) func recordTreehouseHost(peerId : Text, open : Bool) : async () {
     Discovery.recordTreehouseHost(rt, caller, peerId, open);
   };
 
+  /// Query (0 cycles): open TreeHouse hosts for the caller's friends.
   public query({ caller }) func getFriendTreehouses() : async [Types.FriendTreehouse] {
     Discovery.friendTreehouses(rt, caller)
   };
