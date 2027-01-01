@@ -9,7 +9,9 @@ function errorKey(result) {
     return Object.keys(err)[0] || '';
 }
 
-test('joinSession returns ok, conflict, and unauthorized', async ({ alicePage, bobPage }) => {
+test('joinSession returns ok, conflict, and unauthorized', {
+    tag: ['@join', '@node-settings'],
+}, async ({ alicePage, bobPage }) => {
     const nodeId = await ensureOwnNode(alicePage);
     const alice = await bridge(alicePage);
     const bob = await bridge(bobPage);

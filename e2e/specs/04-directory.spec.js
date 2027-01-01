@@ -3,7 +3,9 @@
 import { test, expect } from '../fixtures.js';
 import { bridge, ensureOwnNode } from '../helpers.js';
 
-test('directory paginates at 20 and shows cycles only on the owner row', async ({ alicePage }) => {
+test('directory paginates at 20 and shows cycles only on the owner row', {
+    tag: ['@directory'],
+}, async ({ alicePage }) => {
     const ownId = await ensureOwnNode(alicePage);
     const api = await bridge(alicePage);
     const page = await api.call('listNodes', 0, 20);

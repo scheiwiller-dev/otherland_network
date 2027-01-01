@@ -9,7 +9,9 @@ import {
     setNodePublic,
 } from '../helpers.js';
 
-test('who is here updates as a second user joins and leaves', async ({ alicePage, bobPage }) => {
+test('who is here updates as a second user joins and leaves', {
+    tag: ['@presence', '@join', '@peer-sync'],
+}, async ({ alicePage, bobPage }) => {
     const nodeId = await ensureOwnNode(alicePage);
     await connectNode(alicePage, nodeId);
     await setNodePublic(alicePage);

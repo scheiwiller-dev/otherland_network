@@ -8,7 +8,9 @@ import {
     setNodePublic,
 } from '../helpers.js';
 
-test('remote avatar pose syncs between two browsers', async ({ alicePage, bobPage }) => {
+test('remote avatar pose syncs between two browsers', {
+    tag: ['@peer-sync', '@presence', '@join'],
+}, async ({ alicePage, bobPage }) => {
     const nodeId = await ensureOwnNode(alicePage);
     await connectNode(alicePage, nodeId);
     await setNodePublic(alicePage);

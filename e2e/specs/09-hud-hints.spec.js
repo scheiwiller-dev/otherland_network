@@ -11,7 +11,9 @@ import {
     spawnCozyRoomFromLibrary,
 } from '../helpers.js';
 
-test('custom avatar shows and clears HUD hints near interactions and portals', async ({ alicePage }) => {
+test('custom avatar shows and clears HUD hints near interactions and portals', {
+    tag: ['@hud', '@editor', '@portals', '@join'],
+}, async ({ alicePage }) => {
     await alicePage.locator('#library-btn').click();
     await alicePage.locator('#library-section-tabs button[data-section="starter"]').click();
     await alicePage.locator('#library-starter-tbody tr[data-id="floor-tile-4x4"]').click();

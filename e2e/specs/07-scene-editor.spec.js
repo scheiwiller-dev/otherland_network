@@ -12,7 +12,9 @@ import {
     USERS,
 } from '../helpers.js';
 
-test('editor spawn, rename, interactions, and portals persist across reload', async ({ alicePage }) => {
+test('editor spawn, rename, interactions, and portals persist across reload', {
+    tag: ['@editor', '@portals'],
+}, async ({ alicePage }) => {
     const nodeId = await ensureOwnNode(alicePage);
     await connectNode(alicePage, nodeId);
     await spawnCozyRoomFromLibrary(alicePage);

@@ -12,7 +12,9 @@ import {
     setNodePublic,
 } from '../helpers.js';
 
-test('portal reads follow public vs private node access', async ({ alicePage, bobPage }) => {
+test('portal reads follow public vs private node access', {
+    tag: ['@portals', '@node-settings', '@editor'],
+}, async ({ alicePage, bobPage }) => {
     const nodeId = await ensureOwnNode(alicePage);
     await connectNode(alicePage, nodeId);
     await openEditor(alicePage);

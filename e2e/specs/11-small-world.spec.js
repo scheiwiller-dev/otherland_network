@@ -9,7 +9,9 @@ import {
     spawnCozyRoomFromLibrary,
 } from '../helpers.js';
 
-test('small world loads every object at full resolution', async ({ alicePage }) => {
+test('small world loads every object at full resolution', {
+    tag: ['@loading', '@join'],
+}, async ({ alicePage }) => {
     const nodeId = await ensureOwnNode(alicePage);
     await connectNode(alicePage, nodeId);
     await spawnCozyRoomFromLibrary(alicePage);
