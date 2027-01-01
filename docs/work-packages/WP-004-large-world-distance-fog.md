@@ -59,6 +59,7 @@ Shared checks for every package:
 - `src/otherland_client/src/khet/**`
 - `src/otherland_client/src/runtime/instancing.js`
 - `src/otherland_client/src/network/**`
+- `src/otherland_client/index.html`
 
 ## Candid / interface changes
 

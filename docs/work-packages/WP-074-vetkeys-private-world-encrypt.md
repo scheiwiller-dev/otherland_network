@@ -3,7 +3,7 @@
 - Track: Governance and privacy
 - Size: M
 - Status: blocked
-- Depends on: WP-052, WP-072
+- Depends on: WP-052, WP-072, WP-002
 - Owner approval required: No.
 
 ## Goal
@@ -64,7 +64,7 @@ Add optional envelope key id on private blobs if needed. Update `.did` and bindi
 
 ## Dependencies on other packages
 
-Needs WP-052 so `user_node.did` is free, and WP-072 for governance. WP-075 waits.
+Needs WP-052 so `user_node.did` is free, WP-072 for governance, and WP-002 so `khet/upload.js` is free. WP-075 waits.
 
 ## Cycle-cost impact
 

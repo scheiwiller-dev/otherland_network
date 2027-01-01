@@ -3,7 +3,7 @@
 - Track: Assets
 - Size: M
 - Status: blocked
-- Depends on: WP-040
+- Depends on: WP-040, WP-002
 - Owner approval required: No.
 
 ## Goal
@@ -64,7 +64,7 @@ Add a `user_node` query for the scene manifest. Update `.did` and bindings toget
 
 ## Dependencies on other packages
 
-WP-040 first. WP-042 and WP-033 wait.
+WP-040 first. WP-002 lands first so `khet/controller.js` is not edited in parallel. WP-042 and WP-033 wait.
 
 ## Cycle-cost impact
 

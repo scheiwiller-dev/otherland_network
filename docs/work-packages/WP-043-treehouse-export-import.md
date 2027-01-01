@@ -2,8 +2,8 @@
 
 - Track: Assets
 - Size: M
-- Status: ready
-- Depends on: none
+- Status: blocked
+- Depends on: WP-061
 - Owner approval required: No.
 
 ## Goal
@@ -50,6 +50,7 @@ Shared checks for every package:
 - `src/otherland_client/src/treehouse/`
 - `src/otherland_client/src/storage/treehouseStore.js`
 - `src/otherland_client/src/ui/treehouseSettings.js`
+- `src/otherland_client/index.html` TreeHouse Settings controls
 - new export helper under `treehouse/`
 
 ### Must not touch
@@ -64,7 +65,7 @@ None.
 
 ## Dependencies on other packages
 
-WP-078 and WP-082 wait. WP-102 is parked.
+WP-061 owns the first `index.html` edit. WP-032, WP-052, WP-078, and WP-082 wait. WP-102 is parked.
 
 ## Cycle-cost impact
 

@@ -3,7 +3,7 @@
 - Track: Worlds
 - Size: M
 - Status: blocked
-- Depends on: WP-001
+- Depends on: WP-001, WP-022
 - Owner approval required: No.
 
 ## Goal
@@ -66,7 +66,7 @@ None expected. Reuse existing LOD blob fields. If a new metadata field is requir
 
 ## Dependencies on other packages
 
-WP-001 must land first so generated LODs decode through the same pipeline. WP-042 waits for this package.
+WP-001 must land first so generated LODs decode through the same pipeline. WP-022 lands first so `khet/upload.js` is not edited in parallel. WP-041 and WP-042 wait.
 
 ## Cycle-cost impact
 

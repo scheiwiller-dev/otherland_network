@@ -3,7 +3,7 @@
 - Track: Governance and privacy
 - Size: M
 - Status: blocked
-- Depends on: WP-074
+- Depends on: WP-074, WP-042
 - Owner approval required: No.
 
 ## Goal
@@ -63,7 +63,7 @@ Add authorized key-release query/update if WP-074 did not. Update `.did` and bin
 
 ## Dependencies on other packages
 
-WP-074 first. WP-087 and parked WP-103 wait.
+WP-074 first. WP-042 lands first so `khet/load.js` is not edited in parallel. Parked WP-103 waits.
 
 ## Cycle-cost impact
 

@@ -3,7 +3,7 @@
 - Track: Assets
 - Size: M
 - Status: blocked
-- Depends on: WP-041, WP-002
+- Depends on: WP-041, WP-002, WP-086
 - Owner approval required: No.
 
 ## Goal
@@ -63,7 +63,7 @@ None.
 
 ## Dependencies on other packages
 
-Needs manifest and LOD generation so hybrid loads still feed the streamer.
+Needs manifest, LOD generation, and skeletal load-hook work so `khet/load.js` and `khet/controller.js` are not edited in parallel.
 
 ## Cycle-cost impact
 

@@ -3,7 +3,7 @@
 - Track: Polish
 - Size: M
 - Status: blocked
-- Depends on: WP-032, WP-050
+- Depends on: WP-032, WP-053, WP-081
 - Owner approval required: No.
 
 ## Goal
@@ -61,7 +61,7 @@ None expected. Use existing friend presence queries.
 
 ## Dependencies on other packages
 
-Needs Nostr handshake and voice cap.
+Needs Nostr handshake, multi-channel voice, and richer friend messaging so `spatialAudio.js`, `social/`, and the friends HUD stay serial.
 
 ## Cycle-cost impact
 

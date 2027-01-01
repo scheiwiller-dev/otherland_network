@@ -3,7 +3,7 @@
 - Track: Polish
 - Size: M
 - Status: blocked
-- Depends on: WP-043
+- Depends on: WP-043, WP-081
 - Owner approval required: No.
 
 ## Goal
@@ -61,7 +61,7 @@ None.
 
 ## Dependencies on other packages
 
-WP-043 first.
+WP-043 first. WP-081 lands first so `social/` is not edited in parallel.
 
 ## Cycle-cost impact
 

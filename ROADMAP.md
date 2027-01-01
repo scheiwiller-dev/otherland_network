@@ -10,7 +10,7 @@ Every real-money or mainnet step needs explicit owner approval. Local-replica an
 
 ## Phases and tracks
 
-**Phase A — Foundations that can start now.** Client rendering, the first `user_node` cycle-read fix, voice cap, TreeHouse export, wallet chrome, keybindings, and the Replicant agent bridge.
+**Phase A — Foundations that can start now.** Client rendering, the first `user_node` cycle-read fix, voice cap, and wallet chrome. Settings, TreeHouse export, keybindings, and the Replicant bridge wait until Wallet owns the first `index.html` edit.
 
 **Phase B — Protocol and asset pipes.** Typed `user_node` results, Nostr signaling, hybrid `originUrl` assets, node-creation cap, genesis governance, and mobile layout.
 
@@ -39,8 +39,9 @@ Every real-money or mainnet step needs explicit owner approval. Local-replica an
 - Motoko / Candid / `mops.toml` work is one package at a time: WP-010 → WP-011 → WP-020 → WP-021 → WP-022 → WP-040 → WP-041 → WP-033 → WP-044 → WP-052 → WP-060 → WP-062 → WP-063 → WP-070 → WP-071 → WP-072 → WP-074 → WP-075 → WP-076 → WP-077 → WP-078 → WP-087 → WP-089 → WP-090 → WP-064.
 - Client packages may run beside that Motoko chain when their file lists are disjoint.
 - `package.json` / lockfile edits are serial: WP-001 then WP-003 then WP-031.
-- Shared composition roots (`index.html`, `menu.js`, `index.js`) are listed on the package that owns that surface. Later packages that need the same root wait. WP-030 waits for WP-061 because both edit `index.html`.
-- `world/movement.js` is serial: WP-083 then WP-051 then WP-084 / WP-092.
+- Shared composition roots (`index.html`, `menu.js`, `index.js`) are serial. WP-061 owns the first `index.html` edit. Later packages that need that root wait: WP-043, WP-081, WP-083, WP-091, WP-030, WP-065, WP-084.
+- `world/movement.js` is serial: WP-083 → WP-051 → WP-084 → WP-092. WP-052 must not edit that file; it writes a restriction helper that WP-051 already reads.
+- Shared client files are serial: `khet/upload.js` WP-022 → WP-002 → WP-074 → WP-085; `khet/controller.js` WP-002 → WP-041 → WP-042; `khet/load.js` WP-001 → WP-086 → WP-042 → WP-075; `runtime/spatialAudio.js` WP-050 → WP-053 → WP-080; `social/` WP-081 → WP-080 → WP-082; `treehouse/` WP-043 → WP-032.
 - Client folders named in **Must not touch** belong to another in-flight package.
 
 ## Ready to start in parallel
@@ -51,12 +52,8 @@ These packages have no unfinished dependency and disjoint file sets:
 - WP-004 Large-world distance fog where missing
 - WP-005 GPU instancing coverage
 - WP-010 Restrict `user_node` cycle-balance reads
-- WP-043 Single-file TreeHouse export and import
 - WP-050 Spatial voice cap
 - WP-061 Wallet tab on the local replica
-- WP-081 Richer online friend messaging
-- WP-083 Custom keybindings
-- WP-091 Persistent Replicant agent bridge
 
 ## Dependency graph
 
@@ -70,6 +67,7 @@ flowchart TB
     WP005[WP-005 Instancing]
     WP006[WP-006 Horizon shell]
     WP001 --> WP002
+    WP022 --> WP002
     WP001 --> WP003
     WP005 --> WP003
     WP004 --> WP006
@@ -96,6 +94,7 @@ flowchart TB
     WP034[WP-034 Fallback order]
     WP061 --> WP030
     WP030 --> WP031 --> WP032 --> WP033 --> WP034
+    WP043 --> WP032
     WP041 --> WP033
   end
 
@@ -106,9 +105,12 @@ flowchart TB
     WP043[WP-043 TreeHouse export]
     WP044[WP-044 userConfig sync]
     WP022 --> WP040 --> WP041 --> WP042
+    WP002 --> WP041
     WP002 --> WP042
+    WP086 --> WP042
     WP041 --> WP033
     WP033 --> WP044
+    WP061 --> WP043
   end
 
   subgraph voice [Voice and locomotion]
@@ -117,9 +119,10 @@ flowchart TB
     WP052[WP-052 Node loco limits]
     WP053[WP-053 Voice channels]
     WP050 --> WP053
-    WP083 --> WP051
+    WP061 --> WP083 --> WP051
     WP051 --> WP052
     WP044 --> WP052
+    WP043 --> WP052
   end
 
   subgraph econ [Economics]
@@ -148,7 +151,9 @@ flowchart TB
     WP012 --> WP073
     WP061 --> WP073
     WP052 --> WP074
+    WP002 --> WP074
     WP072 --> WP074 --> WP075
+    WP042 --> WP075
     WP075 --> WP076 --> WP079
   end
 
@@ -173,13 +178,18 @@ flowchart TB
     WP091[WP-091 Agent bridge]
     WP092[WP-092 Gesture macros]
     WP032 --> WP080
-    WP050 --> WP080
+    WP053 --> WP080
+    WP081 --> WP080
+    WP061 --> WP081
     WP043 --> WP082
-    WP051 --> WP084 --> WP085
+    WP081 --> WP082
+    WP052 --> WP084 --> WP085
     WP061 --> WP084
+    WP074 --> WP085
     WP078 --> WP087 --> WP089 --> WP090
     WP003 --> WP088
-    WP051 --> WP092
+    WP061 --> WP091
+    WP084 --> WP092
     WP086 --> WP092
   end
 ```
@@ -189,7 +199,7 @@ flowchart TB
 | Id | Title | Track | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- |
 | WP-001 | Draco and KTX2 GLB decode pipeline | Worlds | M | — | ready |
-| WP-002 | Automatic LOD GLB generation on upload | Worlds | M | WP-001 | blocked |
+| WP-002 | Automatic LOD GLB generation on upload | Worlds | M | WP-001, WP-022 | blocked |
 | WP-003 | MeshBVH proximity streaming and picking | Worlds | M | WP-001, WP-005 | blocked |
 | WP-004 | Large-world distance fog where missing | Worlds | S | — | ready |
 | WP-005 | GPU instancing coverage for remaining repeats | Worlds | S | — | ready |
@@ -202,17 +212,17 @@ flowchart TB
 | WP-022 | Typed Result on `init` and upload finalize | Candid results | S | WP-021 | blocked |
 | WP-030 | Multi-STUN pool and optional TURN setting | Signaling | M | WP-061 | blocked |
 | WP-031 | Configurable multi-relay Nostr transport | Signaling | M | WP-030, WP-003 | blocked |
-| WP-032 | Nostr WebRTC offer/answer handshake | Signaling | M | WP-031 | blocked |
+| WP-032 | Nostr WebRTC offer/answer handshake | Signaling | M | WP-031, WP-043 | blocked |
 | WP-033 | Per-`user_node` bundled-ICE signaling fallback | Signaling | M | WP-032, WP-041 | blocked |
 | WP-034 | Signaling fallback order, zero `administrator` load | Signaling | S | WP-033 | blocked |
 | WP-040 | `originUrl` on khet metadata | Assets | M | WP-022 | blocked |
-| WP-041 | Scene manifest with content hashes | Assets | M | WP-040 | blocked |
-| WP-042 | Hybrid `originUrl` fetch with TreeHouse/node fallback | Assets | M | WP-041, WP-002 | blocked |
-| WP-043 | Single-file TreeHouse export and import | Assets | M | — | ready |
+| WP-041 | Scene manifest with content hashes | Assets | M | WP-040, WP-002 | blocked |
+| WP-042 | Hybrid `originUrl` fetch with TreeHouse/node fallback | Assets | M | WP-041, WP-002, WP-086 | blocked |
+| WP-043 | Single-file TreeHouse export and import | Assets | M | WP-061 | blocked |
 | WP-044 | Cross-device `userConfig` sync | Assets | M | WP-033 | blocked |
 | WP-050 | Spatial voice cap: 20 closest within 100 m | Voice and locomotion | M | — | ready |
 | WP-051 | User locomotion preferences including fly toggle | Voice and locomotion | M | WP-083 | blocked |
-| WP-052 | Node locomotion method restrictions | Voice and locomotion | M | WP-051, WP-044 | blocked |
+| WP-052 | Node locomotion method restrictions | Voice and locomotion | M | WP-051, WP-044, WP-043 | blocked |
 | WP-053 | Multi-channel voice: Global, Channel, Direct | Voice and locomotion | M | WP-050 | blocked |
 | WP-060 | Configurable node-creation cap on `administrator` | Economics | S | WP-052 | blocked |
 | WP-061 | Wallet tab on the local replica | Economics | M | — | ready |
@@ -224,25 +234,25 @@ flowchart TB
 | WP-071 | Governance proposal submit and list | Governance and privacy | M | WP-070 | blocked |
 | WP-072 | Voting and Wait-for-Quiet execution | Governance and privacy | M | WP-071 | blocked |
 | WP-073 | Zero-crypto reverse-gas UX | Governance and privacy | M | WP-012, WP-061 | blocked |
-| WP-074 | vetKeys envelope encryption for private-world blobs | Governance and privacy | M | WP-052, WP-072 | blocked |
-| WP-075 | Authorized decrypt on private-world join | Governance and privacy | M | WP-074 | blocked |
+| WP-074 | vetKeys envelope encryption for private-world blobs | Governance and privacy | M | WP-052, WP-072, WP-002 | blocked |
+| WP-075 | Authorized decrypt on private-world join | Governance and privacy | M | WP-074, WP-042 | blocked |
 | WP-076 | Reference community Open Directory canister | Governance and privacy | M | WP-075 | blocked |
 | WP-077 | Sovereign digital lifeform principals | Lifeforms | M | WP-076 | blocked |
 | WP-078 | Lifeform-owned node or TreeHouse | Lifeforms | M | WP-077, WP-043 | blocked |
 | WP-079 | Federated multi-directory browse | Governance and privacy | M | WP-076 | blocked |
-| WP-080 | Friend calling | Polish | M | WP-032, WP-050 | blocked |
-| WP-081 | Richer online friend messaging | Polish | M | — | ready |
-| WP-082 | Shared asset invites | Polish | M | WP-043 | blocked |
-| WP-083 | Custom keybindings | Polish | S | — | ready |
-| WP-084 | Mobile layout and touch controls | Polish | M | WP-051, WP-061 | blocked |
-| WP-085 | Mobile upload pass | Polish | S | WP-084 | blocked |
+| WP-080 | Friend calling | Polish | M | WP-032, WP-053, WP-081 | blocked |
+| WP-081 | Richer online friend messaging | Polish | M | WP-061 | blocked |
+| WP-082 | Shared asset invites | Polish | M | WP-043, WP-081 | blocked |
+| WP-083 | Custom keybindings | Polish | S | WP-061 | blocked |
+| WP-084 | Mobile layout and touch controls | Polish | M | WP-051, WP-052, WP-061 | blocked |
+| WP-085 | Mobile upload pass | Polish | S | WP-084, WP-074 | blocked |
 | WP-086 | Richer skeletal avatar animation playback | Polish | M | WP-001 | blocked |
 | WP-087 | Granular object visibility and permissions | Polish | M | WP-078 | blocked |
 | WP-088 | Sandboxed role-gated triggers and short scene hooks | Polish | M | WP-003 | blocked |
 | WP-089 | Item and inventory records | Polish | M | WP-087 | blocked |
 | WP-090 | Scarcity counters for inventory items | Polish | M | WP-089 | blocked |
-| WP-091 | Persistent external agent bridge for Replicants | Polish | M | — | ready |
-| WP-092 | Pre-recorded movement and gesture macros | Polish | M | WP-051, WP-086 | blocked |
+| WP-091 | Persistent external agent bridge for Replicants | Polish | M | WP-061 | blocked |
+| WP-092 | Pre-recorded movement and gesture macros | Polish | M | WP-084, WP-086 | blocked |
 
 ## Parked / later
 

@@ -3,7 +3,7 @@
 - Track: Polish
 - Size: M
 - Status: blocked
-- Depends on: WP-051, WP-061
+- Depends on: WP-051, WP-052, WP-061
 - Owner approval required: No.
 
 ## Goal
@@ -64,7 +64,7 @@ None.
 
 ## Dependencies on other packages
 
-Needs fly prefs and wallet tab so mobile layout includes those surfaces once.
+Needs fly prefs, node locomotion restrictions, and the wallet tab so `world/movement.js` and `index.html` stay serial. WP-092 waits.
 
 ## Cycle-cost impact
 

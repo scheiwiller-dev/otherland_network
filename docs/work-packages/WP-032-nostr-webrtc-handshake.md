@@ -3,7 +3,7 @@
 - Track: Signaling
 - Size: M
 - Status: blocked
-- Depends on: WP-031
+- Depends on: WP-031, WP-043
 - Owner approval required: No.
 
 ## Goal
@@ -62,7 +62,7 @@ None.
 
 ## Dependencies on other packages
 
-Needs WP-031. WP-033 and WP-080 wait.
+Needs WP-031. WP-043 lands first so `treehouse/` is not edited in parallel. WP-033 and WP-080 wait.
 
 ## Cycle-cost impact
 

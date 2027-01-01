@@ -2,8 +2,8 @@
 
 - Track: Polish
 - Size: S
-- Status: ready
-- Depends on: none
+- Status: blocked
+- Depends on: WP-061
 - Owner approval required: No.
 
 ## Goal
@@ -51,6 +51,7 @@ Shared checks for every package:
 - `src/otherland_client/src/input/liveControls.js`
 - `src/otherland_client/src/world/movement.js` only to read the bind map
 - settings UI for binds
+- `src/otherland_client/index.html` settings fields
 
 ### Must not touch
 
@@ -64,7 +65,7 @@ None.
 
 ## Dependencies on other packages
 
-WP-051 also edits `world/movement.js`. If both are in flight, WP-083 should land first or only read a bind map WP-051 can consume. Prefer landing WP-083 before WP-051 if both start together; otherwise WP-051 must not hard-code keys.
+WP-061 owns the first `index.html` edit. WP-051 waits because it shares `world/movement.js`.
 
 ## Cycle-cost impact
 

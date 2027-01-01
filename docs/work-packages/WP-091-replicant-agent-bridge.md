@@ -2,8 +2,8 @@
 
 - Track: Polish
 - Size: M
-- Status: ready
-- Depends on: none
+- Status: blocked
+- Depends on: WP-061
 - Owner approval required: No.
 
 ## Goal
@@ -50,6 +50,7 @@ Shared checks for every package:
 
 - `src/otherland_client/src/entities/`
 - settings toggle for the bridge
+- `src/otherland_client/index.html` settings fields
 
 ### Must not touch
 
@@ -63,7 +64,7 @@ None.
 
 ## Dependencies on other packages
 
-None.
+WP-061 owns the first `index.html` edit.
 
 ## Cycle-cost impact
 

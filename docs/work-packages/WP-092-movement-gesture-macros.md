@@ -3,7 +3,7 @@
 - Track: Polish
 - Size: M
 - Status: blocked
-- Depends on: WP-051, WP-086
+- Depends on: WP-084, WP-086
 - Owner approval required: No.
 
 ## Goal
@@ -61,7 +61,7 @@ None.
 
 ## Dependencies on other packages
 
-Needs fly prefs and skeletal playback.
+Needs mobile movement work and skeletal playback so `world/movement.js` stays serial.
 
 ## Cycle-cost impact
 

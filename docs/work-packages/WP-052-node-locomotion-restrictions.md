@@ -3,7 +3,7 @@
 - Track: Voice and locomotion
 - Size: M
 - Status: blocked
-- Depends on: WP-051, WP-044
+- Depends on: WP-051, WP-044, WP-043
 - Owner approval required: No.
 
 ## Goal
@@ -50,13 +50,14 @@ Shared checks for every package:
 - `src/otherland_network/user_node.did`
 - `test/user_node.test.mo`
 - `src/otherland_client/src/ui/nodeSettings.js`
-- `src/otherland_client/src/world/movement.js`
 - `src/otherland_client/src/storage/treehouseStore.js`
+- locomotion restriction helper consumed by WP-051 movement
 
 ### Must not touch
 
 - `src/otherland_network/administrator.did`
 - `src/otherland_client/src/runtime/spatialAudio.js`
+- `src/otherland_client/src/world/movement.js`
 
 ## Candid / interface changes
 
@@ -64,7 +65,7 @@ Add locomotion restriction fields and getter/setter on `user_node`. Update `.did
 
 ## Dependencies on other packages
 
-Needs fly prefs and the `user_node` chain through WP-044.
+Needs fly prefs, TreeHouse export, and the `user_node` chain through WP-044. Do not edit `world/movement.js`; WP-051 already owns the fly path and reads the restriction helper. WP-084 waits.
 
 ## Cycle-cost impact
 

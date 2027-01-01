@@ -60,7 +60,7 @@ None.
 
 ## Dependencies on other packages
 
-WP-001 first so compressed avatar GLBs decode. WP-092 waits.
+WP-001 first so compressed avatar GLBs decode. WP-042 and WP-092 wait so `khet/load.js` stays serial.
 
 ## Cycle-cost impact
 

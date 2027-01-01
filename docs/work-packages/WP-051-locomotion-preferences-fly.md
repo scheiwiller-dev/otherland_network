@@ -65,7 +65,7 @@ None.
 
 ## Dependencies on other packages
 
-WP-083 lands the key-bind map first so `world/movement.js` is not edited twice. WP-052, WP-084, and WP-092 wait.
+WP-083 lands the key-bind map first so `world/movement.js` is not edited twice. WP-051 also installs a locomotion-restriction hook that defaults to allow-all. WP-052, WP-084, and WP-092 wait.
 
 ## Cycle-cost impact
 

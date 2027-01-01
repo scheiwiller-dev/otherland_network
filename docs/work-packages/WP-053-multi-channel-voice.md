@@ -62,7 +62,7 @@ None.
 
 ## Dependencies on other packages
 
-WP-050 first.
+WP-050 first. WP-080 waits so `runtime/spatialAudio.js` stays serial.
 
 ## Cycle-cost impact
 

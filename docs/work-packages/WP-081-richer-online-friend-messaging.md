@@ -2,8 +2,8 @@
 
 - Track: Polish
 - Size: M
-- Status: ready
-- Depends on: none
+- Status: blocked
+- Depends on: WP-061
 - Owner approval required: No.
 
 ## Goal
@@ -51,6 +51,7 @@ Shared checks for every package:
 - `src/otherland_client/src/social/directMessages.js`
 - `src/otherland_client/src/social/`
 - `src/otherland_client/src/ui/` friends/profile HUD
+- `src/otherland_client/index.html` profile/friends markup
 
 ### Must not touch
 
@@ -65,7 +66,7 @@ None.
 
 ## Dependencies on other packages
 
-Parked WP-103 waits. WP-080 is independent after its own deps.
+WP-061 owns the first `index.html` edit. WP-080 and parked WP-103 wait.
 
 ## Cycle-cost impact
 

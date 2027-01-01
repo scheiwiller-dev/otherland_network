@@ -22,7 +22,7 @@ Each file is one agent-sized package. Start from [`ROADMAP.md`](../../ROADMAP.md
 - [WP-040: originUrl on khet metadata](WP-040-khet-origin-url.md) — blocked, M
 - [WP-041: Scene manifest with content hashes](WP-041-scene-manifest.md) — blocked, M
 - [WP-042: Hybrid originUrl fetch with TreeHouse/node fallback](WP-042-hybrid-origin-url-fetch.md) — blocked, M
-- [WP-043: Single-file TreeHouse export and import](WP-043-treehouse-export-import.md) — ready, M
+- [WP-043: Single-file TreeHouse export and import](WP-043-treehouse-export-import.md) — blocked, M
 - [WP-044: Cross-device userConfig sync](WP-044-user-config-sync.md) — blocked, M
 - [WP-050: Spatial voice cap: 20 closest within 100 m](WP-050-spatial-voice-cap.md) — ready, M
 - [WP-051: User locomotion preferences including fly toggle](WP-051-locomotion-preferences-fly.md) — blocked, M
@@ -45,9 +45,9 @@ Each file is one agent-sized package. Start from [`ROADMAP.md`](../../ROADMAP.md
 - [WP-077: Sovereign digital lifeform principals](WP-077-lifeform-principals.md) — blocked, M
 - [WP-078: Lifeform-owned node or TreeHouse](WP-078-lifeform-owned-worlds.md) — blocked, M
 - [WP-080: Friend calling](WP-080-friend-calling.md) — blocked, M
-- [WP-081: Richer online friend messaging](WP-081-richer-online-friend-messaging.md) — ready, M
+- [WP-081: Richer online friend messaging](WP-081-richer-online-friend-messaging.md) — blocked, M
 - [WP-082: Shared asset invites](WP-082-shared-asset-invites.md) — blocked, M
-- [WP-083: Custom keybindings](WP-083-custom-keybindings.md) — ready, S
+- [WP-083: Custom keybindings](WP-083-custom-keybindings.md) — blocked, S
 - [WP-084: Mobile layout and touch controls](WP-084-mobile-layout-touch.md) — blocked, M
 - [WP-085: Mobile upload pass](WP-085-mobile-upload-pass.md) — blocked, S
 - [WP-086: Richer skeletal avatar animation playback](WP-086-skeletal-avatar-animation.md) — blocked, M
@@ -55,7 +55,7 @@ Each file is one agent-sized package. Start from [`ROADMAP.md`](../../ROADMAP.md
 - [WP-088: Sandboxed role-gated triggers and short scene hooks](WP-088-sandboxed-scene-hooks.md) — blocked, M
 - [WP-089: Item and inventory records](WP-089-inventory-item-records.md) — blocked, M
 - [WP-090: Scarcity counters for inventory items](WP-090-inventory-scarcity.md) — blocked, M
-- [WP-091: Persistent external agent bridge for Replicants](WP-091-replicant-agent-bridge.md) — ready, M
+- [WP-091: Persistent external agent bridge for Replicants](WP-091-replicant-agent-bridge.md) — blocked, M
 - [WP-092: Pre-recorded movement and gesture macros](WP-092-movement-gesture-macros.md) — blocked, M
 - [WP-101: User-made in-world UI panels](WP-101-user-made-ui-panels.md) — parked, L
 - [WP-102: Standalone headless TreeHouse server](WP-102-standalone-treehouse-server.md) — parked, L

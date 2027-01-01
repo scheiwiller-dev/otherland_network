@@ -3,7 +3,7 @@
 - Track: Polish
 - Size: S
 - Status: blocked
-- Depends on: WP-084
+- Depends on: WP-084, WP-074
 - Owner approval required: No.
 
 ## Goal
@@ -60,7 +60,7 @@ None.
 
 ## Dependencies on other packages
 
-WP-084 first.
+WP-084 first. WP-074 lands first so `khet/upload.js` is not edited in parallel.
 
 ## Cycle-cost impact
 

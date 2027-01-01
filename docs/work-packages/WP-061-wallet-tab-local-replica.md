@@ -66,7 +66,7 @@ None.
 
 ## Dependencies on other packages
 
-WP-062, WP-065, WP-073, and WP-084 wait.
+WP-061 owns the first `index.html` edit. WP-030, WP-043, WP-062, WP-065, WP-073, WP-081, WP-083, WP-084, and WP-091 wait.
 
 ## Cycle-cost impact
 
